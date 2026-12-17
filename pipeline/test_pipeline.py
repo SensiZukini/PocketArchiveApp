@@ -35,6 +35,9 @@ class FixtureCatalogTests(unittest.TestCase):
         bad = self.db.execute("SELECT COUNT(*) FROM cards WHERE id != set_id || '/' || local_id").fetchone()[0]
         self.assertEqual(bad, 0)
 
+    def test_every_set_has_a_release_date(self):
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM sets WHERE released NOT GLOB '[12][0-9][0-9][0-9]-*'").fetchone()[0], 0)
+
     def test_variants_unique_per_card(self):
         dup = self.db.execute('SELECT COUNT(*) FROM (SELECT card_id, id, COUNT(*) n FROM variants GROUP BY card_id, id HAVING n > 1)').fetchone()[0]
         self.assertEqual(dup, 0)

@@ -7,7 +7,6 @@ Sources (all pinned, nothing fabricated):
                  marketplace product ids, ids/tcgdex.json
   --tcgdex       TCGdex cards-database checkout (MIT): community-documented `cameoDexIds`
   --marks        pokemon_set_marks/ from fetch_set_marks.py: set logos and symbols
-  --scanner-index  CardCorpus scanner index/ (CC BY 4.0): picture fingerprints -> visually similar cards
   --artwork      derived/artwork chunks from compute_artwork.py: palettes, and SigLIP embeddings for tags
   --tag-review   JSON of hand-checked tag precision; only tags that passed review are published
 
@@ -109,7 +108,6 @@ def main():
     ap.add_argument('--sets-cache', required=True, type=pathlib.Path, help='PokemonStrictWork/cache (same snapshot; holds sets/)')
     ap.add_argument('--tcgdex', type=pathlib.Path)
     ap.add_argument('--marks', type=pathlib.Path)
-    ap.add_argument('--scanner-index', type=pathlib.Path)
     ap.add_argument('--artwork', type=pathlib.Path)
     ap.add_argument('--tag-review', type=pathlib.Path)
     a = ap.parse_args()
@@ -252,32 +250,7 @@ def main():
     ev['cameo_source_cards'] = n_cameo_src
     ev['cameo_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM cameos').fetchone()[0]
 
-    # Visually similar: nearest neighbours of each card's exact picture in the scanner's fingerprint index.
     sim_ok = False
-    if a.scanner_index and not fixture:
-        import numpy as np
-        rows = load(a.scanner_index / 'rows.json')
-        emb = np.load(a.scanner_index / 'embeddings.npy')
-        row_of = {h: i for i, h in enumerate(rows)}
-        cids = [c for c, r in cards.items() if r[3] and r[2] in row_of]
-        X = emb[[row_of[cards[c][2]] for c in cids]].astype(np.float32)
-        paint = [cards[c][1] or c for c in cids]
-        db.execute('DELETE FROM similar')
-        for b0 in range(0, len(cids), 2048):
-            S = X[b0:b0 + 2048] @ X.T
-            top = np.argpartition(-S, 60, axis=1)[:, :60]
-            for i, cand in enumerate(top):
-                gi = b0 + i
-                cand = cand[np.argsort(-S[i, cand])]
-                out, seen = [], {paint[gi]}
-                for j in cand:
-                    if paint[j] in seen: continue   # skip the same artwork (reprints, other languages)
-                    seen.add(paint[j]); out.append((cids[j], float(S[i, j])))
-                    if len(out) == 12: break
-                db.executemany('INSERT INTO similar VALUES (?,?,?,?)', [(cids[gi], o, r, s) for r, (o, s) in enumerate(out)])
-        ev['similar_cards'] = len(cids)
-        ev['exact_cards'] = sum(1 for r in cards.values() if r[3])
-        sim_ok = ev['similar_cards'] >= 0.99 * ev['exact_cards']
 
     # Palettes + tags from compute_artwork.py output.
     pal_ok = tags_ok = False
@@ -307,6 +280,28 @@ def main():
                 db.executemany('INSERT INTO card_colors VALUES (?,?,?)', [(c, n, w) for n, w in named.items() if w >= 0.12])
         ev['palette_pictures'] = have; ev['exact_pictures'] = len(img_cards)
         pal_ok = have == len(img_cards)
+        # Visually similar: nearest neighbours of each illustration crop's SigLIP embedding, skipping the same artwork.
+        if E is not None:
+            pic = [k for k, i in enumerate(ids) if i in img_cards]
+            X = E[pic]
+            paint = [cards[img_cards[ids[k]][0]][1] or ids[k] for k in pic]
+            db.execute('DELETE FROM similar')
+            for b0 in range(0, len(pic), 2048):
+                S = X[b0:b0 + 2048] @ X.T
+                top = np.argpartition(-S, 80, axis=1)[:, :80]
+                for i, cand in enumerate(top):
+                    gi = b0 + i
+                    cand = cand[np.argsort(-S[i, cand])]
+                    out, seen = [], {paint[gi]}
+                    for j in cand:
+                        if paint[j] in seen: continue   # skip the same artwork (reprints, other languages)
+                        seen.add(paint[j]); out.append((img_cards[ids[pic[j]]][0], float(S[i, j])))
+                        if len(out) == 12: break
+                    for c in img_cards[ids[pic[gi]]]:
+                        db.executemany('INSERT INTO similar VALUES (?,?,?,?)', [(c, o, r, sc) for r, (o, sc) in enumerate(out)])
+            ev['similar_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM similar').fetchone()[0]
+            ev['exact_cards'] = sum(len(v) for v in img_cards.values())
+            sim_ok = ev['similar_cards'] >= 0.99 * ev['exact_cards']
         review = load(a.tag_review) if a.tag_review and a.tag_review.exists() else {}
         db.execute('DELETE FROM card_tags'); db.execute('DELETE FROM tag_info')
         if E is not None:
@@ -341,14 +336,14 @@ def main():
         'history_museum': (ev['distributions'] > 0, f"{ev['distributions']} documented distributions, their series and CardCorpus curated collections."),
         'prices': (True, 'Live from prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR) with the date of each price; nothing shown when unavailable.'),
         'set_logos': (marks_missing == 0 and a.marks is not None, 'Every logo and symbol the source publishes for EN/JA sets is present; sets without one use their name.'),
-        'visual_similarity': (sim_ok, 'Nearest neighbours in the CardCorpus scanner fingerprint index, excluding the same artwork.'),
+        'visual_similarity': (sim_ok, 'Nearest neighbours by SigLIP embedding of the illustration crop of each card picture, excluding the same artwork.'),
         'palette_search': (pal_ok, 'Five-colour palette of each illustration, computed from the local pictures.'),
         'artwork_explorer': (tags_ok, 'Automatic tags from a SigLIP image model; only tags whose precision was hand-checked at 80% or more are shown.'),
     }
     for g, (ok, reason) in gates.items():
         db.execute('UPDATE gates SET enabled=?, reason=?, evidence=? WHERE section=?', (1 if (ok and not fixture) else 0, reason, json.dumps(ev), g))
     db.executescript(INDEXES)
-    db.execute("INSERT OR REPLACE INTO meta VALUES ('enriched_with', ?)", (json.dumps({'cardcorpus_tag': '2026-12-16', 'tcgdex': bool(a.tcgdex), 'scanner_index': bool(a.scanner_index), 'artwork': bool(a.artwork)}),))
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('enriched_with', ?)", (json.dumps({'cardcorpus_tag': '2026-12-16', 'tcgdex': bool(a.tcgdex), 'artwork': bool(a.artwork)}),))
     db.commit()
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     db.execute('VACUUM'); db.close()

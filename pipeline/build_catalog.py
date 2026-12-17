@@ -143,7 +143,7 @@ def main():
             era = s.get('era') or {}
             db.execute('INSERT INTO sets VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (
                 s['id'], cat, lang, text(s.get('name')), text(s.get('englishName') or s.get('name')), era.get('id'), era.get('name'),
-                s.get('type'), s.get('printedTotal'), s.get('cardCount'), text(s.get('released')), s.get('code'),
+                s.get('type'), s.get('printedTotal'), s.get('cardCount'), (s.get('released') or {}).get('date') or '', s.get('code'),
                 s.get('logo'), s.get('symbol'), sort))
             stats['sets'] += 1
             for ci, c in enumerate(load(cache / 'sets' / f"{s['id']}.json")['cards']):
