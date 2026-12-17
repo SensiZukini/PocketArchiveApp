@@ -8,8 +8,10 @@ the right to use, and copy it to your phone.
 
 ## Install the app
 
-1. Download `PocketArchive-unsigned.ipa` from the latest `pocket-archive-build-N` release.
-2. Sign and sideload it with your own tool.
+1. Download `PocketArchive-unsigned.ipa` from the latest `pocket-archive-build-N` release (it is ad-hoc signed; iOS 17 or later).
+2. Sign and install it with your Apple ID using a sideloading tool such as Sideloadly or AltStore (free Apple ID: re-sign every 7 days).
+
+CI installs and launches every build on an iOS simulator and installs a test pack through the app (`install-test` job). That does not cover installing on a real iPhone.
 
 ## Build and install the catalog pack (Windows)
 
@@ -25,7 +27,7 @@ python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchi
 Copy the `.papack` file (about 3 GB) to the iPhone using any of:
 
 - **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone tap the file once so it downloads.
-- **Apple Devices app / iTunes file sharing**: drag it into Pocket Archive's Documents.
+- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install <file>** button, no file picker needed.
 - **USB drive** attached to the iPhone.
 
 Then in the app: **Profile → Data status & catalog pack → Choose pack file…** The import checks free space
