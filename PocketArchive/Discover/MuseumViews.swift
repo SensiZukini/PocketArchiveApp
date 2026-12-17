@@ -44,7 +44,7 @@ private struct TimelineSection: View {
                     HStack {
                         Text(y.year).font(.title3.weight(.bold)).monospacedDigit()
                         Spacer()
-                        Text("\(y.sets) sets · \(y.cards) cards").font(.caption).foregroundStyle(.secondary)
+                        Text("\(y.sets) set\(y.sets == 1 ? "" : "s") · \(cardCount(y.cards))").font(.caption).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                     }
                     .frame(minHeight: 44)
@@ -89,7 +89,7 @@ private struct ReleasesSection: View {
                         Text(d.year ?? "—").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(d.name).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
-                            Text("\(d.cardCount) cards").font(.caption).foregroundStyle(.secondary)
+                            Text(cardCount(d.cardCount)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
@@ -138,7 +138,7 @@ private struct ExhibitsSection: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(c.title).font(.headline)
                         Text(c.description).font(.caption).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading)
-                        Text("\(c.count) cards").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(cardCount(c.count)).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .surface(padding: 14)
@@ -213,7 +213,7 @@ struct SetRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(set.englishName).font(.subheadline.weight(.semibold))
                 if set.language == .ja && set.name != set.englishName { Text(set.name).font(.caption).foregroundStyle(.secondary) }
-                Text([set.released, set.cardCount.map { "\($0) cards" }, set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([set.released, set.cardCount.map(cardCount), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }

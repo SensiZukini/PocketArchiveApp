@@ -10,6 +10,11 @@ struct ArtistInfo: Identifiable, Hashable {
     let firstYear: String?
     let lastYear: String?
     let coverCardID: String?
+    var years: String? {
+        guard let f = firstYear else { return lastYear }
+        if let l = lastYear, l != f { return "\(f)–\(l)" }
+        return f
+    }
 }
 
 struct CameoSpecies: Identifiable, Hashable { var id: Int { dex }; let dex: Int; let name: String; let cardCount: Int }

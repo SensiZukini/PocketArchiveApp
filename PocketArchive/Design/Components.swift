@@ -225,6 +225,9 @@ struct FixtureBanner: View {
     }
 }
 
+/// "1 card", "2 cards".
+func cardCount(_ n: Int) -> String { "\(n.formatted()) card\(n == 1 ? "" : "s")" }
+
 /// Minimum 44pt hit area for icon-only controls.
 struct HitTarget: ViewModifier {
     func body(content: Content) -> some View { content.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }

@@ -183,7 +183,7 @@ struct DataStatusView: View {
                 } else {
                     Text("No catalog installed.").foregroundStyle(.secondary)
                 }
-                LabeledContent("Prices", value: "Setup required")
+                LabeledContent("Prices", value: app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
             }
             Section("Install catalog pack") {
                 Text("Copy your .papack file to the iPhone (Files app, e.g. via OneDrive or iCloud Drive, or Finder/Apple Devices file sharing), then choose it here. The import checks free space, verifies every file's checksum, can resume if interrupted, and only switches catalogs after everything verifies.")

@@ -296,6 +296,9 @@ struct AboutView: View {
                 Text("Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No licence to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.")
                 Text("Species height, weight and evolution: PokéAPI (BSD 3-Clause data).")
                 Text("Official Japanese card database (pokemon-card.com): reference search links only.")
+                Text("Cameos: TCGdex cards-database (MIT), community-documented.")
+                Text("Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), fetched live with only the public set id; nothing about you is sent.")
+                Text("Artwork tags, palettes and similarity: computed on your PC with the SigLIP ViT-B/16 image model (Apache 2.0) from the card pictures.")
             }
             Section("Why Pokémon TCG Pocket is excluded") {
                 Text("Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム.")

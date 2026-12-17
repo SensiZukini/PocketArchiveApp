@@ -97,7 +97,7 @@ struct ArtistTile: View {
             }
             .frame(height: 92).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             Text(artist.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text("\(artist.cardCount) cards" + ([artist.firstYear, artist.lastYear].compactMap { $0 }.isEmpty ? "" : " · \(artist.firstYear ?? "")–\(artist.lastYear ?? "")"))
+            Text(([cardCount(artist.cardCount)] + [artist.years].compactMap { $0 }).joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .surface(padding: 10)
@@ -121,7 +121,7 @@ struct ArtistView: View {
                     HStack(spacing: 10) {
                         StatTile(value: "\(cards.count)", label: "cards credited", symbol: "paintbrush.pointed")
                         StatTile(value: "\(cards.filter { owned.contains($0.id) }.count)", label: "in your collection", symbol: "checkmark.circle")
-                        StatTile(value: [a.firstYear, a.lastYear].compactMap { $0 }.joined(separator: "–"), label: "active years", symbol: "calendar")
+                        StatTile(value: a.years ?? "–", label: "active years", symbol: "calendar")
                     }
                     MasterSetButtons(name: a.name, cards: cards, source: .init(kind: .artist, parameter: artistID, languages: model.scope.languages.map(\.rawValue)), created: $created)
                     ScopePicker()
@@ -330,7 +330,7 @@ struct FamilyTreeView: View {
                     ForEach(groups) { grp in
                         let ls = grp.links
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeader(title: grp.title, subtitle: "\(ls.count) cards")
+                            SectionHeader(title: grp.title, subtitle: cardCount(ls.count))
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(alignment: .top, spacing: 12) {
                                     ForEach(ls, id: \.otherID) { l in
