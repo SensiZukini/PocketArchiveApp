@@ -18,7 +18,7 @@ struct SetPrices {
 }
 
 struct PriceHistory {
-    struct Point: Identifiable, Hashable { var id: String { market + day }; let market: String; let day: Date; let price: Double }
+    struct Point: Identifiable, Hashable { var id: String { "\(market)@\(day.timeIntervalSince1970)" }; let market: String; let day: Date; let price: Double }
     let currency: [String: String]
     let points: [String: [Point]]   // variant id -> points
     let change30d: [String: [String: Double]]
