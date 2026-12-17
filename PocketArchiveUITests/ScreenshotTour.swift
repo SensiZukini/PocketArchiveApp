@@ -103,8 +103,13 @@ final class ScreenshotTour: XCTestCase {
         app.cells.firstMatch.tap()
         XCTAssertTrue(app.otherElements["binder-editor"].waitForExistence(timeout: 5) || app.scrollViews.firstMatch.exists)
         shot(app, "61-binder-editor")
-        app.buttons["binder-menu"].tap(); shot(app, "62-binder-menu")
-        app.buttons["Print / PDF…"].tap()
+        // Toolbar Menu buttons reject XCUITest's AX scroll-to-visible; tap by coordinate instead.
+        let menu = app.buttons["binder-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); shot(app, "62-binder-menu")
+        let print = app.buttons["Print / PDF…"]
+        XCTAssertTrue(print.waitForExistence(timeout: 5))
+        print.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         shot(app, "63-print-setup")
     }
 
