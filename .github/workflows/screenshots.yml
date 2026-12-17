@@ -111,9 +111,10 @@ jobs:
       - name: Install pack through the app (UI test, production mode)
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
+          TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
-            -only-testing:PocketArchiveUITests/PackInstallTests TEST_RUNNER_PACK_INSTALL_TEST=1 2>&1 | tee -a install-test.log
+            -only-testing:PocketArchiveUITests/PackInstallTests 2>&1 | tee -a install-test.log
           grep -q "Executed 1 test, with 0 failures" install-test.log || { echo "pack install test did not run and pass"; exit 1; }
       - name: Collect
         if: always()
