@@ -1,0 +1,42 @@
+# Pocket Archive
+
+A native SwiftUI (iOS 17+) archive for collectors of **physical** Pokémon cards in English and Japanese.
+Unofficial fan project. Built entirely by GitHub Actions; no Mac needed.
+
+The app contains no card images or catalog. You build a catalog pack on your own PC from data you have
+the right to use, and copy it to your phone.
+
+## Install the app
+
+1. Download `PocketArchive-unsigned.ipa` from the latest `pocket-archive-build-N` release.
+2. Sign and sideload it with your own tool.
+
+## Build and install the catalog pack (Windows)
+
+```powershell
+cd "<Pocket Archiveq>"
+python -I PocketArchiveApp\pipeline\audit.py --root .
+python -I PocketArchiveApp\pipeline\build_catalog.py --root . --out PocketArchiveWork\pack\catalog.sqlite --image-hashes PocketArchiveWork\audit\image_hashes.csv
+python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchiveWork\pack\catalog.sqlite --out PocketArchiveWork\PocketArchive-catalog.papack
+```
+
+(`pipeline/fetch_hf_missing.py` fills missing pictures from the pinned Hugging Face revision; it needs `pip install pyarrow`.)
+
+Copy the `.papack` file (about 3 GB) to the iPhone using any of:
+
+- **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone tap the file once so it downloads.
+- **Apple Devices app / iTunes file sharing**: drag it into Pocket Archive's Documents.
+- **USB drive** attached to the iPhone.
+
+Then in the app: **Profile → Data status & catalog pack → Choose pack file…** The import checks free space
+(about 3.3 GB needed), verifies every file's checksum, resumes if interrupted (choose the same file again), and
+switches catalogs only after everything verifies. No server or account is needed.
+
+## Develop
+
+`project.yml` (XcodeGen) generates the Xcode project in CI. Workflows: **Build unsigned IPA** and
+**Simulator screenshots** (unit + UI tests on a synthetic fixture). Run `sh scripts/install_hooks.sh` once for the
+pre-push hygiene check.
+
+Docs: [DATA_AUDIT](DATA_AUDIT.md) · [DATA_PROVENANCE](DATA_PROVENANCE.md) · [FEATURE_VERIFICATION](FEATURE_VERIFICATION.md) ·
+[ARCHITECTURE](ARCHITECTURE.md) · [TESTING](TESTING.md) · [LICENSES](LICENSES.md) · [PROGRESS](PROGRESS.md)

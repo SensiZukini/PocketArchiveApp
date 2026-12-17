@@ -1,0 +1,84 @@
+import Foundation
+import SwiftUI
+import Observation
+
+struct LaunchOptions {
+    var uiTesting = false
+    var openCard: String?
+    var openSet: String?
+    var openRoute: String?
+    var resetData = false
+
+    static func parse(_ args: [String] = ProcessInfo.processInfo.arguments) -> LaunchOptions {
+        var o = LaunchOptions()
+        func value(after flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+        o.uiTesting = args.contains("-uiTesting")
+        o.resetData = args.contains("-resetData")
+        o.openCard = value(after: "-openCard")
+        o.openSet = value(after: "-openSet")
+        o.openRoute = value(after: "-openRoute")
+        return o
+    }
+}
+
+@Observable @MainActor
+final class AppModel {
+    var catalog: CatalogStore?
+    var gates: FeatureGates = .closed
+    var catalogError: String?
+    var selectedTab: AppTab = .explore
+    var explorePath = NavigationPath()
+    var collectionPath = NavigationPath()
+    var bindersPath = NavigationPath()
+    var listsPath = NavigationPath()
+    var profilePath = NavigationPath()
+    var scope: LanguageScope {
+        didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
+    }
+    let launch: LaunchOptions
+
+    init(launch: LaunchOptions = .parse()) {
+        self.launch = launch
+        scope = LanguageScope(rawValue: UserDefaults.standard.string(forKey: "languageScope") ?? "") ?? .both
+        reloadCatalog()
+    }
+
+    /// Production: the installed pack. UI tests: the bundled synthetic fixture (metadata only, no scans).
+    func reloadCatalog() {
+        catalog = nil; gates = .closed; catalogError = nil
+        do {
+            if launch.uiTesting, let fixture = Bundle.main.url(forResource: "catalog", withExtension: "sqlite") {
+                let store = try CatalogStore(root: fixture.deletingLastPathComponent())
+                catalog = store
+                gates = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture, uiTestingFixturePreview: true)
+            } else if CatalogLocation.hasActive {
+                let store = try CatalogStore(root: CatalogLocation.active)
+                guard !store.isFixture else { catalogError = "Installed pack is a test fixture; ignored."; return }
+                catalog = store
+                gates = FeatureGates(catalogGates: store.gates(), isFixture: false)
+            }
+        } catch {
+            catalogError = error.localizedDescription
+        }
+        if !AppTab.visible(gates).contains(selectedTab) { selectedTab = .explore }
+    }
+
+    /// Applies -openCard / -openSet / -openRoute after launch. Closed sections are ignored (no dead ends).
+    func applyLaunchRoutes() {
+        if let c = launch.openCard, gates.isOpen(.catalog) { selectedTab = .explore; explorePath.append(Route.card(c)) }
+        if let s = launch.openSet, gates.isOpen(.catalog) { selectedTab = .explore; explorePath.append(Route.set(s)) }
+        if let r = launch.openRoute, let route = Route.parse(r), route.allowed(gates) {
+            switch route {
+            case .binders: selectedTab = .binders
+            case .wishlist: selectedTab = .lists; listsPath.append(route)
+            case .about, .imageHealth, .dataStatus: selectedTab = .profile; profilePath.append(route)
+            default: selectedTab = .explore; explorePath.append(route)
+            }
+        }
+    }
+
+    var isFixturePreview: Bool { catalog?.isFixture == true }
+}

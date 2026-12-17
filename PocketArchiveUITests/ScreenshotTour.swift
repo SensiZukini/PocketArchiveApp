@@ -1,0 +1,118 @@
+import XCTest
+
+/// Launches the app on the synthetic fixture catalog and screenshots every major screen.
+final class ScreenshotTour: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"] + extra
+        app.launch()
+        return app
+    }
+
+    func shot(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot())
+        a.name = name; a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func tab(_ app: XCUIApplication, _ id: String) {
+        let b = app.buttons["tab-\(id)"]
+        XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(id) exists")
+        b.tap()
+    }
+
+    func testTour() {
+        let app = launch()
+        XCTAssertTrue(app.otherElements["fixture-banner"].waitForExistence(timeout: 10) || app.staticTexts["FIXTURE DATA: synthetic test catalog, not the production catalog"].exists)
+        // Gated tabs must not exist.
+        XCTAssertFalse(app.buttons["tab-scan"].exists)
+        XCTAssertFalse(app.buttons["tab-artists"].exists)
+        shot(app, "01-explore")
+
+        app.buttons["explore-catalogEN"].tap()
+        XCTAssertTrue(app.navigationBars["English catalog"].waitForExistence(timeout: 5))
+        shot(app, "02-catalog-en")
+        app.cells.firstMatch.tap()
+        shot(app, "03-era-sets")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["explore-pokedex"].tap()
+        shot(app, "04-pokedex")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["explore-finishGuide"].tap()
+        shot(app, "05-finish-guide")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["explore-search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText("Charizard")
+        sleep(1)
+        shot(app, "06-search")
+
+        tab(app, "collection"); shot(app, "10-collection-empty")
+        tab(app, "binders"); shot(app, "20-binders-empty")
+        tab(app, "lists"); shot(app, "30-lists")
+        app.buttons["open-wishlist"].tap(); shot(app, "31-wishlist")
+        tab(app, "profile"); shot(app, "40-profile")
+        app.buttons["open-settings"].tap(); shot(app, "41-settings")
+    }
+
+    func testCardDetailAndAdd() {
+        let app = launch(["-openCard", "english/base-set/4"])
+        XCTAssertTrue(app.buttons["add-unlimited-holo"].waitForExistence(timeout: 10))
+        shot(app, "50-card-detail")
+        app.swipeUp(); shot(app, "51-card-detail-variants")
+        app.buttons["add-unlimited-holo"].tap()
+        XCTAssertTrue(app.buttons["confirm-add"].waitForExistence(timeout: 5))
+        shot(app, "52-add-holding")
+        app.buttons["confirm-add"].tap()
+        tab(app, "collection")
+        XCTAssertTrue(app.staticTexts["Charizard"].waitForExistence(timeout: 5), "added holding appears")
+        shot(app, "53-collection-with-card")
+    }
+
+    func testJapaneseCardEnglishFirst() {
+        let app = launch(["-openCard", "japanese/expansion-pack-base-set/no-006"])
+        XCTAssertTrue(app.staticTexts["リザードン"].waitForExistence(timeout: 10))
+        shot(app, "54-card-japanese")
+    }
+
+    func testSetGrid() {
+        let app = launch(["-openSet", "japanese/pokemon-card-151"])
+        XCTAssertTrue(app.otherElements["set-grid"].waitForExistence(timeout: 10) || app.scrollViews.firstMatch.waitForExistence(timeout: 10))
+        shot(app, "55-set-grid-ja")
+    }
+
+    func testSpeciesPageAndBinder() {
+        let app = launch(["-openRoute", "species:6"])
+        XCTAssertTrue(app.staticTexts["リザードン"].waitForExistence(timeout: 10))
+        shot(app, "60-species")
+        app.buttons["Create binder"].tap()
+        app.buttons["Unique Artwork"].tap()
+        tab(app, "binders")
+        app.cells.firstMatch.tap()
+        XCTAssertTrue(app.otherElements["binder-editor"].waitForExistence(timeout: 5) || app.scrollViews.firstMatch.exists)
+        shot(app, "61-binder-editor")
+        app.buttons["binder-menu"].tap(); shot(app, "62-binder-menu")
+        app.buttons["Print / PDF…"].tap()
+        shot(app, "63-print-setup")
+    }
+
+    func testGatedRoutesHaveNoDeadEnds() {
+        let app = launch(["-openRoute", "cameos:133"])
+        XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Cameo cards"].exists)
+        shot(app, "70-gated-route-ignored")
+    }
+
+    func testAboutAndDataStatus() {
+        var app = launch(["-openRoute", "about"]); shot(app, "80-about"); app.terminate()
+        app = launch(["-openRoute", "dataStatus"]); shot(app, "81-data-status"); app.terminate()
+        app = launch(["-openRoute", "imageHealth"]); shot(app, "82-image-health")
+    }
+}

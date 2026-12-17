@@ -1,0 +1,31 @@
+import SwiftUI
+import SwiftData
+
+@main
+struct PocketArchiveApp: App {
+    @State private var model = AppModel()
+    private let container: ModelContainer
+
+    init() {
+        let launch = LaunchOptions.parse()
+        let schema = Schema(UserSchema.models)
+        // UI tests use an in-memory store so every run starts empty; real users start empty too (no samples).
+        let config = ModelConfiguration("PocketArchive", schema: schema, isStoredInMemoryOnly: launch.uiTesting)
+        do {
+            container = try ModelContainer(for: schema, configurations: [config])
+        } catch {
+            // Never silently wipe user data: keep the old store file aside, then start a fresh one.
+            BackupService.quarantineStore(named: "PocketArchive")
+            container = try! ModelContainer(for: schema, configurations: [config])
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .modelContainer(container)
+                .onAppear { model.applyLaunchRoutes() }
+        }
+    }
+}

@@ -1,0 +1,23 @@
+# Generated
+*.xcodeproj/
+build/
+DerivedData/
+*.xcresult
+Payload/
+*.ipa
+screenshots/
+# Local data never goes to the public repo
+*.papack
+*.partial
+*.building
+*.avif
+*.parquet
+*.safetensors
+*.onnx
+*.mlmodel
+*.mlpackage
+PocketArchiveWork/
+__pycache__/
+.env
+*.env
+.DS_Store

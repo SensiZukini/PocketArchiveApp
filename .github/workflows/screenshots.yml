@@ -1,0 +1,68 @@
+name: Simulator screenshots
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pipeline tests (Python)
+        run: python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+      - name: Unit + UI tests
+        id: tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          fi
+          cat pipeline-test.log >> test.log || true
+          grep -E "Executed [0-9]+ tests?" test.log | tail -3 || true
+          (cd screenshots && zip -qr ../screenshots.zip .)
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-and-logs
+          path: |
+            screenshots.zip
+            test.log
+      - name: Publish release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATUS="${{ steps.tests.outcome }}"
+          TAG="screens-${{ github.run_number }}"
+          gh release create "$TAG" screenshots.zip test.log \
+            --title "Screenshots ${{ github.run_number }} (tests: $STATUS)" \
+            --notes "Simulator only, synthetic fixture catalog. Tests outcome: $STATUS. Commit ${{ github.sha }}." \
+            --prerelease
+      - name: Fail if tests failed
+        if: steps.tests.outcome != 'success'
+        run: exit 1

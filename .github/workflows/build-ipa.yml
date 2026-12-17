@@ -1,0 +1,50 @@
+name: Build unsigned IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-ipa
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repository hygiene (secrets, oversized files)
+        run: python3 scripts/check_repo.py
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project PocketArchive.xcodeproj -scheme PocketArchive -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/PocketArchive.app Payload/
+          zip -qry PocketArchive-unsigned.ipa Payload
+          ls -lh PocketArchive-unsigned.ipa
+      - name: Upload log on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="pocket-archive-build-${{ github.run_number }}"
+          gh release create "$TAG" PocketArchive-unsigned.ipa build.log \
+            --title "Pocket Archive build ${{ github.run_number }}" \
+            --notes "Unsigned IPA from ${{ github.sha }}. CI compile only: not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
+            --prerelease

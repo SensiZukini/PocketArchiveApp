@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Fail if tracked files contain likely secrets, card scans, model weights or oversized files.
+Run by CI and by the git pre-push hook (scripts/install_hooks.sh)."""
+import pathlib, re, subprocess, sys
+
+MAX_BYTES = 2_000_000  # the fixture catalog (~1.5 MB) is the largest allowed file
+BLOCKED_EXT = {'.avif', '.papack', '.safetensors', '.onnx', '.mlmodel', '.mlpackage', '.pt', '.ckpt', '.parquet', '.ipa', '.p12', '.mobileprovision', '.env'}
+SECRET = re.compile(r'(postgres(ql)?://[^\s"\']+:[^\s"\']+@|sk_live_|ghp_[A-Za-z0-9]{30,}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|service_role|AKIA[0-9A-Z]{16})')
+ALLOW_LARGE = {'PocketArchive/Resources/Fixture/catalog.sqlite'}
+
+files = subprocess.run(['git', 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout.split('\0')
+bad = []
+for f in filter(None, files):
+    p = pathlib.Path(f)
+    if not p.exists():
+        continue
+    if p.suffix.lower() in BLOCKED_EXT:
+        bad.append(f'{f}: blocked file type')
+    if p.stat().st_size > MAX_BYTES and f not in ALLOW_LARGE:
+        bad.append(f'{f}: {p.stat().st_size} bytes exceeds limit')
+    if f == 'scripts/check_repo.py' or p.suffix.lower() in {'.sqlite', '.png', '.jpg'}:
+        continue
+    try:
+        if SECRET.search(p.read_text(encoding='utf-8', errors='ignore')):
+            bad.append(f'{f}: looks like it contains a secret')
+    except OSError:
+        pass
+if bad:
+    print('Repository check failed:\n  ' + '\n  '.join(bad))
+    sys.exit(1)
+print(f'Repository check passed ({len(files)} tracked files).')

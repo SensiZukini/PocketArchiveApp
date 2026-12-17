@@ -1,0 +1,175 @@
+import Foundation
+
+/// Read-only access to the installed catalog (or the bundled fixture in UI-test mode).
+final class CatalogStore: @unchecked Sendable {
+    let db: SQLiteDB
+    let rootURL: URL          // folder holding catalog.sqlite and images/
+    let isFixture: Bool
+    let meta: [String: String]
+
+    init(root: URL) throws {
+        rootURL = root
+        db = try SQLiteDB(readOnly: root.appendingPathComponent("catalog.sqlite"))
+        let pairs = try db.query("SELECT key, value FROM meta") { ($0.text(0), $0.text(1)) }
+        meta = Dictionary(pairs, uniquingKeysWith: { a, _ in a })
+        isFixture = meta["fixture"] == "1"
+    }
+
+    // MARK: Gates
+    func gates() -> [Gate] {
+        (try? db.query("SELECT section, enabled, reason, evidence FROM gates ORDER BY section") {
+            Gate(section: $0.text(0), enabled: $0.int(1) == 1, reason: $0.text(2), evidence: $0.text(3))
+        }) ?? []
+    }
+
+    // MARK: Sets and eras
+    private static let setCols = "id, language, name, english_name, era_id, era_name, type, printed_total, card_count, released, code"
+    private func mapSet(_ r: SQLiteDB.Row) -> CardSet {
+        CardSet(id: r.text(0), language: CatalogLanguage(rawValue: r.text(1)) ?? .en, name: r.text(2), englishName: r.text(3),
+                eraID: r.string(4), eraName: r.string(5), type: r.string(6), printedTotal: r.int(7), cardCount: r.int(8),
+                released: r.text(9), code: r.string(10))
+    }
+
+    func eras(_ lang: CatalogLanguage) -> [Era] {
+        (try? db.query("SELECT era_id, era_name, COUNT(*), MIN(sort) s FROM sets WHERE language=? AND era_id IS NOT NULL GROUP BY era_id ORDER BY s",
+                       [.text(lang.rawValue)]) { Era(id: $0.text(0), name: $0.text(1), language: lang, setCount: $0.int(2) ?? 0) }) ?? []
+    }
+
+    func sets(era: String) -> [CardSet] {
+        (try? db.query("SELECT \(Self.setCols) FROM sets WHERE era_id=? ORDER BY sort", [.text(era)], map: mapSet)) ?? []
+    }
+
+    func sets(language: CatalogLanguage) -> [CardSet] {
+        (try? db.query("SELECT \(Self.setCols) FROM sets WHERE language=? ORDER BY sort", [.text(language.rawValue)], map: mapSet)) ?? []
+    }
+
+    func set(_ id: String) -> CardSet? {
+        try? db.query("SELECT \(Self.setCols) FROM sets WHERE id=?", [.text(id)], map: mapSet).first
+    }
+
+    // MARK: Cards
+    private static let cardCols = "c.id, c.set_id, c.language, c.name, c.english_name, c.number, c.rarity, c.card_type, c.credit, c.painting_id, c.default_variant, c.image_id, c.image_variant, c.image_exact"
+    private func mapCard(_ r: SQLiteDB.Row) -> Card {
+        Card(id: r.text(0), setID: r.text(1), language: CatalogLanguage(rawValue: r.text(2)) ?? .en, name: r.text(3), englishName: r.text(4),
+             number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: r.string(8), paintingID: r.string(9),
+             defaultVariant: r.string(10), imageID: r.string(11), imageVariant: r.string(12), imageExact: r.int(13) == 1)
+    }
+
+    func cards(inSet id: String, limit: Int = 2000, offset: Int = 0) -> [Card] {
+        (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.set_id=? ORDER BY c.sort LIMIT ? OFFSET ?",
+                       [.text(id), .int(limit), .int(offset)], map: mapCard)) ?? []
+    }
+
+    func card(_ id: String) -> Card? {
+        try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id=?", [.text(id)], map: mapCard).first
+    }
+
+    func cards(ids: [String]) -> [Card] {
+        guard !ids.isEmpty else { return [] }
+        var out: [Card] = []
+        for chunk in stride(from: 0, to: ids.count, by: 500).map({ Array(ids[$0..<min($0 + 500, ids.count)]) }) {
+            let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+            out += (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id IN (\(marks))", chunk.map { .text($0) }, map: mapCard)) ?? []
+        }
+        let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return out.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
+    }
+
+    func cards(species dex: Int, scope: LanguageScope) -> [Card] {
+        let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
+        return (try? db.query("""
+            SELECT \(Self.cardCols) FROM card_species cs JOIN cards c ON c.id=cs.card_id JOIN sets s ON s.id=c.set_id
+            WHERE cs.dex=? AND s.language IN (\(langs)) ORDER BY c.released_sort
+            """, [.int(dex)], map: mapCard)) ?? []
+    }
+
+    func cards(artist: String, scope: LanguageScope) -> [Card] {
+        let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
+        return (try? db.query("""
+            SELECT \(Self.cardCols) FROM card_artists ca JOIN cards c ON c.id=ca.card_id JOIN sets s ON s.id=c.set_id
+            WHERE ca.artist_id=? AND s.language IN (\(langs)) ORDER BY c.released_sort
+            """, [.text(artist)], map: mapCard)) ?? []
+    }
+
+    /// Every card sharing a verified painting id (same artwork), across languages.
+    func cards(painting: String) -> [Card] {
+        (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.painting_id=? ORDER BY c.released_sort", [.text(painting)], map: mapCard)) ?? []
+    }
+
+    /// Search by English name, Japanese name, or card number. Trigram FTS for 3+ chars, LIKE otherwise.
+    func search(_ raw: String, scope: LanguageScope, limit: Int = 200) -> [Card] {
+        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return [] }
+        let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
+        if q.count >= 3 {
+            let phrase = "\"" + q.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            return (try? db.query("""
+                SELECT \(Self.cardCols) FROM card_search f JOIN cards c ON c.id=f.card_id JOIN sets s ON s.id=c.set_id
+                WHERE card_search MATCH ? AND s.language IN (\(langs)) ORDER BY c.released_sort LIMIT ?
+                """, [.text(phrase), .int(limit)], map: mapCard)) ?? []
+        }
+        let like = "%" + q + "%"
+        return (try? db.query("""
+            SELECT \(Self.cardCols) FROM cards c JOIN sets s ON s.id=c.set_id
+            WHERE (c.name LIKE ? OR c.english_name LIKE ? OR c.number_short = ?) AND s.language IN (\(langs))
+            ORDER BY c.released_sort LIMIT ?
+            """, [.text(like), .text(like), .text(q), .int(limit)], map: mapCard)) ?? []
+    }
+
+    // MARK: Variants
+    func variants(card id: String) -> [CardVariant] {
+        (try? db.query("SELECT card_id, id, name, role, finish, edition, stamp, distribution, tell, image_id, image_exact FROM variants WHERE card_id=? ORDER BY sort",
+                       [.text(id)]) {
+            CardVariant(cardID: $0.text(0), variantID: $0.text(1), name: $0.text(2), role: $0.string(3), finish: $0.string(4),
+                        edition: $0.string(5), stamp: $0.string(6), distribution: $0.string(7), tell: $0.string(8),
+                        imageID: $0.string(9), imageExact: $0.int(10) == 1)
+        }) ?? []
+    }
+
+    // MARK: Species
+    private func mapSpecies(_ r: SQLiteDB.Row) -> Species {
+        Species(dex: r.int(0) ?? 0, nameEN: r.text(1), nameJA: r.text(2), generation: r.int(3), category: r.string(4),
+                types: r.text(5).split(separator: ",").map(String.init), familyID: r.string(6), evolvesFrom: r.int(7),
+                heightDM: r.int(8), weightHG: r.int(9), artwork: r.string(10))
+    }
+    private static let speciesCols = "dex, name_en, name_ja, generation, category, types, family_id, evolves_from, height_dm, weight_hg, artwork"
+
+    func allSpecies() -> [Species] {
+        (try? db.query("SELECT \(Self.speciesCols) FROM species ORDER BY dex", map: mapSpecies)) ?? []
+    }
+    func species(_ dex: Int) -> Species? {
+        try? db.query("SELECT \(Self.speciesCols) FROM species WHERE dex=?", [.int(dex)], map: mapSpecies).first
+    }
+    func evolutions(of s: Species) -> [Species] {
+        (try? db.query("SELECT \(Self.speciesCols) FROM species WHERE family_id=? ORDER BY dex", [.text(s.familyID ?? "")], map: mapSpecies)) ?? []
+    }
+
+    // MARK: Artists
+    func artists(scope: LanguageScope) -> [Artist] {
+        let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
+        return (try? db.query("""
+            SELECT a.id, a.name, COUNT(*) n FROM artists a JOIN card_artists ca ON ca.artist_id=a.id JOIN cards c ON c.id=ca.card_id
+            JOIN sets s ON s.id=c.set_id WHERE s.language IN (\(langs)) GROUP BY a.id ORDER BY a.name COLLATE NOCASE
+            """) { Artist(id: $0.text(0), name: $0.text(1), cardCount: $0.int(2) ?? 0) }) ?? []
+    }
+
+    // MARK: Images
+    func imageURL(_ id: String?) -> URL? {
+        guard let id, !isFixture else { return nil }
+        guard let rel = try? db.query("SELECT file FROM images WHERE image_id=?", [.text(id)], map: { $0.text(0) }).first else { return nil }
+        return rootURL.appendingPathComponent(rel)
+    }
+    func speciesArtURL(_ s: Species) -> URL? {
+        guard let a = s.artwork, !isFixture else { return nil }
+        return rootURL.appendingPathComponent(a)
+    }
+
+    struct ImageHealth { let cards: Int; let cardsExact: Int; let variants: Int; let variantsExact: Int; let variantsNoSource: Int; let variantsBorrowed: Int }
+    func imageHealth() -> ImageHealth {
+        let c = (try? db.query("SELECT COUNT(*), SUM(image_exact) FROM cards") { ($0.int(0) ?? 0, $0.int(1) ?? 0) }.first) ?? (0, 0)
+        let v = (try? db.query("SELECT COUNT(*), SUM(image_exact) FROM variants") { ($0.int(0) ?? 0, $0.int(1) ?? 0) }.first) ?? (0, 0)
+        let counts = (meta["counts"]).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Int] } ?? [:]
+        return ImageHealth(cards: c.0, cardsExact: c.1, variants: v.0, variantsExact: v.1,
+                           variantsNoSource: counts["variants_no_source_image"] ?? 0, variantsBorrowed: counts["variants_borrowed"] ?? 0)
+    }
+}

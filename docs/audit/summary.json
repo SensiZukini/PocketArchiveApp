@@ -1,0 +1,76 @@
+{
+  "snapshot": {
+    "cardcorpus_version": "2.0.0",
+    "json_files": 779,
+    "sha256": "5a86f1dc7503c48694d825fe4a28057854caf16c12996333e38ddc782aa44706"
+  },
+  "catalogs": {
+    "english": {
+      "sets": 324,
+      "declared_sets": 324,
+      "cards": 25336,
+      "declared_cards": 25336,
+      "variants": 45013,
+      "declared_variants": 45029
+    },
+    "japanese": {
+      "sets": 451,
+      "declared_sets": 451,
+      "cards": 28519,
+      "declared_cards": 28519,
+      "variants": 37986,
+      "declared_variants": 37981
+    }
+  },
+  "digital_sets_found": [],
+  "species": {
+    "count": 1025,
+    "national_dex_1_1025_exact": true
+  },
+  "problems": {
+    "variant_front_borrowed": 17401,
+    "card_no_front": 158,
+    "variant_no_front": 741
+  },
+  "images": {
+    "local_files_valid_avif": 64547,
+    "local_invalid_or_partial": 0,
+    "expected_unique_exact_variant_images": 64512,
+    "present": 64511,
+    "missing": 1,
+    "local_not_in_expected_set": 36,
+    "sha256_duplicate_groups": 56,
+    "variant_coverage_by_language": {
+      "en": {
+        "expected": 31788,
+        "present": 31787
+      },
+      "ja": {
+        "expected": 33069,
+        "present": 33069
+      }
+    },
+    "variant_coverage_by_card_type": {
+      "pokemon": {
+        "expected": 50310,
+        "present": 50309
+      },
+      "trainer": {
+        "expected": 11846,
+        "present": 11846
+      },
+      "energy": {
+        "expected": 2690,
+        "present": 2690
+      },
+      "unknown": {
+        "expected": 11,
+        "present": 11
+      }
+    }
+  },
+  "gates": {
+    "core_catalog_bilingual": false,
+    "exact_image_coverage": false
+  }
+}
