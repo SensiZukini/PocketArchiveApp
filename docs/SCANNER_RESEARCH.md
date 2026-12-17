@@ -1,42 +1,92 @@
-# Scanner research (gate: closed)
+# Card scanner (gate: closed)
 
-Upstream: `cardcorpus/pokemon-card-scanner` v1.2.3 (16 Dec 2026), models on HF `cardcorpus/pokemon-card-scanner` (~576 MB).
+Upstream: `cardcorpus/pokemon-card-scanner` v1.2.3, release 2026-12-16, Hugging Face revision `6a315ae6`.
 
-## Pipeline (from upstream SPEC.md)
+## What the app runs
 
-1. QuadDet detector (MobileNetV4-small, 1.4M params): longer side 1280, grey-114 padding, conf 0.20.
-2. Warp to 384×536 in four rolls → DINOv3 ViT-S/16 matcher (21.8M) → 512-d L2 fingerprint; orientation head picks upright.
-3. Cosine retrieval against `index/embeddings.npy` (float16, 258,632 rows), top 20 rows → ≤10 prints.
-4. Re-straighten at 960×1340; CRNN number reader (48 px strips).
-5. PE-Core S/16 print picker (448×320) for groups of near-identical prints.
-6. Fused score = sim + Σ weight×feature (num 0.2, numfit 0.2, pick 0.1, verify 0.1, …), SIFT homography verifier.
-7. Quality labels: `sure`, `printing_unclear`, `unsure`, `likely_wrong`, `back`. These are rules, **not calibrated probabilities**.
+`PocketArchive/Scanner/ScannerEngine.swift`, behind `Feature.scanner`:
 
-## Mapping to our catalog
+1. **Detect**: Vision `VNDetectRectanglesRequest` (aspect 0.5–0.95, the largest card-shaped quad). It replaces
+   upstream's QuadDet detector and its SIFT homography step.
+2. **Straighten**: both portrait turns of the quad are warped to 384 × 536 (projective, bilinear), resized to 224 × 312
+   with a triangle filter, and rows 44–267 are kept. This is upstream's `Resize(224) + CenterCrop(224)`.
+3. **Fingerprint**: the CardCorpus matcher (a DINOv3 ViT-S/16 fine-tune: 4 register tokens, RoPE, LayerScale, mean
+   of the patch tokens, then 384→512) runs in Swift with Accelerate. It reads the release's `matcher.safetensors`
+   unchanged. The turn whose best index match is higher wins, which is upstream's rule when no orientation head is used.
+4. **Retrieve**: cosine similarity against the pack's index, which keeps only English and Japanese rows: 83,494
+   fingerprints covering 51,937 cards, every one of them a catalog card id. The scanner takes the top 20 rows,
+   keeps one entry per card, and returns at most 10.
+5. **Show**: if the best similarity is ≥ 0.70 (upstream's `junk_sim`), the top 5 cards are listed with their
+   similarity, and the user picks one. Below 0.70 the app says "no reliable match" and lists nothing. It never picks a
+   card on its own, and similarity is not shown as a probability.
 
-Upstream candidate `print` = `<set id>/<card id>`, which is exactly our canonical card id. The index covers 16 languages;
-the app must drop every candidate whose catalog is not `english`/`japanese` before ranking.
+Upstream's number reader, print picker, 1st Edition and reverse-holo checks and print verifier are **not** ported.
+Without them, reprints that share one picture tie on similarity. The list shows each one with its set and number,
+so the user can tell them apart.
 
-## iOS feasibility (not yet done)
+### Why not ONNX Runtime or Core ML
 
-- Upstream converts each model to ONNX at first use, so ONNX Runtime for iOS (MIT, Swift Package) is the shortest path.
-  Core ML conversion is an option to measure later. No Neural Engine claims without measurement.
-- SIFT + homography has no first-party iOS equivalent. Options: Vision feature matching is not equivalent, so either
-  drop the verifier (and re-measure accuracy) or bundle OpenCV (size cost).
-- Models plus index would ship as a separate, locally built model pack (like the catalog pack), never in the IPA or a public release.
+- ONNX Runtime for iOS: Microsoft's Swift package repo (`onnxruntime-swift-package-manager`) has been gone since
+  about 2026-11-18, and only third-party mirrors remain. `download.onnxruntime.ai` fails its TLS certificate check,
+  and the GitHub releases contain no iOS binaries. Building it from source in CI was not attempted.
+- Core ML: coremltools 9 has no Windows wheel and none for Python 3.14, and the owner has no Mac. Converting in CI
+  would publish converted weights from a public repo's runner.
+- A plain Swift forward pass needs no conversion, no third-party code and no derived weights. The numpy version of
+  the same code matches PyTorch exactly (cosine 1.000000 on the same input). With the app's own preprocessing it
+  reaches 0.99999.
+
+## Files and where they live
+
+`pipeline/build_scanner.py` downloads the pinned release files, checks each one against its pinned SHA-256, and writes
+`matcher.safetensors`, `index.f16`, `prints.txt`, `config.json` and the licences (LICENSE.md, NOTICE, DINOv3 License,
+Apache-2.0) to a local folder. `build_pack.py --scanner <folder>` adds them to the pack under `scanner/`, about 175 MB.
+None of these files are in the repo: `scripts/check_repo.py` blocks `.safetensors` files and anything over 3 MB.
 
 ## Licences
 
-- Code: Apache-2.0. Detector, picker, readers and `pipeline.json`: Apache-2.0. Index: CC BY 4.0.
-- Matcher: DINOv3 License (copy in the HF repo, dated 19 Aug 2025). It allows derivatives and redistribution if the
-  licence text accompanies them. It has a reverse-engineering clause and trade-control limits. Format conversion is not
-  mentioned explicitly. This is not legal advice; the owner should review it before any model pack is distributed.
+The matcher is under the DINOv3 License (19 Aug 2025). It grants the rights to "use, reproduce, distribute, copy,
+create derivative works of, and make modifications to" the model. Any distribution must carry the licence text.
+Installing the unchanged weights on the owner's own iPhone is allowed, and the pack includes the licence and NOTICE.
+The model is not converted. The licence's reverse-engineering clause covers discovering the underlying components,
+and running the published architecture on its published weights does not do that. The index is CC BY 4.0, and the
+other models, which are not used, are Apache-2.0. This is not legal advice.
 
-## Evaluation plan (prerequisite for opening the gate)
+## Evaluation
 
-- Baseline: run the Python reference on a labelled real-photo set the owner captures (EN/JA, vintage/modern, sleeves,
-  glare, rotation, blur, backs, non-cards). Catalog images must not be used as test inputs, because they are in the index (leakage).
-- Report top-1/top-3, wrong-language and wrong-set rates, abstentions, false accepts and latency, per device and split.
-- iOS port must match the reference's rankings on the same photos before the gate opens.
+**There are no real held-out photos.** 50,139 of the 50,179 local 480 px pictures, and 14,366 of the 14,368 960 px ones,
+are in the scanner's own index. The 40 that are not are card backs or cards the index lacks, so they can only serve
+as negatives.
 
-No real-photo set exists yet, so **no evaluation numbers exist**.
+The test set is therefore synthetic (`pipeline/scanner_eval.py`, list in `pipeline/scanner_baseline.json`, seed 20261217):
+
+- 150 random English and Japanese catalog pictures, each composited into a 1200 × 900 photo: a coloured background,
+  ±25° rotation, a quarter of them upside down, perspective jitter, a glare band and blur.
+- 40 negatives: the local pictures the index does not hold.
+
+**Leakage:** the positives are in the index. The numbers below measure the port and its robustness to these
+distortions. **They do not measure accuracy on real photos.**
+
+| Pipeline, same 190 photos | Top-1 | Top-3 | Wrong set | Wrong language | Negatives above the floor |
+|---|---|---|---|---|---|
+| Upstream full Python scanner (QuadDet, number reader, picker, verifier) | 98.0% | 98.0% | n/a | n/a | 1/40 labelled `sure` |
+| App pipeline, numpy reference, known quad (`scanner_ref.py`) | 94.7% (142/150) | 98.0% | 5.3% | 0% | 9/40 (22.5%) |
+| App pipeline, Swift in the iOS simulator: known quad, then the Vision quad | see the parity row in FEATURE_VERIFICATION.md | | | | |
+
+All 8 top-1 misses of the reference picked a card with the **same painting** (the same catalog `painting_id`), such as
+Base Set 2 against Base Set, a starter deck against its booster print, or a Prize Pack against its original. The right
+card came second in 5 of the 8. In the other 3 (two Prize Pack cards and one starter-set card) it fell outside the top 10. The lowest positive similarity was 0.925. The highest negative was 0.935: a Split Earth card the index
+lacks, whose neighbouring card is in the index. Real photos will score lower than these leaked pictures, so the floor
+can't be calibrated without them.
+
+Latency for the numpy reference on the development PC's CPU was 0.95 s per photo (two matcher passes).
+
+## Why the gate stays closed
+
+1. There is no real-photo evaluation. Every number above comes from leaked synthetic photos.
+2. Coverage: 1,918 of the 53,855 catalog cards (1,480 English, 438 Japanese) have no fingerprint in the index. The
+   scanner can never name them. That falls short of the all-or-nothing rule.
+3. Nothing has been tested on an iPhone camera.
+
+To open it: photograph a labelled set of owned cards (EN and JA, vintage and modern, sleeves, glare), score the
+Swift pipeline on those photos, record top-1 and false accepts by language here, and decide how to treat the
+uncovered cards.

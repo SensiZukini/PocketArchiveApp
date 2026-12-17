@@ -47,7 +47,8 @@ def fetch(name, snapshot, cache):
         p.parent.mkdir(parents=True, exist_ok=True)
         url = f'https://huggingface.co/{REPO}/resolve/{REVISION}/{name}'
         print('download', url, flush=True)
-        with urllib.request.urlopen(url) as r, open(p.with_suffix(p.suffix + '.part'), 'wb') as f:
+        req = urllib.request.Request(url, headers={'User-Agent': 'pocket-archive-build-scanner/1.0'})
+        with urllib.request.urlopen(req) as r, open(p.with_suffix(p.suffix + '.part'), 'wb') as f:
             shutil.copyfileobj(r, f, 1 << 20)
         p.with_suffix(p.suffix + '.part').replace(p)
     if sha256(p) != SHA256[name]:

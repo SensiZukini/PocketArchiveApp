@@ -4,6 +4,8 @@
 |---|---|---|
 | Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (macOS) |
 | Unit: BinderEngine, PrintPlanner, gates and entry points, fixture catalog, pack format, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
+| Scanner: geometry, resize and index search; Swift matcher against the numpy reference on 190 synthetic photos | `PocketArchiveTests/ScannerTests.swift` (parity part runs only in the CI `scanner-parity` job) | iOS Simulator (CI) |
+| Scanner reference and evaluation set | `pipeline/scanner_ref.py`, `pipeline/scanner_eval.py`, `pipeline/scanner_baseline.json` | Windows locally and CI (macOS) |
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 
@@ -15,7 +17,8 @@ Tests fail the workflow. Logs and screenshots are uploaded even on failure.
   on a device have not been done.
 - The simulator runs the **synthetic fixture** (5 sets, metadata only, no card images). It is not the production catalog.
   The production catalog import path is covered only by the format tests and the Python round trip.
-- Scanner evaluation: not applicable. The scanner is gated off, and no evaluation numbers exist yet.
+- Scanner: only **synthetic** photos, made from catalog pictures that are in the scanner's own index (leakage), plus 40
+  negatives. No real-photo set and no iPhone camera test. Numbers are in `docs/SCANNER_RESEARCH.md`.
 
 ## Local commands
 

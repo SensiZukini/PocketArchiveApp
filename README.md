@@ -22,6 +22,11 @@ python -I PocketArchiveApp\pipeline\build_catalog.py --root . --out PocketArchiv
 python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchiveWork\pack\catalog.sqlite --out PocketArchiveWork\PocketArchive-catalog.papack
 ```
 
+To include the card scanner's files (about 175 MB; the Scan tab still only appears once its gate opens), first run
+`python -I PocketArchiveApp\pipeline\build_scanner.py --out PocketArchiveWork\scanner-pack --catalog PocketArchiveWork\pack\catalog.sqlite`
+(numpy only; it downloads the pinned CardCorpus scanner release and checks every file) and add `--scanner PocketArchiveWork\scanner-pack`
+to the `build_pack.py` line. See `docs/SCANNER_RESEARCH.md`.
+
 (`pipeline/fetch_hf_missing.py` fills missing pictures from the pinned Hugging Face revision; it needs `pip install pyarrow`.)
 
 Copy the `.papack` file (about 3 GB) to the iPhone using any of:

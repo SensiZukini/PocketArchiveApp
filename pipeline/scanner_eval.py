@@ -47,7 +47,9 @@ def picture(s, images, cache):
         p = pathlib.Path(cache) / f"{s['picture']}.avif"
         if not p.exists():
             p.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(MIRROR.format(s['picture'])) as r:
+            # the mirror refuses Python's default User-Agent
+            req = urllib.request.Request(MIRROR.format(s['picture']), headers={'User-Agent': 'pocket-archive-scanner-eval/1.0'})
+            with urllib.request.urlopen(req) as r:
                 p.write_bytes(r.read())
     data = p.read_bytes()
     if hashlib.sha256(data).hexdigest() != s['sha256']:
