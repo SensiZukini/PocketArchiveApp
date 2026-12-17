@@ -25,7 +25,15 @@ struct PocketArchiveApp: App {
             RootView()
                 .environment(model)
                 .modelContainer(container)
-                .onAppear { model.applyLaunchRoutes() }
+                .onAppear {
+                    model.applyLaunchRoutes()
+                    // iOS only lists the app under Files → On My iPhone once its Documents folder has something in it.
+                    let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    let readme = docs.appendingPathComponent("Put your .papack file here.txt")
+                    if !FileManager.default.fileExists(atPath: readme.path) {
+                        try? Data("Move your Pocket Archive .papack file into this folder, then open Profile → Data status in the app and tap Install.\n".utf8).write(to: readme)
+                    }
+                }
                 // Tapping a .papack in Files, or Share → Pocket Archive, opens it here.
                 .onOpenURL { url in
                     guard url.pathExtension.lowercased() == "papack" else { return }
