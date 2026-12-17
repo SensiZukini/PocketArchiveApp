@@ -150,11 +150,14 @@ extension ExploreEntry {
 
 struct SetCard: View {
     let set: CardSet
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SetMark(setID: set.id).frame(height: 54).frame(maxWidth: .infinity)
-                .background(theme.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            if model.gates.isOpen(.setLogos) {
+                SetMark(setID: set.id).frame(height: 54).frame(maxWidth: .infinity)
+                    .background(theme.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
             Text(set.englishName).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true)
             HStack { LanguageBadge(language: set.language); Text(set.released).font(.caption2).foregroundStyle(.secondary) }
         }

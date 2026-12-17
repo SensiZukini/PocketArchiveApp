@@ -312,6 +312,8 @@ def main():
                 T = torch.nn.functional.normalize(model.encode_text(tok([t[3] for t in TAGS])), dim=-1).numpy()
                 scale, bias = float(model.logit_scale.exp()), float(model.logit_bias)
             prob = 1 / (1 + np.exp(-(E @ T.T * scale + bias)))
+            # Energy cards have no scene; tag only pictures of Pokémon and Trainer cards.
+            prob[[all(cards[c][4] == 'energy' for c in img_cards.get(i, [])) for i in ids]] = 0
             for ti, (tag, grp, label, _) in enumerate(TAGS):
                 r = review.get(tag) or {}
                 ok = r.get('precision', 0) >= 0.8

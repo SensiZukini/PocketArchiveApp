@@ -11,14 +11,18 @@ is closed, its tab, Explore row, binder template, list type and deep-link route 
 |---|---|---|---|
 | Core EN+JA catalog | `catalog` | **Open** | All 53,855 cards of the pinned snapshot; 64,511/64,511 published exact pictures present (DATA_AUDIT.md) |
 | Pokédex (1,025 species) | `pokedex` | **Open** | 1,025 species, 1,025 official artworks, height/weight for all from PokéAPI |
-| Official set/series logos | `set_logos` | Closed | Source has no logo for 296 EN/JA sets. Text headings used instead |
-| Era logos | `era_logos` | Closed | No verified complete official branding |
-| Artists directory + thumbnails | `artists` | Closed | 493 canonical artist ids exist, but fixed-crop thumbnails are not produced or verified. Tab hidden |
-| Cameos | `cameos` | Closed | No complete verified inventory. Button and route hidden |
-| Connecting art | `connecting_art` | Closed | Source lists 34 piece groups. Geometry and completeness not independently verified |
-| Scanner | `scanner` | Closed | CardCorpus model not yet converted or validated on iOS. Scan tab hidden |
-| Prices / price history | `prices` | Closed | No price source connected. App says "No price for this variant" |
-| Artwork explorer, palette search, visual similarity, family tree, history museum | own gates | Closed | Research only |
+| Official set/series logos | `set_logos` | **Open** | Every logo and symbol CardCorpus publishes for EN/JA sets is in the pack (0 missing); sets without one show their name |
+| Era logos | `era_logos` | Closed | No verified complete official era branding |
+| Artist directory | `artists` | **Open** | 493 CardCorpus artists, each with every credited card; artist and illustration master-set binders |
+| Cameo collections | `cameos` | **Open** | TCGdex cameo data on 1,218 cards, carried to every print of the same artwork (3,375 cards). Only community-documented cameos |
+| Connecting cards | `connecting_art` | **Open** | CardCorpus piece groups (LEGEND, V-UNION and others); every group complete |
+| Card family trees | `family_tree` | **Open** | 76,595 reprint, counterpart and parallel links from CardCorpus paintings |
+| Card history museum | `history_museum` | **Open** | Timeline by release year (all 775 sets dated), 1,931 distributions, curated exhibits, error cards |
+| Market explorer / prices | `prices` | **Open** | Live from prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), with the date of each price and a 30-day history chart. Nothing shown when there's no price. **Not yet tested on a device** |
+| Color palette explorer | `palette_search` | **Open** | 5-colour palette for 53,204/53,204 exact pictures, from the local images |
+| Visual discovery (similar cards) | `visual_similarity` | **Open** | SigLIP ViT-B-16 embeddings of the illustration crop for 53,467/53,467 cards with an exact picture; the same painting is excluded. Spot check: Base Set Charizard → other Charizard paintings and Charmeleon |
+| Artwork explorer (tags) | `artwork_explorer` | **Open, 3 tags** | 27 candidate tags scored by SigLIP. For each, 30 random pictures from its top 150 were checked by hand (`PocketArchiveWork/tag-review/`). Only *underwater* (24/30), *indoors* (24/30) and *CG art* (25/30) reached 80%, so only those are shown. Energy cards are excluded from tagging |
+| Card scanner | `scanner` | Closed | CardCorpus scanner models are not yet ported to iOS or validated. Scan tab hidden |
 
 ## User-owned features (not catalog sections; must work fully)
 
@@ -36,5 +40,6 @@ is closed, its tab, Explore row, binder template, list type and deep-link route 
 
 ## Pass/fail summary
 
-- Core catalog gate: **PASS** for snapshot `5a86f1dc…`.
-- All other catalog sections: **FAIL / withheld**.
+- Core catalog, Pokédex and every section above marked **Open**: **PASS** on the production pack built 2026-12-17 (3.18 GB, 66,777 entries).
+- Withheld: scanner, era logos, and the 24 artwork tags that missed 80%.
+- App checks: 38 unit tests and 10 UI tests (1 skipped) pass on the iOS simulator in CI. Screenshots were reviewed. None of this was tested on a real iPhone.
