@@ -201,6 +201,11 @@ struct DataStatusView: View {
             if case .success(let url) = result { start(url) }
         }
         .onAppear(perform: findLocalPacks)
+        .task(id: app.pendingPack) {
+            guard let url = app.pendingPack, task == nil else { return }
+            app.pendingPack = nil
+            start(url)
+        }
         .accessibilityIdentifier("data-status")
     }
 

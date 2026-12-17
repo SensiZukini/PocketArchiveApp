@@ -26,6 +26,13 @@ struct PocketArchiveApp: App {
                 .environment(model)
                 .modelContainer(container)
                 .onAppear { model.applyLaunchRoutes() }
+                // Tapping a .papack in Files, or Share → Pocket Archive, opens it here.
+                .onOpenURL { url in
+                    guard url.pathExtension.lowercased() == "papack" else { return }
+                    model.pendingPack = url
+                    model.selectedTab = .profile
+                    model.profilePath = NavigationPath([Route.dataStatus])
+                }
         }
     }
 }
