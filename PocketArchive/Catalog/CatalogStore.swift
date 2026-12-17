@@ -96,6 +96,20 @@ final class CatalogStore: @unchecked Sendable {
         (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.painting_id=? ORDER BY c.released_sort", [.text(painting)], map: mapCard)) ?? []
     }
 
+    /// Painting ids of the given cards (artwork-mode ownership: any printing of the artwork counts).
+    func paintingIDs(cardIDs: Set<String>) -> Set<String> {
+        var out = Set<String>()
+        let ids = Array(cardIDs)
+        for i in stride(from: 0, to: ids.count, by: 500) {   // stay under SQLite's bound-parameter limit
+            let chunk = ids[i..<min(i + 500, ids.count)]
+            let marks = chunk.map { _ in "?" }.joined(separator: ",")
+            let rows = (try? db.query("SELECT DISTINCT painting_id FROM cards WHERE painting_id IS NOT NULL AND id IN (\(marks))",
+                                      chunk.map { .text($0) }) { $0.string(0) }) ?? []
+            out.formUnion(rows.compactMap { $0 })
+        }
+        return out
+    }
+
     /// Search by English name, Japanese name, or card number. Trigram FTS for 3+ chars, LIKE otherwise.
     func search(_ raw: String, scope: LanguageScope, limit: Int = 200) -> [Card] {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)

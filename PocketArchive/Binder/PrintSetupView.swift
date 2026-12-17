@@ -105,7 +105,7 @@ struct PrintSetupView: View {
         let size = planner.paper.sizeMM
         let bounds = CGRect(x: 0, y: 0, width: pt(size.w), height: pt(size.h))
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(binder.name.replacingOccurrences(of: "/", with: "-")) inserts.pdf")
-        let owned = Set(holdings.map(\.targetKey)), ownedCards = Set(holdings.map(\.cardID))
+        let owned = PocketStatusResolver(holdings: holdings, wishes: [], catalog: app.catalog)
         let renderer = UIGraphicsPDFRenderer(bounds: bounds)
         var sheet = 0
         do {
@@ -114,20 +114,25 @@ struct PrintSetupView: View {
                 for p in pages {
                     let page = layout.pages[p]
                     let fits = planner.fits(columns: page.columns, rows: page.rows)
-                    if fits || oversize == .largerPaper {
-                        ctx.beginPage(); sheet += 1
-                        drawGrid(page, pageNo: p, cols: 0..<page.columns, rows: 0..<page.rows, scale: 1, sheet: sheet, banner: nil, owned: owned, ownedCards: ownedCards)
-                    } else if oversize == .split {
+                    let bigger = fits || oversize != .largerPaper ? nil
+                        : PrintPlanner.smallestPaper(columns: page.columns, rows: page.rows, gap: planner.gapMM, margin: planner.marginMM)
+                    if fits || bigger != nil {
+                        // Larger paper: this sheet gets the smallest paper that holds the grid, so nothing is clipped.
+                        let s = (bigger ?? planner.paper).sizeMM
+                        ctx.beginPage(withBounds: CGRect(x: 0, y: 0, width: pt(s.w), height: pt(s.h)), pageInfo: [:]); sheet += 1
+                        drawGrid(page, pageNo: p, cols: 0..<page.columns, rows: 0..<page.rows, scale: 1, sheet: sheet, banner: nil, owned: owned)
+                    } else if oversize == .split || oversize == .largerPaper {   // no standard paper holds it: split
+
                         for t in planner.tiles(columns: page.columns, rows: page.rows) {
                             ctx.beginPage(); sheet += 1
-                            drawGrid(page, pageNo: p, cols: t.cols, rows: t.rows, scale: 1, sheet: sheet, banner: nil, owned: owned, ownedCards: ownedCards)
+                            drawGrid(page, pageNo: p, cols: t.cols, rows: t.rows, scale: 1, sheet: sheet, banner: nil, owned: owned)
                         }
                     } else {
                         let n = planner.needed(columns: page.columns, rows: page.rows)
                         let scale = min(size.w / n.w, size.h / n.h)
                         ctx.beginPage(); sheet += 1
                         drawGrid(page, pageNo: p, cols: 0..<page.columns, rows: 0..<page.rows, scale: scale, sheet: sheet,
-                                 banner: "SCALED OVERVIEW — NOT ACTUAL SIZE", owned: owned, ownedCards: ownedCards)
+                                 banner: "SCALED OVERVIEW — NOT ACTUAL SIZE", owned: owned)
                     }
                 }
             }
@@ -154,7 +159,7 @@ struct PrintSetupView: View {
     }
 
     func drawGrid(_ page: BinderPage, pageNo: Int, cols: Range<Int>, rows: Range<Int>, scale: Double, sheet: Int, banner: String?,
-                  owned: Set<String>, ownedCards: Set<String>) {
+                  owned: PocketStatusResolver) {
         let pt = PrintPlanner.mmToPt
         let m = planner.marginMM
         text("\(binder.name) · \(page.name) · sheet \(sheet)\(cols.count < page.columns || rows.count < page.rows ? " (part)" : "")",
@@ -172,17 +177,17 @@ struct PrintSetupView: View {
                 let idx = r * page.columns + c
                 guard page.slots.indices.contains(idx) else { continue }
                 let rect = CGRect(x: pt(m + Double(ci) * (w + g)), y: pt(top + Double(ri) * (h + g)), width: pt(w), height: pt(h))
-                drawPocket(page.slots[idx], rect: rect, owned: owned, ownedCards: ownedCards)
+                drawPocket(page.slots[idx], rect: rect, owned: owned)
             }
         }
     }
 
-    func drawPocket(_ slot: PocketSlot, rect: CGRect, owned: Set<String>, ownedCards: Set<String>) {
+    func drawPocket(_ slot: PocketSlot, rect: CGRect, owned: PocketStatusResolver) {
         if cutGuides {
             let p = UIBezierPath(rect: rect); p.lineWidth = 0.3; p.setLineDash([2, 2], count: 2, phase: 0); UIColor.gray.setStroke(); p.stroke()
         }
         guard let ref = slot.ref, let catalog = app.catalog, let card = catalog.card(ref.cardID) else { return }
-        let isOwned = ref.kind == .printing ? owned.contains(ref.cardID + "#" + (ref.variantID ?? "?")) : ownedCards.contains(ref.cardID)
+        let isOwned = owned.isOwned(ref)
         if selection == .missing && isOwned { return }
         if selection == .owned && !isOwned { return }
         let imgRect = rect.insetBy(dx: 2, dy: 2)

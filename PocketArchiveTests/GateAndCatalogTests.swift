@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import PocketArchive
 
 final class GateTests: XCTestCase {
@@ -128,5 +129,62 @@ final class CollectorLevelTests: XCTestCase {
         let a = Holding(cardID: "c1", variantID: "holo"), b = Holding(cardID: "c1", variantID: "holo")
         XCTAssertEqual(CollectorLevel.uniqueTargets([a, b]), 1)
         XCTAssertEqual(CollectorLevel.uniqueTargets([Holding(cardID: "c1", variantID: nil)]), 0, "unchosen variant doesn't count")
+    }
+}
+
+final class ArtworkOwnershipTests: XCTestCase {
+    func testAnyPrintingOfThePaintingOwnsTheArtworkPocket() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite"))
+        let store = try CatalogStore(root: url.deletingLastPathComponent())
+        let cards = store.cards(painting: "abra-bvpl")
+        XCTAssertGreaterThanOrEqual(cards.count, 2)
+        let r = PocketStatusResolver(holdings: [Holding(cardID: cards[1].id, variantID: nil)], wishes: [], catalog: store)
+        XCTAssertTrue(r.isOwned(PocketRef(kind: .artwork, cardID: cards[0].id, paintingID: "abra-bvpl")), "sibling printing counts")
+        XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: "normal")), "printing mode stays exact")
+    }
+}
+
+/// End-to-end: build a real .papack from the bundled fixture, import it, check activation and rejection of damage.
+final class PackImporterEndToEndTests: XCTestCase {
+    override func tearDown() { try? FileManager.default.removeItem(at: CatalogLocation.base) }
+
+    func makePack(corruptImage: Bool = false) throws -> URL {
+        let catURL = try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite"))
+        let cat = try Data(contentsOf: catURL), img = Data("not-really-an-image".utf8)
+        func sha(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
+        let entries: [[String: Any]] = [["path": "catalog.sqlite", "size": cat.count, "sha256": sha(cat)],
+                                        ["path": "images/ab/ab12.avif", "size": img.count, "sha256": sha(img)]]
+        let manifest = try JSONSerialization.data(withJSONObject: [
+            "format": 1, "pack_version": "test", "created": "test", "fixture": true, "catalog_sha256": sha(cat),
+            "total_bytes": cat.count + img.count, "entries": entries])
+        var d = Data("PAPACK01".utf8)
+        var len = UInt64(manifest.count).littleEndian
+        d.append(Data(bytes: &len, count: 8)); d.append(manifest); d.append(cat)
+        d.append(corruptImage ? Data("NOT-really-an-image".utf8) : img)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".papack")
+        try d.write(to: url)
+        return url
+    }
+
+    func testImportVerifiesAndActivates() async throws {
+        let m = try await PackImporter().importPack(from: makePack(), allowFixture: true) { _ in }
+        XCTAssertEqual(m.entries.count, 2)
+        XCTAssertTrue(CatalogLocation.hasActive)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CatalogLocation.active.appendingPathComponent("images/ab/ab12.avif").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CatalogLocation.staging.path), "staging swapped in")
+    }
+
+    func testDamagedEntryIsRejectedAndActiveCatalogKept() async throws {
+        _ = try await PackImporter().importPack(from: makePack(), allowFixture: true) { _ in }
+        do {
+            _ = try await PackImporter().importPack(from: makePack(corruptImage: true), allowFixture: true) { _ in }
+            XCTFail("checksum mismatch must throw")
+        } catch PackError.checksum(let p) { XCTAssertEqual(p, "images/ab/ab12.avif") }
+        XCTAssertTrue(CatalogLocation.hasActive, "previous catalog untouched")
+    }
+
+    func testFixturePackRefusedInProduction() async throws {
+        do { _ = try await PackImporter().importPack(from: makePack()) { _ in }; XCTFail("fixture must be refused") }
+        catch PackError.fixturePack {}
     }
 }

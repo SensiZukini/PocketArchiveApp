@@ -64,7 +64,7 @@ struct BinderEditorContent: View {
     @State private var picker = false
 
     var body: some View {
-        let status = PocketStatusResolver(holdings: holdings, wishes: wishes)
+        let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: app.catalog)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 PageStrip(m: m)
@@ -163,15 +163,23 @@ enum DragPayload {
 struct PocketStatusResolver {
     let ownedTargets: Set<String>
     let ownedCards: Set<String>
+    let ownedPaintings: Set<String>
     let wanted: Set<String>
-    init(holdings: [Holding], wishes: [WishlistEntry]) {
+    init(holdings: [Holding], wishes: [WishlistEntry], catalog: CatalogStore?) {
         ownedTargets = Set(holdings.map(\.targetKey)); ownedCards = Set(holdings.map(\.cardID))
+        ownedPaintings = catalog?.paintingIDs(cardIDs: ownedCards) ?? []
         wanted = Set(wishes.compactMap(\.cardID))
+    }
+    /// Printing pockets need that exact variant; artwork pockets are owned by any printing of the painting.
+    func isOwned(_ r: PocketRef) -> Bool {
+        switch r.kind {
+        case .printing: ownedTargets.contains(r.cardID + "#" + (r.variantID ?? "?"))
+        case .artwork: ownedCards.contains(r.cardID) || r.paintingID.map(ownedPaintings.contains) == true
+        }
     }
     func status(_ slot: PocketSlot) -> PocketStatus {
         guard let r = slot.ref else { return slot.locked ? .locked : .empty }
-        let owned = r.kind == .printing ? ownedTargets.contains(r.cardID + "#" + (r.variantID ?? "?")) : ownedCards.contains(r.cardID)
-        if owned { return .owned }
+        if isOwned(r) { return .owned }
         return wanted.contains(r.cardID) ? .wanted : .need
     }
 }

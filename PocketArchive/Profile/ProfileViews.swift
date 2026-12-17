@@ -194,7 +194,7 @@ struct DataStatusView: View {
             message = nil
             task = Task { @MainActor in
                 do {
-                    let m = try await PackImporter().importPack(from: url) { p in Task { @MainActor in progress = p } }
+                    let m = try await PackImporter().importPack(from: url) { p in Task { @MainActor in if task != nil { progress = p } } }
                     message = "Installed catalog pack \(m.pack_version)."
                     app.reloadCatalog()
                 } catch is CancellationError {

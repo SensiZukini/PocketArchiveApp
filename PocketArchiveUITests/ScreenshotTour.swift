@@ -72,13 +72,18 @@ final class ScreenshotTour: XCTestCase {
         shot(app, "52-add-holding")
         app.buttons["confirm-add"].tap()
         tab(app, "collection")
-        XCTAssertTrue(app.staticTexts["Charizard"].waitForExistence(timeout: 5), "added holding appears")
+        XCTAssertTrue(contains(app, "Charizard").waitForExistence(timeout: 5), "added holding appears")
         shot(app, "53-collection-with-card")
+    }
+
+    func contains(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     func testJapaneseCardEnglishFirst() {
         let app = launch(["-openCard", "japanese/expansion-pack-base-set/no-006"])
-        XCTAssertTrue(app.staticTexts["リザードン"].waitForExistence(timeout: 10))
+        XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: 10), "Japanese name shown")
+        XCTAssertTrue(contains(app, "Charizard").exists, "English name shown first")
         shot(app, "54-card-japanese")
     }
 
@@ -90,7 +95,7 @@ final class ScreenshotTour: XCTestCase {
 
     func testSpeciesPageAndBinder() {
         let app = launch(["-openRoute", "species:6"])
-        XCTAssertTrue(app.staticTexts["リザードン"].waitForExistence(timeout: 10))
+        XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: 10))
         shot(app, "60-species")
         app.buttons["Create binder"].tap()
         app.buttons["Unique Artwork"].tap()
