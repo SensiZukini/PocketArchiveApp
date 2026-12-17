@@ -48,6 +48,9 @@ struct CollectionHome: View {
                         NavigationLink { MissingPlannerView() } label: { Label("Missing-card planner", systemImage: "list.bullet.clipboard") }
                     }
                     NavigationLink { ActivityLogView() } label: { Label("Activity log", systemImage: "clock.arrow.circlepath") }
+                    if !AppTab.visible(model.gates).contains(.binders) {
+                        NavigationLink(value: Route.binders) { Label("Binders", systemImage: "book.closed") }
+                    }
                 }
             }
             Section("Holdings") {
@@ -225,8 +228,8 @@ struct ValueChartView: View {
             ForEach(byCurrency.keys.sorted(), id: \.self) { cur in
                 let points = cumulative(byCurrency[cur] ?? [])
                 Section("Cumulative recorded cost, \(cur)") {
-                    Chart(points, id: \.0) { p in
-                        LineMark(x: .value("Date", p.0), y: .value(cur, p.1))
+                    Chart(points) { p in
+                        LineMark(x: .value("Date", p.date), y: .value(cur, p.total))
                     }
                     .frame(height: 200)
                     .accessibilityLabel("Cumulative recorded cost in \(cur)")
@@ -235,10 +238,11 @@ struct ValueChartView: View {
         }
         .navigationTitle("Recorded value")
     }
-    func cumulative(_ hs: [Holding]) -> [(Date, Double)] {
+    struct Point: Identifiable { let id: Int; let date: Date; let total: Double }
+    func cumulative(_ hs: [Holding]) -> [Point] {
         var total = 0.0
-        return hs.sorted { ($0.purchaseDate ?? .distantPast) < ($1.purchaseDate ?? .distantPast) }.map {
-            total += ($0.purchasePrice ?? 0) * Double($0.quantity); return ($0.purchaseDate ?? Date(), total)
+        return hs.sorted { ($0.purchaseDate ?? .distantPast) < ($1.purchaseDate ?? .distantPast) }.enumerated().map { i, h in
+            total += (h.purchasePrice ?? 0) * Double(h.quantity); return Point(id: i, date: h.purchaseDate ?? Date(), total: total)
         }
     }
 }

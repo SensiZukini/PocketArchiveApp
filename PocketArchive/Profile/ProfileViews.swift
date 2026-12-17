@@ -31,7 +31,7 @@ struct ProfileHome: View {
                         Text("Collector level \(level)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                NavigationLink("Edit profile") { ProfileEditor(profile: profile ?? createProfile()) }
+                if let profile { NavigationLink("Edit profile") { ProfileEditor(profile: profile) } }
             }
             Section("Account") {
                 Label("Guest mode: everything stays on this iPhone.", systemImage: "iphone")
@@ -48,9 +48,8 @@ struct ProfileHome: View {
             }
         }
         .navigationTitle("Profile")
+        .task { if profiles.isEmpty { context.insert(UserProfile()) } }   // an empty profile record, not sample data
     }
-
-    func createProfile() -> UserProfile { let p = UserProfile(); context.insert(p); return p }
 }
 
 struct Avatar: View {
@@ -193,7 +192,7 @@ struct DataStatusView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(exportedAs: "app.pocketarchive.pack"), .data]) { result in
             guard case .success(let url) = result else { return }
             message = nil
-            task = Task {
+            task = Task { @MainActor in
                 do {
                     let m = try await PackImporter().importPack(from: url) { p in Task { @MainActor in progress = p } }
                     message = "Installed catalog pack \(m.pack_version)."
@@ -246,7 +245,7 @@ struct ImageReviewView: View {
                     Text(r.date.formatted()).font(.caption2).foregroundStyle(.secondary)
                 }
             }
-            .onDelete { $0.map { reports[$0] }.forEach(context.delete) }
+            .onDelete { $0.map { reports[$0] }.forEach { context.delete($0) } }
         }
         .overlay { if reports.isEmpty { EmptyStateView(symbol: "checkmark.rectangle.stack", title: "No reports", message: "") } }
         .navigationTitle("Image review")

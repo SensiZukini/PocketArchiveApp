@@ -36,7 +36,7 @@ struct ListsHome: View {
                         .frame(minHeight: 44)
                     }
                 }
-                .onDelete { $0.map { lists[$0] }.forEach(context.delete) }
+                .onDelete { $0.map { lists[$0] }.forEach { context.delete($0) } }
             }
         }
         .navigationTitle("Lists")
@@ -84,6 +84,7 @@ struct NewListSheet: View {
 
 struct ListDetailView: View {
     let list: UserList
+    @Query private var holdings: [Holding]
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     var body: some View {
@@ -105,7 +106,7 @@ struct ListDetailView: View {
         case .manual, .masterSet: return c.cards(ids: list.cardIDs)
         case .species: return Int(list.parameter).map { c.cards(species: $0, scope: app.scope) } ?? []
         case .illustrator: return c.cards(artist: list.parameter, scope: app.scope)
-        case .language: return c.sets(language: CatalogLanguage(rawValue: list.parameter) ?? .en).prefix(3).flatMap { c.cards(inSet: $0.id, limit: 200) }
+        case .language: return c.cards(ids: holdings.map(\.cardID)).filter { $0.language.rawValue == list.parameter }   // your cards in that language
         }
     }
 }
@@ -152,7 +153,7 @@ struct WishlistView: View {
             Section {
                 if shown.isEmpty { Text("Nothing here.").foregroundStyle(.secondary) }
                 ForEach(shown) { w in NavigationLink { WishEditor(entry: w) } label: { WishRow(entry: w) } }
-                    .onDelete { $0.map { shown[$0] }.forEach(context.delete) }
+                    .onDelete { $0.map { shown[$0] }.forEach { context.delete($0) } }
             }
             Section {
                 Button("Create wishlist binder") {

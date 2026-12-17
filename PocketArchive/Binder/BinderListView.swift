@@ -35,7 +35,7 @@ struct BinderListView: View {
                     .frame(minHeight: 44)
                 }
             }
-            .onDelete { idx in idx.map { binders[$0] }.forEach(context.delete) }
+            .onDelete { idx in idx.map { binders[$0] }.forEach { context.delete($0) } }
         }
         .navigationTitle("Binders")
         .toolbar {

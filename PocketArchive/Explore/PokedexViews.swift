@@ -167,22 +167,23 @@ struct PrintingFamilyView: View {
 }
 
 struct FinishGuideView: View {
-    let items: [(String, String, String)] = [
-        ("Non-holo", "square", "No foil. The standard finish for commons and uncommons."),
-        ("Holo", "sparkles", "Foil in the artwork box only. A different variant from reverse holo."),
-        ("Reverse holo", "sparkles.rectangle.stack", "Foil everywhere except the artwork. Never interchangeable with holo."),
-        ("Cosmos / cracked ice / other patterns", "circle.hexagongrid", "Named foil patterns, each documented as its own variant where the catalog lists it."),
-        ("1st Edition", "1.circle", "Early print run marked with the 1st Edition stamp (English vintage)."),
-        ("Shadowless", "square.dashed", "Early Base Set print without the drop shadow on the art box."),
-        ("Stamps", "seal", "Promo, prerelease, event and staff stamps. Each documented stamp is a separate variant."),
-        ("Jumbo", "rectangle.expand.vertical", "Oversized cards. Shown only where the catalog documents them."),
-        ("Errors", "exclamationmark.triangle", "Documented misprints and corrected versions; never inferred."),
+    struct Item: Identifiable { let title: String; let symbol: String; let text: String; var id: String { title } }
+    let items: [Item] = [
+        Item(title: "Non-holo", symbol: "square", text: "No foil. The standard finish for commons and uncommons."),
+        Item(title: "Holo", symbol: "sparkles", text: "Foil in the artwork box only. A different variant from reverse holo."),
+        Item(title: "Reverse holo", symbol: "sparkles.rectangle.stack", text: "Foil everywhere except the artwork. Never interchangeable with holo."),
+        Item(title: "Cosmos / cracked ice / other patterns", symbol: "circle.hexagongrid", text: "Named foil patterns, each documented as its own variant where the catalog lists it."),
+        Item(title: "1st Edition", symbol: "1.circle", text: "Early print run marked with the 1st Edition stamp (English vintage)."),
+        Item(title: "Shadowless", symbol: "square.dashed", text: "Early Base Set print without the drop shadow on the art box."),
+        Item(title: "Stamps", symbol: "seal", text: "Promo, prerelease, event and staff stamps. Each documented stamp is a separate variant."),
+        Item(title: "Jumbo", symbol: "rectangle.expand.vertical", text: "Oversized cards. Shown only where the catalog documents them."),
+        Item(title: "Errors", symbol: "exclamationmark.triangle", text: "Documented misprints and corrected versions; never inferred."),
     ]
     var body: some View {
-        List(items, id: \.0) { i in
+        List(items) { i in
             VStack(alignment: .leading, spacing: 4) {
-                Label(i.0, systemImage: i.1).font(.headline)
-                Text(i.2).font(.callout).foregroundStyle(.secondary)
+                Label(i.title, systemImage: i.symbol).font(.headline)
+                Text(i.text).font(.callout).foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         }

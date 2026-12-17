@@ -304,7 +304,9 @@ struct ModeChangeSheet: View {
     @Query private var holdings: [Holding]
     @State private var mode: BinderMode = .artwork
     @State private var rep: RepresentativePreference = .ownedFirst
-    @State private var wcd = false, jumbo = false, errors = false
+    @State private var wcd = false
+    @State private var jumbo = false
+    @State private var errors = false
 
     var body: some View {
         let preview = computed()
@@ -336,7 +338,7 @@ struct ModeChangeSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
                         apply()
-                        if let (l, _) = preview { m.edit { $0 = l } }
+                        if let p = preview { m.edit { $0 = p.0 } }
                         dismiss()
                     }
                 }

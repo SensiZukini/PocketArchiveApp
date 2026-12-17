@@ -55,7 +55,7 @@ struct CardDetailView: View {
                 AddHoldingSheet(card: card, variant: v) { holding in offerFulfil = WishMatcher.match(holding, in: wishes, catalog: catalog) }
             }
             .sheet(isPresented: $reportOpen) { ReportImageSheet(card: card) }
-            .sheet(isPresented: $compareOpen) { NavigationStack { CompareView(left: card) } }
+            .sheet(isPresented: $compareOpen) { NavigationStack { CompareView(left: card).routeDestinations() } }
             .alert(item: $offerFulfil) { w in
                 Alert(title: Text("Mark wishlist target fulfilled?"),
                       message: Text("\(w.displayName) matches what you just added. Nothing changes unless you confirm."),

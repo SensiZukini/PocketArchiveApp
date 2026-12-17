@@ -86,7 +86,7 @@ struct PrintSetupView: View {
     func chosenPages() -> [Int] { layout.pages.indices.filter { pagesChosen.isEmpty || pagesChosen.contains($0) } }
 }
 
-struct PDFInsertRenderer {
+@MainActor struct PDFInsertRenderer {
     let app: AppModel
     let binder: Binder
     let layout: BinderLayout
@@ -100,7 +100,7 @@ struct PDFInsertRenderer {
     let calibration: Bool
     let holdings: [Holding]
 
-    @MainActor func render() -> URL? {
+    func render() -> URL? {
         let pt = PrintPlanner.mmToPt
         let size = planner.paper.sizeMM
         let bounds = CGRect(x: 0, y: 0, width: pt(size.w), height: pt(size.h))
