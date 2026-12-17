@@ -128,3 +128,52 @@ jobs:
           path: |
             install-test.log
             install-shots.zip
+
+  scanner-parity:
+    # The Swift scanner against the numpy reference (pipeline/scanner_ref.py) on the committed synthetic sample list.
+    # The scanner files are built on the runner from the pinned Hugging Face release, the photos from the public
+    # CardCorpus mirror (both checked by SHA-256). Neither is uploaded: only the log is kept.
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/scanner-cache
+          key: scanner-${{ hashFiles('pipeline/build_scanner.py', 'pipeline/scanner_baseline.json') }}
+      - name: Scanner files and evaluation photos (numpy reference run)
+        run: |
+          set -o pipefail
+          python -m pip install -q numpy==2.5.5 pillow==13.0.0
+          python -I pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --cache "$RUNNER_TEMP/scanner-cache/hf" 2>&1 | tee scanner-parity.log
+          python -I pipeline/scanner_eval.py run --baseline pipeline/scanner_baseline.json --scanner "$RUNNER_TEMP/scanner" \
+            --cache "$RUNNER_TEMP/scanner-cache/pictures" --out "$RUNNER_TEMP/scanfix" --compare \
+            --device "GitHub macos-15 runner, numpy" 2>&1 | tee -a scanner-parity.log
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+      - name: Swift scanner vs reference (simulator)
+        run: |
+          set -o pipefail
+          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
+          TEST_RUNNER_SCANNER_PACK="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_FIXTURES="$RUNNER_TEMP/scanfix" \
+            xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            -only-testing:PocketArchiveTests/ScannerParityTests -only-testing:PocketArchiveTests/ScannerGeometryTests 2>&1 | tee -a scanner-parity.log
+          grep -q "testSwiftMatchesNumpyReference\]' passed" scanner-parity.log || { echo "parity test did not run and pass"; exit 1; }
+          grep "SCANNER_PARITY" scanner-parity.log | tail -1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scanner-parity
+          path: scanner-parity.log

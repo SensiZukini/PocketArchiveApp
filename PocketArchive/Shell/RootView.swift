@@ -20,7 +20,7 @@ struct RootView: View {
                 switch model.selectedTab {
                 case .explore: ExploreTab()
                 case .collection: CollectionTab()
-                case .scan: EmptyView()   // gated off until the scanner passes validation
+                case .scan: ScanTab()
                 case .binders: BindersTab()
                 case .lists: ListsTab()
                 case .profile: ProfileTab()

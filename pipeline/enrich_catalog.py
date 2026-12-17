@@ -341,6 +341,9 @@ def main():
         'visual_similarity': (sim_ok, 'Nearest neighbours by SigLIP embedding of the illustration crop of each card picture, excluding the same artwork.'),
         'palette_search': (pal_ok, 'Five-colour palette of each illustration, computed from the local pictures.'),
         'artwork_explorer': (tags_ok, 'Automatic tags from a SigLIP image model; only tags whose precision was hand-checked at 80% or more are shown.'),
+        # Stays closed until a real-photo evaluation exists: the only test set is synthetic photos made from pictures that
+        # are in the scanner's own index (leakage), and 1,918 EN/JA cards have no fingerprint (FEATURE_VERIFICATION.md).
+        'scanner': (False, 'Ported to iOS and matched to the reference on synthetic photos only; no real-photo evaluation yet, and 1,918 catalog cards have no scanner fingerprint.'),
     }
     for g, (ok, reason) in gates.items():
         db.execute('UPDATE gates SET enabled=?, reason=?, evidence=? WHERE section=?', (1 if (ok and not fixture) else 0, reason, json.dumps(ev), g))

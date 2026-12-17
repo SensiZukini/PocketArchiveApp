@@ -10,7 +10,8 @@ streaming into a staging folder, can resume from the last verified entry, and on
 atomically swaps the staging folder in as the active catalog.
 
     python -I pipeline/build_pack.py --root "C:/.../Pocket Archiveq" --catalog ../PocketArchiveWork/pack/catalog.sqlite \
-        --out ../PocketArchiveWork/PocketArchive-2026-12-16.papack
+        --out ../PocketArchiveWork/PocketArchive-2026-12-16.papack [--scanner ../PocketArchiveWork/scanner-pack]
+--scanner adds the files build_scanner.py wrote, under scanner/ (matcher weights, EN/JA index, licences).
 """
 import argparse, datetime, hashlib, json, pathlib, sqlite3, struct, sys
 
@@ -30,6 +31,7 @@ def main():
     ap.add_argument('--root', required=True, type=pathlib.Path)
     ap.add_argument('--catalog', required=True, type=pathlib.Path)
     ap.add_argument('--out', required=True, type=pathlib.Path)
+    ap.add_argument('--scanner', type=pathlib.Path, help='folder written by build_scanner.py')
     a = ap.parse_args()
     root = a.root.resolve()
     db = sqlite3.connect(f'file:{a.catalog}?mode=ro', uri=True)
@@ -47,6 +49,10 @@ def main():
             p = root / 'pokemon_set_marks' / rel.removeprefix('marks/')
             files.append((rel, p, sha256(p)))
     db.close()
+    if a.scanner:
+        if not (a.scanner / 'config.json').exists() or not (a.scanner / 'LICENSE-DINOv3.md').exists():
+            raise SystemExit(f'{a.scanner}: not a build_scanner.py folder')
+        files += [(f'scanner/{p.name}', p, sha256(p)) for p in sorted(a.scanner.iterdir()) if p.is_file()]
     entries = [{'path': rel, 'size': p.stat().st_size, 'sha256': h} for rel, p, h in files]
     manifest = {'format': 1, 'pack_version': datetime.date.today().isoformat(), 'fixture': fixture,
                 'created': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),

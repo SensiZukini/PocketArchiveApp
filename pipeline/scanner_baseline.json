@@ -1,0 +1,9997 @@
+{
+ "seed": 20261217,
+ "canvas": [
+  1200,
+  900
+ ],
+ "samples": [
+  {
+   "kind": "positive",
+   "truth": "english/evolutions/45",
+   "picture": "1c8cc8ee5471fce8f8e2d8ebdbf08a3a",
+   "sha256": "d53069aa8371b99787722edff9a71dff8873fa61faffe85f2254c873c322dde2"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/super-electric-breaker/078",
+   "picture": "8b443226f1f2a595477335e9ff19bc88",
+   "sha256": "9d394ffead301db9cd9a5339dc02e457388c5fc60288579a72819dc4aa2de182"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/black-collection/027",
+   "picture": "b5a83485a5533d15a87953ac6b774075",
+   "sha256": "50385e08bfb1d1adf6bf2232dc2ea4380b1b5bb3987bd5372508e7ae2c0e616a"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/future-miraidon-ex-starter-deck-build-set/008",
+   "picture": "234b07983c8a6478676a05a62ae5ac42",
+   "sha256": "8aae7d5eb187dbcc47fc0ae524df2f6584996a510f0821ba16e4ea4733527ae0"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/chaos-rising/029",
+   "picture": "754a3ce797579470c0f827f48bb5be23",
+   "sha256": "b9f0b808c76e52a3fd000ba69064a9e1388715e958403964cee2f677478eb067"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/vivid-voltage/055",
+   "picture": "070c5dac4229422a7fd03b36b70ef4ba",
+   "sha256": "4e24d215c21c5179561d51ad5cb68c2e910ca6dfae773c9bfb6e6c68b6f814a0"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/ex-battle-boost/091",
+   "picture": "14647121cea2405f43fa069f0f5dee2a",
+   "sha256": "0bcb96171bd2b07197963c9486e7e778deea850d0ab7e5ef3ed76c79dfe9e0b4"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/paldea-evolved/143",
+   "picture": "2816516f0356b9deb7883640101470d7",
+   "sha256": "c42baf494904ffa7f912c5a950191ddc62e642e4ef2be69378ae60d45a9dfce6"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/black-bolt/072",
+   "picture": "a7a723173beb971a47491ae8f8d927f7",
+   "sha256": "c53c745f2614be250ef70f8036e89ccadc2858285190e82819f372220864471c"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/battle-partners/070",
+   "picture": "cfc3203759d468b699c6a1bb1316427a",
+   "sha256": "c70782ef67693e76680e18b6b1bce033ef2f02ec7edee743e0a7b2fb63198d9a"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/breakthrough/12",
+   "picture": "826e45b54bdd2beed648abd0574c6cfe",
+   "sha256": "2b8fe4b9bba57f9d38c6ae1320752db945d39641f78a4213748c2a433325b151"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/darkness-ablaze/125",
+   "picture": "5f1c5537e48e9fe9bf2f04b7d44c9bc7",
+   "sha256": "47b16e6ea31b8ddab59136939ba3d986cca6d481b0701f5680f626e39b76501b"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/dragon-storm/038",
+   "picture": "e9f39a2657a68a1bc6891e0aeaa6f979",
+   "sha256": "6146cc787959a702c25957b1714762550879bdf89a6f0a4e5029557e8d6ebf30"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/red-collection/053",
+   "picture": "db9bf247a8ee722c0d0d178346761471",
+   "sha256": "470185d69db398107103bc2daa1298991e03b2811a378aac4453bb3617a80d9e"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/full-metal-wall/060",
+   "picture": "326990623c3cf34c25a42f15fb24d142",
+   "sha256": "003851be19a2ea8e5eaf5ca147246eec9271f3a2d09baeef2046b33531d9c81f"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/scarlet-violet-promos/155",
+   "picture": "41b56176b471e8344b5923bf3fa5e902",
+   "sha256": "1bb789ff45052e7fd332fbf9bc2686283665727974de38b5df1ab0912891a083"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/star-birth/107",
+   "picture": "84081474c56233272ff1d67fd1a45012",
+   "sha256": "1d5f9ed6df7d86f32ee51b8b7ff39c686b37feb26bb057a85e28fd2195f73c78"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/triumphant/11",
+   "picture": "d8a9483835333d90a3923e525583d46c",
+   "sha256": "f9dec4ed266dd0d4c09b93d6251f306af2b94f694cabbdc51216a471c9a561bd"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/salamence-constructed-starter-deck/011",
+   "picture": "70c762e5a093441f15e54ecf550572a1",
+   "sha256": "6132a8218ecc51e085f43142af6ca8baceeb2d9c7702128f87efb8f2cc4d4e3c"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/skyridge/40",
+   "picture": "fbb8f0f1fd298fedc9f3290d962d02f7",
+   "sha256": "f2a3d10bb3ccff8b18bbe30b957f37cde236ba0b0faf221a876be1122733d317"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/fates-collide/67",
+   "picture": "716ea6a64f18319f5f40d1b46f11cc33",
+   "sha256": "3d244d343f7b7b213c21b183a66ff01d353d1ad395ef822585a3cc5b6e06accb"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/fusion-arts/068",
+   "picture": "1c781dd4955bbdf8c927a9f5b32747a0",
+   "sha256": "b86e024f85ec2815642d8324eb9154dbcbdd4cb2bcbbbe026b44c2e4293a5958"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/mirage-forest/044",
+   "picture": "6b0ac98c84a3cf815d46f213bbffaca8",
+   "sha256": "262ef5f6aadb859255f893eb8dc2bb75aacf00ae3b0957cc73cae52d4e58707c"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/2011-world-championships-deck-megazone/24",
+   "picture": "537dac5c4ed5ebdc14e16870a63ee8aa",
+   "sha256": "c04ca10b32b6a42d7c5dd1f7a5e35d51fba288c3c211eb95c8e281a112c9e11e"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/supreme-victors/42",
+   "picture": "0025864c7bc9cb43eda5c93ece42f858",
+   "sha256": "3fc11971582c69c0d44a542a3f275793cbb3b02d0e18dd47f3cc783ff9ad0c0d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/steam-siege/32",
+   "picture": "fc9fd1fd13e5afab3f971406e39ef958",
+   "sha256": "a158bf15ad68487d65160e568eadad89bce8b54bc5e2ee770cae8230f865df65"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/plasma-blast/56",
+   "picture": "9559799d9f56bd8de3c094779b6b7ba4",
+   "sha256": "6966eea8245eb5234c5d91e7bfa1d67d6556c8a6c7a5c86b0ea7aea3d8902445"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/perfect-order/064",
+   "picture": "01bcf60666186ceb7270d2d6c6d59d6f",
+   "sha256": "9b7ea7816b7f3e29b3bc9d5941191971ec039f72c4dd9abbf609634851b39856"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/collection-sun/008",
+   "picture": "83e1d67f46885c31cb0e36f2786e1d81",
+   "sha256": "0656ff71f0ed2b3655c2dec2b510b013cdd284679a908b52dba81142dcfecb94"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/t-promos/012",
+   "picture": "335246102fb824fafa782af022c703da",
+   "sha256": "a235fbc78968eee9b99be04589232aea95928a3f33aefeaeb62ed7a539b82d2f"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ex-legend-maker/61",
+   "picture": "b7bac46bc3c3ef2918c34d3278120adb",
+   "sha256": "b979db2a9ea9ab6c779bb2091cb9031c170bccaa27c8f1d2bf9f2f0070c26f24"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/sun-moon-promos/059",
+   "picture": "4b560ae3d5b772917a5053bd1015b2db",
+   "sha256": "8822c868df1beaffa1e38f6bb163af0a8cab4c1c92cbb69e805aaf549fabff5f"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/sm-black-star-promos/sm92",
+   "picture": "b0234787129a026734b0293d8019d989",
+   "sha256": "77b8abe2f8c14510b165b42ab43e972312a4264bfa09a29e4ba1ba02e1335df4"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/black-bolt/006",
+   "picture": "473b8f0835f05f965200a99eddea5ac8",
+   "sha256": "76ff3362d109996072e2b70bcee71ceb468951e7a1f0a2e8a5756e9b72def05c"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ex-team-rocket-returns/8",
+   "picture": "40eb98fbb872ae5d17eddfb5bab3c590",
+   "sha256": "d613cc0c0085db24f3125ac02b14cbe13f8581009e5838526593d7f54707aacf"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/miracle-twins/047",
+   "picture": "39f10e99f3146b5876539db1fba2f9fe",
+   "sha256": "5db086c34c2e6e4401fe317687de32c3a85cc7bc70987b05c248673363a2094b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/sm-black-star-promos/sm170",
+   "picture": "0786f59f22f7bfb9f6432ed0cacf6f78",
+   "sha256": "762c80b4e2b3712e689960b3e8414256e3d52f1f8924a9d3fbcc2118a3bc8878"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/space-time-creation/dpbp-461",
+   "picture": "e2acf0ccc0b9183916dc6fb7e7e13785",
+   "sha256": "7b30390a9fd2f0f65e575afce64726c6ce58fc95370b0c6f94aac6583f6859ea"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/start-deck-100-battle-collection/208",
+   "picture": "d380c60274d4241e3c6c3761537287b8",
+   "sha256": "745cb67cb424e15c6e9027e29f70eb7dabd1212d10666e170c300a544924a381"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/emerging-powers/82",
+   "picture": "c5ac0330903921f1df8c108d9c13326a",
+   "sha256": "19d9ec12af8861f162c8bad84c51dd618421ea06cd68235a6e7912c8ea12c846"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/xy-trainer-kit-sylveon/14",
+   "picture": "e1d647fe256c14389e1f8db0c258faab",
+   "sha256": "0d7b5d23a13c5e2ec21aa41bf436878ca3a867a5b780ac9cab553c4c57d9beec"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/golduck-break-palkia-ex-combo-deck/004",
+   "picture": "4e0452336c795aacbec7ed19ef91d1e0",
+   "sha256": "b4103a2233b12cec3628738428a8a0e095ff5a85da7c961dd81841ef9bd54058"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/30th-celebration/027",
+   "picture": "be4d61e50eb4c017c5b6cfd430e8843c",
+   "sha256": "814dbfa47e4f1b9ce41fbdce15327fdf418c917f0822313b30d01fcc734fa2fa"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/reviving-legends/037",
+   "picture": "f0cf8372dce6d4103e1ec67367d24169",
+   "sha256": "85631cd1bd3fe44a7f8be557ed5a8f635f8e5b61efe7d940ae3bb321a8b2b366"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/e-card-box-toppers/9",
+   "picture": "ee7f575bc00de1ae5865ccb7ee524286",
+   "sha256": "bbd778ff75c9cfea11e7d23759686d74e433ba11ac2d650139f0e13d773eec9c"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/super-burst-impact/073",
+   "picture": "8a850528ae0c4bb8f56665fdd4413880",
+   "sha256": "be1749013bf94c5a109d57c9374d000fd2f786d6915ffe70b9271a3958578543"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/sun-moon-promos/367",
+   "picture": "6b2fd8bdc9df43a51a429a58ded395e0",
+   "sha256": "5cb2f1d33597ed3c485a8f7535236c8352cbede14daae837108ad4dd0525e58c"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/black-white-promos/109",
+   "picture": "af895fd62bf2c77821be760d341080a0",
+   "sha256": "d3d4ddd865471c583c964279c3a5d0ccd21d6b5e9af410a3757eb3077850d9cd"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/venusaur-charizard-blastoise-random-constructed-starter-decks/037",
+   "picture": "258fd3adbea705e4f2184ac1ba0505d2",
+   "sha256": "d3517fc6b9d772885efe3fd07c661e297a88361ae28a94dd9c8625ef8dbef6a1"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/ex-battle-boost/083",
+   "picture": "28777b1f305c452108464278260ad3b0",
+   "sha256": "70fccbccf08d57d545fa91454b7ec32bbdbda72a7269efe0ece9112fc6e79ab4"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/shiny-star-v/032",
+   "picture": "4135c938c04a0f2ff25db40877aae988",
+   "sha256": "e1777c44523352893b409175c33beb04e9f258d0f8776acd6f89c1fca10ee16b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/celestial-storm/84",
+   "picture": "1d2325395599dc80a31bc6708549a7b8",
+   "sha256": "f2c41a0075a503d3c41ed718ad00c40b6b8c99e789866084e18c68c9febad214"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/legendary-shine-collection/006",
+   "picture": "9dbd922e8888bfccec507949444180c3",
+   "sha256": "23a66d8649c5d3ef90c95fdcd96076295f1e9ff81c57f09103e42cb446352b53"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/gx-battle-boost/084",
+   "picture": "f8018d079f75f6756220256c664e497c",
+   "sha256": "b9823bc15d7726973f9e573110ca3fc7323c8463f5da76d541eb3e4109992150"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/rebellion-crash/072",
+   "picture": "4cfd6fa75a3ca94600cc73ac12324119",
+   "sha256": "aac3cdb1f5bb2b255a79cdbcc633bc89477181920e118343d3d8a5d034182b26"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/legendary-heartbeat/077",
+   "picture": "74a0a535f5977ca4066f2a69466693ef",
+   "sha256": "89323054ca7019c20c7a24082e3d10a58a92fc6bd5679bc17bfef97e85141a3b"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/xy-promos/197",
+   "picture": "00291b1d254a1b58f7dff8ea286c06f1",
+   "sha256": "9b3bc1489f49708b5b6a2b1887ef9059839018435b8e519eca309c96b3ce80bf"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/triplet-beat/096",
+   "picture": "be7d1c1a688ab1c0a09070fed6d06d57",
+   "sha256": "d352730bd578a37f52d1219b04f6a1210c054977ae3cfd2df097d5cbb5ef7c1b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/boundaries-crossed/117",
+   "picture": "01e0277faf1778970928ec4a66fe8f79",
+   "sha256": "38e217affb74902a98cb6d05f6e4b6e5accd0795f0c8120c2a54acdc335a3e41"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/pcg-promos/143",
+   "picture": "9a4428c1bb8e894279a03e750e1d8e7d",
+   "sha256": "043b391a88f2359f9ba0e99e9d7630ae1e7149322f8f12e653c1d797329046fe"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/play-pokemon-prize-pack-series-six/097",
+   "picture": "f9697e00053e0b6636222381f3a5ebef",
+   "sha256": "2ef1398749af943665b9172ae409f1016f77580f87a429cfd076d591fd2499cb"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/gx-starter-decks/004",
+   "picture": "e68973df03accb1759767b759a455c5c",
+   "sha256": "fd0c72c2f7ea09a7f3e642ba7ee9324d573f82209b0256995403e788524ea05f"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/emerald-gift-box-deoxys/001",
+   "picture": "364237a33b59db5e0393cf56e38959c4",
+   "sha256": "6501b1fc114cbf9193de26b9a94ff7dac549951eca66d0ee03bde1acbc98430a"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/sky-splitting-charisma/074",
+   "picture": "67b09a0e4a15a8b848f3e0ebe7f533c9",
+   "sha256": "96f1cee5ead92ac835391cb42520480fe58b6f79c683e064058155a814f433b8"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/sv-black-star-promos/207",
+   "picture": "9b8b16731d05d996317fdaf8e260399b",
+   "sha256": "fe4204960463187bd22202f0169ac5aad3ce52d9a58f4d972988680cf0c463fd"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/storm-emeralda/029",
+   "picture": "dfcdd9fcac95d2e7087d223209a86107",
+   "sha256": "6a5626efe43d9e647a430c200c29558cc4a45b767c3a0792ab8869ed016722e5"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/sword-shield/033",
+   "picture": "3c44b0d8dcb3ae9da60938e3823a1ac8",
+   "sha256": "2ba17ff323030820cd2bcb708aba6ad056f40549fb90b9967c65a239fa807090"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/pokemon-vs/084",
+   "picture": "e5a999b5d6d187c90f00310ba0fc7da2",
+   "sha256": "c4e8e0d4f8320b69d3d3dcafd2ccdbba00712c6063e3dc9a03925802db9bcd99"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/double-blaze/025",
+   "picture": "389f21e21ba67a61aed655fde55a1957",
+   "sha256": "d6215539429c65f8176bbcc2d9ad4bdeb32465997b1743cb0fc63e67e39f50ca"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/rocket-gang-strikes-back/048",
+   "picture": "fc5598b6f45779e7c6c601c167234ae6",
+   "sha256": "7b5074be36959cff362f060cd15aad9214e6c3a85f1d033c44dae56ac32bec53"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/rising-rivals/60",
+   "picture": "b0e24484e8f10784e357c3cd755ed7e0",
+   "sha256": "c0fd70c5063a40282bdfe5e15b131e91afb61c5925fea78f76fb32ed45c55cd5"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/start-deck-100/338",
+   "picture": "402065f65fdd9da1b684337896d2a0de",
+   "sha256": "becc452ad0bab806c725cd08479c9c1eb025cd08019e9d126578b1ac662ce55d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/celestial-storm/52",
+   "picture": "9f218184594398c57d4bd26ecf22e7f7",
+   "sha256": "ba02cca9c2f9bf92951225868be95fb6299c07225b3e7e21e966e78ede3fa106"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/perfect-order/027",
+   "picture": "4ecfd322a74ad70dfb493559007dd239",
+   "sha256": "a7fa06123121dff3be5041354a1e02e48dd40b668c65c0a6e35e9af8ec710cf4"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/pokemon-card-151/191",
+   "picture": "25164e2482854da53aa7e2e3f19a262b",
+   "sha256": "06b7491d38eab7570086dae68ae96917d654103940ed50fbda7b37a4aaffd94b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ultra-prism/44",
+   "picture": "0b0420e2fc0a764cdcdc07cbf9c31e6c",
+   "sha256": "a4965cec642a59c7c298a783bf053694fdd294e3d04a4cbdd698415ddcdbaaa9"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/delta-reign/022",
+   "picture": "ed1afd629dc995ce37b02120c6227f30",
+   "sha256": "943335c9cd118eec17928a0f26b525924f652fac5f649eb8f693f0df9cbffdd9"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ex-hidden-legends/28",
+   "picture": "56976dc56c3b1841ae406d7e3fbb07ae",
+   "sha256": "e24b70ef9ddd2be7f647bcb7ecb352265fdb9b42715f0a486870a22423a56a92"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/start-deck-100/305",
+   "picture": "ec62ee584d5f9dd19bfd08f7a6bcd571",
+   "sha256": "012e755334139d9c2c3eba439d7f423afc08d1c1c56c0b222203df714f9637f1"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/mega-symphonia/027",
+   "picture": "e1c27c640d06cf4d9ffe8db09d5f9623",
+   "sha256": "4780b792d43fa62bb59c166a568394e0476b6f562484785e1e36b3b5ddf884cd"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/play-pokemon-prize-pack-series-eight/031",
+   "picture": "53469ff878276df9d6b492f28ee4c796",
+   "sha256": "fc5b3eea88ae1471fd8d06b0e08b8db3193ab6981f4fe5479cabbdddcd4e85b3"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/crown-zenith/gg10",
+   "picture": "38b9983bd6c6ba575f4611dd16ac02de",
+   "sha256": "2a3be0ef1618239ee2748fe12343993c5e906e2442106e6d27eb0247e6018b57"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/zorua-zoroark-ex-starter-set-ex/010",
+   "picture": "91eddaa1a4fe4e59a19a7774e35b975b",
+   "sha256": "322efbc1b6ed890862663a8f4d8f610863f0045865c97d1d4f2143ee46c843d0"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/battle-styles/096",
+   "picture": "222e4e998ff31df22386be35268e7f9e",
+   "sha256": "108843d1b1d2b3ab5e619ff6874b1b51656c9248fe8c400726b4c2c896db6a5b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/30th-celebration/47",
+   "picture": "03e7621599049b1366e3c48bea0e30c2",
+   "sha256": "433272eeaec912e64cdf0a54d7729a3aff148006cb9ded3b2105dab3d3e7d8c4"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/to-have-seen-the-battle-rainbow/007",
+   "picture": "3b1d2ab764e389f832e540f92bab0a2b",
+   "sha256": "41ef4fbe78641f08e54a20b40211858f27ed62506cad53e78547e43fea9112c2"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/paldean-fates/152",
+   "picture": "78d0b907c20cc71773d34d32a5f95b7b",
+   "sha256": "6d2d4f8713d4eed4ab40003abf748f314c38bb3bbaffdcb09cf6cc2e7057e765"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/base-set-2/10",
+   "picture": "cc24950b43efcc6b817ce60f6d40cff2",
+   "sha256": "05cdb50a099332c19fa37552f60b15ed724fd9516a6ea7bbce8a556d57079af6"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/burning-shadows/72",
+   "picture": "765267959bffcb43ff355da6f70df8b3",
+   "sha256": "90c25fc2bbf2797ba2d23712a81beb8d3409e4504f39a66f9a57815bd3caeec7"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/trainer-battle-decks/010",
+   "picture": "b5160ad782150a0ba06d94b8ffcdab22",
+   "sha256": "649b9a2e01f9f781f691cdaa4b95b5bd605c2b17e9cd291f3c73b9a34ca90084"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/wind-from-the-sea/005",
+   "picture": "f27aba65b227d8d4b3d9f3bb634d5798",
+   "sha256": "131933cde74b391fb2a81b74fbf73bee85bbfe0fe9c94f49f81d2e0fd1d2c51d"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/storm-emeralda/050",
+   "picture": "612c2653ec7f6d8684f09be7607a05af",
+   "sha256": "8dec386a0e403b763ffd78f7e087cd51a2ec01b399da4d90eb4d8d5ea9889413"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/golden-sky-silvery-ocean/079",
+   "picture": "69d5a083e7131207a1e387139750fa24",
+   "sha256": "686264186a764130e88f5d80b5bf463d87bcf39ca29fd647a6a815a4914bdba9"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/extra-regulation-box/007",
+   "picture": "da87e22e1a1954d10a17dc0d3c53b977",
+   "sha256": "10d3e379a294fed3bd44c8d2d953de27ccb2eb6f9c09bbe31fd0f93f4bb9304b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/unbroken-bonds/163",
+   "picture": "c9059f6fc78f457ca7d40a0e3bcebe3e",
+   "sha256": "0191b4e808d5c0162f18d134d2a7d6b4aa112f3e1031e94efe6374ecdb62e35a"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/garchomp-half-deck/008",
+   "picture": "9e33a962b822c3ffaf9717682f8b04e7",
+   "sha256": "18bc4435b40b069c303a947f2d15c1b76b089e2913f7e982e5e7a54eaa8fbb8c"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/paldean-fates/196",
+   "picture": "69aa175e7f231b92c2fcf5566baaba13",
+   "sha256": "4ccd17be8cacbc79e3a76a886ab03644bdd66be966e7d00fc2c785a4457d10fb"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/space-time-creation/dpbp-319",
+   "picture": "dd921cc1ccc3e66ab0a5a22b13fa5328",
+   "sha256": "bec0883727ee8fb323fd5d317db96a223898217a4cbe7f475c1dd85d29f9fd2b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/paldea-evolved/002",
+   "picture": "e870764114f39ba74a146852c27751b5",
+   "sha256": "9f4b8474363f1bd015f50e53fba82b744a12fa20e1b0ea38b75446647b825102"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/t-promos/011",
+   "picture": "f7792c6e7a3e25e1a94d4d585beadfec",
+   "sha256": "40d4a42b3b1dc717ad7ce571945cc9a767b2ed66c9212fc414d551a742e9b2d3"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/bandit-ring/008",
+   "picture": "4bd1fd73780eb4c336aac08363aab1ee",
+   "sha256": "f66b1834bed5e5a531fdc2a959a8d53d1579bb45543dca0aff96f0273cac4086"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/triumphant/31",
+   "picture": "0db79ef7903148502b78bf66526e9a4e",
+   "sha256": "0472f421864424d51e857fcb6b2fe159ab73b2240333e941fa674eddf99549c7"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/30th-celebration/008",
+   "picture": "078f4344b180efa1f734396c01d69503",
+   "sha256": "5192bbcd02b3d33127188332f926e6b6a30862b7632b5ac9b2966dcf5eae761f"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/generations/rc30",
+   "picture": "3b6da7ad85cd6d6a3c0447028843dc28",
+   "sha256": "4cd704753a0f680ceeb10ce065644d52929c0300b00802cf58edbfeddcbb48be"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/rapid-strike-master/032",
+   "picture": "32e70f15aaa8406bd7ed19780a425e12",
+   "sha256": "f1572ed55aae0e8ac9d8d6b0abe72ffd6fe6b7b308df5327a5a71c78486acbf2"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/m-master-deck-build-box-speed-style/010",
+   "picture": "380cf4e7a6cdb3e150f2e0faca31980d",
+   "sha256": "554d94b1a6a619a63a6b1297eb5c95c2b9adc639d7e442e9ba8f77cedd93abac"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/pokemon-card-game-battle-academy/028",
+   "picture": "87a27ede386b11c5914dbd6005827442",
+   "sha256": "b303c895f269ae46c706c56d26a2ac0ab747487ec27dc67e3c1720b53a958bed"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/gold-silver-to-a-new-world-neo-genesis/no-044",
+   "picture": "7c9e964c3fc20366a9a46a60415e3c11",
+   "sha256": "c9bf6936fb258c3c48510b2b28916d485fe4c731826e5e62533033561f6cdf64"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/wizards-black-star-promos/3",
+   "picture": "9786f549387f0d8f21be0cb88d3dffcb",
+   "sha256": "d592212cba7264b1bf5fb5f4c938f5e4ac105fa76cd9ea5e1c043b9cd6209330"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/alolan-moonlight/052",
+   "picture": "1f39ff43813e9426fdfdd8845ad842f8",
+   "sha256": "01c2fe7714f62d0d213543815be2e2b63a2f5c99a724a47f199b93af1b2c0d07"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/sword-shield-promos/173",
+   "picture": "f90f0d4636bc53ddb7eb6593ef5e576c",
+   "sha256": "bf3befc7b7793127b843579b906347f455ed3f664b21336f5eb29cb70562db0d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/vivid-voltage/116",
+   "picture": "85aeea513a58a523a7f1b23cd81f21ca",
+   "sha256": "479330d6b337d77251a5e65dbb5031730473814b7e5a1f8129b26a112d229dca"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/zacian-zamazenta-vs-eternatus-special-deck-set/002",
+   "picture": "6902ebf0a1edf0fd1c5861edbed5e782",
+   "sha256": "d92dc890467aaa241e62091ba0d2ab86a4a4e4cb90b83b0e24366ae44bf1b896"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/night-unison/067",
+   "picture": "a8e5d821d1ea92cadfb887e2ed4a3a5b",
+   "sha256": "cd6d071dbe23d2add03d3a7b5a1706c8f3935d830c1d454515f0ce9f8894a0a0"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/stellar-crown/056",
+   "picture": "9a7322c340ca5353c8456a87734c11b5",
+   "sha256": "bc94af08196d3b7875feb9492983b77664942a6ff3aba8d67147acb1ca9bce54"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/30th-celebration/006",
+   "picture": "37c2aafc90a966efd29dbc5f86ea12c3",
+   "sha256": "a5644fc9068b4135f1a7eefa475b6990b98ae9123d139c857b2154b07e5c48b0"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ex-power-keepers/55",
+   "picture": "319ea35d64a0b7c76cee7d2804cb5471",
+   "sha256": "9caeaf50f5f14646b6428d6fe01b76781076f1d35fab44595e32027e6c8c9e89"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/vmax-climax/196",
+   "picture": "4c6ee274a46cb7590e83fdbed6ef804a",
+   "sha256": "a8e9aee39982958dfb627a8ff257a296c729b29537c592fc99ca4bd3fd62f81e"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/dp-trainer-kit-manaphy/7",
+   "picture": "2fd7d553c829f2348d09e5b45d260b48",
+   "sha256": "953b5a1973c295f6be6b1d8a765d6c5641035e0262d0fd3009205e3ad64a24e2"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/shiny-star-v/210",
+   "picture": "88adc1d03fae50a910dcada24e52bc30",
+   "sha256": "142edfab6a12b351be4251f864942b68be52922a8d8f6bc7ca49b6ac4a7ae896"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/xy-black-star-promos/xy136",
+   "picture": "44f76f416d52f9b10611f605ebb5aec1",
+   "sha256": "fe4605853767732181dfc9692afcdd7f2dce871c81e31198d43d55a4442a8b16"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/phantom-forces/17",
+   "picture": "b0ecf53f7f448d07254dc0d8116cde9b",
+   "sha256": "0a7f8d478e49cafe8885d4e45418038d4f40b8a8b96d659258f702fcb99716f7"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/fusion-strike/218",
+   "picture": "51ee9e0c058ef545d8b4dfaea0a83dcc",
+   "sha256": "ea8f99023b70c164b0620cf5895cee534b3816e7a565b588459ced9483615202"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/unified-minds/108",
+   "picture": "3d6f5d316fdc3c2f6a9c898c097545ee",
+   "sha256": "6971fc363553ce901997f23c12bf6f2c9d3a7c0d6b06ea19772409c7e54d4319"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/destined-rivals/240",
+   "picture": "292b29e69dde4bf3e8bd00b42d62fd20",
+   "sha256": "da95e82354d6dde10ec5d55aa3d31fb40860213d63613c57871d9ef599cf597d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/flashfire/54",
+   "picture": "f721dd02bed718cb4f6ba8bbb5be23db",
+   "sha256": "e039bee94738155b37fbf5d2a3f0a7e80b6c5982a25815d8c2ec27236076f3e3"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/dragon-majesty/73",
+   "picture": "9f98ec6316b19cc8bc7687984b288080",
+   "sha256": "42a69107c975c03ff271b87499f09e985a270076913610a8c0e8654ee8f9dcbf"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/intense-fight-in-the-destroyed-sky/013",
+   "picture": "c56ed5344e0fae60938909ff7be05b04",
+   "sha256": "28c0ba0b13399969e5d28db9cc3ab4cc08f44eb58e0b56e928ee8ae1c0caf33d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/sv-black-star-promos/204",
+   "picture": "d5dc755be63035d09177356e2b8c81f3",
+   "sha256": "2b4e8d0c5de98d8cc39480b805ae417c52d6a25a3cef17d39960b6b6458a0358"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/start-deck-100/091",
+   "picture": "b842b5bbba640fecd730d7c1f2c467e5",
+   "sha256": "cb848e9a3c0281bf8ff05b3b709e82e491179feff61109662e33e927475de6a6"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ex-dragon/41",
+   "picture": "922203ef5e7d0bf4208e720c3043a09a",
+   "sha256": "1fd1411704844268f8f8d15ece877dd12d121c2b726afd0b21130a7a10768c87"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/start-deck-100-battle-collection/189",
+   "picture": "55f60e16b87bf8d3e299648b8626b65a",
+   "sha256": "51d78907053e9fabb42aafe03ea1f3754397119861a3b127e915874ebe7d4319"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/night-unison/006",
+   "picture": "832bae8b0697fe54b9bb11294aa67e5a",
+   "sha256": "3453cf557659cb181a0ada96a75281c5d7d82a6a3a32e80e33b8216bcebec5bd"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/sword-shield/052",
+   "picture": "8281ebb782380139de5709f3bb8bf6b2",
+   "sha256": "a1cb0bebefa1ac5e6198c951e9d6cb449eae2103afd57554b91c65bfb49b1436"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/cyber-judge/089",
+   "picture": "4b7f1fac600d507f540ea56ef0a07b83",
+   "sha256": "64355da49c570dbede1fa908a6c9aac24292afcbb6d1963a831eb6994acde203"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/xy-promos/156",
+   "picture": "1c5b73da93043cb573e188040d4f9c51",
+   "sha256": "8ea79fe9fed8fbc9ed29c5eac5dd25f18c55f96fcb566b0914a6318098778a6d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/gym-challenge/78",
+   "picture": "f2e5d5d8100ce85f4985c109d3975482",
+   "sha256": "614e28fbb17b06b782d42ee2dae85ad8e0b5b6c8257493e6213032fdc8d8e1b8"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/chilling-reign/071",
+   "picture": "e68046798c7a92f2a92df59ab1f8b05a",
+   "sha256": "d81000976062cd1a2ea240a89e3e300d7e8209affe758d4aab0d013639bfbee6"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/ancient-roar/053",
+   "picture": "31c16338cac709da9060ef9a7fa90dc5",
+   "sha256": "493aa41f67d5413a74018f04f7b9198e69b7a881c8c17ec16475c0c8920233aa"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/generations-start-decks/055",
+   "picture": "517fd44da9a4590fb0cea0c8beb78a20",
+   "sha256": "8225a249c76aadae540e1bce60b05f8fad9d2a602800cbf6d6ce0245f9c9774d"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/ex-dragon/17",
+   "picture": "a1933f8ee6f5e541ecdd3f8a86d62c55",
+   "sha256": "b06a5f5164fb2423267e189a5b3e3a40f75a7b4fd6d449ecbf133285a6348f99"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/magma-vs-aqua-two-ambitions/033",
+   "picture": "53a0c5ddb13ac84f6c682cb6ff893d46",
+   "sha256": "aedb16526911247f9eedaefb870eea033d6db3651197f1d81e26f7bc143ffbc8"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/gx-ultra-shiny/016",
+   "picture": "fcebced2cada5a96e6a4c421f9be7543",
+   "sha256": "44ed25dd6cddb80639073f0b59a673c95a9c65eaa8d5dbf3d1afee5c2df8903c"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/keldeo-battle-strength-deck/006",
+   "picture": "f39364499a21fbed37ef283ed4ff5cc1",
+   "sha256": "7eace4669d77fa60324a5a13542dfe4c79c8f6a32c3c7bac6f3eb9c24abf279b"
+  },
+  {
+   "kind": "positive",
+   "truth": "english/legendary-treasures/52",
+   "picture": "2ce7c302406bed5293dc1b3da13eb8bf",
+   "sha256": "42e0d4bee3c4486c80e1541c933d5c50be1e2b4c0fa22d21e42cccb2ab19125c"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/vstar-universe/066",
+   "picture": "734e3a107a2c1af8231bcc1d3e398902",
+   "sha256": "d0dfd03bb947eb1050e9c97199a26142c85f98df75b8e0087d600b833f1d0230"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/ex-battle-boost/079",
+   "picture": "18b1d1534ac2368f1eb92c95a43a096c",
+   "sha256": "1f0030483d36cd3ffab0b447065621292a988929a30580f54a4eaabc831abc43"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/black-white-promos/124",
+   "picture": "fee0168e9940e7411f770e8dcfcf040a",
+   "sha256": "4cf877d41d495743a07f341c509699a25591f38badd6e116d48a2bede11cb24c"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/beginning-set-black-white-2/8",
+   "picture": "f517f78d81b82e267a11e5bdd72316e3",
+   "sha256": "397fb645dcabc3c370827fd87cad153a7533a2678ae3a08aff48e2efa2bb0b02"
+  },
+  {
+   "kind": "positive",
+   "truth": "japanese/battle-partners/007",
+   "picture": "6bf0467e0469df2b9239ba807b7ac9c9",
+   "sha256": "4aaf6dfae41402961cda02bfe76d9aec8b7c6e433c6eea4042fbd19461bfff50"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "005601911d2f38e17483ef7f75993fd5",
+   "sha256": "a976a0d69485e692a10465466c718458fe3346741fe7f3e90217addd92fcf570"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "03538e79a1c938636ba40466816688a6",
+   "sha256": "f61b1f226f35a5081cfe6d85fe723ed1c3244e2f81cf54dc9a5451faadb178cf"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "1d6fbe0f0e8815e4ff1368d36dd1ed4b",
+   "sha256": "a0a9312aa0ae3bdb0d2f9811c966a642f93033be71b75866d89d516350680917"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "1ecb01b9aff5a1be167e9e48b8ca0ac0",
+   "sha256": "013df55f9178886405f6013df1ffba93d9cd979ecd3b53fa8c4ede9001e972d5"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "23d00cc27fe59a1405b08125b975238a",
+   "sha256": "e5b060311d960a74e9fc2c4523fe9bf8558fff2da4e05fa7bc98047a443016df"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "2e70a3119636bf2952c4ada5c0de8949",
+   "sha256": "d677f16ba2673a53b4d8bb39bd7a87cb0228bea620c6ba230254bfa1b15ceeb3"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "43280a29125efd6831a835b708da9ffb",
+   "sha256": "5a7812ec4fcde066477c086effd4b05692b72443bb199cc89a34eef5a025e010"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "4510c59518b847442f1baa3fc24652c6",
+   "sha256": "312e1b7b5c2cf3a7ff26d4eb125c99de9a1f3f3fb9dcc1e9a4f5f3d4bbf99d0b"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "4619f5d7d6db1148a0baa42b72bc8048",
+   "sha256": "8ba352f656c813931ea8961d194dc0213602634566c7a780f93d110780f9a87e"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "4b17cd50f142b30e957a0fa7017b59ad",
+   "sha256": "27f77d44366b4c6ab812ab2390de849a3ffc443c0fe651ac92b6890f8647518f"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "5b3a7be81b8bf28f7dad2165f07bbce3",
+   "sha256": "06eaab4869a8ef2ce45c4b74d4e970aded4f3dda3bc4d305f13e8d2aa7bab422"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "5f062718aad4f2dc7965bcb7a33e81f6",
+   "sha256": "76c004500be2685a9861b407252fe6c2439bc554f265c63d7af30487fd412e2c"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "64c39a64ca9441d234b7afb0c6eacc03",
+   "sha256": "c474283bd8e2831e56868681302e4cd1a6a56140b3cfd4955bf6f5dc5d283316"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "6fda4974f362113993b770f65ddfed49",
+   "sha256": "a5d89ca09307364c582ad6285e44da105602133192595d509cc82a253adbcadb"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "71bebc51c4f6dea9db1150ed937ed920",
+   "sha256": "be1ecbb9b049f0a0c9d50c17139474647d200144f0c4db4250e57a498fdebf9d"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "72d1d41041f97850a1e3ed51a24e03d4",
+   "sha256": "0c5a32b490a92277231969506d92609bd1f4be447b0273d3b2a5550418a4bd5d"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "7a2d070c68adf132ec439fb2163308eb",
+   "sha256": "38a2b2927f707ea258407833d62b2f54b9065deb0d9e2cf7002a3ecc77b0ba01"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "851b86daade56c00ba22190bb016f6f8",
+   "sha256": "068bb871daae161d26fd8f3d69c3ccd98de5b81db8500749d280707ef0a030c6"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "8888880aa09688fd5a04694385e21aee",
+   "sha256": "7464ab8dc16b515f8189782d07122e32e6bce0724fb3be5da34636eca88496b3"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "8d606b807d0de7bd9c89844b6bcbd5c6",
+   "sha256": "2f43d9c015188a7bfb4c87ba32594e3f4b130566e8c995751fec4bebf2929c6d"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "921fd91bf2236c3f2833d9db1b7759a9",
+   "sha256": "591fe3b8a26eab5ee2a19acace67a109d88a21698b22123eff48658a503f8afb"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "92be73eca1528d9e0d43103d0bd8ba31",
+   "sha256": "a0e9089f7e61a1cf008fda657797168b54137ac44bdde5fd7e133a2f630c849b"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "9477d13ea73de93fadc3b57abde477d3",
+   "sha256": "606308b975f9883a598ec0d0ddf7ca1b0c34389f6388e53babf81a9ebaae76f8"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "95e2dc5c562800e573a54a207259a40b",
+   "sha256": "4514144934937e06c4af4da1603de9784a1fd65dcf803b4fee72b0b5328438ef"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "9acd6051c8e7747c6202b139ca9ff25e",
+   "sha256": "25b960121561e111031dd036c0d0ef70aa0f1489a68d571d1b8e14465f1bb967"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "a5e75b3f7035b9dfec2ab343086ce6b7",
+   "sha256": "f9f90c5954247cd97175f44448085a3bac79dc7e32aa2b456a3deb257bcaf5da"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "aaa1a39316e42324ff46aac0f356c7ba",
+   "sha256": "520dc019f88a253f300832704638884005607e0b570d90f75f328f6c52af6f85"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "b4509c713ecb962f7391ef8794d39cb0",
+   "sha256": "383118f42f80fd5ee0b6b0edd3205ba29c95cec9e45d4b8ff3da61e741a6194a"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "bad23d3292cc56944f9f538bbd505c70",
+   "sha256": "577e5ad9e9a6c666dac719ec6d732780f47edb65379a1d17e108f1c1c729a5e4"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "bf748fb0222cd125314cd26001ccd540",
+   "sha256": "93feb87f7e1615e817e9b4b299857cead621b9509e6749859d8e27e01af5a1c3"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "c375891b9369f52739a86bcb275e82fb",
+   "sha256": "ddfcff43e8e2fc44e239b17c06f60d1c13f32a00430a7bbfc5d0dd7f27199c83"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "c66be28d8b2992a06de162a47c605af6",
+   "sha256": "0584aa6ce11f80cdabb9fd929754b026b24ec34797aed2c2152358ae09698c0d"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "c79fb15363e899f81ae6db9c20378d11",
+   "sha256": "7505121003a04e001a65e8b126a24ab831419b742a925728bef9a392fc22cb69"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "c8c6e4e0e3f694d75d7f54ec96a0c09e",
+   "sha256": "868586698c8e5f73b738f3e1835455e65096d341c83be066be4ef78fb8f09564"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "d9ed9a2043859583bbbdd0e27c97beec",
+   "sha256": "87edbf1b35a9a3192eb2535f14239629e6f8de281109d301a21914b4a79291dd"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "dbc3990ae3605152f400642d5dd138e6",
+   "sha256": "3689fd072ba1057ca05ded69ac8d7ebae958dad2cc79f7ba40dc673d87724ad0"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "e637809818cdab29b1710d5df9b15fca",
+   "sha256": "edc72c6887989cda2b93014465920fa4215d9d589ceba0ed2f6cfbbf0d53b2e6"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "eec0d3a7d900c7d3ff3d75495fbec6f7",
+   "sha256": "310d60c5f8ab718cecd3e216704304b75a5b340269b46c720d99a4349df20542"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "f50d731f6935ec1bc9f6622b22f26324",
+   "sha256": "83ba82672baeab42e364c3988ff9a17e379b7a549fef7320ba10f1f93ce7e6dc"
+  },
+  {
+   "kind": "negative",
+   "truth": null,
+   "picture": "fc924ac2126c29a768fa76074f6f0f3a",
+   "sha256": "39dc33a158523aca34fa0f7b50b7c9e4e8fba91dc85de7801cf09e20d0a5225a"
+  }
+ ],
+ "summary": {
+  "kind": "SYNTHETIC: catalog pictures composited into photos; positives are in the scanner index (leakage), so this measures the port and distortion robustness, not real-photo accuracy",
+  "reference": "pipeline/scanner_ref.py (numpy), known quad (no detector)",
+  "release": "2026-12-16",
+  "positives": 150,
+  "negatives": 40,
+  "sim_floor": 0.7,
+  "top1": 0.9467,
+  "top3": 0.98,
+  "wrong_language": 0.0,
+  "wrong_set": 0.0533,
+  "below_floor_positives": 0.0,
+  "false_accept_negatives": 0.225,
+  "latency_s_median": 0.95,
+  "device": "Windows CPU (development PC), numpy"
+ },
+ "results": [
+  {
+   "file": "000.png",
+   "truth": "english/evolutions/45",
+   "top": [
+    [
+     "english/evolutions/45",
+     0.99394
+    ],
+    [
+     "english/legendary-collection/31",
+     0.91744
+    ],
+    [
+     "english/base-set/11",
+     0.90602
+    ],
+    [
+     "english/base-set-2/11",
+     0.81491
+    ],
+    [
+     "english/shining-fates/sv058",
+     0.74534
+    ],
+    [
+     "english/base-set-2/59",
+     0.70281
+    ],
+    [
+     "english/legendary-collection/35",
+     0.70119
+    ],
+    [
+     "english/fossil/1",
+     0.69587
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "001.png",
+   "truth": "japanese/super-electric-breaker/078",
+   "top": [
+    [
+     "japanese/super-electric-breaker/078",
+     0.9921
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/500",
+     0.99169
+    ],
+    [
+     "japanese/sun-moon-promos/030",
+     0.77418
+    ],
+    [
+     "japanese/snow-hazard/051",
+     0.73642
+    ],
+    [
+     "japanese/earth-s-groudon-ex-constructed-starter-deck/009",
+     0.73442
+    ],
+    [
+     "japanese/feraligatr-constructed-starter-deck/009",
+     0.73024
+    ],
+    [
+     "japanese/sv-ex-start-decks/080",
+     0.73015
+    ],
+    [
+     "japanese/violet-ex/057",
+     0.72707
+    ],
+    [
+     "japanese/entry-pack/energy-search",
+     0.71385
+    ],
+    [
+     "japanese/super-electric-breaker/077",
+     0.71133
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "002.png",
+   "truth": "japanese/black-collection/027",
+   "top": [
+    [
+     "japanese/black-collection/027",
+     0.99674
+    ],
+    [
+     "japanese/dawn-dash/dpbp-155",
+     0.72309
+    ],
+    [
+     "japanese/thunderclap-spark/023",
+     0.70736
+    ],
+    [
+     "english/emerging-powers/45",
+     0.69061
+    ],
+    [
+     "japanese/enhanced-expansion-pack-sun-moon/024",
+     0.68342
+    ],
+    [
+     "japanese/gx-battle-boost/042",
+     0.6825
+    ],
+    [
+     "japanese/white-collection/014",
+     0.67396
+    ],
+    [
+     "japanese/terastal-festival-ex/030",
+     0.66653
+    ],
+    [
+     "japanese/pokemon-e-starter-deck/004",
+     0.66254
+    ],
+    [
+     "japanese/collection-x/047",
+     0.66085
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "003.png",
+   "truth": "japanese/future-miraidon-ex-starter-deck-build-set/008",
+   "top": [
+    [
+     "japanese/future-miraidon-ex-starter-deck-build-set/008",
+     0.99799
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/326",
+     0.99687
+    ],
+    [
+     "japanese/terastal-festival-ex/048",
+     0.71184
+    ],
+    [
+     "japanese/future-flash/021",
+     0.70705
+    ],
+    [
+     "japanese/matchless-fighters/056",
+     0.70276
+    ],
+    [
+     "japanese/white-flare/033",
+     0.69425
+    ],
+    [
+     "japanese/ancient-roar/029",
+     0.67251
+    ],
+    [
+     "japanese/aura-seeker/058",
+     0.66915
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/682",
+     0.65775
+    ],
+    [
+     "japanese/mega-dream-ex/162",
+     0.65673
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "004.png",
+   "truth": "english/chaos-rising/029",
+   "top": [
+    [
+     "english/chaos-rising/029",
+     0.99283
+    ],
+    [
+     "english/30th-celebration/048",
+     0.76481
+    ],
+    [
+     "english/plasma-storm/50",
+     0.76194
+    ],
+    [
+     "english/30th-celebration/130",
+     0.70815
+    ],
+    [
+     "english/chilling-reign/049",
+     0.70488
+    ],
+    [
+     "english/battle-styles/023",
+     0.7028
+    ],
+    [
+     "english/me-black-star-promos/080",
+     0.69832
+    ],
+    [
+     "english/scarlet-violet-151/037",
+     0.68936
+    ],
+    [
+     "english/30th-celebration/149-pikachu-ex",
+     0.68767
+    ],
+    [
+     "english/obsidian-flames/048",
+     0.68512
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "005.png",
+   "truth": "english/vivid-voltage/055",
+   "top": [
+    [
+     "english/vivid-voltage/055",
+     0.99598
+    ],
+    [
+     "english/sm-black-star-promos/sm157",
+     0.84371
+    ],
+    [
+     "japanese/legendary-heartbeat/018",
+     0.78643
+    ],
+    [
+     "english/swsh-black-star-promos/swsh234",
+     0.74774
+    ],
+    [
+     "english/dark-explorers/41",
+     0.7456
+    ],
+    [
+     "english/pikachu-world-collection/pikachu-de",
+     0.72763
+    ],
+    [
+     "japanese/pikachu-world-collection/pikachu-de",
+     0.71519
+    ],
+    [
+     "english/pokemon-rumble/7",
+     0.71225
+    ],
+    [
+     "english/sv-black-star-promos/200",
+     0.70701
+    ],
+    [
+     "english/majestic-dawn/70",
+     0.70645
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "006.png",
+   "truth": "japanese/ex-battle-boost/091",
+   "top": [
+    [
+     "japanese/ex-battle-boost/091",
+     0.99107
+    ],
+    [
+     "japanese/emboar-ex-vs-togekiss-ex-battle-starter-set/013",
+     0.74598
+    ],
+    [
+     "japanese/terastal-festival-ex/133",
+     0.74249
+    ],
+    [
+     "japanese/freeze-bolt/040",
+     0.71153
+    ],
+    [
+     "japanese/terastal-festival-ex/089",
+     0.69417
+    ],
+    [
+     "japanese/generations-start-decks/087",
+     0.69099
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/522",
+     0.68194
+    ],
+    [
+     "japanese/diamond-pearl-promos/092",
+     0.68176
+    ],
+    [
+     "japanese/super-burst-impact/047",
+     0.67477
+    ],
+    [
+     "japanese/ultradimensional-beasts/017",
+     0.67305
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "007.png",
+   "truth": "english/paldea-evolved/143",
+   "top": [
+    [
+     "english/paldea-evolved/143",
+     0.99211
+    ],
+    [
+     "english/temporal-forces/023",
+     0.74116
+    ],
+    [
+     "english/xy-base-set/19",
+     0.73457
+    ],
+    [
+     "english/legends-awakened/116",
+     0.73047
+    ],
+    [
+     "english/ascended-heroes/086",
+     0.72847
+    ],
+    [
+     "english/lost-origin/123",
+     0.72536
+    ],
+    [
+     "english/guardians-rising/76",
+     0.72434
+    ],
+    [
+     "english/sun-moon/79",
+     0.72413
+    ],
+    [
+     "english/delta-reign/075",
+     0.7233
+    ],
+    [
+     "english/lost-origin/084",
+     0.71405
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "008.png",
+   "truth": "english/black-bolt/072",
+   "top": [
+    [
+     "english/black-bolt/072",
+     0.99329
+    ],
+    [
+     "english/silver-tempest/149",
+     0.75293
+    ],
+    [
+     "english/roaring-skies/96",
+     0.73098
+    ],
+    [
+     "english/ascended-heroes/170",
+     0.72488
+    ],
+    [
+     "english/ex-deoxys/12",
+     0.71577
+    ],
+    [
+     "english/pitch-black/067",
+     0.71248
+    ],
+    [
+     "english/battle-styles/053",
+     0.69848
+    ],
+    [
+     "english/twilight-masquerade/058",
+     0.69073
+    ],
+    [
+     "english/white-flare/062",
+     0.68636
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "009.png",
+   "truth": "japanese/battle-partners/070",
+   "top": [
+    [
+     "japanese/battle-partners/070",
+     0.9932
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/538",
+     0.96686
+    ],
+    [
+     "japanese/shield/027",
+     0.73534
+    ],
+    [
+     "japanese/shield/026",
+     0.73199
+    ],
+    [
+     "japanese/ruler-of-the-black-flame/061",
+     0.72632
+    ],
+    [
+     "japanese/mega-symphonia/035",
+     0.72309
+    ],
+    [
+     "japanese/ultradimensional-beasts/023",
+     0.72231
+    ],
+    [
+     "japanese/pokemon-card-151/050",
+     0.72166
+    ],
+    [
+     "japanese/sprigatito-lucario-ex-starter-set-ex/010",
+     0.71362
+    ],
+    [
+     "japanese/tyranitar-constructed-standard-deck/003",
+     0.71282
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "010.png",
+   "truth": "english/breakthrough/12",
+   "top": [
+    [
+     "english/breakthrough/12",
+     0.99561
+    ],
+    [
+     "english/breakpoint/41",
+     0.81494
+    ],
+    [
+     "english/30th-celebration/41",
+     0.81334
+    ],
+    [
+     "english/2016-world-championships-deck-ninja-blitz/41-greninja-break",
+     0.77361
+    ],
+    [
+     "english/xy-black-star-promos/xy135",
+     0.72866
+    ],
+    [
+     "english/breakthrough/104",
+     0.72116
+    ],
+    [
+     "english/breakpoint/89",
+     0.71158
+    ],
+    [
+     "english/xy-black-star-promos/xy136",
+     0.70829
+    ],
+    [
+     "english/xy-black-star-promos/xy154",
+     0.70494
+    ],
+    [
+     "english/fates-collide/19",
+     0.70405
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "011.png",
+   "truth": "english/darkness-ablaze/125",
+   "top": [
+    [
+     "english/darkness-ablaze/125",
+     0.99667
+    ],
+    [
+     "english/dark-explorers/76",
+     0.73125
+    ],
+    [
+     "english/legendary-treasures/42",
+     0.72125
+    ],
+    [
+     "english/surging-sparks/059",
+     0.72095
+    ],
+    [
+     "english/steam-siege/72",
+     0.70126
+    ],
+    [
+     "english/ascended-heroes/015",
+     0.69799
+    ],
+    [
+     "english/black-white/74",
+     0.6851
+    ],
+    [
+     "english/twilight-masquerade/215",
+     0.68005
+    ],
+    [
+     "english/forbidden-light/35",
+     0.67689
+    ],
+    [
+     "english/dark-explorers/75",
+     0.67613
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "012.png",
+   "truth": "japanese/dragon-storm/038",
+   "top": [
+    [
+     "japanese/dragon-storm/038",
+     0.99406
+    ],
+    [
+     "japanese/fighting-quick-construction-pack/002",
+     0.68573
+    ],
+    [
+     "japanese/start-deck-100/227",
+     0.67747
+    ],
+    [
+     "japanese/super-burst-impact/108",
+     0.67732
+    ],
+    [
+     "japanese/pokemon-card-game-battle-academy/009",
+     0.6747
+    ],
+    [
+     "japanese/silver-lance/039",
+     0.67326
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/125",
+     0.66934
+    ],
+    [
+     "japanese/battle-theme-deck-victini/005",
+     0.6639
+    ],
+    [
+     "japanese/nihil-zero/004",
+     0.65893
+    ],
+    [
+     "japanese/start-deck-100/359",
+     0.65768
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "013.png",
+   "truth": "japanese/red-collection/053",
+   "top": [
+    [
+     "japanese/red-collection/053",
+     0.99799
+    ],
+    [
+     "japanese/sv-ex-start-decks/080",
+     0.81373
+    ],
+    [
+     "japanese/violet-ex/057",
+     0.80957
+    ],
+    [
+     "japanese/hail-blizzard/040",
+     0.77047
+    ],
+    [
+     "japanese/xy-promos/024",
+     0.76119
+    ],
+    [
+     "japanese/beat-of-the-frontier/041",
+     0.76009
+    ],
+    [
+     "japanese/collection-moon/050",
+     0.74632
+    ],
+    [
+     "japanese/team-plasma-battle-gift-set/006",
+     0.73887
+    ],
+    [
+     "japanese/black-collection/038",
+     0.7296
+    ],
+    [
+     "japanese/holon-research-tower/077",
+     0.72614
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "014.png",
+   "truth": "japanese/full-metal-wall/060",
+   "top": [
+    [
+     "japanese/full-metal-wall/060",
+     0.98355
+    ],
+    [
+     "japanese/full-metal-wall/066",
+     0.85103
+    ],
+    [
+     "japanese/gx-battle-boost/117",
+     0.70139
+    ],
+    [
+     "japanese/super-electric-breaker/121",
+     0.69562
+    ],
+    [
+     "japanese/beat-of-the-frontier/024",
+     0.69533
+    ],
+    [
+     "japanese/ultradimensional-beasts/057",
+     0.69023
+    ],
+    [
+     "japanese/ultradimensional-beasts/052",
+     0.6829
+    ],
+    [
+     "japanese/mega-symphonia/078",
+     0.67884
+    ],
+    [
+     "japanese/emerald-break/082",
+     0.67034
+    ],
+    [
+     "japanese/gx-battle-boost/071",
+     0.66732
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "015.png",
+   "truth": "japanese/scarlet-violet-promos/155",
+   "top": [
+    [
+     "japanese/scarlet-violet-promos/155",
+     0.99692
+    ],
+    [
+     "japanese/rayquaza-constructed-starter-deck/007",
+     0.69847
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/429",
+     0.69816
+    ],
+    [
+     "japanese/spiral-force/006",
+     0.69298
+    ],
+    [
+     "japanese/mega-evolution-promos/072",
+     0.68564
+    ],
+    [
+     "japanese/split-earth/019",
+     0.68535
+    ],
+    [
+     "japanese/xy-promos/169",
+     0.68334
+    ],
+    [
+     "japanese/scarlet-violet-promos/151",
+     0.67939
+    ],
+    [
+     "japanese/the-town-on-no-map/037",
+     0.67518
+    ],
+    [
+     "japanese/sun-moon-promos/157",
+     0.67344
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "016.png",
+   "truth": "japanese/star-birth/107",
+   "top": [
+    [
+     "japanese/star-birth/107",
+     0.99036
+    ],
+    [
+     "japanese/expedition-expansion/018",
+     0.77238
+    ],
+    [
+     "japanese/tag-all-stars/105",
+     0.7453
+    ],
+    [
+     "japanese/white-flare/167",
+     0.73236
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/759",
+     0.73092
+    ],
+    [
+     "japanese/blue-sky-stream/073",
+     0.72862
+    ],
+    [
+     "japanese/lost-abyss/112",
+     0.72634
+    ],
+    [
+     "japanese/dark-phantasma/083",
+     0.71717
+    ],
+    [
+     "japanese/double-blaze/067",
+     0.71315
+    ],
+    [
+     "japanese/double-blaze/103",
+     0.71052
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "017.png",
+   "truth": "english/triumphant/11",
+   "top": [
+    [
+     "english/triumphant/11",
+     0.98967
+    ],
+    [
+     "english/fates-collide/42",
+     0.66792
+    ],
+    [
+     "english/phantasmal-flames/060",
+     0.64424
+    ],
+    [
+     "english/black-white/70",
+     0.62362
+    ],
+    [
+     "english/bw-trainer-kit-zoroark/13",
+     0.62311
+    ],
+    [
+     "english/bw-trainer-kit-zoroark/23",
+     0.62311
+    ],
+    [
+     "english/phantom-forces/22",
+     0.61448
+    ],
+    [
+     "english/chaos-rising/051",
+     0.60003
+    ],
+    [
+     "english/crimson-invasion/9",
+     0.59565
+    ],
+    [
+     "english/ascended-heroes/156",
+     0.59354
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "018.png",
+   "truth": "japanese/salamence-constructed-starter-deck/011",
+   "top": [
+    [
+     "japanese/salamence-constructed-starter-deck/011",
+     0.99096
+    ],
+    [
+     "japanese/pcg-promos/079",
+     0.77244
+    ],
+    [
+     "japanese/dpt-entry-pack-dialga/006",
+     0.76434
+    ],
+    [
+     "japanese/shining-darkness/dpbp-431",
+     0.74953
+    ],
+    [
+     "japanese/adv-promos/040",
+     0.74936
+    ],
+    [
+     "japanese/movie-commemoration-vs-pack-aura-s-lucario/012",
+     0.74584
+    ],
+    [
+     "japanese/master-kit-side-deck/006",
+     0.74051
+    ],
+    [
+     "japanese/pcg-promos/152",
+     0.73119
+    ],
+    [
+     "japanese/movie-commemoration-vs-pack-sky-splitting-deoxys/002",
+     0.7295
+    ],
+    [
+     "japanese/temple-of-anger/houndoom",
+     0.72538
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "019.png",
+   "truth": "english/skyridge/40",
+   "top": [
+    [
+     "english/skyridge/40",
+     0.99624
+    ],
+    [
+     "english/lost-origin/123",
+     0.69619
+    ],
+    [
+     "english/paldea-evolved/143",
+     0.6635
+    ],
+    [
+     "english/ex-firered-leafgreen/44",
+     0.66346
+    ],
+    [
+     "english/ex-sandstorm/12",
+     0.65216
+    ],
+    [
+     "japanese/mysterious-mountains/064",
+     0.63988
+    ],
+    [
+     "english/brilliant-stars/008",
+     0.62765
+    ],
+    [
+     "english/boundaries-crossed/77",
+     0.6242
+    ],
+    [
+     "english/ascended-heroes/086",
+     0.62203
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "020.png",
+   "truth": "english/fates-collide/67",
+   "top": [
+    [
+     "english/fates-collide/67",
+     0.99527
+    ],
+    [
+     "english/lost-origin/067",
+     0.65173
+    ],
+    [
+     "english/astral-radiance/212",
+     0.6418
+    ],
+    [
+     "english/vivid-voltage/005",
+     0.63784
+    ],
+    [
+     "english/sun-moon/58",
+     0.63762
+    ],
+    [
+     "english/obsidian-flames/088",
+     0.6304
+    ],
+    [
+     "english/plasma-storm/70",
+     0.62584
+    ],
+    [
+     "english/scarlet-violet-151/177",
+     0.6078
+    ],
+    [
+     "english/celestial-storm/11",
+     0.5968
+    ],
+    [
+     "english/roaring-skies/30",
+     0.59414
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "021.png",
+   "truth": "japanese/fusion-arts/068",
+   "top": [
+    [
+     "japanese/fusion-arts/068",
+     0.97493
+    ],
+    [
+     "japanese/super-electric-breaker/074",
+     0.71071
+    ],
+    [
+     "japanese/scarlet-ex/059",
+     0.69108
+    ],
+    [
+     "japanese/matchless-fighters/027",
+     0.67647
+    ],
+    [
+     "japanese/start-deck-100/184",
+     0.67458
+    ],
+    [
+     "japanese/dark-order/043",
+     0.64714
+    ],
+    [
+     "japanese/fever-burst-fighter/038",
+     0.64641
+    ],
+    [
+     "japanese/rapid-strike-master/052",
+     0.63981
+    ],
+    [
+     "japanese/steelix-constructed-standard-deck/007",
+     0.63717
+    ],
+    [
+     "japanese/ruler-of-the-black-flame/083",
+     0.62762
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "022.png",
+   "truth": "japanese/mirage-forest/044",
+   "top": [
+    [
+     "japanese/mirage-forest/044",
+     0.92508
+    ],
+    [
+     "japanese/mirage-forest/063",
+     0.67974
+    ],
+    [
+     "japanese/mega-dream-ex/080",
+     0.66883
+    ],
+    [
+     "japanese/golden-sky-silvery-ocean/085",
+     0.66858
+    ],
+    [
+     "japanese/jet-black-spirit/086",
+     0.66807
+    ],
+    [
+     "japanese/ancient-roar/070",
+     0.66698
+    ],
+    [
+     "japanese/holon-research-tower/081",
+     0.66514
+    ],
+    [
+     "japanese/pokemon-card-151/021",
+     0.66449
+    ],
+    [
+     "japanese/star-birth/066",
+     0.66396
+    ],
+    [
+     "japanese/heartgold-collection/059",
+     0.66336
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "023.png",
+   "truth": "english/2011-world-championships-deck-megazone/24",
+   "top": [
+    [
+     "english/2011-world-championships-deck-megazone/24",
+     0.99437
+    ],
+    [
+     "english/2011-world-championships-deck-the-truth/24-cleffa",
+     0.94259
+    ],
+    [
+     "english/call-of-legends/24",
+     0.87847
+    ],
+    [
+     "english/noble-victories/23",
+     0.65851
+    ],
+    [
+     "english/great-encounters/29",
+     0.63818
+    ],
+    [
+     "english/secret-wonders/70",
+     0.59981
+    ],
+    [
+     "english/platinum/69",
+     0.59905
+    ],
+    [
+     "english/next-destinies/78",
+     0.59103
+    ],
+    [
+     "english/2010-world-championships-deck-boltevoir/57",
+     0.58272
+    ],
+    [
+     "english/2009-world-championships-deck-stallgon/57",
+     0.57936
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "024.png",
+   "truth": "english/supreme-victors/42",
+   "top": [
+    [
+     "english/supreme-victors/42",
+     0.99461
+    ],
+    [
+     "english/ex-holon-phantoms/64",
+     0.74103
+    ],
+    [
+     "english/lost-thunder/17",
+     0.72044
+    ],
+    [
+     "english/pop-series-5/16",
+     0.71365
+    ],
+    [
+     "english/secret-wonders/3",
+     0.71315
+    ],
+    [
+     "english/brilliant-stars/122",
+     0.70232
+    ],
+    [
+     "english/legends-awakened/2",
+     0.70135
+    ],
+    [
+     "english/2022-world-championships-deck-adp/122",
+     0.69238
+    ],
+    [
+     "japanese/beat-of-the-frontier/053",
+     0.69207
+    ],
+    [
+     "english/unleashed/7",
+     0.68835
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "025.png",
+   "truth": "english/steam-siege/32",
+   "top": [
+    [
+     "english/steam-siege/32",
+     0.99591
+    ],
+    [
+     "english/steam-siege/74",
+     0.79766
+    ],
+    [
+     "english/2016-world-championships-deck-magical-symphony/74",
+     0.78516
+    ],
+    [
+     "english/ultra-prism/48",
+     0.77786
+    ],
+    [
+     "japanese/fever-burst-fighter/017",
+     0.76852
+    ],
+    [
+     "english/astral-radiance/097",
+     0.75119
+    ],
+    [
+     "english/kalos-starter-set/17",
+     0.75011
+    ],
+    [
+     "english/swsh-black-star-promos/swsh192",
+     0.74519
+    ],
+    [
+     "english/brilliant-stars/086",
+     0.74248
+    ],
+    [
+     "english/phantasmal-flames/063",
+     0.73516
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "026.png",
+   "truth": "english/plasma-blast/56",
+   "top": [
+    [
+     "english/plasma-blast/56",
+     0.98939
+    ],
+    [
+     "english/neo-discovery/39",
+     0.78112
+    ],
+    [
+     "english/ex-dragon/59",
+     0.74383
+    ],
+    [
+     "english/next-destinies/46",
+     0.70676
+    ],
+    [
+     "english/flashfire/55",
+     0.70484
+    ],
+    [
+     "english/emerging-powers/67",
+     0.70312
+    ],
+    [
+     "english/ex-power-keepers/5",
+     0.67413
+    ],
+    [
+     "english/bw-black-star-promos/bw62",
+     0.66923
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "027.png",
+   "truth": "english/perfect-order/064",
+   "top": [
+    [
+     "english/perfect-order/064",
+     0.98721
+    ],
+    [
+     "english/me-black-star-promos/078",
+     0.64719
+    ],
+    [
+     "english/breakpoint/45",
+     0.64527
+    ],
+    [
+     "english/darkness-ablaze/062",
+     0.63929
+    ],
+    [
+     "english/scarlet-violet/167",
+     0.63812
+    ],
+    [
+     "english/rebel-clash/114",
+     0.63754
+    ],
+    [
+     "english/paradox-rift/167",
+     0.63585
+    ],
+    [
+     "english/shining-legends/63",
+     0.62695
+    ],
+    [
+     "english/scarlet-violet/011",
+     0.62453
+    ],
+    [
+     "english/sword-shield/178",
+     0.62026
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "028.png",
+   "truth": "japanese/collection-sun/008",
+   "top": [
+    [
+     "japanese/collection-sun/008",
+     0.97351
+    ],
+    [
+     "japanese/gx-battle-boost/010",
+     0.85136
+    ],
+    [
+     "japanese/sky-legend/005",
+     0.76053
+    ],
+    [
+     "japanese/rage-of-the-broken-heavens/006",
+     0.73385
+    ],
+    [
+     "japanese/xy-beginning-set/005",
+     0.69821
+    ],
+    [
+     "japanese/sprigatito-meowscarada-ex-starter-set-ex/008",
+     0.67144
+    ],
+    [
+     "japanese/phantom-gate/027",
+     0.67029
+    ],
+    [
+     "japanese/gold-silver-to-a-new-world-neo-genesis/no-125",
+     0.66757
+    ],
+    [
+     "japanese/alter-genesis/004",
+     0.66152
+    ],
+    [
+     "japanese/shiny-star-v/008",
+     0.6573
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "029.png",
+   "truth": "japanese/t-promos/012",
+   "top": [
+    [
+     "japanese/t-promos/012",
+     0.97969
+    ],
+    [
+     "japanese/t-promos/011",
+     0.78229
+    ],
+    [
+     "japanese/pokemon-web/009",
+     0.77649
+    ],
+    [
+     "japanese/expedition-expansion/066",
+     0.77066
+    ],
+    [
+     "japanese/pokemon-e-starter-deck/018",
+     0.76981
+    ],
+    [
+     "japanese/pokemon-web/028",
+     0.73671
+    ],
+    [
+     "japanese/expedition-expansion/098",
+     0.73279
+    ],
+    [
+     "japanese/expedition-expansion/031",
+     0.7219
+    ],
+    [
+     "japanese/t-promos/005",
+     0.71449
+    ],
+    [
+     "japanese/t-promos/002",
+     0.71197
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "030.png",
+   "truth": "english/ex-legend-maker/61",
+   "top": [
+    [
+     "english/ex-legend-maker/61",
+     0.98091
+    ],
+    [
+     "english/ex-dragon-frontiers/74",
+     0.70421
+    ],
+    [
+     "english/ex-team-rocket-returns/29",
+     0.69636
+    ],
+    [
+     "english/ex-dragon-frontiers/44",
+     0.6688
+    ],
+    [
+     "english/ex-hidden-legends/55",
+     0.65482
+    ],
+    [
+     "english/noble-victories/8",
+     0.64816
+    ],
+    [
+     "english/neo-discovery/72",
+     0.64582
+    ],
+    [
+     "english/2022-world-championships-deck-the-shape-of-mew/076",
+     0.62642
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "031.png",
+   "truth": "japanese/sun-moon-promos/059",
+   "top": [
+    [
+     "japanese/sun-moon-promos/059",
+     0.99422
+    ],
+    [
+     "japanese/advent-of-arceus/054",
+     0.76835
+    ],
+    [
+     "japanese/facing-a-new-trial/033",
+     0.73279
+    ],
+    [
+     "japanese/start-deck-100/067",
+     0.73006
+    ],
+    [
+     "japanese/silver-lance/013",
+     0.72752
+    ],
+    [
+     "japanese/beginning-set-black-white-2/10",
+     0.72411
+    ],
+    [
+     "japanese/scarlet-ex/009",
+     0.71916
+    ],
+    [
+     "japanese/gaia-volcano/033",
+     0.717
+    ],
+    [
+     "japanese/sv-ex-start-decks/013",
+     0.71629
+    ],
+    [
+     "japanese/everyone-s-exciting-battle/007",
+     0.71405
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "032.png",
+   "truth": "english/sm-black-star-promos/sm92",
+   "top": [
+    [
+     "english/sm-black-star-promos/sm92",
+     0.99145
+    ],
+    [
+     "english/guardians-rising/20",
+     0.72476
+    ],
+    [
+     "english/unified-minds/38",
+     0.70599
+    ],
+    [
+     "english/lost-thunder/82",
+     0.68305
+    ],
+    [
+     "english/phantasmal-flames/008",
+     0.66773
+    ],
+    [
+     "english/rebel-clash/104",
+     0.66333
+    ],
+    [
+     "english/furious-fists/57",
+     0.66175
+    ],
+    [
+     "english/neo-discovery/5",
+     0.66138
+    ],
+    [
+     "english/lost-thunder/94",
+     0.65969
+    ],
+    [
+     "english/black-bolt/082",
+     0.65778
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "033.png",
+   "truth": "english/black-bolt/006",
+   "top": [
+    [
+     "english/black-bolt/006",
+     0.99824
+    ],
+    [
+     "japanese/black-bolt/006",
+     0.76947
+    ],
+    [
+     "english/swsh-black-star-promos/swsh242",
+     0.71822
+    ],
+    [
+     "english/2023-world-championships-deck-lost-box-kyogre/079",
+     0.68331
+    ],
+    [
+     "english/lost-origin/079",
+     0.68194
+    ],
+    [
+     "english/paldean-fates/003",
+     0.67821
+    ],
+    [
+     "english/obsidian-flames/056",
+     0.65985
+    ],
+    [
+     "english/destined-rivals/022",
+     0.6493
+    ],
+    [
+     "english/unleashed/61",
+     0.64855
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "034.png",
+   "truth": "english/ex-team-rocket-returns/8",
+   "top": [
+    [
+     "english/ex-team-rocket-returns/8",
+     0.99289
+    ],
+    [
+     "english/lost-thunder/52",
+     0.73999
+    ],
+    [
+     "english/undaunted/84",
+     0.7281
+    ],
+    [
+     "english/plasma-freeze/53",
+     0.72136
+    ],
+    [
+     "english/rebel-clash/121",
+     0.71804
+    ],
+    [
+     "english/great-encounters/4",
+     0.71723
+    ],
+    [
+     "english/heartgold-soulsilver/106",
+     0.71038
+    ],
+    [
+     "english/ex-team-rocket-returns/47",
+     0.70985
+    ],
+    [
+     "english/sv-black-star-promos/100",
+     0.7048
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "035.png",
+   "truth": "japanese/miracle-twins/047",
+   "top": [
+    [
+     "japanese/miracle-twins/047",
+     0.99128
+    ],
+    [
+     "japanese/ultra-force/014",
+     0.72641
+    ],
+    [
+     "japanese/paradise-dragona/026",
+     0.72561
+    ],
+    [
+     "japanese/tag-team-gx-premium-trainer-box/006",
+     0.72325
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/414",
+     0.71491
+    ],
+    [
+     "japanese/mega-brave/033",
+     0.70986
+    ],
+    [
+     "japanese/sun-moon-promos/325",
+     0.70124
+    ],
+    [
+     "japanese/20th-anniversary-starter-pack/014",
+     0.69286
+    ],
+    [
+     "japanese/diamond-pearl-promos/048",
+     0.68889
+    ],
+    [
+     "japanese/cold-flare/022",
+     0.68812
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "036.png",
+   "truth": "english/sm-black-star-promos/sm170",
+   "top": [
+    [
+     "english/sm-black-star-promos/sm170",
+     0.99742
+    ],
+    [
+     "english/pokemon-go/027",
+     0.76188
+    ],
+    [
+     "english/sm-black-star-promos/sm190",
+     0.7141
+    ],
+    [
+     "english/flashfire/37",
+     0.67579
+    ],
+    [
+     "english/dragons-exalted/60",
+     0.6732
+    ],
+    [
+     "english/black-white/63",
+     0.66976
+    ],
+    [
+     "english/sm-black-star-promos/sm194",
+     0.66282
+    ],
+    [
+     "english/swsh-black-star-promos/swsh172",
+     0.65593
+    ],
+    [
+     "english/majestic-dawn/70",
+     0.65119
+    ],
+    [
+     "english/guardians-rising/58",
+     0.63901
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "037.png",
+   "truth": "japanese/space-time-creation/dpbp-461",
+   "top": [
+    [
+     "japanese/space-time-creation/dpbp-461",
+     0.97966
+    ],
+    [
+     "japanese/beat-of-the-frontier/083",
+     0.65856
+    ],
+    [
+     "japanese/sword/032",
+     0.65294
+    ],
+    [
+     "japanese/split-earth/033",
+     0.63904
+    ],
+    [
+     "japanese/entry-pack-08/007",
+     0.6312
+    ],
+    [
+     "japanese/psycho-drive/045",
+     0.62979
+    ],
+    [
+     "japanese/generations-start-decks/067",
+     0.62973
+    ],
+    [
+     "japanese/xy-promos/008",
+     0.62816
+    ],
+    [
+     "japanese/darkness-that-consumes-light/046",
+     0.62786
+    ],
+    [
+     "japanese/soulsilver-collection/033",
+     0.61362
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "038.png",
+   "truth": "japanese/start-deck-100-battle-collection/208",
+   "top": [
+    [
+     "japanese/start-deck-100-battle-collection/208",
+     0.9911
+    ],
+    [
+     "japanese/pokemon-card-game-battle-academy/017",
+     0.94159
+    ],
+    [
+     "japanese/sv-ex-start-decks/029",
+     0.73707
+    ],
+    [
+     "japanese/tidal-storm/024",
+     0.70241
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/203",
+     0.6978
+    ],
+    [
+     "japanese/terastal-festival-ex/039",
+     0.69226
+    ],
+    [
+     "japanese/storm-emeralda/021",
+     0.68706
+    ],
+    [
+     "japanese/terastal-festival-ex/046",
+     0.68463
+    ],
+    [
+     "japanese/raging-surf/006",
+     0.68429
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/082",
+     0.67723
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "039.png",
+   "truth": "english/emerging-powers/82",
+   "top": [
+    [
+     "english/emerging-powers/82",
+     0.98491
+    ],
+    [
+     "english/ex-ruby-sapphire/44",
+     0.6313
+    ],
+    [
+     "english/xy-black-star-promos/xy163",
+     0.62173
+    ],
+    [
+     "english/battle-styles/118",
+     0.61694
+    ],
+    [
+     "english/rebel-clash/145",
+     0.61508
+    ],
+    [
+     "english/paldea-evolved/170",
+     0.61439
+    ],
+    [
+     "english/obsidian-flames/183",
+     0.61393
+    ],
+    [
+     "english/ex-legend-maker/72",
+     0.60935
+    ],
+    [
+     "english/ex-crystal-guardians/80",
+     0.60677
+    ],
+    [
+     "english/2004-world-championships-deck-rocky-beach/44",
+     0.60567
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "040.png",
+   "truth": "english/xy-trainer-kit-sylveon/14",
+   "top": [
+    [
+     "english/kalos-starter-set/23",
+     0.99773
+    ],
+    [
+     "english/xy-trainer-kit-sylveon/14",
+     0.99761
+    ],
+    [
+     "english/xy-trainer-kit-sylveon/29",
+     0.99761
+    ],
+    [
+     "english/base-set/63",
+     0.6807
+    ],
+    [
+     "english/pokemon-tcg-classic-blastoise/001",
+     0.66411
+    ],
+    [
+     "english/legendary-collection/95",
+     0.66325
+    ],
+    [
+     "english/black-white/40",
+     0.66156
+    ],
+    [
+     "english/base-set-2/93",
+     0.65045
+    ],
+    [
+     "english/great-encounters/50",
+     0.64537
+    ],
+    [
+     "english/paldea-evolved/049",
+     0.64118
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "041.png",
+   "truth": "japanese/golduck-break-palkia-ex-combo-deck/004",
+   "top": [
+    [
+     "japanese/golduck-break-palkia-ex-combo-deck/004",
+     0.99456
+    ],
+    [
+     "japanese/beat-of-the-frontier/041",
+     0.76864
+    ],
+    [
+     "japanese/white-collection/022",
+     0.76246
+    ],
+    [
+     "japanese/ruler-of-the-black-flame/030",
+     0.75427
+    ],
+    [
+     "japanese/soulsilver-collection/025",
+     0.7449
+    ],
+    [
+     "japanese/pokemon-card-151/090",
+     0.74168
+    ],
+    [
+     "japanese/rage-of-the-broken-heavens/049",
+     0.7381
+    ],
+    [
+     "japanese/bandit-ring/019",
+     0.73713
+    ],
+    [
+     "japanese/tidal-storm/019",
+     0.73563
+    ],
+    [
+     "japanese/nihil-zero/024",
+     0.73452
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "042.png",
+   "truth": "english/30th-celebration/027",
+   "top": [
+    [
+     "english/30th-celebration/027",
+     0.95486
+    ],
+    [
+     "english/ascended-heroes/027",
+     0.7395
+    ],
+    [
+     "english/journey-together/068",
+     0.70266
+    ],
+    [
+     "english/skyridge/115",
+     0.69781
+    ],
+    [
+     "english/sm-black-star-promos/sm162",
+     0.67428
+    ],
+    [
+     "english/lost-origin/052",
+     0.67294
+    ],
+    [
+     "english/boundaries-crossed/83",
+     0.66882
+    ],
+    [
+     "english/crimson-invasion/75",
+     0.66008
+    ],
+    [
+     "english/noble-victories/16",
+     0.65866
+    ],
+    [
+     "english/swsh-black-star-promos/swsh141",
+     0.65441
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "043.png",
+   "truth": "japanese/reviving-legends/037",
+   "top": [
+    [
+     "japanese/reviving-legends/037",
+     0.99091
+    ],
+    [
+     "japanese/red-collection/024",
+     0.67042
+    ],
+    [
+     "japanese/gx-ultra-shiny/040",
+     0.66586
+    ],
+    [
+     "japanese/aqua-deck-kit/001",
+     0.66511
+    ],
+    [
+     "japanese/garchomp-vs-charizard-sp-deck-kit-charizard/006",
+     0.66154
+    ],
+    [
+     "japanese/terrakion-battle-strength-deck/003",
+     0.65728
+    ],
+    [
+     "japanese/master-deck-build-box-ex/009",
+     0.65566
+    ],
+    [
+     "japanese/hail-blizzard/027",
+     0.6527
+    ],
+    [
+     "japanese/gx-ultra-shiny/071",
+     0.65173
+    ],
+    [
+     "japanese/dragon-blade/023",
+     0.65099
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "044.png",
+   "truth": "english/e-card-box-toppers/9",
+   "top": [
+    [
+     "english/e-card-box-toppers/9",
+     0.99242
+    ],
+    [
+     "english/skyridge/146",
+     0.96323
+    ],
+    [
+     "english/ex-crystal-guardians/4",
+     0.79801
+    ],
+    [
+     "english/skyridge/21",
+     0.69096
+    ],
+    [
+     "english/ex-crystal-guardians/18",
+     0.68781
+    ],
+    [
+     "english/platinum/2",
+     0.67611
+    ],
+    [
+     "english/phantom-forces/30",
+     0.67608
+    ],
+    [
+     "english/xy-black-star-promos/xy78",
+     0.67129
+    ],
+    [
+     "english/evolving-skies/186",
+     0.66098
+    ],
+    [
+     "english/diamond-pearl/29",
+     0.65873
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "045.png",
+   "truth": "japanese/super-burst-impact/073",
+   "top": [
+    [
+     "japanese/super-burst-impact/073",
+     0.99774
+    ],
+    [
+     "english/lost-thunder/163",
+     0.66921
+    ],
+    [
+     "japanese/amazing-volt-tackle/085",
+     0.64236
+    ],
+    [
+     "japanese/mega-evolution-promos/003",
+     0.63944
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/358",
+     0.63693
+    ],
+    [
+     "japanese/sword/050",
+     0.63427
+    ],
+    [
+     "japanese/v-starter-decks/082",
+     0.63412
+    ],
+    [
+     "japanese/amazing-volt-tackle/086",
+     0.63362
+    ],
+    [
+     "japanese/wild-blaze/045",
+     0.62937
+    ],
+    [
+     "japanese/ex-battle-boost/092",
+     0.6242
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "046.png",
+   "truth": "japanese/sun-moon-promos/367",
+   "top": [
+    [
+     "japanese/sun-moon-promos/367",
+     0.99765
+    ],
+    [
+     "japanese/sun-moon-promos/154",
+     0.76923
+    ],
+    [
+     "japanese/sun-moon-promos/127",
+     0.76685
+    ],
+    [
+     "japanese/mega-dream-ex/046",
+     0.75079
+    ],
+    [
+     "japanese/sun-moon-promos/369",
+     0.74712
+    ],
+    [
+     "japanese/m-master-deck-build-box-speed-style/013",
+     0.7375
+    ],
+    [
+     "japanese/violet-ex/050",
+     0.72755
+    ],
+    [
+     "japanese/scarlet-violet-promos/187",
+     0.72661
+    ],
+    [
+     "japanese/diamond-pearl-promos/098",
+     0.7266
+    ],
+    [
+     "japanese/2023-pokemon-world-championships-yokohama-deck-pikachu/011",
+     0.72497
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "047.png",
+   "truth": "japanese/black-white-promos/109",
+   "top": [
+    [
+     "japanese/black-white-promos/109",
+     0.99725
+    ],
+    [
+     "japanese/master-deck-build-box-ex/001",
+     0.87931
+    ],
+    [
+     "japanese/red-collection/009",
+     0.86895
+    ],
+    [
+     "japanese/mythical-legendary-dream-shine-collection/006",
+     0.70534
+    ],
+    [
+     "japanese/diamond-pearl-promos/047",
+     0.69381
+    ],
+    [
+     "japanese/expansion-pack-20th-anniversary/075",
+     0.68668
+    ],
+    [
+     "japanese/galactic-s-conquest/014",
+     0.6841
+    ],
+    [
+     "japanese/expansion-pack-base-set/devolution-spray",
+     0.68334
+    ],
+    [
+     "japanese/entry-pack-08/008",
+     0.67094
+    ],
+    [
+     "japanese/20th-anniversary-starter-pack/013",
+     0.67056
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "048.png",
+   "truth": "japanese/venusaur-charizard-blastoise-random-constructed-starter-decks/037",
+   "top": [
+    [
+     "japanese/venusaur-charizard-blastoise-random-constructed-starter-decks/037",
+     0.99393
+    ],
+    [
+     "japanese/advent-of-arceus/061",
+     0.72727
+    ],
+    [
+     "japanese/super-electric-breaker/053",
+     0.71881
+    ],
+    [
+     "japanese/world-champions-pack/064",
+     0.71636
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/331",
+     0.71573
+    ],
+    [
+     "japanese/beat-of-the-frontier/083",
+     0.6965
+    ],
+    [
+     "japanese/venusaur-charizard-blastoise-random-constructed-starter-decks/028",
+     0.69546
+    ],
+    [
+     "japanese/fairy-rise/001",
+     0.68886
+    ],
+    [
+     "japanese/clash-of-the-blue-sky/001",
+     0.68004
+    ],
+    [
+     "japanese/bandit-ring/065",
+     0.67492
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "049.png",
+   "truth": "japanese/ex-battle-boost/083",
+   "top": [
+    [
+     "japanese/ex-battle-boost/083",
+     0.99368
+    ],
+    [
+     "japanese/start-deck-100/288",
+     0.73071
+    ],
+    [
+     "japanese/megalo-cannon/025",
+     0.69447
+    ],
+    [
+     "japanese/clash-at-the-summit/045",
+     0.68777
+    ],
+    [
+     "japanese/offense-and-defense-of-the-furthest-ends/052",
+     0.68129
+    ],
+    [
+     "japanese/skyscraping-perfection/044",
+     0.67287
+    ],
+    [
+     "japanese/bandit-ring/037",
+     0.67134
+    ],
+    [
+     "japanese/awakening-psychic-king/021",
+     0.66625
+    ],
+    [
+     "japanese/diamond-pearl-promos/071",
+     0.66199
+    ],
+    [
+     "japanese/world-champions-pack/051",
+     0.66087
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "050.png",
+   "truth": "japanese/shiny-star-v/032",
+   "top": [
+    [
+     "japanese/shiny-star-v/032",
+     0.99796
+    ],
+    [
+     "japanese/sword/015",
+     0.99556
+    ],
+    [
+     "japanese/silver-lance/044",
+     0.76474
+    ],
+    [
+     "japanese/shiny-star-v/312",
+     0.76167
+    ],
+    [
+     "japanese/start-deck-100/242",
+     0.7457
+    ],
+    [
+     "japanese/infinity-zone/081",
+     0.73804
+    ],
+    [
+     "japanese/vmax-rising/023",
+     0.7342
+    ],
+    [
+     "japanese/mega-symphonia/088",
+     0.72233
+    ],
+    [
+     "japanese/fusion-arts/086",
+     0.72074
+    ],
+    [
+     "japanese/rebellion-crash/076",
+     0.70215
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "051.png",
+   "truth": "english/celestial-storm/84",
+   "top": [
+    [
+     "english/celestial-storm/84",
+     0.99861
+    ],
+    [
+     "english/boundaries-crossed/90",
+     0.70221
+    ],
+    [
+     "english/perfect-order/034",
+     0.67183
+    ],
+    [
+     "english/team-up/42",
+     0.65807
+    ],
+    [
+     "english/xy-base-set/9",
+     0.65344
+    ],
+    [
+     "english/battle-styles/014",
+     0.65049
+    ],
+    [
+     "english/temporal-forces/183",
+     0.65039
+    ],
+    [
+     "english/sm-black-star-promos/sm184",
+     0.64932
+    ],
+    [
+     "english/sv-black-star-promos/045",
+     0.64536
+    ],
+    [
+     "english/white-flare/042",
+     0.64438
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "052.png",
+   "truth": "japanese/legendary-shine-collection/006",
+   "top": [
+    [
+     "japanese/legendary-shine-collection/006",
+     0.99553
+    ],
+    [
+     "english/xy-trainer-kit-suicune/11",
+     0.76409
+    ],
+    [
+     "english/xy-trainer-kit-suicune/23",
+     0.76409
+    ],
+    [
+     "english/breakthrough/46",
+     0.76181
+    ],
+    [
+     "japanese/tidal-storm/049",
+     0.65615
+    ],
+    [
+     "japanese/dpt-gift-box-piplup/005",
+     0.62105
+    ],
+    [
+     "english/primal-clash/104",
+     0.60899
+    ],
+    [
+     "japanese/shiny-treasure-ex/041",
+     0.60519
+    ],
+    [
+     "japanese/white-flare/006",
+     0.593
+    ],
+    [
+     "japanese/triplet-beat/028",
+     0.59231
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "053.png",
+   "truth": "japanese/gx-battle-boost/084",
+   "top": [
+    [
+     "japanese/gx-battle-boost/084",
+     0.99831
+    ],
+    [
+     "japanese/rockruff-full-power-deck/010",
+     0.9811
+    ],
+    [
+     "japanese/gx-starter-decks/099",
+     0.98078
+    ],
+    [
+     "japanese/rulers-of-the-heavens/041",
+     0.76021
+    ],
+    [
+     "japanese/galactic-s-conquest/019",
+     0.75611
+    ],
+    [
+     "japanese/amazing-volt-tackle/077",
+     0.75413
+    ],
+    [
+     "japanese/raging-surf/044",
+     0.7434
+    ],
+    [
+     "japanese/galactic-s-conquest/063",
+     0.74113
+    ],
+    [
+     "japanese/legendary-heartbeat/012",
+     0.7374
+    ],
+    [
+     "japanese/space-time-creation/dpbp-146",
+     0.73632
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "054.png",
+   "truth": "japanese/rebellion-crash/072",
+   "top": [
+    [
+     "japanese/rebellion-crash/072",
+     0.99726
+    ],
+    [
+     "japanese/full-metal-wall/036",
+     0.74073
+    ],
+    [
+     "japanese/bandit-ring/066",
+     0.72667
+    ],
+    [
+     "japanese/cold-flare/040",
+     0.71718
+    ],
+    [
+     "japanese/intense-fight-in-the-destroyed-sky/004",
+     0.69851
+    ],
+    [
+     "japanese/aqua-deck-kit/005",
+     0.69319
+    ],
+    [
+     "japanese/galactic-s-conquest/032",
+     0.69032
+    ],
+    [
+     "japanese/infernape-vs-gallade-sp-deck-kit-gallade/001",
+     0.69013
+    ],
+    [
+     "japanese/black-white-promos/231",
+     0.6878
+    ],
+    [
+     "japanese/sun-moon-promos/165",
+     0.67967
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "055.png",
+   "truth": "japanese/legendary-heartbeat/077",
+   "top": [
+    [
+     "japanese/legendary-heartbeat/077",
+     0.9939
+    ],
+    [
+     "japanese/cruel-traitor/033",
+     0.71547
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/070",
+     0.71372
+    ],
+    [
+     "japanese/the-best-of-xy/078",
+     0.70375
+    ],
+    [
+     "japanese/alter-genesis/096",
+     0.70126
+    ],
+    [
+     "japanese/black-white-promos/103",
+     0.69791
+    ],
+    [
+     "japanese/miracle-of-the-desert/046",
+     0.69245
+    ],
+    [
+     "japanese/mega-symphonia/079",
+     0.68787
+    ],
+    [
+     "japanese/ultradimensional-beasts/022",
+     0.68171
+    ],
+    [
+     "japanese/cry-from-the-mysterious/mesprit",
+     0.6811
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "056.png",
+   "truth": "japanese/xy-promos/197",
+   "top": [
+    [
+     "japanese/xy-promos/197",
+     0.99722
+    ],
+    [
+     "japanese/infernape-vs-gallade-sp-deck-kit-infernape/005",
+     0.77333
+    ],
+    [
+     "japanese/sun-moon-promos/212",
+     0.67182
+    ],
+    [
+     "japanese/rebellion-crash/019",
+     0.66825
+    ],
+    [
+     "japanese/sun-moon-promos/178",
+     0.65851
+    ],
+    [
+     "japanese/xy-promos/249",
+     0.65617
+    ],
+    [
+     "japanese/soulsilver-collection/061",
+     0.65532
+    ],
+    [
+     "japanese/mythical-legendary-dream-shine-collection/022",
+     0.65199
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/428",
+     0.64318
+    ],
+    [
+     "japanese/sun-moon-promos/041",
+     0.64211
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "057.png",
+   "truth": "japanese/triplet-beat/096",
+   "top": [
+    [
+     "japanese/triplet-beat/096",
+     0.99072
+    ],
+    [
+     "japanese/crimson-haze/069",
+     0.75344
+    ],
+    [
+     "japanese/ancient-roar/072",
+     0.73654
+    ],
+    [
+     "japanese/ninja-spinner/118",
+     0.73343
+    ],
+    [
+     "japanese/eevee-heroes/091",
+     0.72007
+    ],
+    [
+     "japanese/black-bolt/167",
+     0.71985
+    ],
+    [
+     "japanese/ancient-roar/073",
+     0.7152
+    ],
+    [
+     "japanese/white-flare/169",
+     0.7097
+    ],
+    [
+     "japanese/black-bolt/118",
+     0.70562
+    ],
+    [
+     "japanese/shield/046",
+     0.70497
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "058.png",
+   "truth": "english/boundaries-crossed/117",
+   "top": [
+    [
+     "english/boundaries-crossed/117",
+     0.98216
+    ],
+    [
+     "english/ex-crystal-guardians/61",
+     0.76617
+    ],
+    [
+     "english/next-destinies/16",
+     0.7314
+    ],
+    [
+     "english/swsh-black-star-promos/swsh034",
+     0.72681
+    ],
+    [
+     "english/ascended-heroes/148",
+     0.72265
+    ],
+    [
+     "english/dragons-exalted/20",
+     0.71861
+    ],
+    [
+     "english/2007-world-championships-deck-flyvees/61",
+     0.71735
+    ],
+    [
+     "english/scarlet-violet-151/106",
+     0.71734
+    ],
+    [
+     "english/surging-sparks/028",
+     0.71111
+    ],
+    [
+     "english/ancient-origins/61",
+     0.70933
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "059.png",
+   "truth": "japanese/pcg-promos/143",
+   "top": [
+    [
+     "japanese/pcg-promos/143",
+     0.99469
+    ],
+    [
+     "japanese/pcg-promos/152",
+     0.70867
+    ],
+    [
+     "japanese/clash-of-the-blue-sky/069",
+     0.7029
+    ],
+    [
+     "japanese/space-time-creation/dpbp-458",
+     0.70283
+    ],
+    [
+     "japanese/magma-vs-aqua-two-ambitions/028",
+     0.68869
+    ],
+    [
+     "japanese/salamence-constructed-starter-deck/011",
+     0.67651
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/063",
+     0.6722
+    ],
+    [
+     "japanese/intense-fight-in-the-destroyed-sky/074",
+     0.65228
+    ],
+    [
+     "japanese/pcg-promos/145",
+     0.65165
+    ],
+    [
+     "japanese/holon-research-tower/028",
+     0.65065
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "060.png",
+   "truth": "english/play-pokemon-prize-pack-series-six/097",
+   "top": [
+    [
+     "english/prismatic-evolutions/055",
+     0.99071
+    ],
+    [
+     "english/temporal-forces/097",
+     0.97804
+    ],
+    [
+     "english/2024-world-championships-deck-ancient-toolbox/great-tusk",
+     0.96693
+    ],
+    [
+     "japanese/terastal-festival-ex/086",
+     0.75343
+    ],
+    [
+     "english/generations/15",
+     0.69427
+    ],
+    [
+     "english/guardians-rising/79",
+     0.67828
+    ],
+    [
+     "english/team-rocket/66",
+     0.65142
+    ],
+    [
+     "english/primal-clash/98",
+     0.64889
+    ],
+    [
+     "english/sword-shield/105",
+     0.64539
+    ],
+    [
+     "english/scarlet-violet/123",
+     0.64354
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "061.png",
+   "truth": "japanese/gx-starter-decks/004",
+   "top": [
+    [
+     "japanese/gx-starter-decks/004",
+     0.99732
+    ],
+    [
+     "japanese/ultra-sun/006",
+     0.99707
+    ],
+    [
+     "japanese/ultra-force/001",
+     0.9479
+    ],
+    [
+     "japanese/sun-moon-promos/298",
+     0.67728
+    ],
+    [
+     "japanese/future-flash/007",
+     0.66667
+    ],
+    [
+     "japanese/nihil-zero/007",
+     0.66273
+    ],
+    [
+     "japanese/crimson-haze/004",
+     0.66089
+    ],
+    [
+     "japanese/generations-start-decks/017",
+     0.66013
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/101",
+     0.6593
+    ],
+    [
+     "japanese/incandescent-arcana/007",
+     0.65673
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "062.png",
+   "truth": "japanese/emerald-gift-box-deoxys/001",
+   "top": [
+    [
+     "japanese/emerald-gift-box-deoxys/001",
+     0.98824
+    ],
+    [
+     "japanese/golden-sky-silvery-ocean/083",
+     0.7041
+    ],
+    [
+     "japanese/ocean-s-kyogre-ex-constructed-starter-deck/003",
+     0.69016
+    ],
+    [
+     "english/ex-emerald/42",
+     0.68013
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/003",
+     0.67627
+    ],
+    [
+     "japanese/miracle-twins/072",
+     0.67125
+    ],
+    [
+     "japanese/v-starter-decks/074",
+     0.66817
+    ],
+    [
+     "japanese/advent-of-arceus/062",
+     0.66589
+    ],
+    [
+     "japanese/xy-promos/111",
+     0.66248
+    ],
+    [
+     "japanese/mew-lucario-gift-box-lucario/003",
+     0.66052
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "063.png",
+   "truth": "japanese/sky-splitting-charisma/074",
+   "top": [
+    [
+     "japanese/sky-splitting-charisma/074",
+     0.99128
+    ],
+    [
+     "japanese/xy-promos/184",
+     0.77387
+    ],
+    [
+     "japanese/rising-fist/058",
+     0.75226
+    ],
+    [
+     "japanese/20th-anniversary-starter-pack/035",
+     0.75149
+    ],
+    [
+     "japanese/mewtwo-vs-genesect-deck-kit-genesect/007",
+     0.74614
+    ],
+    [
+     "japanese/alter-genesis/080",
+     0.73589
+    ],
+    [
+     "japanese/sv-ex-start-decks/082",
+     0.73322
+    ],
+    [
+     "japanese/infinity-zone/077",
+     0.72865
+    ],
+    [
+     "japanese/shiny-treasure-ex/129",
+     0.72624
+    ],
+    [
+     "japanese/paradise-dragona/043",
+     0.72608
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "064.png",
+   "truth": "english/sv-black-star-promos/207",
+   "top": [
+    [
+     "english/sv-black-star-promos/207",
+     0.9973
+    ],
+    [
+     "japanese/ex-starter-set-steven-s-beldum-metagross-ex/019",
+     0.89255
+    ],
+    [
+     "english/crown-zenith/gg27",
+     0.71464
+    ],
+    [
+     "english/team-up/33",
+     0.70348
+    ],
+    [
+     "english/black-bolt/136",
+     0.69251
+    ],
+    [
+     "english/dark-explorers/32",
+     0.68821
+    ],
+    [
+     "english/2019-world-championships-deck-pikarom-judge/33",
+     0.68753
+    ],
+    [
+     "english/black-bolt/164",
+     0.68234
+    ],
+    [
+     "english/scarlet-violet-151/184",
+     0.68013
+    ],
+    [
+     "english/journey-together/179",
+     0.67831
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "065.png",
+   "truth": "japanese/storm-emeralda/029",
+   "top": [
+    [
+     "japanese/storm-emeralda/029",
+     0.98722
+    ],
+    [
+     "english/delta-reign/043",
+     0.84342
+    ],
+    [
+     "japanese/vmax-climax/064",
+     0.67119
+    ],
+    [
+     "japanese/silver-lance/036",
+     0.66881
+    ],
+    [
+     "japanese/stellar-miracle/043",
+     0.66806
+    ],
+    [
+     "japanese/legendary-heartbeat/018",
+     0.61651
+    ],
+    [
+     "japanese/abyss-eye/034",
+     0.60614
+    ],
+    [
+     "japanese/rage-of-the-broken-heavens/033",
+     0.59885
+    ],
+    [
+     "japanese/adv-promos/038",
+     0.59527
+    ],
+    [
+     "japanese/hydreigon-half-deck/004",
+     0.58765
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "066.png",
+   "truth": "english/sword-shield/033",
+   "top": [
+    [
+     "english/sword-shield/033",
+     0.99481
+    ],
+    [
+     "english/ascended-heroes/042",
+     0.69731
+    ],
+    [
+     "english/cosmic-eclipse/182",
+     0.68852
+    ],
+    [
+     "english/paradox-rift/045",
+     0.68846
+    ],
+    [
+     "english/perfect-order/060",
+     0.68487
+    ],
+    [
+     "english/sun-moon/22",
+     0.66888
+    ],
+    [
+     "english/vivid-voltage/011",
+     0.66879
+    ],
+    [
+     "english/lost-thunder/50",
+     0.66387
+    ],
+    [
+     "english/legendary-treasures/97",
+     0.66029
+    ],
+    [
+     "english/obsidian-flames/148",
+     0.65118
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "067.png",
+   "truth": "japanese/pokemon-vs/084",
+   "top": [
+    [
+     "japanese/pokemon-vs/084",
+     0.99202
+    ],
+    [
+     "japanese/pokemon-vs/081",
+     0.85865
+    ],
+    [
+     "japanese/pokemon-vs/085",
+     0.83668
+    ],
+    [
+     "japanese/pokemon-vs/082",
+     0.82851
+    ],
+    [
+     "japanese/pokemon-vs/086",
+     0.76099
+    ],
+    [
+     "japanese/pokemon-vs/083",
+     0.74395
+    ],
+    [
+     "japanese/pokemon-vs/050",
+     0.73354
+    ],
+    [
+     "japanese/pokemon-web/041",
+     0.72766
+    ],
+    [
+     "japanese/expedition-expansion/038",
+     0.71839
+    ],
+    [
+     "japanese/expedition-expansion/039",
+     0.71682
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "068.png",
+   "truth": "japanese/double-blaze/025",
+   "top": [
+    [
+     "japanese/double-blaze/025",
+     0.9932
+    ],
+    [
+     "japanese/time-gazer/014",
+     0.85193
+    ],
+    [
+     "japanese/incandescent-arcana/024",
+     0.75848
+    ],
+    [
+     "japanese/space-juggler/033",
+     0.71862
+    ],
+    [
+     "japanese/enhanced-expansion-pack-sun-moon/038",
+     0.70969
+    ],
+    [
+     "japanese/nihil-zero/053",
+     0.70002
+    ],
+    [
+     "japanese/tag-all-stars/075",
+     0.68944
+    ],
+    [
+     "japanese/mega-dream-ex/043",
+     0.6863
+    ],
+    [
+     "japanese/tag-all-stars/128",
+     0.68375
+    ],
+    [
+     "japanese/generations-start-decks/080",
+     0.67368
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "069.png",
+   "truth": "japanese/rocket-gang-strikes-back/048",
+   "top": [
+    [
+     "japanese/rocket-gang-strikes-back/048",
+     0.95355
+    ],
+    [
+     "japanese/venusaur-charizard-blastoise-random-constructed-starter-decks/036",
+     0.63797
+    ],
+    [
+     "japanese/magma-vs-aqua-two-ambitions/040",
+     0.6019
+    ],
+    [
+     "japanese/sv-ex-start-decks/065",
+     0.59267
+    ],
+    [
+     "japanese/heatran-vs-regigigas-deck-kit/003",
+     0.58626
+    ],
+    [
+     "japanese/magma-vs-aqua-two-ambitions/020",
+     0.58365
+    ],
+    [
+     "japanese/pcg-promos/109",
+     0.57209
+    ],
+    [
+     "japanese/gg-end/026",
+     0.56771
+    ],
+    [
+     "japanese/adv-promos/013",
+     0.566
+    ],
+    [
+     "japanese/pcg-promos/079",
+     0.56379
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "070.png",
+   "truth": "english/rising-rivals/60",
+   "top": [
+    [
+     "english/rising-rivals/60",
+     0.99488
+    ],
+    [
+     "japanese/miscellaneous-promos/charizard-en",
+     0.66497
+    ],
+    [
+     "english/temporal-forces/122",
+     0.65721
+    ],
+    [
+     "english/aquapolis/82",
+     0.65195
+    ],
+    [
+     "english/double-crisis/10",
+     0.64739
+    ],
+    [
+     "english/paradox-rift/080",
+     0.62891
+    ],
+    [
+     "english/xy-black-star-promos/xy02",
+     0.62192
+    ],
+    [
+     "english/obsidian-flames/090",
+     0.61559
+    ],
+    [
+     "english/destined-rivals/072",
+     0.61402
+    ],
+    [
+     "english/ex-team-magma-vs-team-aqua/33",
+     0.614
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "071.png",
+   "truth": "japanese/start-deck-100/338",
+   "top": [
+    [
+     "japanese/silver-lance/052",
+     0.98573
+    ],
+    [
+     "japanese/start-deck-100/338",
+     0.98535
+    ],
+    [
+     "japanese/miracle-crystal/022",
+     0.66828
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/591",
+     0.66745
+    ],
+    [
+     "japanese/start-deck-100/096",
+     0.64956
+    ],
+    [
+     "japanese/matchless-fighters/014",
+     0.64773
+    ],
+    [
+     "japanese/movie-commemoration-vs-pack-sea-s-manaphy/002",
+     0.62692
+    ],
+    [
+     "japanese/bandit-ring/065",
+     0.60296
+    ],
+    [
+     "japanese/stellar-miracle/017",
+     0.60174
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/138",
+     0.60041
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "072.png",
+   "truth": "english/celestial-storm/52",
+   "top": [
+    [
+     "english/celestial-storm/52",
+     0.99787
+    ],
+    [
+     "english/celestial-storm/74",
+     0.69168
+    ],
+    [
+     "english/base-set/43",
+     0.67157
+    ],
+    [
+     "english/stellar-crown/074",
+     0.66439
+    ],
+    [
+     "english/battle-styles/075",
+     0.6643
+    ],
+    [
+     "english/paldea-evolved/069",
+     0.66386
+    ],
+    [
+     "english/ascended-heroes/239",
+     0.66359
+    ],
+    [
+     "english/black-bolt/066",
+     0.6525
+    ],
+    [
+     "english/legendary-collection/67",
+     0.64995
+    ],
+    [
+     "english/platinum/77",
+     0.64284
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "073.png",
+   "truth": "english/perfect-order/027",
+   "top": [
+    [
+     "english/perfect-order/027",
+     0.98426
+    ],
+    [
+     "english/crown-zenith/gg33",
+     0.69441
+    ],
+    [
+     "english/shining-fates/sv097",
+     0.69035
+    ],
+    [
+     "english/undaunted/10",
+     0.68608
+    ],
+    [
+     "english/lost-thunder/36",
+     0.6835
+    ],
+    [
+     "english/diamond-pearl/7",
+     0.67121
+    ],
+    [
+     "english/ex-team-rocket-returns/24",
+     0.66868
+    ],
+    [
+     "english/breakthrough/72",
+     0.66345
+    ],
+    [
+     "english/2010-world-championships-deck-happy-luck/48",
+     0.66214
+    ],
+    [
+     "english/diamond-pearl/52",
+     0.66117
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "074.png",
+   "truth": "japanese/pokemon-card-151/191",
+   "top": [
+    [
+     "japanese/pokemon-card-151/191",
+     0.97702
+    ],
+    [
+     "japanese/awakened-heroes/051",
+     0.69628
+    ],
+    [
+     "japanese/collection-y/061",
+     0.65858
+    ],
+    [
+     "japanese/the-glory-of-team-rocket/115",
+     0.64299
+    ],
+    [
+     "japanese/infinity-zone/117",
+     0.63411
+    ],
+    [
+     "japanese/shield/061",
+     0.63129
+    ],
+    [
+     "japanese/star-birth/125",
+     0.62807
+    ],
+    [
+     "japanese/fairy-rise/061",
+     0.613
+    ],
+    [
+     "japanese/the-best-of-xy/175",
+     0.61045
+    ],
+    [
+     "japanese/blue-shock/060",
+     0.60595
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "075.png",
+   "truth": "english/ultra-prism/44",
+   "top": [
+    [
+     "english/ultra-prism/44",
+     0.99418
+    ],
+    [
+     "english/ultra-prism/19",
+     0.66308
+    ],
+    [
+     "english/xy-black-star-promos/xy91",
+     0.65821
+    ],
+    [
+     "english/2009-world-championships-deck-luxdrill/93",
+     0.64739
+    ],
+    [
+     "english/great-encounters/93",
+     0.64608
+    ],
+    [
+     "english/fates-collide/11",
+     0.64057
+    ],
+    [
+     "english/me-black-star-promos/092",
+     0.63957
+    ],
+    [
+     "english/noble-victories/17",
+     0.63817
+    ],
+    [
+     "english/fusion-strike/037",
+     0.63321
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "076.png",
+   "truth": "english/delta-reign/022",
+   "top": [
+    [
+     "english/delta-reign/022",
+     0.99749
+    ],
+    [
+     "english/nintendo-black-star-promos/031",
+     0.72792
+    ],
+    [
+     "english/plasma-storm/14",
+     0.72675
+    ],
+    [
+     "english/white-flare/013",
+     0.72461
+    ],
+    [
+     "english/breakpoint/73",
+     0.71638
+    ],
+    [
+     "english/swsh-black-star-promos/swsh024",
+     0.7142
+    ],
+    [
+     "english/steam-siege/23",
+     0.71346
+    ],
+    [
+     "english/delta-reign/020",
+     0.70575
+    ],
+    [
+     "english/steam-siege/25",
+     0.68864
+    ],
+    [
+     "english/ex-dragon-frontiers/26",
+     0.68436
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "077.png",
+   "truth": "english/ex-hidden-legends/28",
+   "top": [
+    [
+     "english/ex-hidden-legends/28",
+     0.99032
+    ],
+    [
+     "japanese/metagross-constructed-starter-deck/011",
+     0.75096
+    ],
+    [
+     "english/ex-delta-species/59",
+     0.71167
+    ],
+    [
+     "english/double-crisis/23",
+     0.69638
+    ],
+    [
+     "english/ex-hidden-legends/39",
+     0.69419
+    ],
+    [
+     "english/ex-holon-phantoms/16",
+     0.69384
+    ],
+    [
+     "english/ex-hidden-legends/29",
+     0.6874
+    ],
+    [
+     "english/ex-deoxys/83",
+     0.68723
+    ],
+    [
+     "english/ex-emerald/90",
+     0.67697
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "078.png",
+   "truth": "japanese/start-deck-100/305",
+   "top": [
+    [
+     "japanese/start-deck-100/305",
+     0.99784
+    ],
+    [
+     "japanese/space-time-creation/dpbp-411",
+     0.7385
+    ],
+    [
+     "japanese/v-starter-decks/069",
+     0.73691
+    ],
+    [
+     "japanese/zacian-zamazenta-vs-eternatus-special-deck-set/014",
+     0.73426
+    ],
+    [
+     "japanese/forbidden-light/072",
+     0.72492
+    ],
+    [
+     "japanese/silver-lance/050",
+     0.72258
+    ],
+    [
+     "japanese/start-deck-100/298",
+     0.72214
+    ],
+    [
+     "japanese/heatran-vs-regigigas-deck-kit/008",
+     0.71371
+    ],
+    [
+     "japanese/tyranitar-constructed-standard-deck/009",
+     0.71091
+    ],
+    [
+     "japanese/awakened-heroes/034",
+     0.69819
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "079.png",
+   "truth": "japanese/mega-symphonia/027",
+   "top": [
+    [
+     "japanese/mega-symphonia/027",
+     0.99606
+    ],
+    [
+     "japanese/scarlet-ex/003",
+     0.77275
+    ],
+    [
+     "japanese/crimson-haze/004",
+     0.73906
+    ],
+    [
+     "japanese/start-deck-100/140",
+     0.71873
+    ],
+    [
+     "japanese/nihil-zero/041",
+     0.70902
+    ],
+    [
+     "japanese/mega-symphonia/028",
+     0.6997
+    ],
+    [
+     "japanese/mega-dream-ex/056",
+     0.69354
+    ],
+    [
+     "japanese/dragon-blade/027",
+     0.68978
+    ],
+    [
+     "japanese/mega-brave/023",
+     0.68759
+    ],
+    [
+     "japanese/pokemon-card-151/081",
+     0.68475
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "080.png",
+   "truth": "english/play-pokemon-prize-pack-series-eight/031",
+   "top": [
+    [
+     "english/ascended-heroes/060",
+     0.99011
+    ],
+    [
+     "english/black-bolt/031",
+     0.93609
+    ],
+    [
+     "english/rebel-clash/046",
+     0.67831
+    ],
+    [
+     "english/forbidden-light/81",
+     0.67651
+    ],
+    [
+     "english/ultra-prism/34",
+     0.67637
+    ],
+    [
+     "english/surging-sparks/005",
+     0.67618
+    ],
+    [
+     "english/temporal-forces/039",
+     0.6749
+    ],
+    [
+     "english/temporal-forces/112",
+     0.67433
+    ],
+    [
+     "english/supreme-victors/94",
+     0.66888
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "081.png",
+   "truth": "english/crown-zenith/gg10",
+   "top": [
+    [
+     "english/crown-zenith/gg10",
+     0.99783
+    ],
+    [
+     "english/prismatic-evolutions/004",
+     0.72784
+    ],
+    [
+     "english/scarlet-violet/247",
+     0.7244
+    ],
+    [
+     "english/phantom-forces/41",
+     0.71917
+    ],
+    [
+     "japanese/sword-shield-promos/no-502",
+     0.71828
+    ],
+    [
+     "english/temporal-forces/204",
+     0.71466
+    ],
+    [
+     "english/swsh-black-star-promos/swsh262",
+     0.7091
+    ],
+    [
+     "english/ascended-heroes/039",
+     0.70638
+    ],
+    [
+     "english/black-bolt/088",
+     0.70503
+    ],
+    [
+     "english/crown-zenith/gg03",
+     0.69929
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "082.png",
+   "truth": "japanese/zorua-zoroark-ex-starter-set-ex/010",
+   "top": [
+    [
+     "japanese/eevee-ex-starter-set-ex/010",
+     0.99614
+    ],
+    [
+     "japanese/sprigatito-meowscarada-ex-starter-set-ex/009",
+     0.99569
+    ],
+    [
+     "japanese/emerald-break/067",
+     0.73621
+    ],
+    [
+     "japanese/champion-road/050",
+     0.72898
+    ],
+    [
+     "japanese/imprison-gardevoir-ex-constructed-standard-deck/021",
+     0.71344
+    ],
+    [
+     "japanese/mirage-forest/080",
+     0.71268
+    ],
+    [
+     "japanese/mirage-s-mew-constructed-starter-deck/015",
+     0.71199
+    ],
+    [
+     "japanese/cruel-traitor/045",
+     0.70674
+    ],
+    [
+     "japanese/paradigm-trigger/078",
+     0.70535
+    ],
+    [
+     "japanese/plasma-gale/052",
+     0.69969
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "083.png",
+   "truth": "english/battle-styles/096",
+   "top": [
+    [
+     "english/battle-styles/096",
+     0.99553
+    ],
+    [
+     "english/destined-rivals/036",
+     0.76141
+    ],
+    [
+     "english/sv-black-star-promos/116",
+     0.74472
+    ],
+    [
+     "english/shrouded-fable/008",
+     0.73222
+    ],
+    [
+     "english/rebel-clash/030",
+     0.72294
+    ],
+    [
+     "english/furious-fists/30",
+     0.72093
+    ],
+    [
+     "english/double-crisis/14",
+     0.71123
+    ],
+    [
+     "english/rebel-clash/118",
+     0.70302
+    ],
+    [
+     "english/xy-black-star-promos/xy06",
+     0.70099
+    ],
+    [
+     "english/xy-black-star-promos/xy17",
+     0.69758
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "084.png",
+   "truth": "english/30th-celebration/47",
+   "top": [
+    [
+     "english/30th-celebration/47",
+     0.99824
+    ],
+    [
+     "english/30th-celebration/106-zacian",
+     0.79514
+    ],
+    [
+     "english/30th-celebration/080",
+     0.77512
+    ],
+    [
+     "english/celebrations/17",
+     0.76869
+    ],
+    [
+     "english/platinum/47",
+     0.75487
+    ],
+    [
+     "english/30th-celebration/018",
+     0.74904
+    ],
+    [
+     "english/30th-celebration/11-metagross",
+     0.7486
+    ],
+    [
+     "english/mega-evolution-base-set/125",
+     0.74162
+    ],
+    [
+     "english/30th-celebration/074",
+     0.73579
+    ],
+    [
+     "english/celebrations/109",
+     0.73391
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "085.png",
+   "truth": "japanese/to-have-seen-the-battle-rainbow/007",
+   "top": [
+    [
+     "japanese/to-have-seen-the-battle-rainbow/007",
+     0.99171
+    ],
+    [
+     "japanese/the-glory-of-team-rocket/017",
+     0.7076
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/100",
+     0.70529
+    ],
+    [
+     "japanese/scarlet-violet-promos/026",
+     0.67182
+    ],
+    [
+     "japanese/heatran-vs-regigigas-deck-kit/011",
+     0.65802
+    ],
+    [
+     "japanese/split-earth/041",
+     0.65649
+    ],
+    [
+     "japanese/garchomp-half-deck/006",
+     0.6508
+    ],
+    [
+     "japanese/ruler-of-the-black-flame/062",
+     0.64963
+    ],
+    [
+     "japanese/super-burst-impact/020",
+     0.64848
+    ],
+    [
+     "japanese/temple-of-anger/nosepass",
+     0.64555
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "086.png",
+   "truth": "english/paldean-fates/152",
+   "top": [
+    [
+     "english/paldean-fates/152",
+     0.99856
+    ],
+    [
+     "english/paldean-fates/145",
+     0.78782
+    ],
+    [
+     "english/paldean-fates/115",
+     0.76757
+    ],
+    [
+     "english/paldean-fates/104",
+     0.75578
+    ],
+    [
+     "english/paldean-fates/159",
+     0.7463
+    ],
+    [
+     "english/sv-black-star-promos/082",
+     0.74289
+    ],
+    [
+     "english/paldean-fates/154",
+     0.71879
+    ],
+    [
+     "english/shining-fates/sv097",
+     0.71342
+    ],
+    [
+     "english/paldean-fates/181",
+     0.71322
+    ],
+    [
+     "english/paldean-fates/185",
+     0.71231
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "087.png",
+   "truth": "english/base-set-2/10",
+   "top": [
+    [
+     "english/base-set/10",
+     0.99723
+    ],
+    [
+     "english/base-set-2/10",
+     0.99723
+    ],
+    [
+     "english/neo-genesis/16",
+     0.82637
+    ],
+    [
+     "english/gym-challenge/5",
+     0.81624
+    ],
+    [
+     "english/pokemon-tcg-classic-blastoise/014",
+     0.80171
+    ],
+    [
+     "english/evolutions/51",
+     0.79443
+    ],
+    [
+     "english/wizards-black-star-promos/3",
+     0.79392
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "088.png",
+   "truth": "english/burning-shadows/72",
+   "top": [
+    [
+     "english/burning-shadows/72",
+     0.99528
+    ],
+    [
+     "english/kalos-starter-set/13",
+     0.69904
+    ],
+    [
+     "english/noble-victories/34",
+     0.68549
+    ],
+    [
+     "english/2013-world-championships-deck-ultimate-team-plasma/118",
+     0.67781
+    ],
+    [
+     "english/next-destinies/50",
+     0.67686
+    ],
+    [
+     "english/2013-world-championships-deck-american-gothic/118",
+     0.67678
+    ],
+    [
+     "english/2014-world-championships-deck-plasma-power/118-colress",
+     0.67648
+    ],
+    [
+     "english/evolving-skies/164",
+     0.67464
+    ],
+    [
+     "english/lost-origin/081",
+     0.67464
+    ],
+    [
+     "english/unbroken-bonds/181",
+     0.66397
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "089.png",
+   "truth": "japanese/trainer-battle-decks/010",
+   "top": [
+    [
+     "japanese/trainer-battle-decks/010",
+     0.99696
+    ],
+    [
+     "japanese/champion-road/033",
+     0.78937
+    ],
+    [
+     "japanese/gx-starter-decks/052",
+     0.77264
+    ],
+    [
+     "japanese/miracle-twins/053",
+     0.76536
+    ],
+    [
+     "japanese/regigigas-lv-x-collection-pack/003",
+     0.75659
+    ],
+    [
+     "japanese/blue-sky-stream/041",
+     0.7558
+    ],
+    [
+     "japanese/start-deck-100/237",
+     0.75376
+    ],
+    [
+     "japanese/diamond-pearl-promos/083",
+     0.75368
+    ],
+    [
+     "japanese/gx-battle-boost/046",
+     0.75061
+    ],
+    [
+     "japanese/shining-darkness/dpbp-082",
+     0.74953
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "090.png",
+   "truth": "japanese/wind-from-the-sea/005",
+   "top": [
+    [
+     "japanese/wind-from-the-sea/005",
+     0.99512
+    ],
+    [
+     "japanese/wind-from-the-sea/009",
+     0.78207
+    ],
+    [
+     "japanese/split-earth/005",
+     0.77498
+    ],
+    [
+     "japanese/wind-from-the-sea/002",
+     0.76005
+    ],
+    [
+     "japanese/expedition-expansion/025",
+     0.72306
+    ],
+    [
+     "japanese/mysterious-mountains/011",
+     0.70232
+    ],
+    [
+     "japanese/white-flare/008",
+     0.68188
+    ],
+    [
+     "japanese/theater-limited-vs-pack/009",
+     0.66993
+    ],
+    [
+     "japanese/pokemon-e-starter-deck/011",
+     0.66482
+    ],
+    [
+     "japanese/expedition-expansion/067",
+     0.66016
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "091.png",
+   "truth": "japanese/storm-emeralda/050",
+   "top": [
+    [
+     "japanese/storm-emeralda/050",
+     0.9968
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/545",
+     0.75973
+    ],
+    [
+     "japanese/xy-promos/260",
+     0.72829
+    ],
+    [
+     "japanese/mega-evolution-promos/167",
+     0.72586
+    ],
+    [
+     "japanese/lightning-starter-set-v/005",
+     0.72257
+    ],
+    [
+     "japanese/incandescent-arcana/018",
+     0.71934
+    ],
+    [
+     "japanese/stellar-miracle/058",
+     0.71427
+    ],
+    [
+     "japanese/xy-promos/015",
+     0.7116
+    ],
+    [
+     "japanese/abyss-eye/011",
+     0.70549
+    ],
+    [
+     "japanese/paradise-dragona/009",
+     0.70547
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "092.png",
+   "truth": "japanese/golden-sky-silvery-ocean/079",
+   "top": [
+    [
+     "japanese/golden-sky-silvery-ocean/079",
+     0.99885
+    ],
+    [
+     "english/ex-unseen-forces/55",
+     0.76253
+    ],
+    [
+     "japanese/diamond-pearl-promos/087",
+     0.71179
+    ],
+    [
+     "japanese/world-champions-pack/030",
+     0.6921
+    ],
+    [
+     "japanese/silver-deck-kit/018",
+     0.69048
+    ],
+    [
+     "japanese/regigigas-lv-x-collection-pack/007",
+     0.68122
+    ],
+    [
+     "japanese/black-deck-kit/018",
+     0.68005
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/059",
+     0.68005
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/079",
+     0.67726
+    ],
+    [
+     "japanese/holon-phantom/041",
+     0.67063
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "093.png",
+   "truth": "japanese/extra-regulation-box/007",
+   "top": [
+    [
+     "japanese/extra-regulation-box/007",
+     0.99772
+    ],
+    [
+     "japanese/wild-blaze/017",
+     0.99746
+    ],
+    [
+     "japanese/incandescent-arcana/033",
+     0.66715
+    ],
+    [
+     "japanese/heatran-vs-regigigas-deck-kit/006",
+     0.66578
+    ],
+    [
+     "japanese/pokemon-card-151/138",
+     0.66411
+    ],
+    [
+     "japanese/white-flare/055",
+     0.66166
+    ],
+    [
+     "japanese/space-juggler/016",
+     0.65957
+    ],
+    [
+     "japanese/eevee-heroes/022",
+     0.65887
+    ],
+    [
+     "japanese/thunderclap-spark/044",
+     0.65881
+    ],
+    [
+     "japanese/aura-seeker/019",
+     0.65853
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "094.png",
+   "truth": "english/unbroken-bonds/163",
+   "top": [
+    [
+     "english/unbroken-bonds/163",
+     0.99129
+    ],
+    [
+     "english/shining-fates/009",
+     0.72507
+    ],
+    [
+     "english/sword-shield/009",
+     0.72378
+    ],
+    [
+     "english/ancient-origins/84",
+     0.72244
+    ],
+    [
+     "english/battle-styles/109",
+     0.71012
+    ],
+    [
+     "english/sm-black-star-promos/sm134",
+     0.69285
+    ],
+    [
+     "english/shrouded-fable/066",
+     0.67967
+    ],
+    [
+     "english/ancient-origins/86",
+     0.67348
+    ],
+    [
+     "english/paradox-rift/209",
+     0.66683
+    ],
+    [
+     "english/call-of-legends/10",
+     0.66221
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "095.png",
+   "truth": "japanese/garchomp-half-deck/008",
+   "top": [
+    [
+     "japanese/garchomp-half-deck/008",
+     0.99767
+    ],
+    [
+     "japanese/blue-sky-stream/043",
+     0.69613
+    ],
+    [
+     "japanese/scarlet-ex/030",
+     0.69505
+    ],
+    [
+     "japanese/sv-ex-start-decks/053",
+     0.69395
+    ],
+    [
+     "japanese/pokemon-vs/007",
+     0.69153
+    ],
+    [
+     "japanese/clash-of-the-blue-sky/012",
+     0.68094
+    ],
+    [
+     "japanese/mega-dream-ex/106",
+     0.67446
+    ],
+    [
+     "japanese/premium-champion-pack-ex-m-break/008",
+     0.67071
+    ],
+    [
+     "japanese/lost-abyss/076",
+     0.66975
+    ],
+    [
+     "japanese/expedition-expansion/032",
+     0.66886
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "096.png",
+   "truth": "english/paldean-fates/196",
+   "top": [
+    [
+     "english/paldean-fates/196",
+     0.99774
+    ],
+    [
+     "english/paldean-fates/109",
+     0.83608
+    ],
+    [
+     "english/paldean-fates/199",
+     0.80791
+    ],
+    [
+     "english/paldean-fates/159",
+     0.78798
+    ],
+    [
+     "english/paldean-fates/110",
+     0.78727
+    ],
+    [
+     "english/paldean-fates/169",
+     0.77936
+    ],
+    [
+     "english/paldean-fates/184",
+     0.77643
+    ],
+    [
+     "english/paldean-fates/131",
+     0.76798
+    ],
+    [
+     "english/paldean-fates/161",
+     0.75989
+    ],
+    [
+     "english/paldean-fates/206",
+     0.75791
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "097.png",
+   "truth": "japanese/space-time-creation/dpbp-319",
+   "top": [
+    [
+     "japanese/space-time-creation/dpbp-319",
+     0.99282
+    ],
+    [
+     "japanese/space-time-creation/dpbp-513",
+     0.72047
+    ],
+    [
+     "japanese/golden-sky-silvery-ocean/001",
+     0.71976
+    ],
+    [
+     "japanese/shining-darkness/dpbp-218",
+     0.69851
+    ],
+    [
+     "japanese/shining-darkness/dpbp-337",
+     0.69164
+    ],
+    [
+     "japanese/beat-of-the-frontier/041",
+     0.68954
+    ],
+    [
+     "japanese/space-time-creation/dpbp-088",
+     0.68949
+    ],
+    [
+     "japanese/miracle-crystal/052",
+     0.67931
+    ],
+    [
+     "japanese/collection-y/002",
+     0.65455
+    ],
+    [
+     "japanese/hail-blizzard/040",
+     0.65144
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "098.png",
+   "truth": "english/paldea-evolved/002",
+   "top": [
+    [
+     "english/paldea-evolved/002",
+     0.99809
+    ],
+    [
+     "english/evolving-skies/015",
+     0.80785
+    ],
+    [
+     "english/primal-clash/12",
+     0.75581
+    ],
+    [
+     "english/mcdonald-s-match-battle-2022/3",
+     0.74568
+    ],
+    [
+     "english/fates-collide/70",
+     0.74449
+    ],
+    [
+     "english/ascended-heroes/064",
+     0.74443
+    ],
+    [
+     "japanese/clay-burst/002",
+     0.74208
+    ],
+    [
+     "english/astral-radiance/014",
+     0.74163
+    ],
+    [
+     "english/2005-world-championships-deck-bright-aura/78",
+     0.74039
+    ],
+    [
+     "english/evolving-skies/020",
+     0.73936
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "099.png",
+   "truth": "japanese/t-promos/011",
+   "top": [
+    [
+     "japanese/t-promos/011",
+     0.99584
+    ],
+    [
+     "japanese/the-town-on-no-map/017",
+     0.74924
+    ],
+    [
+     "japanese/pokemon-web/029",
+     0.73854
+    ],
+    [
+     "japanese/t-promos/012",
+     0.73848
+    ],
+    [
+     "japanese/expedition-expansion/063",
+     0.72551
+    ],
+    [
+     "japanese/p-promos/030",
+     0.72495
+    ],
+    [
+     "japanese/the-town-on-no-map/015",
+     0.72392
+    ],
+    [
+     "japanese/pokemon-web/042",
+     0.7062
+    ],
+    [
+     "japanese/pokemon-web/036",
+     0.69579
+    ],
+    [
+     "japanese/pokemon-web/003",
+     0.69258
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "100.png",
+   "truth": "japanese/bandit-ring/008",
+   "top": [
+    [
+     "japanese/bandit-ring/008",
+     0.99483
+    ],
+    [
+     "japanese/the-best-of-xy/007",
+     0.98779
+    ],
+    [
+     "japanese/premium-champion-pack-ex-m-break/007",
+     0.97632
+    ],
+    [
+     "japanese/xy-promos/183",
+     0.72057
+    ],
+    [
+     "japanese/cruel-traitor/057",
+     0.69933
+    ],
+    [
+     "japanese/rising-fist/005",
+     0.69126
+    ],
+    [
+     "japanese/bandit-ring/090",
+     0.67825
+    ],
+    [
+     "japanese/the-best-of-xy/006",
+     0.66942
+    ],
+    [
+     "japanese/bandit-ring/007",
+     0.66821
+    ],
+    [
+     "japanese/xy-promos/257",
+     0.66725
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "101.png",
+   "truth": "english/triumphant/31",
+   "top": [
+    [
+     "english/triumphant/31",
+     0.99655
+    ],
+    [
+     "english/ex-ruby-sapphire/14",
+     0.69708
+    ],
+    [
+     "english/supreme-victors/5",
+     0.6873
+    ],
+    [
+     "english/dark-explorers/25",
+     0.6856
+    ],
+    [
+     "english/pitch-black/020",
+     0.64342
+    ],
+    [
+     "english/ex-dragon-frontiers/10",
+     0.63464
+    ],
+    [
+     "english/ex-dragon/45",
+     0.63409
+    ],
+    [
+     "english/ex-unseen-forces/71",
+     0.62892
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "102.png",
+   "truth": "japanese/30th-celebration/008",
+   "top": [
+    [
+     "japanese/30th-celebration/008",
+     0.98832
+    ],
+    [
+     "japanese/30th-celebration/053",
+     0.6739
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/150",
+     0.65167
+    ],
+    [
+     "japanese/the-glory-of-team-rocket/019",
+     0.64155
+    ],
+    [
+     "japanese/inferno-x/017",
+     0.63269
+    ],
+    [
+     "japanese/black-collection/033",
+     0.62024
+    ],
+    [
+     "japanese/2023-pokemon-world-championships-yokohama-deck-pikachu/013",
+     0.60898
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/085",
+     0.60601
+    ],
+    [
+     "japanese/split-earth/061",
+     0.60042
+    ],
+    [
+     "japanese/scarlet-violet-promos/007",
+     0.59926
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "103.png",
+   "truth": "english/generations/rc30",
+   "top": [
+    [
+     "english/generations/rc30",
+     0.99828
+    ],
+    [
+     "japanese/pokekyun-collection/019",
+     0.7618
+    ],
+    [
+     "english/ex-deoxys/10",
+     0.70684
+    ],
+    [
+     "english/ex-legend-maker/87",
+     0.68561
+    ],
+    [
+     "english/2005-world-championships-deck-king-of-the-west/10",
+     0.67327
+    ],
+    [
+     "english/burning-shadows/93",
+     0.66532
+    ],
+    [
+     "english/2017-world-championships-deck-infinite-force/93",
+     0.66243
+    ],
+    [
+     "english/battle-styles/143",
+     0.65984
+    ],
+    [
+     "english/2025-world-championships-deck-flutter-devo-gardevoir/gardevoir-ex",
+     0.65066
+    ],
+    [
+     "english/dragon-vault/11",
+     0.64911
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "104.png",
+   "truth": "japanese/rapid-strike-master/032",
+   "top": [
+    [
+     "japanese/rapid-strike-master/032",
+     0.99787
+    ],
+    [
+     "japanese/double-blaze/006",
+     0.79315
+    ],
+    [
+     "japanese/advent-of-arceus/038",
+     0.78593
+    ],
+    [
+     "japanese/star-birth/039",
+     0.77562
+    ],
+    [
+     "japanese/ruler-of-the-black-flame/062",
+     0.76696
+    ],
+    [
+     "japanese/ancient-roar/013",
+     0.75731
+    ],
+    [
+     "japanese/cyber-judge/018",
+     0.75006
+    ],
+    [
+     "japanese/forbidden-light/007",
+     0.74786
+    ],
+    [
+     "japanese/mega-dream-ex/131",
+     0.74179
+    ],
+    [
+     "japanese/plasma-gale/015",
+     0.73669
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "105.png",
+   "truth": "japanese/m-master-deck-build-box-speed-style/010",
+   "top": [
+    [
+     "japanese/m-master-deck-build-box-speed-style/010",
+     0.99578
+    ],
+    [
+     "japanese/premium-champion-pack-ex-m-break/030",
+     0.98609
+    ],
+    [
+     "japanese/rising-fist/020",
+     0.96216
+    ],
+    [
+     "japanese/the-best-of-xy/022",
+     0.95789
+    ],
+    [
+     "japanese/snow-hazard/028",
+     0.74588
+    ],
+    [
+     "japanese/mudkip-constructed-starter-deck/001",
+     0.73628
+    ],
+    [
+     "japanese/mega-evolution-promos/002",
+     0.71374
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/274",
+     0.71243
+    ],
+    [
+     "japanese/battle-partners/030",
+     0.70705
+    ],
+    [
+     "japanese/mega-dream-ex/057",
+     0.70696
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "106.png",
+   "truth": "japanese/pokemon-card-game-battle-academy/028",
+   "top": [
+    [
+     "japanese/pokemon-card-game-battle-academy/028",
+     0.99524
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/351",
+     0.95792
+    ],
+    [
+     "japanese/violet-ex/041",
+     0.70587
+    ],
+    [
+     "japanese/night-wanderer/012",
+     0.70012
+    ],
+    [
+     "japanese/xy-promos/038",
+     0.68008
+    ],
+    [
+     "japanese/the-best-of-xy/022",
+     0.67757
+    ],
+    [
+     "japanese/nihil-zero/016",
+     0.67352
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/154",
+     0.66979
+    ],
+    [
+     "japanese/rulers-of-the-heavens/015",
+     0.66513
+    ],
+    [
+     "japanese/generations-start-decks/074",
+     0.66407
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "107.png",
+   "truth": "japanese/gold-silver-to-a-new-world-neo-genesis/no-044",
+   "top": [
+    [
+     "japanese/gold-silver-to-a-new-world-neo-genesis/no-044",
+     0.99574
+    ],
+    [
+     "japanese/expansion-pack-20th-anniversary/048",
+     0.73916
+    ],
+    [
+     "japanese/pokemon-card-151/110",
+     0.7254
+    ],
+    [
+     "japanese/nihil-zero/051",
+     0.7188
+    ],
+    [
+     "japanese/expansion-pack-base-set/no-109",
+     0.70192
+    ],
+    [
+     "japanese/mystery-of-the-fossils/no-023",
+     0.69663
+    ],
+    [
+     "japanese/shiny-star-v/030",
+     0.68758
+    ],
+    [
+     "japanese/jet-black-spirit/027",
+     0.67689
+    ],
+    [
+     "japanese/rocket-gang/no-089",
+     0.66745
+    ],
+    [
+     "japanese/southern-islands/no-045",
+     0.66284
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "108.png",
+   "truth": "english/wizards-black-star-promos/3",
+   "top": [
+    [
+     "english/wizards-black-star-promos/3",
+     0.99708
+    ],
+    [
+     "english/base-set/32",
+     0.77178
+    ],
+    [
+     "english/base-set-2/46",
+     0.76965
+    ],
+    [
+     "english/legendary-collection/49",
+     0.76138
+    ],
+    [
+     "english/base-set/10",
+     0.76044
+    ],
+    [
+     "english/base-set-2/10",
+     0.75899
+    ],
+    [
+     "english/gym-challenge/14",
+     0.75811
+    ],
+    [
+     "english/base-set-2/27",
+     0.74704
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "109.png",
+   "truth": "japanese/alolan-moonlight/052",
+   "top": [
+    [
+     "japanese/alolan-moonlight/052",
+     0.99495
+    ],
+    [
+     "japanese/future-flash/080",
+     0.7735
+    ],
+    [
+     "japanese/storm-emeralda/092",
+     0.77069
+    ],
+    [
+     "japanese/mega-dream-ex/228",
+     0.75436
+    ],
+    [
+     "japanese/gx-battle-boost/071",
+     0.74012
+    ],
+    [
+     "japanese/battle-partners/119",
+     0.73638
+    ],
+    [
+     "japanese/sky-splitting-charisma/060",
+     0.73361
+    ],
+    [
+     "japanese/gx-ultra-shiny/088",
+     0.73151
+    ],
+    [
+     "japanese/violet-ex/094",
+     0.72328
+    ],
+    [
+     "japanese/promo-card-pack-25th-anniversary-edition/025",
+     0.70946
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "110.png",
+   "truth": "japanese/sword-shield-promos/173",
+   "top": [
+    [
+     "japanese/sword-shield-promos/173",
+     0.99711
+    ],
+    [
+     "japanese/scarlet-violet-promos/058",
+     0.73238
+    ],
+    [
+     "japanese/mega-diancie-ex-starter-set-mega/005",
+     0.70372
+    ],
+    [
+     "japanese/mega-diancie-ex-starter-set-mega/008",
+     0.67249
+    ],
+    [
+     "japanese/sword-shield-promos/109",
+     0.6716
+    ],
+    [
+     "japanese/ultra-moon/004",
+     0.66174
+    ],
+    [
+     "japanese/rapid-strike-master/072",
+     0.6539
+    ],
+    [
+     "japanese/black-white-promos/167",
+     0.65086
+    ],
+    [
+     "japanese/sword-shield-promos/008",
+     0.64554
+    ],
+    [
+     "japanese/ultra-force/008",
+     0.63846
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "111.png",
+   "truth": "english/vivid-voltage/116",
+   "top": [
+    [
+     "english/vivid-voltage/116",
+     0.99846
+    ],
+    [
+     "english/unified-minds/173",
+     0.65194
+    ],
+    [
+     "english/scarlet-violet/153",
+     0.64527
+    ],
+    [
+     "english/unbroken-bonds/38",
+     0.59999
+    ],
+    [
+     "english/platinum/75",
+     0.59736
+    ],
+    [
+     "japanese/legendary-heartbeat/047",
+     0.59632
+    ],
+    [
+     "english/twilight-masquerade/001",
+     0.59416
+    ],
+    [
+     "english/ascended-heroes/007",
+     0.59298
+    ],
+    [
+     "english/chilling-reign/033",
+     0.59287
+    ],
+    [
+     "english/scarlet-violet-151/023",
+     0.59167
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "112.png",
+   "truth": "japanese/zacian-zamazenta-vs-eternatus-special-deck-set/002",
+   "top": [
+    [
+     "japanese/zacian-zamazenta-vs-eternatus-special-deck-set/002",
+     0.99345
+    ],
+    [
+     "japanese/infinity-zone/051",
+     0.99333
+    ],
+    [
+     "japanese/vmax-climax/097",
+     0.99294
+    ],
+    [
+     "japanese/shiny-star-v/106",
+     0.92182
+    ],
+    [
+     "japanese/start-deck-100/280",
+     0.69753
+    ],
+    [
+     "japanese/fusion-arts/063",
+     0.68951
+    ],
+    [
+     "japanese/cold-flare/005",
+     0.68809
+    ],
+    [
+     "japanese/black-deck-kit/001",
+     0.68373
+    ],
+    [
+     "japanese/golden-sky-silvery-ocean/005",
+     0.67195
+    ],
+    [
+     "japanese/mewtwo-vs-genesect-deck-kit-mewtwo/002",
+     0.67109
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "113.png",
+   "truth": "japanese/night-unison/067",
+   "top": [
+    [
+     "japanese/night-unison/067",
+     0.98934
+    ],
+    [
+     "japanese/tag-all-stars/212",
+     0.73189
+    ],
+    [
+     "japanese/sky-legend/065",
+     0.70683
+    ],
+    [
+     "japanese/sun-moon-promos/364",
+     0.70288
+    ],
+    [
+     "japanese/tag-all-stars/211",
+     0.70242
+    ],
+    [
+     "japanese/remix-bout/077",
+     0.68685
+    ],
+    [
+     "japanese/miracle-twins/108",
+     0.6828
+    ],
+    [
+     "japanese/ultra-force/059",
+     0.68148
+    ],
+    [
+     "japanese/full-metal-wall/066",
+     0.68083
+    ],
+    [
+     "japanese/enhanced-expansion-pack-sun-moon/065",
+     0.67781
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "114.png",
+   "truth": "english/stellar-crown/056",
+   "top": [
+    [
+     "english/stellar-crown/056",
+     0.99891
+    ],
+    [
+     "english/lost-thunder/50",
+     0.75426
+    ],
+    [
+     "english/lost-thunder/31",
+     0.74322
+    ],
+    [
+     "english/fusion-strike/145",
+     0.74181
+    ],
+    [
+     "english/sm-trainer-kit-alolan-raichu/26",
+     0.72064
+    ],
+    [
+     "english/ultra-prism/11",
+     0.71945
+    ],
+    [
+     "english/sun-moon/53",
+     0.71875
+    ],
+    [
+     "english/surging-sparks/020",
+     0.71404
+    ],
+    [
+     "english/journey-together/093",
+     0.6923
+    ],
+    [
+     "english/scarlet-violet/095",
+     0.68727
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "115.png",
+   "truth": "japanese/30th-celebration/006",
+   "top": [
+    [
+     "japanese/30th-celebration/006",
+     0.99874
+    ],
+    [
+     "english/30th-celebration/011-moltres",
+     0.75818
+    ],
+    [
+     "japanese/amazing-volt-tackle/007",
+     0.73999
+    ],
+    [
+     "english/next-destinies/14",
+     0.73935
+    ],
+    [
+     "japanese/holon-research-tower-fire-quarter-deck/002",
+     0.73252
+    ],
+    [
+     "japanese/wild-blaze/013",
+     0.70865
+    ],
+    [
+     "japanese/xy-promos/169",
+     0.69088
+    ],
+    [
+     "japanese/arceus-lv-x-deck-grass-fire/006",
+     0.67969
+    ],
+    [
+     "japanese/remix-bout/011",
+     0.67128
+    ],
+    [
+     "japanese/neo-premium-file-3/no-244",
+     0.67113
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "116.png",
+   "truth": "english/ex-power-keepers/55",
+   "top": [
+    [
+     "english/ex-power-keepers/55",
+     0.99693
+    ],
+    [
+     "english/2010-world-championships-deck-boltevoir/20",
+     0.76639
+    ],
+    [
+     "english/stormfront/20",
+     0.74891
+    ],
+    [
+     "english/flashfire/42",
+     0.73575
+    ],
+    [
+     "english/pop-series-6/8",
+     0.7339
+    ],
+    [
+     "english/call-of-legends/18",
+     0.71014
+    ],
+    [
+     "japanese/aqua-deck-kit/002",
+     0.7012
+    ],
+    [
+     "english/white-flare/068",
+     0.69908
+    ],
+    [
+     "english/dp-black-star-promos/dp36",
+     0.69388
+    ],
+    [
+     "english/undaunted/62",
+     0.69157
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "117.png",
+   "truth": "japanese/vmax-climax/196",
+   "top": [
+    [
+     "japanese/vmax-climax/196",
+     0.99361
+    ],
+    [
+     "japanese/champion-road/070",
+     0.70605
+    ],
+    [
+     "japanese/miscellaneous-promos/misdreavus",
+     0.69885
+    ],
+    [
+     "japanese/emerald-break/080",
+     0.66843
+    ],
+    [
+     "japanese/darkness-that-consumes-light/038",
+     0.66259
+    ],
+    [
+     "japanese/megalo-cannon/079",
+     0.6571
+    ],
+    [
+     "japanese/fairy-rise/060",
+     0.65548
+    ],
+    [
+     "japanese/gx-ultra-shiny/092",
+     0.65529
+    ],
+    [
+     "japanese/mega-symphonia/076",
+     0.65497
+    ],
+    [
+     "japanese/red-collection/068",
+     0.63586
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "118.png",
+   "truth": "english/dp-trainer-kit-manaphy/7",
+   "top": [
+    [
+     "english/dp-trainer-kit-manaphy/7",
+     0.9964
+    ],
+    [
+     "english/diamond-pearl/62",
+     0.99101
+    ],
+    [
+     "english/supreme-victors/43",
+     0.75519
+    ],
+    [
+     "english/xy-black-star-promos/xy16",
+     0.73953
+    ],
+    [
+     "english/obsidian-flames/014",
+     0.73645
+    ],
+    [
+     "english/heartgold-soulsilver/39",
+     0.73237
+    ],
+    [
+     "english/vivid-voltage/113",
+     0.73171
+    ],
+    [
+     "english/ex-hidden-legends/48",
+     0.72021
+    ],
+    [
+     "english/dp-trainer-kit-manaphy/3",
+     0.71534
+    ],
+    [
+     "english/temporal-forces/076",
+     0.714
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "119.png",
+   "truth": "japanese/shiny-star-v/210",
+   "top": [
+    [
+     "japanese/shiny-star-v/210",
+     0.99767
+    ],
+    [
+     "japanese/shiny-star-v/243",
+     0.8294
+    ],
+    [
+     "japanese/shiny-star-v/240",
+     0.75512
+    ],
+    [
+     "japanese/shiny-star-v/207",
+     0.75175
+    ],
+    [
+     "japanese/shiny-star-v/237",
+     0.7483
+    ],
+    [
+     "japanese/shiny-star-v/215",
+     0.7478
+    ],
+    [
+     "japanese/gx-ultra-shiny/183",
+     0.74449
+    ],
+    [
+     "japanese/shiny-star-v/242",
+     0.74437
+    ],
+    [
+     "japanese/shiny-star-v/211",
+     0.74019
+    ],
+    [
+     "japanese/shiny-star-v/203",
+     0.7335
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "120.png",
+   "truth": "english/xy-black-star-promos/xy136",
+   "top": [
+    [
+     "english/xy-black-star-promos/xy136",
+     0.98879
+    ],
+    [
+     "english/breakthrough/12",
+     0.71342
+    ],
+    [
+     "english/breakthrough/104",
+     0.69679
+    ],
+    [
+     "english/xy-black-star-promos/xy154",
+     0.69555
+    ],
+    [
+     "english/breakthrough/113",
+     0.68985
+    ],
+    [
+     "english/breakthrough/50",
+     0.67011
+    ],
+    [
+     "english/swsh-black-star-promos/swsh141",
+     0.65294
+    ],
+    [
+     "english/destined-rivals/212",
+     0.65237
+    ],
+    [
+     "english/breakpoint/47",
+     0.64917
+    ],
+    [
+     "english/chilling-reign/165",
+     0.6469
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "121.png",
+   "truth": "english/phantom-forces/17",
+   "top": [
+    [
+     "english/phantom-forces/17",
+     0.99573
+    ],
+    [
+     "english/breakthrough/82",
+     0.73217
+    ],
+    [
+     "english/vivid-voltage/059",
+     0.72931
+    ],
+    [
+     "english/next-destinies/37",
+     0.71359
+    ],
+    [
+     "english/obsidian-flames/069",
+     0.70817
+    ],
+    [
+     "english/emerging-powers/39",
+     0.68398
+    ],
+    [
+     "english/sv-black-star-promos/201",
+     0.67841
+    ],
+    [
+     "english/flashfire/61",
+     0.67286
+    ],
+    [
+     "english/roaring-skies/51",
+     0.65673
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "122.png",
+   "truth": "english/fusion-strike/218",
+   "top": [
+    [
+     "english/fusion-strike/218",
+     0.98736
+    ],
+    [
+     "english/rebel-clash/018",
+     0.72352
+    ],
+    [
+     "english/evolving-skies/029",
+     0.71828
+    ],
+    [
+     "english/scarlet-violet/158",
+     0.71428
+    ],
+    [
+     "english/swsh-black-star-promos/swsh254",
+     0.70594
+    ],
+    [
+     "english/vivid-voltage/099",
+     0.70006
+    ],
+    [
+     "english/swsh-black-star-promos/swsh087",
+     0.69996
+    ],
+    [
+     "english/evolving-skies/018",
+     0.69948
+    ],
+    [
+     "english/rebel-clash/093",
+     0.69393
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "123.png",
+   "truth": "english/unified-minds/108",
+   "top": [
+    [
+     "english/unified-minds/108",
+     0.99802
+    ],
+    [
+     "english/surging-sparks/105",
+     0.70916
+    ],
+    [
+     "english/breakthrough/108",
+     0.70731
+    ],
+    [
+     "english/journey-together/122",
+     0.7036
+    ],
+    [
+     "english/swsh-black-star-promos/swsh242",
+     0.69514
+    ],
+    [
+     "english/30th-celebration/048",
+     0.69281
+    ],
+    [
+     "english/pokemon-rumble/3",
+     0.69241
+    ],
+    [
+     "english/unleashed/7",
+     0.69088
+    ],
+    [
+     "english/evolving-skies/020",
+     0.68841
+    ],
+    [
+     "english/bw-black-star-promos/bw31",
+     0.68775
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "124.png",
+   "truth": "english/destined-rivals/240",
+   "top": [
+    [
+     "english/destined-rivals/240",
+     0.99837
+    ],
+    [
+     "english/destined-rivals/213",
+     0.83444
+    ],
+    [
+     "japanese/the-glory-of-team-rocket/130",
+     0.73877
+    ],
+    [
+     "english/boundaries-crossed/143",
+     0.72082
+    ],
+    [
+     "english/shrouded-fable/095",
+     0.67705
+    ],
+    [
+     "english/hidden-fates/sv93",
+     0.66049
+    ],
+    [
+     "english/astral-radiance/208",
+     0.65272
+    ],
+    [
+     "english/chilling-reign/228",
+     0.65202
+    ],
+    [
+     "english/evolving-skies/226",
+     0.64824
+    ],
+    [
+     "english/team-rocket/4",
+     0.64705
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "125.png",
+   "truth": "english/flashfire/54",
+   "top": [
+    [
+     "english/flashfire/54",
+     0.99469
+    ],
+    [
+     "english/ancient-origins/44",
+     0.70211
+    ],
+    [
+     "english/lost-origin/114",
+     0.69007
+    ],
+    [
+     "english/white-flare/061",
+     0.67661
+    ],
+    [
+     "english/scarlet-violet/012",
+     0.6733
+    ],
+    [
+     "english/emerging-powers/51",
+     0.67154
+    ],
+    [
+     "english/astral-radiance/129",
+     0.67142
+    ],
+    [
+     "english/neo-genesis/24",
+     0.66816
+    ],
+    [
+     "english/emerging-powers/67",
+     0.66606
+    ],
+    [
+     "english/next-destinies/46",
+     0.66499
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "126.png",
+   "truth": "english/dragon-majesty/73",
+   "top": [
+    [
+     "english/dragon-majesty/73",
+     0.99622
+    ],
+    [
+     "english/unified-minds/248",
+     0.80128
+    ],
+    [
+     "japanese/champion-road/083",
+     0.76979
+    ],
+    [
+     "english/crimson-invasion/118",
+     0.75823
+    ],
+    [
+     "english/burning-shadows/149",
+     0.75313
+    ],
+    [
+     "english/unbroken-bonds/224",
+     0.74881
+    ],
+    [
+     "english/unified-minds/244",
+     0.73694
+    ],
+    [
+     "english/sun-moon/154",
+     0.73379
+    ],
+    [
+     "english/guardians-rising/153",
+     0.72528
+    ],
+    [
+     "english/forbidden-light/134",
+     0.71908
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "127.png",
+   "truth": "japanese/intense-fight-in-the-destroyed-sky/013",
+   "top": [
+    [
+     "japanese/intense-fight-in-the-destroyed-sky/013",
+     0.99046
+    ],
+    [
+     "japanese/reshiram-ex-battle-strength-deck/002",
+     0.75085
+    ],
+    [
+     "japanese/v-starter-decks/012",
+     0.72169
+    ],
+    [
+     "japanese/remix-bout/009",
+     0.71619
+    ],
+    [
+     "japanese/hot-wind-arena/045",
+     0.70419
+    ],
+    [
+     "japanese/intense-fight-in-the-destroyed-sky/023",
+     0.69915
+    ],
+    [
+     "japanese/fire-starter-set-v/008",
+     0.69754
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/086",
+     0.69388
+    ],
+    [
+     "japanese/storm-emeralda/011",
+     0.68833
+    ],
+    [
+     "japanese/white-flare/015",
+     0.68545
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "128.png",
+   "truth": "english/sv-black-star-promos/204",
+   "top": [
+    [
+     "english/sv-black-star-promos/204",
+     0.98791
+    ],
+    [
+     "english/destined-rivals/215",
+     0.79038
+    ],
+    [
+     "english/destined-rivals/241",
+     0.7142
+    ],
+    [
+     "english/astral-radiance/178",
+     0.70019
+    ],
+    [
+     "english/burning-shadows/135",
+     0.6976
+    ],
+    [
+     "english/brilliant-stars/161",
+     0.68573
+    ],
+    [
+     "english/flashfire/103",
+     0.67598
+    ],
+    [
+     "english/unbroken-bonds/203",
+     0.65444
+    ],
+    [
+     "english/black-bolt/163",
+     0.64972
+    ],
+    [
+     "english/astral-radiance/113",
+     0.649
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "129.png",
+   "truth": "japanese/start-deck-100/091",
+   "top": [
+    [
+     "japanese/eevee-heroes/018",
+     0.98871
+    ],
+    [
+     "japanese/start-deck-100/091",
+     0.98797
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/181",
+     0.78227
+    ],
+    [
+     "japanese/miracle-twins/024",
+     0.75783
+    ],
+    [
+     "japanese/future-flash/019",
+     0.74488
+    ],
+    [
+     "japanese/start-deck-100/383",
+     0.74307
+    ],
+    [
+     "japanese/awakening-psychic-king/014",
+     0.74228
+    ],
+    [
+     "japanese/single-strike-master/065",
+     0.74118
+    ],
+    [
+     "japanese/dark-order/046",
+     0.737
+    ],
+    [
+     "japanese/secret-of-the-lakes/dpbp-095",
+     0.72592
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "130.png",
+   "truth": "english/ex-dragon/41",
+   "top": [
+    [
+     "english/ex-dragon/41",
+     0.99694
+    ],
+    [
+     "english/dragon-majesty/43",
+     0.85868
+    ],
+    [
+     "english/legendary-treasures/61",
+     0.70708
+    ],
+    [
+     "english/secret-wonders/64",
+     0.69848
+    ],
+    [
+     "english/ex-dragon/57",
+     0.69608
+    ],
+    [
+     "english/ex-delta-species/63",
+     0.6793
+    ],
+    [
+     "english/ex-delta-species/105",
+     0.66869
+    ],
+    [
+     "english/ex-delta-species/35",
+     0.66061
+    ],
+    [
+     "english/ex-unseen-forces/21",
+     0.65979
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "131.png",
+   "truth": "japanese/start-deck-100-battle-collection/189",
+   "top": [
+    [
+     "japanese/start-deck-100-battle-collection/189",
+     0.99607
+    ],
+    [
+     "japanese/super-electric-breaker/028",
+     0.99595
+    ],
+    [
+     "japanese/skyscraping-perfection/009",
+     0.78195
+    ],
+    [
+     "japanese/start-deck-100/123",
+     0.78041
+    ],
+    [
+     "japanese/pokemon-card-151/086",
+     0.77131
+    ],
+    [
+     "japanese/start-deck-100/110",
+     0.7417
+    ],
+    [
+     "japanese/silver-lance/025",
+     0.73788
+    ],
+    [
+     "japanese/thunder-knuckle/011",
+     0.71495
+    ],
+    [
+     "japanese/pokemon-card-game-battle-academy/026",
+     0.70985
+    ],
+    [
+     "japanese/legendary-heartbeat/016",
+     0.70819
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "132.png",
+   "truth": "japanese/night-unison/006",
+   "top": [
+    [
+     "japanese/night-unison/006",
+     0.97762
+    ],
+    [
+     "japanese/ex-starter-set-pikachu-ex-pawmot/006",
+     0.81638
+    ],
+    [
+     "japanese/battle-partners/007",
+     0.75997
+    ],
+    [
+     "japanese/awakened-heroes/010",
+     0.7562
+    ],
+    [
+     "japanese/v-starter-decks/002",
+     0.75498
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/047",
+     0.75474
+    ],
+    [
+     "japanese/wild-blaze/031",
+     0.7512
+    ],
+    [
+     "japanese/fever-burst-fighter/004",
+     0.75052
+    ],
+    [
+     "japanese/rising-fist/059",
+     0.74631
+    ],
+    [
+     "japanese/abyss-eye/009",
+     0.74131
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "133.png",
+   "truth": "english/sword-shield/052",
+   "top": [
+    [
+     "english/sword-shield/052",
+     0.99419
+    ],
+    [
+     "english/lost-thunder/66",
+     0.65506
+    ],
+    [
+     "english/dp-black-star-promos/dp04",
+     0.63268
+    ],
+    [
+     "english/ex-delta-species/51",
+     0.62837
+    ],
+    [
+     "english/mysterious-treasures/56",
+     0.62002
+    ],
+    [
+     "english/astral-radiance/057",
+     0.607
+    ],
+    [
+     "english/darkness-ablaze/087",
+     0.59752
+    ],
+    [
+     "english/generations/rc27",
+     0.59735
+    ],
+    [
+     "english/ultra-prism/45",
+     0.59726
+    ],
+    [
+     "english/diamond-pearl/88",
+     0.5968
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "134.png",
+   "truth": "japanese/cyber-judge/089",
+   "top": [
+    [
+     "japanese/cyber-judge/089",
+     0.99759
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/529",
+     0.73769
+    ],
+    [
+     "japanese/mega-brave/049",
+     0.7318
+    ],
+    [
+     "japanese/magma-vs-aqua-two-ambitions/036",
+     0.72725
+    ],
+    [
+     "japanese/megalo-cannon/015",
+     0.70237
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/066",
+     0.70079
+    ],
+    [
+     "japanese/paradigm-trigger/104",
+     0.69967
+    ],
+    [
+     "japanese/shining-legends/075",
+     0.69519
+    ],
+    [
+     "japanese/champion-road/071",
+     0.68375
+    ],
+    [
+     "japanese/fighting-quick-construction-pack/007",
+     0.68243
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "135.png",
+   "truth": "japanese/xy-promos/156",
+   "top": [
+    [
+     "japanese/xy-promos/156",
+     0.99735
+    ],
+    [
+     "japanese/sun-moon-promos/044",
+     0.74241
+    ],
+    [
+     "japanese/sun-moon-promos/207",
+     0.73365
+    ],
+    [
+     "japanese/ruler-of-the-black-flame/079",
+     0.71981
+    ],
+    [
+     "japanese/sun-moon-promos/008",
+     0.71939
+    ],
+    [
+     "japanese/pikachu-s-new-friends/004",
+     0.71436
+    ],
+    [
+     "japanese/tag-bolt/075",
+     0.71311
+    ],
+    [
+     "japanese/thunder-knuckle/029",
+     0.71252
+    ],
+    [
+     "japanese/xy-promos/002",
+     0.71165
+    ],
+    [
+     "japanese/cry-from-the-mysterious/dpbp-113",
+     0.71144
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "136.png",
+   "truth": "english/gym-challenge/78",
+   "top": [
+    [
+     "english/gym-challenge/78",
+     0.99602
+    ],
+    [
+     "english/ex-trainer-kit-latios/8",
+     0.6802
+    ],
+    [
+     "english/unbroken-bonds/186",
+     0.673
+    ],
+    [
+     "english/ex-team-rocket-returns/110",
+     0.67225
+    ],
+    [
+     "english/ex-trainer-kit-latias/8",
+     0.66375
+    ],
+    [
+     "english/ex-firered-leafgreen/101",
+     0.66169
+    ],
+    [
+     "english/phantom-forces/38",
+     0.66159
+    ],
+    [
+     "english/ex-trainer-kit-2-minun/10",
+     0.66017
+    ],
+    [
+     "english/neo-genesis/18",
+     0.65798
+    ],
+    [
+     "english/base-set/18",
+     0.6541
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "137.png",
+   "truth": "english/chilling-reign/071",
+   "top": [
+    [
+     "english/chilling-reign/071",
+     0.99684
+    ],
+    [
+     "english/primal-clash/10",
+     0.65318
+    ],
+    [
+     "english/xy-trainer-kit-latias/11",
+     0.64947
+    ],
+    [
+     "english/xy-trainer-kit-latias/23",
+     0.64947
+    ],
+    [
+     "english/2008-world-championships-deck-psychic-lock/102-ralts",
+     0.62117
+    ],
+    [
+     "english/secret-wonders/102",
+     0.61504
+    ],
+    [
+     "english/great-encounters/82",
+     0.59711
+    ],
+    [
+     "english/plasma-blast/38",
+     0.59637
+    ],
+    [
+     "english/lost-origin/tg19",
+     0.58907
+    ],
+    [
+     "english/mcdonald-s-collection-2015/2",
+     0.58906
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "138.png",
+   "truth": "japanese/ancient-roar/053",
+   "top": [
+    [
+     "japanese/ancient-roar/053",
+     0.99418
+    ],
+    [
+     "japanese/terastal-festival-ex/099",
+     0.99186
+    ],
+    [
+     "japanese/crimson-haze/026",
+     0.69732
+    ],
+    [
+     "japanese/mask-of-change/110",
+     0.65883
+    ],
+    [
+     "japanese/sky-splitting-charisma/027",
+     0.64621
+    ],
+    [
+     "japanese/collection-y/025",
+     0.64406
+    ],
+    [
+     "japanese/skyscraping-perfection/004",
+     0.64153
+    ],
+    [
+     "japanese/snow-hazard/079",
+     0.63338
+    ],
+    [
+     "japanese/violet-ex/063",
+     0.62955
+    ],
+    [
+     "japanese/pokemon-card-151/060",
+     0.62667
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "139.png",
+   "truth": "japanese/generations-start-decks/055",
+   "top": [
+    [
+     "japanese/generations-start-decks/055",
+     0.99625
+    ],
+    [
+     "japanese/bandit-ring/034",
+     0.75573
+    ],
+    [
+     "japanese/darkness-that-consumes-light/025",
+     0.73824
+    ],
+    [
+     "japanese/hail-blizzard/044",
+     0.72881
+    ],
+    [
+     "japanese/dragon-blast/037",
+     0.72474
+    ],
+    [
+     "japanese/black-white-promos/147",
+     0.70361
+    ],
+    [
+     "japanese/silver-lance/026",
+     0.695
+    ],
+    [
+     "japanese/start-deck-100/111",
+     0.69218
+    ],
+    [
+     "japanese/megalo-cannon/038",
+     0.69003
+    ],
+    [
+     "japanese/red-collection/051",
+     0.68806
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "140.png",
+   "truth": "english/ex-dragon/17",
+   "top": [
+    [
+     "english/ex-dragon/17",
+     0.9976
+    ],
+    [
+     "english/2004-world-championships-deck-rocky-beach/17",
+     0.98002
+    ],
+    [
+     "english/2004-world-championships-deck-team-rushdown/17",
+     0.96493
+    ],
+    [
+     "english/stormfront/42",
+     0.72513
+    ],
+    [
+     "english/diamond-pearl/54",
+     0.69432
+    ],
+    [
+     "english/dark-explorers/76",
+     0.64386
+    ],
+    [
+     "english/ex-trainer-kit-latios/5",
+     0.63973
+    ],
+    [
+     "english/ex-dragon/35",
+     0.63952
+    ],
+    [
+     "english/ex-delta-species/22",
+     0.61507
+    ],
+    [
+     "english/ex-hidden-legends/26",
+     0.6142
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "141.png",
+   "truth": "japanese/magma-vs-aqua-two-ambitions/033",
+   "top": [
+    [
+     "japanese/magma-vs-aqua-two-ambitions/033",
+     0.99599
+    ],
+    [
+     "japanese/garchomp-vs-charizard-sp-deck-kit-garchomp/002",
+     0.6985
+    ],
+    [
+     "japanese/world-champions-pack/015",
+     0.66781
+    ],
+    [
+     "japanese/pokemon-card-151/079",
+     0.65992
+    ],
+    [
+     "japanese/battle-region/054",
+     0.65628
+    ],
+    [
+     "japanese/tidal-storm/019",
+     0.65485
+    ],
+    [
+     "japanese/vstar-universe/109",
+     0.65095
+    ],
+    [
+     "japanese/spiral-force/014",
+     0.64124
+    ],
+    [
+     "japanese/pcg-promos/121",
+     0.6405
+    ],
+    [
+     "japanese/stellar-miracle/041",
+     0.64042
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "142.png",
+   "truth": "japanese/gx-ultra-shiny/016",
+   "top": [
+    [
+     "japanese/gx-ultra-shiny/016",
+     0.9723
+    ],
+    [
+     "japanese/dragon-storm/007",
+     0.86668
+    ],
+    [
+     "japanese/garchomp-vs-charizard-sp-deck-kit-charizard/004",
+     0.75725
+    ],
+    [
+     "japanese/rage-of-the-broken-heavens/012",
+     0.75663
+    ],
+    [
+     "japanese/magmortar-vs-electivire-deck-kit/001",
+     0.74015
+    ],
+    [
+     "japanese/star-birth/107",
+     0.73283
+    ],
+    [
+     "japanese/diamond-pearl-promos/064",
+     0.72548
+    ],
+    [
+     "japanese/black-white-promos/194",
+     0.71058
+    ],
+    [
+     "japanese/intense-fight-in-the-destroyed-sky/092",
+     0.71053
+    ],
+    [
+     "japanese/fusion-arts/063",
+     0.69957
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "143.png",
+   "truth": "japanese/keldeo-battle-strength-deck/006",
+   "top": [
+    [
+     "japanese/keldeo-battle-strength-deck/006",
+     0.99653
+    ],
+    [
+     "japanese/start-deck-100/102",
+     0.71904
+    ],
+    [
+     "japanese/blastoise-vmax-starter-set/005",
+     0.71508
+    ],
+    [
+     "japanese/dialga-palkia-lv-x-constructed-standard-decks/018",
+     0.68347
+    ],
+    [
+     "japanese/dpt-gift-box-turtwig/010",
+     0.65891
+    ],
+    [
+     "japanese/shiny-star-v/298",
+     0.65854
+    ],
+    [
+     "japanese/moonlit-pursuit/dpbp-086",
+     0.65718
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/578",
+     0.65664
+    ],
+    [
+     "japanese/grimmsnarl-vmax-starter-set/005",
+     0.65377
+    ],
+    [
+     "japanese/ultradimensional-beasts/038",
+     0.64942
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "144.png",
+   "truth": "english/legendary-treasures/52",
+   "top": [
+    [
+     "english/bw-black-star-promos/bw38",
+     0.99607
+    ],
+    [
+     "english/legendary-treasures/52",
+     0.99606
+    ],
+    [
+     "english/next-destinies/51",
+     0.99606
+    ],
+    [
+     "english/plasma-freeze/38",
+     0.81672
+    ],
+    [
+     "english/2014-world-championships-deck-plasma-power/38",
+     0.78175
+    ],
+    [
+     "english/next-destinies/82",
+     0.76859
+    ],
+    [
+     "english/2013-world-championships-deck-ultimate-team-plasma/38",
+     0.76391
+    ],
+    [
+     "english/ex-dragon-frontiers/14",
+     0.70902
+    ],
+    [
+     "english/bw-black-star-promos/bw83",
+     0.6997
+    ],
+    [
+     "english/fates-collide/73",
+     0.69564
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "145.png",
+   "truth": "japanese/vstar-universe/066",
+   "top": [
+    [
+     "japanese/vstar-universe/066",
+     0.99258
+    ],
+    [
+     "japanese/space-juggler/023",
+     0.75807
+    ],
+    [
+     "japanese/eevee-heroes-vmax-special-set/002",
+     0.75501
+    ],
+    [
+     "japanese/dark-phantasma/016",
+     0.75236
+    ],
+    [
+     "japanese/chien-pao-ex-battle-master-deck/002",
+     0.74075
+    ],
+    [
+     "japanese/eevee-heroes/041",
+     0.74024
+    ],
+    [
+     "japanese/vmax-climax/075",
+     0.73944
+    ],
+    [
+     "japanese/start-deck-100/192",
+     0.73881
+    ],
+    [
+     "japanese/ninja-spinner/071",
+     0.73155
+    ],
+    [
+     "japanese/gx-battle-boost/086",
+     0.71744
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "146.png",
+   "truth": "japanese/ex-battle-boost/079",
+   "top": [
+    [
+     "japanese/ex-battle-boost/079",
+     0.99597
+    ],
+    [
+     "japanese/start-deck-100/304",
+     0.62066
+    ],
+    [
+     "japanese/fusion-arts/067",
+     0.62038
+    ],
+    [
+     "japanese/thunder-knuckle/016",
+     0.61359
+    ],
+    [
+     "japanese/holon-research-tower/021",
+     0.61061
+    ],
+    [
+     "japanese/rocket-gang-strikes-back/067",
+     0.60902
+    ],
+    [
+     "japanese/darkness-and-to-light-neo-destiny/no-067",
+     0.60632
+    ],
+    [
+     "japanese/tag-team-gx-starter-sets/012",
+     0.60528
+    ],
+    [
+     "english/legendary-treasures/95",
+     0.604
+    ],
+    [
+     "japanese/play-promos/028",
+     0.6035
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "147.png",
+   "truth": "japanese/black-white-promos/124",
+   "top": [
+    [
+     "japanese/black-white-promos/124",
+     0.99335
+    ],
+    [
+     "japanese/m-master-deck-build-box-speed-style/001",
+     0.71326
+    ],
+    [
+     "japanese/gaia-volcano/003",
+     0.70756
+    ],
+    [
+     "japanese/sun-moon-promos/292",
+     0.69908
+    ],
+    [
+     "japanese/sword-shield-promos/035",
+     0.69065
+    ],
+    [
+     "japanese/sword-shield-promos/259",
+     0.6768
+    ],
+    [
+     "japanese/holon-research-tower-lightning-quarter-deck/001",
+     0.67397
+    ],
+    [
+     "japanese/world-champions-pack/048",
+     0.66358
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/070",
+     0.65811
+    ],
+    [
+     "japanese/beginning-set-black-white-2/25",
+     0.655
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "148.png",
+   "truth": "japanese/beginning-set-black-white-2/8",
+   "top": [
+    [
+     "japanese/beginning-set-black-white-2/8",
+     0.9651
+    ],
+    [
+     "japanese/beginning-set-pikachu/8",
+     0.93575
+    ],
+    [
+     "japanese/pokemon-tcg-classic-blastoise/017",
+     0.73567
+    ],
+    [
+     "japanese/xerneas-half-deck/006",
+     0.72292
+    ],
+    [
+     "japanese/super-legend-set-xerneas-ex-yveltal-ex/009",
+     0.71095
+    ],
+    [
+     "japanese/everyone-s-exciting-battle/007",
+     0.71028
+    ],
+    [
+     "japanese/shining-darkness/dpbp-207",
+     0.70375
+    ],
+    [
+     "japanese/red-collection/011",
+     0.70075
+    ],
+    [
+     "japanese/reviving-legends/011",
+     0.69815
+    ],
+    [
+     "japanese/collection-x/042",
+     0.69767
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "149.png",
+   "truth": "japanese/battle-partners/007",
+   "top": [
+    [
+     "japanese/battle-partners/007",
+     0.98721
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/047",
+     0.98475
+    ],
+    [
+     "japanese/shiny-star-v/100",
+     0.77165
+    ],
+    [
+     "japanese/miracle-twins/078",
+     0.76842
+    ],
+    [
+     "japanese/stellar-miracle/029",
+     0.76592
+    ],
+    [
+     "japanese/abyss-eye/002",
+     0.76411
+    ],
+    [
+     "japanese/awakening-psychic-king/003",
+     0.76359
+    ],
+    [
+     "japanese/night-unison/006",
+     0.75779
+    ],
+    [
+     "japanese/sword/033",
+     0.75419
+    ],
+    [
+     "japanese/crimson-haze/023",
+     0.75308
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "150.png",
+   "truth": null,
+   "top": [
+    [
+     "english/ex-delta-species/87",
+     0.58654
+    ],
+    [
+     "english/supreme-victors/46",
+     0.56177
+    ],
+    [
+     "english/ex-ruby-sapphire/29",
+     0.55572
+    ],
+    [
+     "english/ex-team-rocket-returns/71",
+     0.55344
+    ],
+    [
+     "english/neo-discovery/22",
+     0.54606
+    ],
+    [
+     "english/neo-revelation/55",
+     0.54235
+    ],
+    [
+     "english/southern-islands/6",
+     0.53868
+    ],
+    [
+     "english/neo-discovery/63",
+     0.53735
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "151.png",
+   "truth": null,
+   "top": [
+    [
+     "english/ex-unseen-forces/20",
+     0.60971
+    ],
+    [
+     "english/ex-delta-species/87",
+     0.58826
+    ],
+    [
+     "english/ex-team-rocket-returns/71",
+     0.55963
+    ],
+    [
+     "english/neo-discovery/63",
+     0.55025
+    ],
+    [
+     "english/prismatic-evolutions/077",
+     0.54684
+    ],
+    [
+     "english/ex-ruby-sapphire/29",
+     0.54142
+    ],
+    [
+     "english/ex-team-rocket-returns/11",
+     0.54105
+    ],
+    [
+     "english/ascended-heroes/011",
+     0.53983
+    ],
+    [
+     "english/paldea-evolved/230",
+     0.53295
+    ],
+    [
+     "japanese/super-burst-impact/096",
+     0.53261
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "152.png",
+   "truth": null,
+   "top": [
+    [
+     "english/celestial-storm/159",
+     0.60965
+    ],
+    [
+     "english/hidden-fates/sv74",
+     0.58911
+    ],
+    [
+     "english/cosmic-eclipse/243",
+     0.56789
+    ],
+    [
+     "japanese/tidal-storm/073",
+     0.55352
+    ],
+    [
+     "english/legendary-treasures/rc24",
+     0.55263
+    ],
+    [
+     "japanese/sun-moon-promos/013",
+     0.54178
+    ],
+    [
+     "english/twilight-masquerade/225",
+     0.54137
+    ],
+    [
+     "japanese/aura-seeker/104",
+     0.53712
+    ],
+    [
+     "english/ascended-heroes/253",
+     0.53632
+    ],
+    [
+     "english/secret-wonders/44",
+     0.53366
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "153.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/inferno-x/108",
+     0.69014
+    ],
+    [
+     "english/paradox-rift/208",
+     0.65959
+    ],
+    [
+     "english/paradox-rift/246",
+     0.63489
+    ],
+    [
+     "japanese/abyss-eye/105",
+     0.63165
+    ],
+    [
+     "english/phantasmal-flames/116",
+     0.62148
+    ],
+    [
+     "japanese/aura-seeker/104",
+     0.6098
+    ],
+    [
+     "japanese/tidal-storm/073",
+     0.59973
+    ],
+    [
+     "english/primal-clash/157",
+     0.59964
+    ],
+    [
+     "english/mega-evolution-base-set/150",
+     0.59849
+    ],
+    [
+     "english/scarlet-violet/229",
+     0.59543
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "154.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/wind-from-the-sea/082",
+     0.79263
+    ],
+    [
+     "japanese/split-earth/043",
+     0.79001
+    ],
+    [
+     "japanese/wind-from-the-sea/030",
+     0.78569
+    ],
+    [
+     "japanese/the-town-on-no-map/036",
+     0.77803
+    ],
+    [
+     "japanese/wind-from-the-sea/071",
+     0.76549
+    ],
+    [
+     "japanese/the-town-on-no-map/038",
+     0.76429
+    ],
+    [
+     "japanese/wind-from-the-sea/073",
+     0.76251
+    ],
+    [
+     "japanese/wind-from-the-sea/090",
+     0.75918
+    ],
+    [
+     "japanese/expedition-expansion/125",
+     0.75668
+    ],
+    [
+     "japanese/split-earth/009",
+     0.75316
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "155.png",
+   "truth": null,
+   "top": [
+    [
+     "english/celestial-storm/159",
+     0.70059
+    ],
+    [
+     "english/hidden-fates/sv74",
+     0.68156
+    ],
+    [
+     "english/mega-evolution-base-set/172",
+     0.62361
+    ],
+    [
+     "japanese/mega-symphonia/086",
+     0.6136
+    ],
+    [
+     "english/evolving-skies/234",
+     0.60459
+    ],
+    [
+     "japanese/xy-promos/231",
+     0.58899
+    ],
+    [
+     "english/ascended-heroes/236",
+     0.58672
+    ],
+    [
+     "english/ascended-heroes/261",
+     0.58589
+    ],
+    [
+     "english/cosmic-eclipse/243",
+     0.58071
+    ],
+    [
+     "english/me-black-star-promos/109",
+     0.57931
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "156.png",
+   "truth": null,
+   "top": [
+    [
+     "english/journey-together/174",
+     0.57324
+    ],
+    [
+     "english/ex-ruby-sapphire/48",
+     0.52521
+    ],
+    [
+     "english/twilight-masquerade/225",
+     0.51618
+    ],
+    [
+     "english/hidden-fates/sv91",
+     0.50016
+    ],
+    [
+     "english/paradox-rift/230",
+     0.49385
+    ],
+    [
+     "english/ascended-heroes/268",
+     0.48955
+    ],
+    [
+     "english/paradox-rift/198",
+     0.48275
+    ],
+    [
+     "english/pitch-black/113",
+     0.48226
+    ],
+    [
+     "english/fates-collide/62",
+     0.48157
+    ],
+    [
+     "japanese/aura-seeker/104",
+     0.4809
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "157.png",
+   "truth": null,
+   "top": [
+    [
+     "english/shrouded-fable/069",
+     0.62289
+    ],
+    [
+     "english/black-bolt/096",
+     0.58987
+    ],
+    [
+     "english/burning-shadows/45",
+     0.58124
+    ],
+    [
+     "english/twilight-masquerade/170",
+     0.57573
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.57533
+    ],
+    [
+     "english/ex-hidden-legends/25",
+     0.55557
+    ],
+    [
+     "english/xy-black-star-promos/xy132",
+     0.55518
+    ],
+    [
+     "english/prismatic-evolutions/077",
+     0.55073
+    ],
+    [
+     "english/black-bolt/118",
+     0.54911
+    ],
+    [
+     "english/white-flare/168",
+     0.5487
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "158.png",
+   "truth": null,
+   "top": [
+    [
+     "english/ex-delta-species/87",
+     0.56259
+    ],
+    [
+     "english/hidden-fates/sv74",
+     0.5232
+    ],
+    [
+     "japanese/aura-seeker/099",
+     0.49504
+    ],
+    [
+     "japanese/super-burst-impact/096",
+     0.49329
+    ],
+    [
+     "japanese/eevee-heroes/100",
+     0.49201
+    ],
+    [
+     "japanese/white-flare/115",
+     0.49164
+    ],
+    [
+     "english/breakpoint/19",
+     0.48385
+    ],
+    [
+     "english/generations/53",
+     0.48316
+    ],
+    [
+     "english/stellar-crown/169",
+     0.48275
+    ],
+    [
+     "english/neo-discovery/22",
+     0.48178
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "159.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/aura-seeker/104",
+     0.65445
+    ],
+    [
+     "japanese/sword-shield-promos/110",
+     0.61499
+    ],
+    [
+     "english/ex-ruby-sapphire/48",
+     0.58106
+    ],
+    [
+     "japanese/magma-vs-aqua-double-crisis/009",
+     0.56424
+    ],
+    [
+     "japanese/tidal-storm/073",
+     0.55827
+    ],
+    [
+     "japanese/terastal-festival-ex/100",
+     0.5565
+    ],
+    [
+     "japanese/sun-moon-promos/013",
+     0.55585
+    ],
+    [
+     "japanese/megalo-cannon/002",
+     0.55518
+    ],
+    [
+     "japanese/terastal-festival-ex/129",
+     0.55238
+    ],
+    [
+     "japanese/xy-promos/125",
+     0.55163
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "160.png",
+   "truth": null,
+   "top": [
+    [
+     "english/astral-radiance/212",
+     0.64682
+    ],
+    [
+     "english/black-bolt/129",
+     0.62099
+    ],
+    [
+     "english/white-flare/152",
+     0.62064
+    ],
+    [
+     "english/paldea-evolved/228",
+     0.60795
+    ],
+    [
+     "english/30th-celebration/136",
+     0.60481
+    ],
+    [
+     "english/shrouded-fable/076",
+     0.58939
+    ],
+    [
+     "english/surging-sparks/221",
+     0.58524
+    ],
+    [
+     "english/me-black-star-promos/059",
+     0.58169
+    ],
+    [
+     "english/crown-zenith/gg25",
+     0.57742
+    ],
+    [
+     "japanese/mega-evolution-promos/117",
+     0.57685
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "161.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/bandit-ring/086",
+     0.59275
+    ],
+    [
+     "japanese/dark-phantasma/016",
+     0.58517
+    ],
+    [
+     "japanese/holon-phantom/043",
+     0.58172
+    ],
+    [
+     "japanese/tag-all-stars/094",
+     0.57493
+    ],
+    [
+     "japanese/mega-evolution-promos/135",
+     0.57228
+    ],
+    [
+     "japanese/mega-evolution-promos/052",
+     0.56841
+    ],
+    [
+     "japanese/terastal-festival-ex/029",
+     0.56638
+    ],
+    [
+     "english/ex-holon-phantoms/69",
+     0.56584
+    ],
+    [
+     "japanese/storm-emeralda/106",
+     0.56204
+    ],
+    [
+     "japanese/sword-shield-promos/023",
+     0.56118
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "162.png",
+   "truth": null,
+   "top": [
+    [
+     "english/black-bolt/121",
+     0.61513
+    ],
+    [
+     "english/paldea-evolved/238",
+     0.60385
+    ],
+    [
+     "english/paldea-evolved/272",
+     0.59187
+    ],
+    [
+     "english/bw-black-star-promos/bw93",
+     0.58827
+    ],
+    [
+     "japanese/30th-celebration/115",
+     0.57865
+    ],
+    [
+     "english/paldea-evolved/205",
+     0.57668
+    ],
+    [
+     "japanese/30th-celebration/120",
+     0.57252
+    ],
+    [
+     "english/mega-evolution-base-set/136",
+     0.56296
+    ],
+    [
+     "english/destined-rivals/243",
+     0.56202
+    ],
+    [
+     "english/gym-heroes/59",
+     0.55925
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "163.png",
+   "truth": null,
+   "top": [
+    [
+     "english/black-bolt/097",
+     0.61755
+    ],
+    [
+     "english/journey-together/172",
+     0.61443
+    ],
+    [
+     "english/white-flare/118",
+     0.61246
+    ],
+    [
+     "english/black-bolt/096",
+     0.60497
+    ],
+    [
+     "english/black-bolt/118",
+     0.60007
+    ],
+    [
+     "english/paldea-evolved/221",
+     0.5946
+    ],
+    [
+     "english/crown-zenith/gg37",
+     0.59423
+    ],
+    [
+     "english/vs-tropical-mega-battle/bugsy-s-yanma",
+     0.58146
+    ],
+    [
+     "english/perfect-order/107",
+     0.574
+    ],
+    [
+     "english/temporal-forces/190",
+     0.57062
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "164.png",
+   "truth": null,
+   "top": [
+    [
+     "english/cosmic-eclipse/243",
+     0.66848
+    ],
+    [
+     "english/white-flare/099",
+     0.62793
+    ],
+    [
+     "english/prismatic-evolutions/077",
+     0.62621
+    ],
+    [
+     "english/stellar-crown/145",
+     0.61695
+    ],
+    [
+     "english/black-bolt/096",
+     0.6063
+    ],
+    [
+     "english/prismatic-evolutions/038",
+     0.6002
+    ],
+    [
+     "english/ascended-heroes/288",
+     0.59666
+    ],
+    [
+     "japanese/dream-league/056",
+     0.59644
+    ],
+    [
+     "english/ascended-heroes/234",
+     0.58459
+    ],
+    [
+     "english/lost-origin/tg09",
+     0.58069
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "165.png",
+   "truth": null,
+   "top": [
+    [
+     "english/black-bolt/118",
+     0.69472
+    ],
+    [
+     "japanese/black-bolt/123",
+     0.63016
+    ],
+    [
+     "english/phantom-forces/84",
+     0.61768
+    ],
+    [
+     "english/ascended-heroes/011",
+     0.61059
+    ],
+    [
+     "japanese/mega-dream-ex/004",
+     0.59505
+    ],
+    [
+     "english/phantasmal-flames/107",
+     0.59382
+    ],
+    [
+     "english/unleashed/69",
+     0.58036
+    ],
+    [
+     "english/skyridge/67",
+     0.57885
+    ],
+    [
+     "english/delta-reign/080",
+     0.57632
+    ],
+    [
+     "english/fusion-strike/195",
+     0.57475
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "166.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/mega-symphonia/086",
+     0.72712
+    ],
+    [
+     "english/mega-evolution-base-set/172",
+     0.67363
+    ],
+    [
+     "english/black-bolt/121",
+     0.65298
+    ],
+    [
+     "english/stellar-crown/145",
+     0.64497
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.63809
+    ],
+    [
+     "english/white-flare/152",
+     0.6274
+    ],
+    [
+     "english/evolving-skies/234",
+     0.61122
+    ],
+    [
+     "english/crown-zenith/gg09",
+     0.60377
+    ],
+    [
+     "english/crown-zenith/gg23",
+     0.59952
+    ],
+    [
+     "english/prismatic-evolutions/077",
+     0.59907
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "167.png",
+   "truth": null,
+   "top": [
+    [
+     "english/prismatic-evolutions/077",
+     0.71096
+    ],
+    [
+     "english/white-flare/088",
+     0.68986
+    ],
+    [
+     "english/pitch-black/090",
+     0.68612
+    ],
+    [
+     "english/shrouded-fable/065",
+     0.65254
+    ],
+    [
+     "english/white-flare/108",
+     0.63927
+    ],
+    [
+     "english/ascended-heroes/240",
+     0.63542
+    ],
+    [
+     "japanese/abyss-eye/087",
+     0.63444
+    ],
+    [
+     "english/black-bolt/114",
+     0.62784
+    ],
+    [
+     "english/mega-evolution-base-set/135",
+     0.62491
+    ],
+    [
+     "japanese/terastal-festival-ex/127",
+     0.62147
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "168.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/split-earth/030",
+     0.84491
+    ],
+    [
+     "japanese/wind-from-the-sea/073",
+     0.78208
+    ],
+    [
+     "japanese/wind-from-the-sea/014",
+     0.74904
+    ],
+    [
+     "japanese/expedition-expansion/116",
+     0.74318
+    ],
+    [
+     "japanese/expedition-expansion/102",
+     0.71946
+    ],
+    [
+     "japanese/the-town-on-no-map/013",
+     0.71033
+    ],
+    [
+     "japanese/theater-limited-vs-pack/016",
+     0.70536
+    ],
+    [
+     "japanese/split-earth/090",
+     0.69633
+    ],
+    [
+     "japanese/p-promos/016",
+     0.69494
+    ],
+    [
+     "japanese/split-earth/081",
+     0.69319
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "169.png",
+   "truth": null,
+   "top": [
+    [
+     "english/evolutions/90",
+     0.6569
+    ],
+    [
+     "english/pitch-black/113",
+     0.65517
+    ],
+    [
+     "english/paldean-fates/240",
+     0.63634
+    ],
+    [
+     "japanese/20th-anniversary-starter-pack/fig",
+     0.62725
+    ],
+    [
+     "english/ex-hidden-legends/30",
+     0.62279
+    ],
+    [
+     "english/ultra-prism/140",
+     0.60635
+    ],
+    [
+     "english/ex-ruby-sapphire/105",
+     0.60552
+    ],
+    [
+     "english/ascended-heroes/256",
+     0.60547
+    ],
+    [
+     "english/hidden-fates/sv93",
+     0.5994
+    ],
+    [
+     "english/delta-reign/121",
+     0.59907
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "170.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/split-earth/034",
+     0.93466
+    ],
+    [
+     "japanese/split-earth/033",
+     0.82574
+    ],
+    [
+     "japanese/pokemon-web/043",
+     0.77262
+    ],
+    [
+     "japanese/wind-from-the-sea/014",
+     0.77175
+    ],
+    [
+     "japanese/split-earth/081",
+     0.75742
+    ],
+    [
+     "japanese/the-town-on-no-map/038",
+     0.74343
+    ],
+    [
+     "japanese/pokemon-web/041",
+     0.7388
+    ],
+    [
+     "japanese/the-town-on-no-map/013",
+     0.73474
+    ],
+    [
+     "japanese/split-earth/020",
+     0.73278
+    ],
+    [
+     "japanese/11th-movie-commemoration-set/003",
+     0.72134
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "171.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/start-deck-100-battle-collection/750",
+     0.66333
+    ],
+    [
+     "japanese/mega-evolution-promos/132",
+     0.65882
+    ],
+    [
+     "japanese/ancient-roar/077",
+     0.6573
+    ],
+    [
+     "japanese/sun-moon-promos/013",
+     0.65223
+    ],
+    [
+     "japanese/vstar-universe/176",
+     0.6283
+    ],
+    [
+     "japanese/mega-dream-ex/236",
+     0.62616
+    ],
+    [
+     "japanese/inferno-x/092",
+     0.6253
+    ],
+    [
+     "japanese/mega-symphonia/086",
+     0.62488
+    ],
+    [
+     "japanese/ancient-roar/076",
+     0.62458
+    ],
+    [
+     "japanese/black-bolt/096",
+     0.62021
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "172.png",
+   "truth": null,
+   "top": [
+    [
+     "english/stellar-crown/145",
+     0.61132
+    ],
+    [
+     "japanese/white-flare/115",
+     0.59695
+    ],
+    [
+     "english/prismatic-evolutions/159",
+     0.58083
+    ],
+    [
+     "english/silver-tempest/177",
+     0.57404
+    ],
+    [
+     "english/black-bolt/096",
+     0.56441
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.56076
+    ],
+    [
+     "english/black-bolt/116",
+     0.55949
+    ],
+    [
+     "english/cosmic-eclipse/243",
+     0.55869
+    ],
+    [
+     "english/ascended-heroes/240",
+     0.55648
+    ],
+    [
+     "japanese/black-bolt/096",
+     0.55325
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "173.png",
+   "truth": null,
+   "top": [
+    [
+     "english/battle-styles/107",
+     0.62696
+    ],
+    [
+     "english/breakthrough/147",
+     0.62654
+    ],
+    [
+     "english/pokemon-go/045",
+     0.6185
+    ],
+    [
+     "english/ex-delta-species/94",
+     0.61001
+    ],
+    [
+     "english/gym-challenge/102",
+     0.60974
+    ],
+    [
+     "english/darkness-ablaze/129",
+     0.60422
+    ],
+    [
+     "english/furious-fists/102",
+     0.59877
+    ],
+    [
+     "english/rising-rivals/79",
+     0.59371
+    ],
+    [
+     "english/pokemon-rumble/15",
+     0.59354
+    ],
+    [
+     "english/ex-dragon/46",
+     0.5909
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "174.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/expedition-expansion/106",
+     0.80275
+    ],
+    [
+     "japanese/mysterious-mountains/025",
+     0.78856
+    ],
+    [
+     "japanese/wind-from-the-sea/073",
+     0.76256
+    ],
+    [
+     "japanese/expedition-expansion/074",
+     0.76251
+    ],
+    [
+     "japanese/pokemon-web/042",
+     0.75842
+    ],
+    [
+     "japanese/split-earth/090",
+     0.75683
+    ],
+    [
+     "japanese/expedition-expansion/116",
+     0.74507
+    ],
+    [
+     "japanese/wind-from-the-sea/090",
+     0.74318
+    ],
+    [
+     "japanese/split-earth/026",
+     0.74065
+    ],
+    [
+     "japanese/wind-from-the-sea/042",
+     0.72936
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "175.png",
+   "truth": null,
+   "top": [
+    [
+     "english/celestial-storm/159",
+     0.62588
+    ],
+    [
+     "japanese/aura-seeker/099",
+     0.59948
+    ],
+    [
+     "japanese/xy-promos/231",
+     0.59805
+    ],
+    [
+     "english/ex-hidden-legends/30",
+     0.58824
+    ],
+    [
+     "english/ex-power-keepers/72",
+     0.58771
+    ],
+    [
+     "english/hidden-fates/sv74",
+     0.57745
+    ],
+    [
+     "english/base-set/85",
+     0.5758
+    ],
+    [
+     "english/prismatic-evolutions/093",
+     0.57522
+    ],
+    [
+     "english/hidden-fates/sv69",
+     0.57075
+    ],
+    [
+     "english/sun-moon/142",
+     0.56677
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "176.png",
+   "truth": null,
+   "top": [
+    [
+     "english/shrouded-fable/069",
+     0.68397
+    ],
+    [
+     "english/breakthrough/145",
+     0.67088
+    ],
+    [
+     "english/destined-rivals/199",
+     0.66198
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.64973
+    ],
+    [
+     "english/ascended-heroes/234",
+     0.63288
+    ],
+    [
+     "english/sm-black-star-promos/sm66",
+     0.63207
+    ],
+    [
+     "english/pitch-black/090",
+     0.62232
+    ],
+    [
+     "english/paradox-rift/189",
+     0.61787
+    ],
+    [
+     "english/mega-evolution-base-set/172",
+     0.61636
+    ],
+    [
+     "english/black-bolt/121",
+     0.61373
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "177.png",
+   "truth": null,
+   "top": [
+    [
+     "english/paldean-fates/240",
+     0.62293
+    ],
+    [
+     "english/ascended-heroes/295",
+     0.60402
+    ],
+    [
+     "english/black-bolt/121",
+     0.57537
+    ],
+    [
+     "english/prismatic-evolutions/081",
+     0.56985
+    ],
+    [
+     "english/paradox-rift/263",
+     0.56962
+    ],
+    [
+     "english/paldea-evolved/248",
+     0.55964
+    ],
+    [
+     "english/paldean-fates/242",
+     0.55058
+    ],
+    [
+     "english/rebel-clash/208",
+     0.5403
+    ],
+    [
+     "english/perfect-order/122",
+     0.53827
+    ],
+    [
+     "english/ascended-heroes/240",
+     0.5378
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "178.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/the-glory-of-team-rocket/105",
+     0.6591
+    ],
+    [
+     "english/pitch-black/090",
+     0.64219
+    ],
+    [
+     "english/prismatic-evolutions/077",
+     0.63513
+    ],
+    [
+     "english/destined-rivals/199",
+     0.62046
+    ],
+    [
+     "japanese/abyss-eye/087",
+     0.62019
+    ],
+    [
+     "english/stellar-crown/145",
+     0.61967
+    ],
+    [
+     "english/cosmic-eclipse/243",
+     0.6151
+    ],
+    [
+     "english/white-flare/122",
+     0.60709
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.60522
+    ],
+    [
+     "english/white-flare/108",
+     0.59235
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "179.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/undone-seal/041",
+     0.5427
+    ],
+    [
+     "japanese/rulers-of-the-heavens/025",
+     0.52952
+    ],
+    [
+     "japanese/snow-hazard/086",
+     0.5091
+    ],
+    [
+     "japanese/intro-pack-neo-totodile/lucky-stadium",
+     0.49986
+    ],
+    [
+     "english/ex-team-rocket-returns/89",
+     0.49201
+    ],
+    [
+     "english/ex-dragon-frontiers/63",
+     0.488
+    ],
+    [
+     "english/gym-heroes/116",
+     0.47917
+    ],
+    [
+     "japanese/xy-promos/125",
+     0.47744
+    ],
+    [
+     "english/ex-dragon/89",
+     0.46924
+    ],
+    [
+     "japanese/space-juggler/068",
+     0.46764
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "180.png",
+   "truth": null,
+   "top": [
+    [
+     "english/crown-zenith/gg37",
+     0.62698
+    ],
+    [
+     "english/rising-rivals/68",
+     0.5928
+    ],
+    [
+     "english/white-flare/118",
+     0.58145
+    ],
+    [
+     "english/black-bolt/096",
+     0.57848
+    ],
+    [
+     "english/prismatic-evolutions/077",
+     0.57709
+    ],
+    [
+     "english/sv-black-star-promos/194",
+     0.57406
+    ],
+    [
+     "japanese/black-bolt/123",
+     0.56706
+    ],
+    [
+     "english/journey-together/172",
+     0.55978
+    ],
+    [
+     "japanese/white-flare/115",
+     0.55967
+    ],
+    [
+     "english/ascended-heroes/236",
+     0.55949
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "181.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/aura-seeker/104",
+     0.59898
+    ],
+    [
+     "english/triumphant/four",
+     0.56545
+    ],
+    [
+     "english/paradox-rift/226",
+     0.55372
+    ],
+    [
+     "english/surging-sparks/225",
+     0.55277
+    ],
+    [
+     "english/black-bolt/105",
+     0.54929
+    ],
+    [
+     "english/surging-sparks/228",
+     0.53728
+    ],
+    [
+     "japanese/shiny-treasure-ex/323",
+     0.53333
+    ],
+    [
+     "japanese/terastal-festival-ex/058",
+     0.53214
+    ],
+    [
+     "english/ascended-heroes/241",
+     0.5307
+    ],
+    [
+     "japanese/paradise-dragona/082",
+     0.52381
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "182.png",
+   "truth": null,
+   "top": [
+    [
+     "english/paldean-fates/240",
+     0.6494
+    ],
+    [
+     "english/paradox-rift/263",
+     0.64556
+    ],
+    [
+     "english/destined-rivals/244",
+     0.63717
+    ],
+    [
+     "english/evolutions/90",
+     0.62504
+    ],
+    [
+     "english/ex-hidden-legends/30",
+     0.62292
+    ],
+    [
+     "english/breakthrough/145",
+     0.61595
+    ],
+    [
+     "english/shrouded-fable/069",
+     0.60895
+    ],
+    [
+     "english/paldea-evolved/248",
+     0.60882
+    ],
+    [
+     "english/kalos-starter-set/39",
+     0.60283
+    ],
+    [
+     "english/pokemon-rumble/14",
+     0.58965
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "183.png",
+   "truth": null,
+   "top": [
+    [
+     "english/primal-clash/108",
+     0.70829
+    ],
+    [
+     "english/destined-rivals/199",
+     0.70058
+    ],
+    [
+     "english/white-flare/113",
+     0.68095
+    ],
+    [
+     "english/paldea-evolved/267",
+     0.67506
+    ],
+    [
+     "english/breakthrough/145",
+     0.67078
+    ],
+    [
+     "english/swsh-black-star-promos/swsh182",
+     0.6623
+    ],
+    [
+     "english/white-flare/112",
+     0.66172
+    ],
+    [
+     "english/primal-clash/157",
+     0.66146
+    ],
+    [
+     "english/pitch-black/090",
+     0.66098
+    ],
+    [
+     "english/sv-black-star-promos/027",
+     0.65637
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "184.png",
+   "truth": null,
+   "top": [
+    [
+     "english/skyridge/48",
+     0.6059
+    ],
+    [
+     "english/aquapolis/64",
+     0.59149
+    ],
+    [
+     "english/sm-black-star-promos/sm233",
+     0.58402
+    ],
+    [
+     "english/brilliant-stars/157",
+     0.57189
+    ],
+    [
+     "english/stellar-crown/161",
+     0.54739
+    ],
+    [
+     "english/dragons-exalted/37",
+     0.54598
+    ],
+    [
+     "english/neo-destiny/13",
+     0.52855
+    ],
+    [
+     "english/legendary-collection/107",
+     0.52453
+    ],
+    [
+     "english/scarlet-violet-151/187",
+     0.52151
+    ],
+    [
+     "english/skyridge/h7",
+     0.51919
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "185.png",
+   "truth": null,
+   "top": [
+    [
+     "english/paldean-fates/238",
+     0.61898
+    ],
+    [
+     "english/ex-dragon/68",
+     0.6101
+    ],
+    [
+     "english/me-black-star-promos/022",
+     0.60477
+    ],
+    [
+     "english/surging-sparks/147",
+     0.59211
+    ],
+    [
+     "english/lost-origin/056",
+     0.58749
+    ],
+    [
+     "english/ex-legend-maker/52",
+     0.58443
+    ],
+    [
+     "english/plasma-blast/97",
+     0.57607
+    ],
+    [
+     "japanese/amazing-volt-tackle/023",
+     0.5663
+    ],
+    [
+     "english/stellar-crown/030",
+     0.56571
+    ],
+    [
+     "english/2022-world-championships-deck-adp/104",
+     0.56531
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "186.png",
+   "truth": null,
+   "top": [
+    [
+     "english/pokemon-tcg-classic-venusaur/032",
+     0.61776
+    ],
+    [
+     "english/ex-holon-phantoms/27",
+     0.60742
+    ],
+    [
+     "english/pokemon-tcg-classic-charizard/032",
+     0.60173
+    ],
+    [
+     "english/pokemon-tcg-classic-blastoise/032",
+     0.59581
+    ],
+    [
+     "english/chilling-reign/062",
+     0.57879
+    ],
+    [
+     "japanese/pcg-promos/067",
+     0.56598
+    ],
+    [
+     "english/neo-genesis/1",
+     0.54888
+    ],
+    [
+     "english/wizards-black-star-promos/17",
+     0.54591
+    ],
+    [
+     "english/mega-evolution-base-set/153",
+     0.53617
+    ],
+    [
+     "english/obsidian-flames/202",
+     0.53567
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "187.png",
+   "truth": null,
+   "top": [
+    [
+     "english/ex-dragon-frontiers/63",
+     0.66993
+    ],
+    [
+     "english/rising-rivals/rt3",
+     0.60014
+    ],
+    [
+     "english/ex-delta-species/31",
+     0.5945
+    ],
+    [
+     "english/ex-delta-species/87",
+     0.59128
+    ],
+    [
+     "english/boundaries-crossed/115",
+     0.58583
+    ],
+    [
+     "english/ex-battle-stadium/21",
+     0.56992
+    ],
+    [
+     "english/ex-emerald/73",
+     0.5653
+    ],
+    [
+     "english/breakpoint/19",
+     0.55224
+    ],
+    [
+     "english/ex-unseen-forces/20",
+     0.55192
+    ],
+    [
+     "english/2004-world-championships-deck-blaziken-tech/126",
+     0.54924
+    ]
+   ],
+   "turn": 1
+  },
+  {
+   "file": "188.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/mega-symphonia/086",
+     0.69692
+    ],
+    [
+     "english/black-bolt/121",
+     0.62883
+    ],
+    [
+     "english/white-flare/152",
+     0.6133
+    ],
+    [
+     "english/ascended-heroes/236",
+     0.59761
+    ],
+    [
+     "english/mega-evolution-base-set/172",
+     0.58948
+    ],
+    [
+     "japanese/start-deck-100-battle-collection/750",
+     0.58717
+    ],
+    [
+     "english/temporal-forces/212",
+     0.58685
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.58526
+    ],
+    [
+     "japanese/terastal-festival-ex/127",
+     0.58505
+    ],
+    [
+     "japanese/black-bolt/127",
+     0.57726
+    ]
+   ],
+   "turn": 0
+  },
+  {
+   "file": "189.png",
+   "truth": null,
+   "top": [
+    [
+     "japanese/mega-symphonia/086",
+     0.73643
+    ],
+    [
+     "english/black-bolt/121",
+     0.65283
+    ],
+    [
+     "english/mega-evolution-base-set/172",
+     0.65268
+    ],
+    [
+     "english/white-flare/152",
+     0.62855
+    ],
+    [
+     "english/crown-zenith/gg23",
+     0.62729
+    ],
+    [
+     "japanese/night-wanderer/069",
+     0.62112
+    ],
+    [
+     "english/me-black-star-promos/109",
+     0.6153
+    ],
+    [
+     "english/paradox-rift/207",
+     0.61281
+    ],
+    [
+     "english/temporal-forces/212",
+     0.60127
+    ],
+    [
+     "english/evolving-skies/234",
+     0.59762
+    ]
+   ],
+   "turn": 0
+  }
+ ]
+}
