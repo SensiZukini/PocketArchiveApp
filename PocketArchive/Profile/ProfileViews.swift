@@ -195,7 +195,9 @@ struct DataStatusView: View {
             }
         }
         .navigationTitle("Data status")
-        .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(exportedAs: "app.pocketarchive.pack"), .data]) { result in
+        // Any file: providers like OneDrive don't always tag .papack with our type, which greys it out.
+        // The importer checks the PAPACK01 header itself and rejects anything else.
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
             if case .success(let url) = result { start(url) }
         }
         .onAppear(perform: findLocalPacks)
