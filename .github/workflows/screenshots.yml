@@ -66,3 +66,64 @@ jobs:
       - name: Fail if tests failed
         if: steps.tests.outcome != 'success'
         run: exit 1
+
+  install-test:
+    # Installs the app on an iOS simulator like a fresh device, launches it, then installs a catalog pack
+    # through the app's own Data status screen. Simulator only: real-iPhone signing is not covered.
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID"
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee install-test.log
+      - name: Install and launch on a fresh simulator
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
+          xcrun simctl launch "$UDID" app.pocketarchive.ios
+          sleep 8
+          xcrun simctl spawn "$UDID" launchctl list | grep -q app.pocketarchive.ios || { echo "app not running after launch"; exit 1; }
+          mkdir -p install-shots && xcrun simctl io "$UDID" screenshot install-shots/00-fresh-launch.png
+          xcrun simctl terminate "$UDID" app.pocketarchive.ios
+      - name: Build a CI test pack and copy it into the app's Documents
+        run: |
+          # Fixture metadata relabelled as a production catalog so the real importer accepts it. CI-only, never published.
+          mkdir -p /tmp/cipack && cp PocketArchive/Resources/Fixture/catalog.sqlite /tmp/cipack/catalog.sqlite
+          sqlite3 /tmp/cipack/catalog.sqlite "UPDATE meta SET value='0' WHERE key='fixture'; UPDATE gates SET enabled=1 WHERE section='catalog';"
+          python3 pipeline/build_pack.py --root /tmp/cipack --catalog /tmp/cipack/catalog.sqlite --out /tmp/cipack/ci-test.papack
+          DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)
+          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-test.papack "$DATA/Documents/"
+          ls -l "$DATA/Documents"
+      - name: Install pack through the app (UI test, production mode)
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
+            -only-testing:PocketArchiveUITests/PackInstallTests TEST_RUNNER_PACK_INSTALL_TEST=1 2>&1 | tee -a install-test.log
+          grep -q "Executed 1 test, with 0 failures" install-test.log || { echo "pack install test did not run and pass"; exit 1; }
+      - name: Collect
+        if: always()
+        run: |
+          [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path install-shots || true
+          (cd install-shots 2>/dev/null && zip -qr ../install-shots.zip .) || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-test
+          path: |
+            install-test.log
+            install-shots.zip

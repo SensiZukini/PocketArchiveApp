@@ -151,6 +151,7 @@ struct DataStatusView: View {
     @State private var progress: PackProgress?
     @State private var message: String?
     @State private var task: Task<Void, Never>?
+    @State private var localPacks: [URL] = []
 
     var body: some View {
         List {
@@ -169,13 +170,18 @@ struct DataStatusView: View {
                 Text("Copy your .papack file to the iPhone (Files app, e.g. via OneDrive or iCloud Drive, or Finder/Apple Devices file sharing), then choose it here. The import checks free space, verifies every file's checksum, can resume if interrupted, and only switches catalogs after everything verifies.")
                     .font(.caption)
                 Button("Choose pack file…") { importing = true }.disabled(task != nil).accessibilityIdentifier("choose-pack")
+                // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
+                ForEach(localPacks, id: \.self) { url in
+                    Button("Install \(url.lastPathComponent)") { start(url) }
+                        .disabled(task != nil).accessibilityIdentifier("install-local-pack")
+                }
                 if let p = progress {
                     ProgressView(value: Double(p.bytes), total: Double(max(p.totalBytes, 1))) {
                         Text("\(p.done) / \(p.total) files")
                     }
                     Button("Cancel import", role: .destructive) { task?.cancel() }
                 }
-                if let message { Text(message).font(.caption) }
+                if let message { Text(message).font(.caption).accessibilityIdentifier("import-message") }
             }
             if let c = app.catalog {
                 Section("Release gates") {
@@ -190,22 +196,32 @@ struct DataStatusView: View {
         }
         .navigationTitle("Data status")
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(exportedAs: "app.pocketarchive.pack"), .data]) { result in
-            guard case .success(let url) = result else { return }
-            message = nil
-            task = Task { @MainActor in
-                do {
-                    let m = try await PackImporter().importPack(from: url) { p in Task { @MainActor in if task != nil { progress = p } } }
-                    message = "Installed catalog pack \(m.pack_version)."
-                    app.reloadCatalog()
-                } catch is CancellationError {
-                    message = "Import paused. Choose the same file again to resume."
-                } catch {
-                    message = error.localizedDescription
-                }
-                progress = nil; task = nil
-            }
+            if case .success(let url) = result { start(url) }
         }
+        .onAppear(perform: findLocalPacks)
         .accessibilityIdentifier("data-status")
+    }
+
+    func findLocalPacks() {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        localPacks = ((try? FileManager.default.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "papack" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    func start(_ url: URL) {
+        message = nil
+        task = Task { @MainActor in
+            do {
+                let m = try await PackImporter().importPack(from: url) { p in Task { @MainActor in if task != nil { progress = p } } }
+                message = "Installed catalog pack \(m.pack_version)."
+                app.reloadCatalog()
+            } catch is CancellationError {
+                message = "Import paused. Choose the same file again to resume."
+            } catch {
+                message = error.localizedDescription
+            }
+            progress = nil; task = nil
+        }
     }
 }
 

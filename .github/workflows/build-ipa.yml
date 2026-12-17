@@ -30,7 +30,13 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/PocketArchive.app Payload/
+          # Ad-hoc signature: some sideloaders refuse a binary with no signature at all. They re-sign with your Apple ID.
+          codesign --force --sign - --timestamp=none Payload/PocketArchive.app
+          codesign --verify --verbose Payload/PocketArchive.app
+          plutil -lint Payload/PocketArchive.app/Info.plist
+          lipo -info Payload/PocketArchive.app/PocketArchive
           zip -qry PocketArchive-unsigned.ipa Payload
+          unzip -l PocketArchive-unsigned.ipa | head -20
           ls -lh PocketArchive-unsigned.ipa
       - name: Upload log on failure
         if: always()
@@ -46,5 +52,5 @@ jobs:
           TAG="pocket-archive-build-${{ github.run_number }}"
           gh release create "$TAG" PocketArchive-unsigned.ipa build.log \
             --title "Pocket Archive build ${{ github.run_number }}" \
-            --notes "Unsigned IPA from ${{ github.sha }}. CI compile only: not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
+            --notes "IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
             --prerelease
