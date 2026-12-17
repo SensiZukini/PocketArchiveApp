@@ -16,11 +16,25 @@ final class GateTests: XCTestCase {
         XCTAssertTrue(Route.binders.allowed(g))
     }
 
-    func testClosedScannerAndArtistsRemoveTabs() {
+    func testClosedScannerAndArtistsRemoveEntryPoints() {
         let g = FeatureGates(catalogGates: [gate("catalog", true)])
         XCTAssertFalse(AppTab.visible(g).contains(.scan))
-        XCTAssertFalse(AppTab.visible(g).contains(.artists))
+        XCTAssertTrue(AppTab.visible(g).contains(.binders), "Binder Studio always keeps its tab")
+        XCTAssertFalse(ExploreEntry.visible(g).contains(.artists))
         XCTAssertFalse(Route.artist("ken-sugimori").allowed(g))
+        XCTAssertFalse(Route.page(.artists).allowed(g))
+        for e in [ExploreEntry.museum, .palette, .artwork, .discover] { XCTAssertFalse(ExploreEntry.visible(g).contains(e)) }
+        XCTAssertFalse(Route.familyTree("x").allowed(g))
+        XCTAssertFalse(Route.distribution("x").allowed(g))
+        XCTAssertTrue(Route.page(.stats).allowed(g))
+    }
+
+    func testOpenGatesShowTheirSections() {
+        let g = FeatureGates(catalogGates: ["catalog", "artists", "cameos", "history_museum", "palette_search", "visual_similarity", "family_tree"].map { gate($0, true) })
+        for e in [ExploreEntry.artists, .cameos, .museum, .palette, .discover] { XCTAssertTrue(ExploreEntry.visible(g).contains(e), "\(e)") }
+        XCTAssertFalse(ExploreEntry.visible(g).contains(.artwork))
+        XCTAssertTrue(Route.familyTree("x").allowed(g))
+        XCTAssertTrue(BinderTemplate.visible(g).contains(.artist))
     }
 
     func testClosedCameoAndConnectingRemoveEntriesAndRoutes() {
@@ -42,8 +56,8 @@ final class GateTests: XCTestCase {
         let g = FeatureGates(catalogGates: [gate("catalog", true), gate("scanner", true)], isFixture: true, uiTestingFixturePreview: false)
         XCTAssertTrue(g.open.isEmpty, "a fixture catalog is never a release catalog")
         let preview = FeatureGates(catalogGates: [], isFixture: true, uiTestingFixturePreview: true)
-        XCTAssertFalse(preview.isOpen(.scanner))
-        XCTAssertFalse(preview.isOpen(.cameos))
+        XCTAssertFalse(preview.isOpen(.scanner), "no scanner model ships with the fixture")
+        XCTAssertTrue(preview.isOpen(.cameos), "UI tests preview built sections on the fixture")
     }
 
     func testRouteParsing() {
@@ -51,6 +65,9 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(Route.parse("cameos:133"), .cameos(133))
         XCTAssertEqual(Route.parse("artist:Ken Sugimori"), .artist("Ken Sugimori"))
         XCTAssertEqual(Route.parse("binders"), .binders)
+        XCTAssertEqual(Route.parse("page:museum"), .page(.museum))
+        XCTAssertEqual(Route.parse("familyTree:english/base-set/4"), .familyTree("english/base-set/4"))
+        XCTAssertNil(Route.parse("page:nope"))
         XCTAssertNil(Route.parse("nonsense"))
     }
 }
@@ -94,6 +111,23 @@ final class FixtureCatalogTests: XCTestCase {
     func testSpeciesAndArtwork() {
         XCTAssertEqual(store.allSpecies().count, 1025)
         XCTAssertFalse(store.cards(species: 6, scope: .both).isEmpty)
+    }
+
+    func testDiscoveryQueries() throws {
+        XCTAssertFalse(store.cameoSpecies(scope: .both).isEmpty)
+        let cameo = try XCTUnwrap(store.cameoSpecies(scope: .both).first)
+        XCTAssertEqual(store.cameoCards(dex: cameo.dex, scope: .both).count, cameo.cardCount)
+        XCTAssertFalse(store.cameos(onCard: "english/base-set/70").isEmpty)
+        XCTAssertFalse(store.links(card: "english/base-set/1").isEmpty)
+        XCTAssertFalse(store.artistDirectory(scope: .en).isEmpty)
+        XCTAssertFalse(store.distributions().isEmpty)
+        XCTAssertEqual(store.distributionCards("base-set-cosmos-holo-test-print").count, 15)
+        XCTAssertFalse(store.errorCards(scope: .en).isEmpty)
+        XCTAssertFalse(store.curatedCollections().isEmpty)
+        XCTAssertFalse(store.timeline(scope: .both).isEmpty)
+        XCTAssertFalse(store.vocabulary("finish").isEmpty)
+        XCTAssertNil(store.setLogoURL("english/base-set"), "fixture never points at image files")
+        XCTAssertTrue(store.similar(to: "english/base-set/4").isEmpty, "similarity is not in the fixture")
     }
 
     func testNoDigitalSets() {
@@ -186,5 +220,27 @@ final class PackImporterEndToEndTests: XCTestCase {
     func testFixturePackRefusedInProduction() async throws {
         do { _ = try await PackImporter().importPack(from: makePack()) { _ in }; XCTFail("fixture must be refused") }
         catch PackError.fixturePack {}
+    }
+}
+
+final class PriceParsingTests: XCTestCase {
+    func testLatestPricesParseAndSkipEmpty() throws {
+        let json = #"{"set":"english/base-set","day":"2026-12-16","tcgplayer":{"day":"2026-12-16","currency":"USD"},"cardmarket":{"day":"2026-12-17","currency":"EUR"},"cards":{"4":{"unlimited-holo":{"tcgplayer":{"price":72.92,"low":45.7,"high":1499.99},"cardmarket":{"price":45.76}},"first-edition-holo":{"tcgplayer":{}}}}}"#
+        let p = try XCTUnwrap(PriceService.parseSet(Data(json.utf8)))
+        let v = try XCTUnwrap(p.cards["4"]?["unlimited-holo"])
+        XCTAssertEqual(v.map(\.market), ["cardmarket", "tcgplayer"])
+        XCTAssertEqual(v.first { $0.market == "tcgplayer" }?.price, 72.92)
+        XCTAssertEqual(v.first { $0.market == "cardmarket" }?.currency, "EUR")
+        XCTAssertEqual(v.first { $0.market == "cardmarket" }?.day, "2026-12-17")
+        XCTAssertEqual(p.cards["4"]?["first-edition-holo"], [], "an empty quote is no price, never zero")
+    }
+
+    func testHistorySkipsGapsAndSplitsIDs() throws {
+        let json = #"{"days":["2026-01-01","2026-01-02","2026-01-03"],"currency":{"tcgplayer":"USD"},"copies":{"holo":{"tcgplayer":[1.5,null,2]}},"change30d":{"holo":{"tcgplayer":-0.25}}}"#
+        let h = try XCTUnwrap(PriceService.parseHistory(Data(json.utf8)))
+        XCTAssertEqual(h.points["holo"]?.map(\.price), [1.5, 2])
+        XCTAssertEqual(h.change30d["holo"]?["tcgplayer"], -0.25)
+        XCTAssertEqual(PriceService.split("japanese/sv2a/no-006")?.set, "japanese/sv2a")
+        XCTAssertEqual(PriceService.split("japanese/sv2a/no-006")?.local, "no-006")
     }
 }

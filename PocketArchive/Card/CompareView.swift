@@ -59,12 +59,3 @@ struct CompareView: View {
 }
 
 struct IdentifiedRef: Identifiable { let ref: PocketRef; var id: String { ref.key } }
-
-// Artists section is gated off until thumbnails and the full directory pass verification.
-struct ArtistsTab: View {
-    var body: some View { NavigationStack { EmptyStateView(symbol: "lock", title: "Not available", message: "") } }
-}
-struct ArtistView: View {
-    let artistID: String
-    var body: some View { EmptyStateView(symbol: "lock", title: "Not available", message: "") }
-}

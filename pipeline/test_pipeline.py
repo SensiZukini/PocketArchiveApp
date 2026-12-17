@@ -43,6 +43,16 @@ class FixtureCatalogTests(unittest.TestCase):
         hits = self.db.execute("SELECT card_id FROM card_search WHERE card_search MATCH '\"リザード\"'").fetchall()
         self.assertTrue(hits)
 
+    def test_enriched_tables_present_and_consistent(self):
+        for t in ('cameos', 'card_links', 'distributions', 'artist_info', 'market_ids', 'vocab', 'set_info'):
+            self.assertGreater(self.db.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0], 0, t)
+        # every cameo and link points at a card in this catalog; cameo species exist
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM cameos m LEFT JOIN cards c ON c.id=m.card_id WHERE c.id IS NULL').fetchone()[0], 0)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM cameos m LEFT JOIN species s ON s.dex=m.dex WHERE s.dex IS NULL').fetchone()[0], 0)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM card_links l LEFT JOIN cards c ON c.id=l.other_id WHERE c.id IS NULL').fetchone()[0], 0)
+        # the fixture never references image files
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM set_info WHERE logo_file IS NOT NULL OR symbol_file IS NOT NULL').fetchone()[0], 0)
+
 
 class PackFormatTests(unittest.TestCase):
     def test_pack_round_trip(self):
@@ -62,6 +72,24 @@ class PackFormatTests(unittest.TestCase):
             m = read_pack(out)
             self.assertEqual([e['path'] for e in m['entries']], ['catalog.sqlite', 'images/ab/abc.avif'])
             self.assertTrue(m['fixture'])
+
+    def test_pack_includes_set_marks(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            root = t / 'root'
+            for kind in ('logo', 'symbol'):
+                (root / 'pokemon_set_marks' / kind).mkdir(parents=True)
+                (root / 'pokemon_set_marks' / kind / 'm1.avif').write_bytes(kind.encode())
+            cat = t / 'catalog.sqlite'
+            db = sqlite3.connect(cat)
+            db.executescript("CREATE TABLE meta(key, value); INSERT INTO meta VALUES('fixture','0');"
+                             "CREATE TABLE images(image_id, file, source, sha256, bytes); CREATE TABLE species(dex, artwork);"
+                             "CREATE TABLE set_info(set_id, description, era_position, logo_file, symbol_file);"
+                             "INSERT INTO set_info VALUES('s','',0,'marks/logo/m1.avif','marks/symbol/m1.avif');")
+            db.commit(); db.close()
+            out = t / 'x.papack'
+            subprocess.run([sys.executable, '-I', str(HERE / 'build_pack.py'), '--root', str(root), '--catalog', str(cat), '--out', str(out)], check=True)
+            self.assertEqual(sorted(e['path'] for e in read_pack(out)['entries']), ['catalog.sqlite', 'marks/logo/m1.avif', 'marks/symbol/m1.avif'])
 
 
 if __name__ == '__main__':

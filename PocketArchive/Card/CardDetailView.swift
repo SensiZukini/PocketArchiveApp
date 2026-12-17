@@ -27,8 +27,10 @@ struct CardDetailView: View {
                         .font(.caption).foregroundStyle(.secondary).accessibilityLabel("Breadcrumb")
                     Button { zoom = true } label: {
                         CatalogImage(url: card.imageExact ? catalog.imageURL(card.imageID) : nil,
-                                     absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 960, cornerRadius: 12)
-                            .frame(maxWidth: 320).frame(maxWidth: .infinity)
+                                     absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 960, cornerRadius: 14)
+                            .shadow(color: theme.shadow.opacity(1.4), radius: 18, y: 10)
+                            .frame(maxWidth: 300).frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
                     }
                     .buttonStyle(.plain).accessibilityLabel("Zoom card image")
                     ProvenanceCaption(card: card, variants: variants, isFixture: catalog.isFixture)
@@ -38,10 +40,11 @@ struct CardDetailView: View {
                         .pickerStyle(.segmented).accessibilityIdentifier("detail-tabs")
                     switch tab {
                     case .card: CardFacts(card: card, set: set, catalog: catalog)
-                    case .price: PricePanel(variants: variants, pricesOpen: model.gates.isOpen(.prices))
+                    case .price: MarketPanel(card: card, variants: variants, pricesOpen: model.gates.isOpen(.prices))
                     case .collection: CollectionPanel(card: card)
                     }
                     VariantTable(card: card, variants: variants, holdings: holdings) { addVariant = $0 }
+                    CardDiscovery(card: card)
                     MarketLinks(card: card, setName: set?.englishName ?? "")
                     ActionRow(card: card, onCompare: { compareOpen = true }, onReport: { reportOpen = true })
                 }
@@ -132,21 +135,6 @@ struct CardFacts: View {
     }
 }
 
-struct PricePanel: View {
-    let variants: [CardVariant]
-    let pricesOpen: Bool
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(variants) { v in
-                HStack { Text(v.name).font(.callout); Spacer(); Text("No price for this variant").font(.caption).foregroundStyle(.secondary) }
-                    .frame(minHeight: 32)
-            }
-            Text(pricesOpen ? "" : "Market prices are not connected in this build. Prices and history are never estimated or invented.")
-                .font(.caption2).foregroundStyle(.secondary)
-        }
-    }
-}
-
 struct CollectionPanel: View {
     let card: Card
     @Query private var holdings: [Holding]
@@ -210,10 +198,20 @@ struct VariantTable: View {
 struct MarketLinks: View {
     let card: Card
     let setName: String
+    @Environment(AppModel.self) private var model
+    var catalog: CatalogStore? { model.catalog }
     var body: some View {
         let q = "\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)"
         let enc = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         VStack(alignment: .leading, spacing: 6) {
+            if let ids = catalog?.marketIDs(card: card.id, variant: card.defaultVariant), ids.tcgplayer != nil || ids.cardmarket != nil {
+                SectionHeader(title: "Product pages", subtitle: "The marketplace's own page for this exact card, from CardCorpus product ids.")
+                HStack {
+                    if let t = ids.tcgplayer { link("TCGplayer", "https://www.tcgplayer.com/product/\(t)", symbol: "cart") }
+                    if let m = ids.cardmarket { link("Cardmarket", "https://www.cardmarket.com/en/Pokemon/Products?idProduct=\(m)", symbol: "cart") }
+                }
+                .padding(.bottom, 6)
+            }
             SectionHeader(title: "Marketplace searches", subtitle: "These open a search, not an exact product page. Results may include other printings.")
             HStack {
                 link("TCGplayer search", "https://www.tcgplayer.com/search/pokemon/product?q=\(enc)")
@@ -228,9 +226,9 @@ struct MarketLinks: View {
             }
         }
     }
-    func link(_ title: String, _ url: String) -> some View {
+    func link(_ title: String, _ url: String, symbol: String = "magnifyingglass") -> some View {
         Link(destination: URL(string: url) ?? URL(string: "https://example.invalid")!) {
-            Label(title, systemImage: "magnifyingglass").font(.caption).frame(maxWidth: .infinity, minHeight: 44)
+            Label(title, systemImage: symbol).font(.caption).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.bordered)
     }

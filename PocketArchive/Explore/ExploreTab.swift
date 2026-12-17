@@ -33,92 +33,133 @@ struct ExploreHome: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
+        let entries = ExploreEntry.visible(model.gates).filter { $0 != .search && $0 != .about }
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: 4) {
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).month().day())).font(.eyebrow).foregroundStyle(.secondary).textCase(.uppercase)
                     Text("Pocket Archive").font(.displayTitle)
                     Text("English and Japanese physical cards").font(.callout).foregroundStyle(.secondary)
                 }
-                if model.gates.isOpen(.catalog) {
-                    ScopePicker()
+                if model.gates.isOpen(.catalog), let catalog = model.catalog {
                     NavigationLink(value: ExploreDest.search) {
-                        Label("Search cards by English name, Japanese name or number", systemImage: "magnifyingglass")
-                            .font(.callout).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, 12)
-                            .background(theme.surface, in: RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(theme.hairline))
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            Text("Search name, 名前 or number").foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .font(.body).padding(.horizontal, 16).frame(minHeight: 48)
+                        .background(theme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(theme.hairline, lineWidth: 0.5))
+                        .shadow(color: theme.shadow.opacity(0.6), radius: 10, y: 4)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("explore-search")
+                    ScopePicker()
+                    let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
+                    let featured = catalog.featured(scope: model.scope, day: day)
+                    if !featured.isEmpty {
+                        CarouselSection<AnyView, Route>(title: "Today's showcase", subtitle: "Illustration rares, changing daily") {
+                            AnyView(ForEach(featured) { c in
+                                NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog).frame(width: 150) }.buttonStyle(.plain)
+                            })
+                        }
+                    }
+                    let latest = catalog.latestSets(scope: model.scope)
+                    if !latest.isEmpty {
+                        CarouselSection<AnyView, Route>(title: "Latest sets") {
+                            AnyView(ForEach(latest) { s in
+                                NavigationLink(value: Route.set(s.id)) { SetCard(set: s) }.buttonStyle(.plain)
+                            })
+                        }
+                    }
                 } else {
                     CatalogMissingCard()
                 }
-                let entries = ExploreEntry.visible(model.gates).filter { $0 != .search }
-                VStack(spacing: 0) {
-                    ForEach(entries) { e in
-                        NavigationLink(value: destination(e)) { ExploreRow(entry: e) }
-                            .accessibilityIdentifier("explore-\(e.rawValue)")
-                        if e != entries.last { Divider().padding(.leading, 52) }
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Explore")
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        ForEach(entries) { e in
+                            link(e) { FeatureTile(title: e.title, detail: e.detail, symbol: e.symbol) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("explore-\(e.rawValue)")
+                        }
                     }
                 }
-                .background(theme.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.hairline))
+                NavigationLink(value: ExploreDest.about) {
+                    Label("About the catalog & sources", systemImage: "info.circle").font(.subheadline)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("explore-about")
             }
             .padding(20)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    func destination(_ e: ExploreEntry) -> ExploreDest {
+    @ViewBuilder func link<L: View>(_ e: ExploreEntry, @ViewBuilder label: () -> L) -> some View {
         switch e {
-        case .search: .search
-        case .catalogEN: .catalog(.en)
-        case .catalogJA: .catalog(.ja)
-        case .pokedex: .pokedex
-        case .printingExplorer: .printingExplorer
-        case .finishGuide: .finishGuide
-        case .cardShow: .cardShow
-        case .connectingArt: .about   // gated off in this build; never visible
-        case .about: .about
+        case .artists: NavigationLink(value: Route.page(.artists), label: label)
+        case .cameos: NavigationLink(value: Route.page(.cameos), label: label)
+        case .connectingArt: NavigationLink(value: Route.page(.connecting), label: label)
+        case .museum: NavigationLink(value: Route.page(.museum), label: label)
+        case .palette: NavigationLink(value: Route.page(.palette), label: label)
+        case .artwork: NavigationLink(value: Route.page(.artwork), label: label)
+        case .discover: NavigationLink(value: Route.page(.discover), label: label)
+        case .search: NavigationLink(value: ExploreDest.search, label: label)
+        case .catalogEN: NavigationLink(value: ExploreDest.catalog(.en), label: label)
+        case .catalogJA: NavigationLink(value: ExploreDest.catalog(.ja), label: label)
+        case .pokedex: NavigationLink(value: ExploreDest.pokedex, label: label)
+        case .printingExplorer: NavigationLink(value: ExploreDest.printingExplorer, label: label)
+        case .finishGuide: NavigationLink(value: ExploreDest.finishGuide, label: label)
+        case .cardShow: NavigationLink(value: ExploreDest.cardShow, label: label)
+        case .about: NavigationLink(value: ExploreDest.about, label: label)
         }
     }
 }
 
-struct ExploreRow: View {
-    let entry: ExploreEntry
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).frame(width: 24).foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 14).frame(minHeight: 56)
-        .contentShape(Rectangle())
-    }
+extension ExploreEntry {
     var title: String {
-        switch entry {
-        case .search: "Search"; case .catalogEN: "English catalog"; case .catalogJA: "Japanese catalog"
-        case .pokedex: "Pokédex"; case .printingExplorer: "Printing explorer"; case .finishGuide: "Finish guide"
-        case .cardShow: "Card-show mode"; case .connectingArt: "Connecting art"; case .about: "About the catalog & sources"
+        switch self {
+        case .search: "Search"; case .catalogEN: "English sets"; case .catalogJA: "Japanese sets"; case .pokedex: "Pokédex"
+        case .artists: "Artists"; case .cameos: "Cameos"; case .connectingArt: "Connecting cards"; case .museum: "History museum"
+        case .palette: "Colour palette"; case .artwork: "Artwork explorer"; case .discover: "Visual discovery"
+        case .printingExplorer: "Printings"; case .finishGuide: "Finishes"; case .cardShow: "Card-show mode"; case .about: "About"
         }
     }
     var detail: String {
-        switch entry {
-        case .search: ""; case .catalogEN: "Series, sets and every card"; case .catalogJA: "ポケモンカードゲーム: series and sets"
-        case .pokedex: "All 1,025 species and their cards"; case .printingExplorer: "Every printing, edition and finish of a card"
-        case .finishGuide: "Holo, reverse holo, stamps, editions"; case .cardShow: "Your wants at a glance"
-        case .connectingArt: ""; case .about: "Sources, credits, scope"
+        switch self {
+        case .search: ""; case .catalogEN: "Series, sets and every card"; case .catalogJA: "ポケモンカードゲーム"
+        case .pokedex: "1,025 species and their cards"; case .artists: "Every illustrator and their work"
+        case .cameos: "Pokémon hiding in the artwork"; case .connectingArt: "Cards that form one picture"
+        case .museum: "Timeline, releases and errors"; case .palette: "Find art by colour"; case .artwork: "Scenes, weather and mood"
+        case .discover: "Follow art that looks alike"; case .printingExplorer: "Every edition of an artwork"
+        case .finishGuide: "Holo, reverse, stamps compared"; case .cardShow: "Your wants at a glance"; case .about: "Sources and credits"
         }
     }
     var symbol: String {
-        switch entry {
-        case .search: "magnifyingglass"; case .catalogEN, .catalogJA: "books.vertical"; case .pokedex: "circle.grid.cross"
-        case .printingExplorer: "square.on.square"; case .finishGuide: "sparkles"; case .cardShow: "tablecells"
-        case .connectingArt: "puzzlepiece"; case .about: "info.circle"
+        switch self {
+        case .search: "magnifyingglass"; case .catalogEN: "books.vertical.fill"; case .catalogJA: "character.book.closed.fill.ja"
+        case .pokedex: "circle.grid.cross.fill"; case .artists: "paintbrush.pointed.fill"; case .cameos: "eye.fill"
+        case .connectingArt: "puzzlepiece.fill"; case .museum: "building.columns.fill"; case .palette: "paintpalette.fill"
+        case .artwork: "photo.artframe"; case .discover: "sparkle.magnifyingglass"; case .printingExplorer: "square.on.square"
+        case .finishGuide: "sparkles"; case .cardShow: "tablecells.fill"; case .about: "info.circle"
         }
+    }
+}
+
+struct SetCard: View {
+    let set: CardSet
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SetMark(setID: set.id).frame(height: 54).frame(maxWidth: .infinity)
+                .background(theme.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Text(set.englishName).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true)
+            HStack { LanguageBadge(language: set.language); Text(set.released).font(.caption2).foregroundStyle(.secondary) }
+        }
+        .frame(width: 160)
+        .surface(padding: 10)
     }
 }
 
@@ -172,15 +213,7 @@ struct EraSetList: View {
     var body: some View {
         let sets = model.catalog?.sets(era: eraID) ?? []
         List(sets) { s in
-            NavigationLink(value: Route.set(s.id)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.englishName).font(.cardTitle)
-                    if s.language == .ja && s.name != s.englishName { Text(s.name).font(.caption).foregroundStyle(.secondary) }
-                    Text([s.released, s.cardCount.map { "\($0) cards" }, s.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-                .frame(minHeight: 44, alignment: .leading)
-            }
+            NavigationLink(value: Route.set(s.id)) { SetRow(set: s) }
         }
         .navigationTitle(eraName)
     }
@@ -192,15 +225,24 @@ struct SetGridView: View {
     @Environment(\.theme) private var theme
     @Query private var holdings: [Holding]
     @State private var filter = OwnershipFilter.all
+    @State private var created: String?
 
     var body: some View {
         if let catalog = model.catalog, let set = catalog.set(setID) {
             let owned = Set(holdings.map(\.cardID))
-            let cards = catalog.cards(inSet: setID).filter { filter.matches(owned.contains($0.id)) }
+            let all = catalog.cards(inSet: setID)
+            let cards = all.filter { filter.matches(owned.contains($0.id)) }
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("\(set.language.label) › \(set.eraName ?? "")").font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 14) {
+                    SetMark(setID: setID).frame(height: 70).frame(maxWidth: .infinity)
+                    Text("\(set.language.label) › \(set.eraName ?? "")").font(.eyebrow).foregroundStyle(.secondary).textCase(.uppercase)
+                    Text(set.englishName).font(.title.weight(.bold))
                     if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3).foregroundStyle(.secondary) }
+                    Text([set.released, set.code, set.printedTotal.map { "\($0) printed" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let d = catalog.setDescription(setID), !d.isEmpty { Text(d).font(.callout).foregroundStyle(.secondary) }
+                    ProgressRow(title: "Collected", have: all.filter { owned.contains($0.id) }.count, total: all.count).surface(padding: 14)
+                    MasterSetButtons(name: set.englishName, cards: all, source: .init(kind: .set, parameter: setID, languages: [set.language.rawValue]), created: $created)
                     Picker("Show", selection: $filter) { ForEach(OwnershipFilter.allCases) { Text($0.title).tag($0) } }
                         .pickerStyle(.segmented)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing)],
@@ -213,7 +255,7 @@ struct SetGridView: View {
                 }
                 .padding(16)
             }
-            .navigationTitle(set.englishName)
+            .navigationTitle(set.englishName).navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("set-grid")
         } else {
             EmptyStateView(symbol: "questionmark.folder", title: "Set not found", message: setID)

@@ -21,7 +21,6 @@ struct RootView: View {
                 case .explore: ExploreTab()
                 case .collection: CollectionTab()
                 case .scan: EmptyView()   // gated off until the scanner passes validation
-                case .artists: ArtistsTab()
                 case .binders: BindersTab()
                 case .lists: ListsTab()
                 case .profile: ProfileTab()
@@ -47,12 +46,16 @@ struct BottomBar: View {
                 Button {
                     model.selectedTab = tab
                 } label: {
+                    let on = model.selectedTab == tab
                     VStack(spacing: 3) {
-                        Image(systemName: tab.symbol).font(.system(size: 19, weight: model.selectedTab == tab ? .semibold : .regular))
-                        Text(tab.title).font(.caption2)
+                        Image(systemName: tab.symbol).font(.system(size: 18, weight: on ? .bold : .regular))
+                            .symbolVariant(on ? .fill : .none)
+                            .frame(width: 52, height: 28)
+                            .background(on ? theme.accent.opacity(0.15) : .clear, in: Capsule())
+                        Text(tab.title).font(.caption2.weight(on ? .semibold : .regular))
                     }
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .foregroundStyle(model.selectedTab == tab ? theme.accent : Color.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .foregroundStyle(on ? theme.accent : Color.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -62,8 +65,9 @@ struct BottomBar: View {
             }
         }
         .padding(.top, 6)
-        .background(theme.paper.shadow(color: .black.opacity(0.08), radius: 0, y: -0.5).ignoresSafeArea(edges: .bottom))
+        .background(.bar)
         .overlay(alignment: .top) { Rectangle().fill(theme.hairline).frame(height: 0.5) }
+        .animation(.snappy(duration: 0.2), value: model.selectedTab)
     }
 }
 
@@ -95,7 +99,12 @@ struct RouteView: View {
             case .about: AboutView()
             case .imageHealth: ImageHealthView()
             case .dataStatus: DataStatusView()
-            case .cameos, .connecting: EmptyStateView(symbol: "lock", title: "Not available", message: "This section is not part of this build.")
+            case .cameos(let dex): CameoCardsView(dex: dex)
+            case .connecting(let key): ConnectingGroupView(groupKey: key)
+            case .page(let p): PageView(page: p)
+            case .distribution(let id): DistributionView(id: id)
+            case .curated(let id): CuratedView(id: id)
+            case .familyTree(let id): FamilyTreeView(cardID: id)
             }
         }
     }

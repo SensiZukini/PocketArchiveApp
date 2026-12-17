@@ -47,8 +47,10 @@ struct Theme {
     var accent: Color { palette.accent(scheme) }
     var paper: Color { palette.paper(scheme) }
     var surface: Color { palette.card(scheme) }
-    var hairline: Color { Color.primary.opacity(0.12) }
+    var hairline: Color { Color.primary.opacity(scheme == .dark ? 0.14 : 0.08) }
     var tint: Color { style == .colorful ? accent.opacity(0.14) : Color.primary.opacity(0.05) }
+    var shadow: Color { .black.opacity(scheme == .dark ? 0.45 : 0.08) }
+    var radius: CGFloat { 16 }
 }
 
 private struct ThemeKey: EnvironmentKey {
@@ -58,8 +60,10 @@ extension EnvironmentValues {
     var theme: Theme { get { self[ThemeKey.self] } set { self[ThemeKey.self] = newValue } }
 }
 
+// SF Pro with tight, heavy display weights; serif is kept for nothing so the UI reads as one family.
 extension Font {
-    static let displayTitle = Font.system(.largeTitle, design: .serif).weight(.semibold)
-    static let sectionTitle = Font.system(.title3, design: .serif).weight(.semibold)
-    static let cardTitle = Font.system(.headline, design: .serif)
+    static let displayTitle = Font.system(.largeTitle, design: .default).weight(.bold)
+    static let sectionTitle = Font.system(.title3, design: .default).weight(.bold)
+    static let cardTitle = Font.system(.subheadline, design: .default).weight(.semibold)
+    static let eyebrow = Font.system(.caption, design: .default).weight(.semibold)
 }

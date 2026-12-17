@@ -17,7 +17,8 @@ struct FeatureGates: Equatable {
     /// A fixture catalog opens a limited preview set only in UI-test mode, never in a normal launch.
     init(catalogGates: [Gate] = [], isFixture: Bool = false, uiTestingFixturePreview: Bool = false) {
         if isFixture {
-            open = uiTestingFixturePreview ? [.catalog, .pokedex] : []
+            // UI tests preview every built section on the fixture; the scanner has no fixture model.
+            open = uiTestingFixturePreview ? Set(Feature.allCases).subtracting([.scanner]) : []
             return
         }
         var s = Set<Feature>()
@@ -32,32 +33,32 @@ struct FeatureGates: Equatable {
 
 /// Every navigation entry point is derived here, so tests can prove closed gates remove them.
 enum AppTab: String, CaseIterable, Identifiable {
-    case explore, collection, scan, artists, binders, lists, profile
+    case explore, collection, scan, binders, lists, profile
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .explore: "Explore"; case .collection: "Collection"; case .scan: "Scan"; case .artists: "Artists"
+        case .explore: "Explore"; case .collection: "Collection"; case .scan: "Scan"
         case .binders: "Binders"; case .lists: "Lists"; case .profile: "Profile"
         }
     }
     var symbol: String {
         switch self {
         case .explore: "books.vertical"; case .collection: "square.stack.3d.up"; case .scan: "viewfinder"
-        case .artists: "paintpalette"; case .binders: "book.closed"; case .lists: "list.bullet.rectangle"; case .profile: "person.crop.circle"
+        case .binders: "book.closed"; case .lists: "list.bullet.rectangle"; case .profile: "person.crop.circle"
         }
     }
 
     static func visible(_ g: FeatureGates) -> [AppTab] {
         var tabs: [AppTab] = [.explore, .collection]
         if g.isOpen(.scanner) { tabs.append(.scan) }
-        if g.isOpen(.artists) { tabs.append(.artists) } else { tabs.append(.binders) }
-        tabs += [.lists, .profile]
+        tabs += [.binders, .lists, .profile]   // artists live in Explore so Binder Studio always keeps its tab
         return tabs
     }
 }
 
 enum ExploreEntry: String, CaseIterable, Identifiable {
-    case search, catalogEN, catalogJA, pokedex, printingExplorer, finishGuide, cardShow, connectingArt, about
+    case search, catalogEN, catalogJA, pokedex, artists, cameos, connectingArt, museum, palette, artwork, discover
+    case printingExplorer, finishGuide, cardShow, about
     var id: String { rawValue }
 
     static func visible(_ g: FeatureGates) -> [ExploreEntry] {
@@ -65,9 +66,26 @@ enum ExploreEntry: String, CaseIterable, Identifiable {
             switch e {
             case .search, .catalogEN, .catalogJA, .printingExplorer, .cardShow: g.isOpen(.catalog)
             case .pokedex: g.isOpen(.pokedex)
+            case .artists: g.isOpen(.artists)
+            case .cameos: g.isOpen(.cameos)
             case .connectingArt: g.isOpen(.connectingArt)
+            case .museum: g.isOpen(.historyMuseum)
+            case .palette: g.isOpen(.paletteSearch)
+            case .artwork: g.isOpen(.artworkExplorer)
+            case .discover: g.isOpen(.visualSimilarity)
             case .finishGuide, .about: true
             }
+        }
+    }
+}
+
+/// Index pages of catalog sections, reachable from Explore and by `-openRoute page:<name>`.
+enum Page: String, CaseIterable, Hashable {
+    case artists, cameos, connecting, museum, palette, artwork, discover, stats
+    var feature: Feature? {
+        switch self {
+        case .artists: .artists; case .cameos: .cameos; case .connecting: .connectingArt; case .museum: .historyMuseum
+        case .palette: .paletteSearch; case .artwork: .artworkExplorer; case .discover: .visualSimilarity; case .stats: nil
         }
     }
 }
@@ -98,7 +116,7 @@ enum BinderTemplate: String, CaseIterable, Identifiable {
 /// Deep-link routes from `-openRoute`; closed sections resolve to nil (no dead ends).
 enum Route: Hashable {
     case card(String), set(String), species(Int), artist(String), cameos(Int), connecting(String)
-    case binders, wishlist, about, imageHealth, dataStatus
+    case binders, wishlist, about, imageHealth, dataStatus, page(Page), distribution(String), curated(String), familyTree(String)
 
     static func parse(_ s: String) -> Route? {
         let parts = s.split(separator: ":", maxSplits: 1).map(String.init)
@@ -112,6 +130,11 @@ enum Route: Hashable {
         case ("cameos", let v): return Int(v).map { .cameos($0) }
         case ("connecting", let v): return .connecting(v)
         case ("artist", let v): return .artist(v)
+        case ("page", let v): return Page(rawValue: v).map { .page($0) }
+        case ("card", let v): return .card(v)
+        case ("set", let v): return .set(v)
+        case ("distribution", let v): return .distribution(v)
+        case ("familyTree", let v): return .familyTree(v)
         default: return nil
         }
     }
@@ -124,6 +147,9 @@ enum Route: Hashable {
         case .cameos: g.isOpen(.cameos)
         case .connecting: g.isOpen(.connectingArt)
         case .binders, .wishlist, .about, .imageHealth, .dataStatus: true
+        case .page(let p): p.feature.map(g.isOpen) ?? true
+        case .distribution, .curated: g.isOpen(.historyMuseum)
+        case .familyTree: g.isOpen(.familyTree)
         }
     }
 }

@@ -53,6 +53,9 @@ final class SQLiteDB: @unchecked Sendable {
             return String(cString: c)
         }
         func text(_ i: Int32) -> String { string(i) ?? "" }
+        func double(_ i: Int32) -> Double? {
+            sqlite3_column_type(stmt, i) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, i)
+        }
         func int(_ i: Int32) -> Int? {
             sqlite3_column_type(stmt, i) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(stmt, i))
         }

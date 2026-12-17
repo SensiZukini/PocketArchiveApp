@@ -28,7 +28,6 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.otherElements["fixture-banner"].waitForExistence(timeout: 10) || app.staticTexts["FIXTURE DATA: synthetic test catalog, not the production catalog"].exists)
         // Gated tabs must not exist.
         XCTAssertFalse(app.buttons["tab-scan"].exists)
-        XCTAssertFalse(app.buttons["tab-artists"].exists)
         shot(app, "01-explore")
 
         app.buttons["explore-catalogEN"].tap()
@@ -113,11 +112,40 @@ final class ScreenshotTour: XCTestCase {
         shot(app, "63-print-setup")
     }
 
-    func testGatedRoutesHaveNoDeadEnds() {
-        let app = launch(["-openRoute", "cameos:133"])
+    func testUnknownRouteHasNoDeadEnd() {
+        let app = launch(["-openRoute", "nonsense:1"])
         XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Cameo cards"].exists)
-        shot(app, "70-gated-route-ignored")
+        shot(app, "70-unknown-route-ignored")
+    }
+
+    func testDiscoverySections() {
+        for (route, name, title) in [("page:artists", "71-artists", "Artists"), ("page:cameos", "72-cameos", "Cameos"),
+                                     ("page:connecting", "73-connecting", "Connecting cards"), ("page:museum", "74-museum", "History museum"),
+                                     ("page:palette", "75-palette", "Colour palette"), ("page:artwork", "76-artwork", "Artwork explorer"),
+                                     ("page:stats", "77-stats", "Statistics"), ("cameos:16", "78-cameo-pidgey", "Pidgey cameos"),
+                                     ("familyTree:english/base-set/1", "79-family-tree", "Family tree"),
+                                     ("distribution:base-set-cosmos-holo-test-print", "7a-distribution", nil)] {
+            let app = launch(["-openRoute", route])
+            if let title { XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "\(route) opens \(title)") } else { sleep(2) }
+            shot(app, name)
+            app.terminate()
+        }
+    }
+
+    func testMuseumTabsAndArtist() {
+        let app = launch(["-openRoute", "page:museum"])
+        XCTAssertTrue(app.navigationBars["History museum"].waitForExistence(timeout: 10))
+        for (i, tab) in ["Releases", "Exhibits", "Errors"].enumerated() {
+            app.buttons[tab].tap(); shot(app, "7\(i + 5)-museum-\(tab.lowercased())")
+        }
+        app.terminate()
+        let a2 = launch(["-openRoute", "page:artists"])
+        let first = a2.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'artist-'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap(); shot(a2, "7b-artist")
+        a2.buttons["make-master-set"].tap()
+        XCTAssertTrue(a2.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Master set'")).firstMatch.waitForExistence(timeout: 5))
+        shot(a2, "7c-artist-master-set-created")
     }
 
     func testAboutAndDataStatus() {

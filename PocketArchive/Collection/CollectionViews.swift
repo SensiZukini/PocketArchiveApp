@@ -37,6 +37,10 @@ struct CollectionHome: View {
                     stat("Lv \(level)", "collector level")
                 }
                 .frame(maxWidth: .infinity)
+                if model.gates.isOpen(.catalog) {
+                    NavigationLink(value: Route.page(.stats)) { Label("Statistics & market value", systemImage: "chart.bar.xaxis") }
+                        .accessibilityIdentifier("open-stats")
+                }
             }
             if !needsVariant.isEmpty || !holdings.isEmpty {
                 Section("Tools") {
@@ -219,7 +223,7 @@ struct ValueChartView: View {
         let byCurrency = Dictionary(grouping: priced, by: \.currency)
         List {
             Section {
-                Text("Built only from purchase prices you recorded. Market value is not shown because no price source is connected.")
+                Text("Built only from purchase prices you recorded. Today's market value is under Collection › Statistics.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if priced.isEmpty {

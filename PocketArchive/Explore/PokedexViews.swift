@@ -9,18 +9,22 @@ struct PokedexView: View {
         let shown = query.isEmpty ? all : all.filter {
             $0.nameEN.localizedCaseInsensitiveContains(query) || $0.nameJA.contains(query) || String($0.dex) == query
         }
-        List(shown) { s in
-            NavigationLink(value: Route.species(s.dex)) {
-                HStack(spacing: 12) {
-                    Text(String(format: "#%04d", s.dex)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    VStack(alignment: .leading) {
-                        Text(s.nameEN).font(.cardTitle)
-                        Text(s.nameJA).font(.caption).foregroundStyle(.secondary)
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+                ForEach(shown) { s in
+                    NavigationLink(value: Route.species(s.dex)) {
+                        VStack(spacing: 6) {
+                            SpeciesThumb(dex: s.dex).frame(width: 64, height: 64)
+                            Text(s.nameEN).font(.caption.weight(.semibold)).lineLimit(1)
+                            Text(String(format: "#%04d", s.dex)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity).surface(padding: 10)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("species-\(s.dex)")
                 }
-                .frame(minHeight: 44)
             }
-            .accessibilityIdentifier("species-\(s.dex)")
+            .padding(16)
         }
         .searchable(text: $query, prompt: "Name, 名前 or number")
         .navigationTitle("Pokédex")
@@ -72,12 +76,11 @@ struct SpeciesView: View {
                         }
                         .accessibilityLabel("Evolution family")
                     }
-                    HStack(spacing: 12) {
-                        stat("\(cards.count)", "cards")
-                        stat("\(cards.filter { (counts[$0.id] ?? 0) > 0 }.count)", "owned")
-                        stat("0", "priced")
+                    HStack(spacing: 10) {
+                        StatTile(value: "\(cards.count)", label: "cards", symbol: "rectangle.portrait.on.rectangle.portrait")
+                        StatTile(value: "\(cards.filter { (counts[$0.id] ?? 0) > 0 }.count)", label: "owned", symbol: "checkmark.circle")
+                        StatTile(value: "\(Set(cards.compactMap(\.paintingID)).count)", label: "artworks", symbol: "photo.on.rectangle")
                     }
-                    Text("Value and pricing are not shown: no price source is connected.").font(.caption2).foregroundStyle(.secondary)
                     HStack {
                         Button { makeMasterList(s, cards) } label: { Label("Master Set list", systemImage: "list.bullet").frame(maxWidth: .infinity, minHeight: 44) }
                         Menu {
@@ -104,11 +107,6 @@ struct SpeciesView: View {
         } else {
             EmptyStateView(symbol: "questionmark", title: "Species not found", message: "#\(dex)")
         }
-    }
-
-    func stat(_ v: String, _ l: String) -> some View {
-        VStack { Text(v).font(.title3.weight(.semibold)).monospacedDigit(); Text(l).font(.caption2).foregroundStyle(.secondary) }
-            .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
 
     func makeMasterList(_ s: Species, _ cards: [Card]) {
@@ -179,15 +177,87 @@ struct FinishGuideView: View {
         Item(title: "Jumbo", symbol: "rectangle.expand.vertical", text: "Oversized cards. Shown only where the catalog documents them."),
         Item(title: "Errors", symbol: "exclamationmark.triangle", text: "Documented misprints and corrected versions; never inferred."),
     ]
+    @Environment(AppModel.self) private var model
+    @State private var a: String?
+    @State private var b: String?
+
     var body: some View {
-        List(items) { i in
-            VStack(alignment: .leading, spacing: 4) {
-                Label(i.title, systemImage: i.symbol).font(.headline)
-                Text(i.text).font(.callout).foregroundStyle(.secondary)
+        let finishes = model.catalog?.vocabulary("finish") ?? []
+        if finishes.isEmpty {
+            List(items) { i in
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(i.title, systemImage: i.symbol).font(.headline)
+                    Text(i.text).font(.callout).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
+            .navigationTitle("Finish guide")
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Every foil and finish the catalog documents, with how to tell it apart. Holo and reverse holo are always separate variants.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    SectionHeader(title: "Compare two finishes")
+                    HStack(alignment: .top, spacing: 12) {
+                        column(finishes, $a)
+                        column(finishes, $b)
+                    }
+                    SectionHeader(title: "All finishes")
+                    ForEach(finishes) { f in
+                        NavigationLink { FinishCardsView(id: f.id, label: f.entry.label, tell: f.entry.tell) } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(f.entry.label).font(.subheadline.weight(.semibold))
+                                if let t = f.entry.tell { Text(t).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        Divider()
+                    }
+                }
+                .padding(16)
+            }
+            .navigationTitle("Finishes")
+            .task { a = a ?? finishes.first { $0.id == "holo" }?.id; b = b ?? finishes.first { $0.id == "reverse_holo" }?.id }
         }
-        .navigationTitle("Finish guide")
+    }
+
+    func column(_ finishes: [VocabItem], _ sel: Binding<String?>) -> some View {
+        let f = finishes.first { $0.id == sel.wrappedValue }
+        let examples = sel.wrappedValue.map { model.catalog?.cards(variantField: "finish", value: $0, scope: model.scope, limit: 2) ?? [] } ?? []
+        return VStack(alignment: .leading, spacing: 8) {
+            Menu {
+                ForEach(finishes) { x in Button(x.entry.label) { sel.wrappedValue = x.id } }
+            } label: {
+                HStack { Text(f?.entry.label ?? "Choose").font(.subheadline.weight(.semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.caption) }
+                    .frame(maxWidth: .infinity, minHeight: 40).background(Color.primary.opacity(0.06), in: Capsule())
+            }
+            if let t = f?.entry.tell { Text(t).font(.caption).foregroundStyle(.secondary) }
+            if let catalog = model.catalog {
+                ForEach(examples) { c in
+                    NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog) }.buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+}
+
+struct FinishCardsView: View {
+    let id: String
+    let label: String
+    let tell: String?
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let tell { Text(tell).font(.callout).foregroundStyle(.secondary) }
+                ScopePicker()
+                CardGrid(cards: model.catalog?.cards(variantField: "finish", value: id, scope: model.scope, limit: 120) ?? [])
+            }
+            .padding(16)
+        }
+        .navigationTitle(label)
     }
 }
 
@@ -196,7 +266,10 @@ struct CardShowView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         List(wants) { w in
-            HStack {
+            HStack(spacing: 12) {
+                if let id = w.cardID, let catalog = model.catalog, let c = catalog.card(id) {
+                    CatalogImage(url: c.imageExact ? catalog.imageURL(c.imageID) : nil, absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 240).frame(width: 64)
+                }
                 Text(String(repeating: "★", count: max(1, 4 - w.priority))).accessibilityLabel("Priority \(w.priority)")
                 VStack(alignment: .leading) {
                     Text(w.displayName).font(.title3.weight(.semibold))

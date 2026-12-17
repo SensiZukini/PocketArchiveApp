@@ -58,14 +58,29 @@ struct NewBinderSheet: View {
     @State private var columns = 3
     @State private var rows = 3
     @State private var dex = ""
+    @State private var param = ""
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Name", text: $name)
                 Picker("Start from", selection: $template) { ForEach(BinderTemplate.visible(model.gates)) { Text($0.title).tag($0) } }
-                if template == .pokemonArtwork || template == .masterSet {
-                    TextField("National Dex number", text: $dex).keyboardType(.numberPad)
+                if template == .pokemonArtwork || template == .masterSet || template == .cameo {
+                    TextField(template == .cameo ? "Dex number of the cameo Pokémon" : "National Dex number", text: $dex).keyboardType(.numberPad)
+                }
+                if template == .artist {
+                    Picker("Artist", selection: $param) {
+                        Text("Choose").tag("")
+                        ForEach(model.catalog?.artistDirectory(scope: model.scope) ?? []) { Text($0.name).tag($0.id) }
+                    }
+                }
+                if template == .connecting {
+                    Picker("Connecting group", selection: $param) {
+                        Text("All connecting cards").tag("")
+                        ForEach(model.catalog?.pieceGroups(scope: model.scope) ?? []) { g in
+                            Text(model.catalog?.card(g.cardIDs.first ?? "")?.title ?? g.id).tag(g.id)
+                        }
+                    }
                 }
                 Picker("Mode", selection: $mode) { ForEach(BinderMode.allCases) { Text($0.title).tag($0) } }
                 Stepper("Columns: \(columns)", value: $columns, in: 1...4)
@@ -73,7 +88,10 @@ struct NewBinderSheet: View {
                 Section { Text("Preview: \(previewCount) pockets will be filled.").font(.caption) }
             }
             .navigationTitle("New binder")
-            .onChange(of: template) { if template == .pokemonArtwork { mode = .artwork } else if template == .masterSet { mode = .printing } }
+            .onChange(of: template) {
+                param = ""
+                if template == .pokemonArtwork { mode = .artwork } else if template == .masterSet || template == .artist || template == .cameo || template == .connecting { mode = .printing }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Create") { create(); dismiss() }.accessibilityIdentifier("create-binder") }
@@ -86,7 +104,12 @@ struct NewBinderSheet: View {
         switch template {
         case .pokemonArtwork, .masterSet: return Int(dex).map { c.cards(species: $0, scope: model.scope) } ?? []
         case .wishlist: return c.cards(ids: wishes.compactMap(\.cardID))
-        default: return []
+        case .artist: return param.isEmpty ? [] : c.cards(artist: param, scope: model.scope)
+        case .cameo: return Int(dex).map { c.cameoCards(dex: $0, scope: model.scope) } ?? []
+        case .connecting:
+            let groups = c.pieceGroups(scope: model.scope).filter { param.isEmpty || $0.id == param }
+            return c.cards(ids: groups.flatMap(\.cardIDs))
+        case .blank: return []
         }
     }
     var previewCount: Int {
@@ -100,7 +123,15 @@ struct NewBinderSheet: View {
         if let c = model.catalog, !cards.isEmpty {
             b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, ownedKeys: Set(holdings.map(\.targetKey))),
                                           columns: columns, rows: rows)
-            if let d = Int(dex) { b.source = BinderSource(kind: .species, parameter: String(d), languages: model.scope.languages.map(\.rawValue)) }
+            let langs = model.scope.languages.map(\.rawValue)
+            switch template {
+            case .pokemonArtwork, .masterSet: if let d = Int(dex) { b.source = BinderSource(kind: .species, parameter: String(d), languages: langs) }
+            case .artist: b.source = BinderSource(kind: .artist, parameter: param, languages: langs)
+            case .cameo: b.source = BinderSource(kind: .cards, parameter: "cameo:\(dex)", languages: langs)
+            case .connecting: b.source = BinderSource(kind: .cards, parameter: "pieces:\(param)", languages: langs)
+            case .wishlist: b.source = BinderSource(kind: .wishlist, parameter: "", languages: langs)
+            case .blank: break
+            }
         } else {
             var l = BinderLayout(); BinderEngine.addPage(&l, columns: columns, rows: rows); b.layout = l
         }

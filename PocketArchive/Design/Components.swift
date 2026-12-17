@@ -21,7 +21,7 @@ struct LanguageBadge: View {
         Text(language.short)
             .font(.caption2.weight(.bold)).monospaced()
             .padding(.horizontal, 5).padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.primary.opacity(0.35), lineWidth: 1))
+            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             .accessibilityLabel(language.label)
     }
 }
@@ -55,20 +55,134 @@ struct CardTile: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             CatalogImage(url: card.imageExact ? catalog.imageURL(card.imageID) : nil,
-                         absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 360)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                         absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 360, cornerRadius: 9)
+                .shadow(color: theme.shadow, radius: 6, y: 3)
+                .overlay(alignment: .topTrailing) {
+                    if owned {
+                        Image(systemName: "checkmark.circle.fill").font(.footnote.weight(.bold))
+                            .foregroundStyle(.white, theme.accent).padding(5).accessibilityLabel("In collection")
+                    }
+                }
+            CardTitle(card: card)
+            HStack(spacing: 4) {
                 Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                if owned { Image(systemName: "checkmark.circle.fill").font(.caption2).accessibilityLabel("In collection") }
                 LanguageBadge(language: card.language)
             }
-            CardTitle(card: card)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("card-\(card.id)")
+    }
+}
+
+/// Rounded, softly shadowed panel: the one container style used across the app.
+struct Surface: ViewModifier {
+    @Environment(\.theme) private var theme
+    var padding: CGFloat = 16
+    func body(content: Content) -> some View {
+        content.padding(padding)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: theme.radius, style: .continuous).stroke(theme.hairline, lineWidth: 0.5))
+            .shadow(color: theme.shadow.opacity(0.6), radius: 10, y: 4)
+    }
+}
+extension View { func surface(padding: CGFloat = 16) -> some View { modifier(Surface(padding: padding)) } }
+
+/// Title, optional "See all" link and a horizontally scrolling row.
+struct CarouselSection<Content: View, Link: Hashable>: View {
+    let title: String
+    var subtitle: String? = nil
+    var seeAll: Link? = nil
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionHeader(title: title, subtitle: subtitle)
+                if let seeAll { NavigationLink("See all", value: seeAll).font(.subheadline.weight(.semibold)) }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) { content() }.padding(.vertical, 6).padding(.horizontal, 2)
+            }
+        }
+    }
+}
+
+struct StatTile: View {
+    let value: String
+    let label: String
+    var symbol: String? = nil
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(theme.accent) }
+            Text(value).font(.title2.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(padding: 14)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct Chip: View {
+    let title: String
+    var symbol: String? = nil
+    var selected = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol) }
+            Text(title)
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 12).frame(minHeight: 34)
+        .background(selected ? theme.accent : theme.surface, in: Capsule())
+        .overlay(Capsule().stroke(theme.hairline, lineWidth: selected ? 0 : 0.5))
+        .foregroundStyle(selected ? Color.white : Color.primary)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Feature launcher tile used on the Explore home grid.
+struct FeatureTile: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent)
+                .frame(width: 36, height: 36).background(theme.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(padding: 14)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Horizontal progress with count; used by set, master set and statistics screens.
+struct ProgressRow: View {
+    let title: String
+    let have: Int
+    let total: Int
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Spacer()
+                Text("\(have)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            ProgressView(value: Double(have), total: Double(max(total, 1))).tint(theme.accent)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -91,7 +205,8 @@ struct EmptyStateView: View {
     let message: String
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 36)).foregroundStyle(.secondary)
+            Image(systemName: symbol).font(.system(size: 30, weight: .medium)).foregroundStyle(.secondary)
+                .frame(width: 64, height: 64).background(Color.primary.opacity(0.05), in: Circle())
             Text(title).font(.sectionTitle)
             Text(message).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }

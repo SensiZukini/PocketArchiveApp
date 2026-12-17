@@ -42,6 +42,10 @@ def main():
     for (dex, art) in db.execute('SELECT dex, artwork FROM species WHERE artwork IS NOT NULL ORDER BY dex'):
         p = root / 'PokemonAssets' / 'PokemonArtwork' / 'shared' / f'{dex:04d}' / 'official.png'
         files.append((art, p, sha256(p)))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='set_info'").fetchone():
+        for (rel,) in db.execute('SELECT logo_file FROM set_info WHERE logo_file IS NOT NULL UNION SELECT symbol_file FROM set_info WHERE symbol_file IS NOT NULL'):
+            p = root / 'pokemon_set_marks' / rel.removeprefix('marks/')
+            files.append((rel, p, sha256(p)))
     db.close()
     entries = [{'path': rel, 'size': p.stat().st_size, 'sha256': h} for rel, p, h in files]
     manifest = {'format': 1, 'pack_version': datetime.date.today().isoformat(), 'fixture': fixture,

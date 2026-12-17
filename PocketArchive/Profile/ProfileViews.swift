@@ -33,6 +33,18 @@ struct ProfileHome: View {
                 }
                 if let profile { NavigationLink("Edit profile") { ProfileEditor(profile: profile) } }
             }
+            Section("Collector card") {
+                let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
+                HStack {
+                    mini("\(holdings.reduce(0) { $0 + $1.quantity })", "copies")
+                    mini("\(Set(cards.compactMap(\.paintingID)).count)", "artworks")
+                    mini("\(Set(cards.map(\.setID)).count)", "sets")
+                    mini("\(Set(cards.compactMap(\.credit)).count)", "artists")
+                }
+                if app.gates.isOpen(.catalog) {
+                    NavigationLink(value: Route.page(.stats)) { Label("Collection statistics", systemImage: "chart.bar.xaxis") }
+                }
+            }
             Section("Account") {
                 Label("Guest mode: everything stays on this iPhone.", systemImage: "iphone")
                 Text("Accounts and cloud sync: setup required (no backend is configured in this build).").font(.caption).foregroundStyle(.secondary)
@@ -49,6 +61,13 @@ struct ProfileHome: View {
         }
         .navigationTitle("Profile")
         .task { if profiles.isEmpty { context.insert(UserProfile()) } }   // an empty profile record, not sample data
+    }
+}
+
+extension ProfileHome {
+    func mini(_ v: String, _ l: String) -> some View {
+        VStack(spacing: 2) { Text(v).font(.headline.monospacedDigit()); Text(l).font(.caption2).foregroundStyle(.secondary) }
+            .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
 }
 
