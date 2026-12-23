@@ -55,10 +55,13 @@ struct CollectionHome: View {
 
     var body: some View {
         let owned = ownedCards()
+        let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         let targets = CollectorLevel.uniqueTargets(holdings)
         PageColumn(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 420) } }, spacing: 30) {
             if holdings.isEmpty {
                 empty
+            } else if searching {
+                cards(matches(owned))   // right under the search field, not below the totals and behind the keyboard
             } else {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .center, spacing: 8) {
@@ -81,8 +84,14 @@ struct CollectionHome: View {
                     }
                 }
                 cards(owned)
+                let known = Set(owned.map(\.id))
+                let unknown = holdings.filter { !known.contains($0.cardID) }
+                if !unknown.isEmpty {
+                    Note(model.catalog == nil ? "Install the catalog pack to see your cards' names and pictures. Your records are safe."
+                                              : "\(plural(unknown.count, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
+                }
             }
-            tools
+            if !searching { tools }
         }
         .searchable(text: $query, prompt: "Find in your collection")
         .navigationTitle("Collection").navigationBarTitleDisplayMode(.large)
@@ -141,11 +150,6 @@ struct CollectionHome: View {
             } else {
                 CardGrid(cards: owned.map(\.card))
             }
-            let unknown = holdings.filter { model.catalog?.card($0.cardID) == nil }
-            if !unknown.isEmpty && query.isEmpty {
-                Note(model.catalog == nil ? "Install the catalog pack to see your cards' names and pictures. Your records are safe."
-                                          : "\(plural(unknown.count, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
-            }
         }
     }
 
@@ -177,12 +181,15 @@ struct CollectionHome: View {
         }
     }
 
+    private func matches(_ owned: [OwnedCard]) -> [OwnedCard] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return owned.filter { $0.card.title.localizedCaseInsensitiveContains(q) || $0.card.name.contains(q) || ($0.card.number ?? "").hasPrefix(q) }
+    }
+
     private func ownedCards() -> [OwnedCard] {
         guard let catalog = model.catalog, !holdings.isEmpty else { return [] }
         let byCard = Dictionary(grouping: holdings, by: \.cardID)
-        let q = query.trimmingCharacters(in: .whitespaces)
-        var list = catalog.cards(ids: Array(byCard.keys)).compactMap { c in byCard[c.id].map { OwnedCard(card: c, holdings: $0) } }
-        if !q.isEmpty { list = list.filter { $0.card.title.localizedCaseInsensitiveContains(q) || $0.card.name.contains(q) || ($0.card.number ?? "").hasPrefix(q) } }
+        let list = catalog.cards(ids: Array(byCard.keys)).compactMap { c in byCard[c.id].map { OwnedCard(card: c, holdings: $0) } }
         switch Sorting(rawValue: sortRaw) ?? .recent {
         case .recent: return list.sorted { $0.changed > $1.changed }
         case .name: return list.sorted { $0.card.title.localizedStandardCompare($1.card.title) == .orderedAscending }

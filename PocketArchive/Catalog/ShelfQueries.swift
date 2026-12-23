@@ -25,10 +25,14 @@ extension CatalogStore {
 
     /// Every set you have a card of, furthest along first.
     func progress(owned: Set<String>) -> [SetProgress] {
-        Dictionary(grouping: cards(ids: Array(owned)), by: \.setID).compactMap { id, cards in
+        progressLock.lock(); let last = lastProgress; progressLock.unlock()
+        if let last, last.owned == owned { return last.sets }   // several screens ask this on every keystroke of a search
+        let sets = Dictionary(grouping: cards(ids: Array(owned)), by: \.setID).compactMap { id, cards in
             set(id).map { SetProgress(set: $0, have: cards.count, total: cardCount(set: id)) }
         }
         .sorted { ($0.fraction, $0.have, $1.set.englishName) > ($1.fraction, $1.have, $0.set.englishName) }
+        progressLock.lock(); lastProgress = (owned, sets); progressLock.unlock()
+        return sets
     }
 
     /// The Pokémon you have at least one card of.

@@ -16,6 +16,20 @@ final class CatalogStore: @unchecked Sendable {
         isFixture = meta["fixture"] == "1"
     }
 
+    // MARK: Kept answers
+    let progressLock = NSLock()
+    var lastProgress: (owned: Set<String>, sets: [SetProgress])?   // ShelfQueries.swift
+    private let keptLock = NSLock()
+    private var kept: [String: Any] = [:]
+    /// An open catalog never changes, so the answer to a query over all of its cards is worked out once.
+    func once<T>(_ key: String, _ make: () -> T) -> T {
+        keptLock.lock(); let hit = kept[key] as? T; keptLock.unlock()
+        if let hit { return hit }
+        let made = make()
+        keptLock.lock(); kept[key] = made; keptLock.unlock()
+        return made
+    }
+
     // MARK: Gates
     func gates() -> [Gate] {
         (try? db.query("SELECT section, enabled, reason, evidence FROM gates ORDER BY section") {
@@ -150,7 +164,7 @@ final class CatalogStore: @unchecked Sendable {
     private static let speciesCols = "dex, name_en, name_ja, generation, category, types, family_id, evolves_from, height_dm, weight_hg, artwork"
 
     func allSpecies() -> [Species] {
-        (try? db.query("SELECT \(Self.speciesCols) FROM species ORDER BY dex", map: mapSpecies)) ?? []
+        once("species") { (try? db.query("SELECT \(Self.speciesCols) FROM species ORDER BY dex", map: mapSpecies)) ?? [] }
     }
     func species(_ dex: Int) -> Species? {
         try? db.query("SELECT \(Self.speciesCols) FROM species WHERE dex=?", [.int(dex)], map: mapSpecies).first

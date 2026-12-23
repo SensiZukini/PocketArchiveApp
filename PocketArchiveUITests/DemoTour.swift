@@ -117,6 +117,15 @@ final class DemoTour: XCTestCase {
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'NM' OR label CONTAINS 'PSA'")).firstMatch
             if row.exists { row.tap(); pages(app, "e04-copy", 1) }
         } else { XCTFail("the list switch can't be reached") }
+        app = launch()
+        tab(app, "collection")
+        let find = app.searchFields.firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 5)); find.tap(); find.typeText("eevee")
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Matches'")).firstMatch.waitForExistence(timeout: 5), "matches show right under the search field")
+        shot(app, "e04b-collection-search")
+        app = launch()
         tab(app, "lists")
         tap(app, "create-list"); shot(app, "e05-new-list"); app.buttons["Cancel"].firstMatch.tap()
         let list = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Every Pikachu' AND NOT label BEGINSWITH 'Options'")).firstMatch

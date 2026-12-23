@@ -113,6 +113,23 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertFalse(store.cards(species: 6, scope: .both).isEmpty)
     }
 
+    func testSetProgressFollowsTheCollection() throws {
+        let base = store.cards(inSet: "english/base-set").map(\.id)
+        let one = try XCTUnwrap(store.progress(owned: [base[0]]).first)
+        XCTAssertEqual(one.have, 1)
+        XCTAssertEqual(one.total, store.cardCount(set: "english/base-set"))
+        XCTAssertEqual(store.progress(owned: [base[0], base[1]]).first?.have, 2, "a kept answer must not outlive the collection it was for")
+        XCTAssertEqual(store.progress(owned: [base[0]]).first?.have, 1)
+        XCTAssertTrue(store.progress(owned: []).isEmpty)
+    }
+
+    func testKeptAnswersStaySeparatePerScope() {
+        XCTAssertTrue(store.featured(scope: .en, day: 1).allSatisfy { $0.language == .en })
+        XCTAssertTrue(store.featured(scope: .ja, day: 1).allSatisfy { $0.language == .ja })
+        XCTAssertNotEqual(store.artistDirectory(scope: .en).map(\.cardCount), store.artistDirectory(scope: .both).map(\.cardCount))
+        XCTAssertEqual(store.allSpecies().map(\.dex), Array(1...1025))
+    }
+
     func testDiscoveryQueries() throws {
         XCTAssertFalse(store.cameoSpecies(scope: .both).isEmpty)
         let cameo = try XCTUnwrap(store.cameoSpecies(scope: .both).first)

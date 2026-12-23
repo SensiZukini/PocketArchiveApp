@@ -69,10 +69,10 @@ extension CatalogStore {
     // MARK: Featured / home
     /// A stable daily selection of showcase cards with exact pictures (rare illustration-type rarities first).
     func featured(scope: LanguageScope, day: Int, count: Int = 8) -> [Card] {
-        cardsWhere("""
+        once("featured \(scope.rawValue) \(day) \(count)") { cardsWhere("""
             WHERE c.image_exact=1 AND s.language IN (\(langsSQL(scope))) AND (c.rarity LIKE '%Illustration%' OR c.rarity LIKE '%Secret%' OR c.rarity LIKE '%Special Art%' OR c.rarity LIKE '%Hyper%')
             ORDER BY ((c.rowid + ?) * 1103515245) % 2147483647 LIMIT ?
-            """, [.int(day), .int(count)])
+            """, [.int(day), .int(count)]) }
     }
 
     func latestSets(scope: LanguageScope, limit: Int = 12) -> [CardSet] {
@@ -93,14 +93,14 @@ extension CatalogStore {
 
     // MARK: Artists
     func artistDirectory(scope: LanguageScope) -> [ArtistInfo] {
-        (try? db.query("""
+        once("artists \(scope.rawValue)") { (try? db.query("""
             SELECT a.id, a.name, COUNT(*), MIN(c.released_sort), MAX(c.released_sort),
                    (SELECT c2.id FROM card_artists x JOIN cards c2 ON c2.id=x.card_id JOIN sets s2 ON s2.id=c2.set_id
                     WHERE x.artist_id=a.id AND c2.image_exact=1 AND s2.language IN (\(langsSQL(scope))) ORDER BY c2.released_sort DESC LIMIT 1)
             FROM artists a JOIN card_artists ca ON ca.artist_id=a.id JOIN cards c ON c.id=ca.card_id JOIN sets s ON s.id=c.set_id
             WHERE s.language IN (\(langsSQL(scope))) GROUP BY a.id ORDER BY COUNT(*) DESC
             """) { ArtistInfo(id: $0.text(0), name: $0.text(1), cardCount: $0.int(2) ?? 0, firstYear: $0.string(3).map { String($0.prefix(4)) },
-                              lastYear: $0.string(4).map { String($0.prefix(4)) }, coverCardID: $0.string(5)) }) ?? []
+                              lastYear: $0.string(4).map { String($0.prefix(4)) }, coverCardID: $0.string(5)) }) ?? [] }
     }
     func artist(_ id: String) -> ArtistInfo? {
         (try? db.query("SELECT a.id, a.name, i.card_count, i.first_sort, i.last_sort, i.cover_card FROM artists a LEFT JOIN artist_info i ON i.id=a.id WHERE a.id=?", [.text(id)]) {
