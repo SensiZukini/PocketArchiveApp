@@ -6,7 +6,7 @@ best scores), so the reviewer's hit count estimates the precision of the whole p
 (numbered illustration crops) and <out>/thresholds.json. A tag that misses can be tried again with a smaller --top.
 
     python pipeline/tag_contact_sheets.py --root "<Pocket Archiveq>" --catalog enriched.sqlite --artwork derived \\
-        --text-model base_t.onnx --tokenizer tokenizer.json --out review/ [--top 400] [--tags forest,ocean]
+        --text-model base_t.onnx --tokenizer tokenizer.json --out review/ [--top 400] [--tags forest,beach=100]
 The reviewer then writes review.json {tag: {"precision": hits/n, "threshold": t}} for enrich --tag-review.
 """
 import argparse, json, pathlib, random, sqlite3, sys
@@ -23,7 +23,7 @@ def main():
     for name in ('root', 'catalog', 'artwork', 'text-model', 'tokenizer', 'out'): ap.add_argument(f'--{name}', required=True, type=pathlib.Path)
     ap.add_argument('--top', type=int, default=400)
     ap.add_argument('--n', type=int, default=30)
-    ap.add_argument('--tags', help='only these, comma separated')
+    ap.add_argument('--tags', help='only these, comma separated, each with its own --top if wanted: forest,beach=100')
     a = ap.parse_args()
     ids, E = chunks(a.artwork, 'emb')
     objects = {i for i, in sqlite3.connect(a.catalog).execute(NO_SCENE)}
@@ -33,9 +33,10 @@ def main():
     rng = random.Random(0)
     f = a.out / 'thresholds.json'
     thresholds = json.loads(f.read_text()) if f.exists() else {}
+    tops = {t.partition('=')[0]: int(t.partition('=')[2] or a.top) for t in (a.tags or ','.join(t[0] for t in TAGS)).split(',')}
     for ti, (tag, _, label, _) in enumerate(TAGS):
-        if a.tags and tag not in a.tags.split(','): continue
-        thr = float(np.sort(score[:, ti])[-a.top])
+        if tag not in tops: continue
+        thr = float(np.sort(score[:, ti])[-tops[tag]])
         passing = np.nonzero(score[:, ti] >= thr)[0].tolist()
         pick = rng.sample(passing, min(a.n, len(passing)))
         cols, cw, ch = 6, 240, 160

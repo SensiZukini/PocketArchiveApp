@@ -16,23 +16,24 @@ Sources (all pinned, nothing fabricated):
 import argparse, colorsys, json, pathlib, re, sqlite3, sys
 from collections import defaultdict
 
+# WITHOUT ROWID on the long tables: their keys would otherwise be stored twice, 60 MB in all.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS artist_info(id TEXT PRIMARY KEY, card_count INTEGER NOT NULL, first_sort TEXT, last_sort TEXT, cover_card TEXT);
 CREATE TABLE IF NOT EXISTS cameos(card_id TEXT NOT NULL, dex INTEGER NOT NULL, via TEXT NOT NULL, PRIMARY KEY(card_id, dex));
-CREATE TABLE IF NOT EXISTS card_links(card_id TEXT NOT NULL, kind TEXT NOT NULL, other_id TEXT NOT NULL, differs TEXT, PRIMARY KEY(card_id, kind, other_id));
+CREATE TABLE IF NOT EXISTS card_links(card_id TEXT NOT NULL, kind TEXT NOT NULL, other_id TEXT NOT NULL, differs TEXT, PRIMARY KEY(card_id, kind, other_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS distributions(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, series_id TEXT, description TEXT, first_sort TEXT);
 CREATE TABLE IF NOT EXISTS distribution_series(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT, description TEXT);
 CREATE TABLE IF NOT EXISTS variant_distributions(card_id TEXT NOT NULL, variant_id TEXT NOT NULL, distribution_id TEXT NOT NULL, PRIMARY KEY(card_id, variant_id, distribution_id));
 CREATE TABLE IF NOT EXISTS collections(id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, coverage TEXT, sort INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS collection_items(collection_id TEXT NOT NULL, section TEXT NOT NULL, card_id TEXT NOT NULL, variant_id TEXT, note TEXT, sort INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS vocab(kind TEXT NOT NULL, id TEXT NOT NULL, label TEXT NOT NULL, tell TEXT, PRIMARY KEY(kind, id));
-CREATE TABLE IF NOT EXISTS market_ids(card_id TEXT NOT NULL, variant_id TEXT NOT NULL, tcgplayer INTEGER, cardmarket INTEGER, PRIMARY KEY(card_id, variant_id));
+CREATE TABLE IF NOT EXISTS market_ids(card_id TEXT NOT NULL, variant_id TEXT NOT NULL, tcgplayer INTEGER, cardmarket INTEGER, PRIMARY KEY(card_id, variant_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS card_info(card_id TEXT PRIMARY KEY, description TEXT, error_states TEXT);
 CREATE TABLE IF NOT EXISTS set_info(set_id TEXT PRIMARY KEY, description TEXT, era_position INTEGER, logo_file TEXT, symbol_file TEXT);
-CREATE TABLE IF NOT EXISTS similar(card_id TEXT NOT NULL, other_id TEXT NOT NULL, rank INTEGER NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, rank));
-CREATE TABLE IF NOT EXISTS palettes(card_id TEXT NOT NULL, rank INTEGER NOT NULL, rgb TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, rank));
-CREATE TABLE IF NOT EXISTS card_colors(card_id TEXT NOT NULL, color TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, color));
-CREATE TABLE IF NOT EXISTS card_tags(card_id TEXT NOT NULL, tag TEXT NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, tag));
+CREATE TABLE IF NOT EXISTS similar(card_id TEXT NOT NULL, other_id TEXT NOT NULL, rank INTEGER NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, rank)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS palettes(card_id TEXT NOT NULL, rank INTEGER NOT NULL, rgb TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, rank)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS card_colors(card_id TEXT NOT NULL, color TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, color)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS card_tags(card_id TEXT NOT NULL, tag TEXT NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, tag)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS card_text(card_id TEXT PRIMARY KEY, hp INTEGER, checked TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tag_info(tag TEXT PRIMARY KEY, grp TEXT NOT NULL, label TEXT NOT NULL, precision REAL, reviewed INTEGER NOT NULL);
 """
@@ -72,7 +73,7 @@ TAGS = [
     ('cozy', 'mood', 'Cozy & calm', 'a cozy calm peaceful cute scene'),
     ('action', 'mood', 'Action', 'a dynamic action scene with an attack and energy blast'),
     ('spooky', 'mood', 'Spooky', 'a dark spooky eerie scene'),
-    ('cg', 'style', '3D CG', 'a 3D computer generated render'),
+    ('cg', 'style', '3D & clay models', 'a 3D computer generated render'),
     ('watercolor', 'style', 'Watercolor', 'a soft watercolor painting'),
     ('painterly', 'style', 'Painterly', 'a detailed oil painting with visible brush strokes'),
     ('lineart', 'style', 'Flat & line art', 'a flat cartoon illustration with bold outlines'),
