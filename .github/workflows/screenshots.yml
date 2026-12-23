@@ -51,6 +51,18 @@ jobs:
           path: |
             screenshots.zip
             test.log
+      - name: Show the pictures on the pull request's screenshot release
+        # One release per pull request, replaced by every run. A PR from a fork has a read-only token, so it is skipped.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          NOTES="Simulator only, from pull request #$PR at $HEAD. Demo pictures are generated: not real cards. Replaced by every run."
+          gh release create "pr-$PR-screens" --target "$HEAD" --prerelease --title "Screenshots of PR #$PR" --notes "$NOTES" 2>/dev/null \
+            || gh release edit "pr-$PR-screens" --notes "$NOTES"
+          gh release upload "pr-$PR-screens" screenshots.zip test.log --clobber
       - name: Publish release
         if: always() && github.ref == 'refs/heads/main'
         env:
@@ -161,6 +173,18 @@ jobs:
           path: |
             demo.log
             demo-shots.zip
+      - name: Show the pictures on the pull request's screenshot release
+        # One release per pull request, replaced by every run. A PR from a fork has a read-only token, so it is skipped.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          NOTES="Simulator only, from pull request #$PR at $HEAD. Demo pictures are generated: not real cards. Replaced by every run."
+          gh release create "pr-$PR-screens" --target "$HEAD" --prerelease --title "Screenshots of PR #$PR" --notes "$NOTES" 2>/dev/null \
+            || gh release edit "pr-$PR-screens" --notes "$NOTES"
+          gh release upload "pr-$PR-screens" demo-shots.zip demo.log --clobber
 
   scanner-parity:
     # Slow (about an hour of macOS time), so on pull requests it runs only when the PR has the "scanner" label.
