@@ -25,3 +25,14 @@ Next:
 1. Install the new pack on a real iPhone and check live prices on the device.
 2. Scanner: port to iOS (ONNX Runtime/CoreML), ship its index in the pack, validate, then open the gate.
 3. Re-review the artwork tags with a stronger model or per-tag prompts to publish more than 3.
+
+## 2026-12-23 checkpoint 3
+
+Done: complete visual redesign of every screen ("the room takes its light from the card", see ARCHITECTURE.md), a demo
+catalog with drawn pictures (`scripts/make_demo_pack.py`) and a screenshot tour of about 100 screens on it in CI, builds
+and tests on pull requests, preview builds through the `preview` label. The catalog format, the saved-data models and
+the backup format did not change.
+
+Next:
+1. Use the redesign on a real iPhone with the full catalog: scrolling speed, haptics, card tilt (no motion sensor in the simulator).
+2. The open items of checkpoint 2.

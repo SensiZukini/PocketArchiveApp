@@ -35,7 +35,7 @@ Copy the `.papack` file (about 3 GB) to the iPhone using any of:
 - **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install <file>** button, no file picker needed.
 - **USB drive** attached to the iPhone.
 
-Then in the app: **Profile → Data status & catalog pack → Choose pack file…** The import checks free space
+Then in the app: **Profile → Data status → Choose pack file.** The import checks free space
 (about 3.3 GB needed), verifies every file's checksum, resumes if interrupted (choose the same file again), and
 switches catalogs only after everything verifies. No server or account is needed.
 
@@ -43,7 +43,8 @@ switches catalogs only after everything verifies. No server or account is needed
 
 `project.yml` (XcodeGen) generates the Xcode project in CI. Workflows: **Build unsigned IPA** and
 **Simulator screenshots** (unit + UI tests on a synthetic fixture). Both run on pushes to `main` and on pull requests
-to `main`; only `main` publishes releases. The slow scanner-parity job runs on a pull request only when it has the
+to `main`. Only `main` publishes releases, except that a pull request with the `preview` label publishes a
+`pocket-archive-preview-N` build of its current commit; its screenshots are in the `pr-<number>-screens` release. The slow scanner-parity job runs on a pull request only when it has the
 `scanner` label. Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`; Dependabot
 proposes action updates monthly. The IPA's build number is the CI run number (Profile → Data status → App version).
 Run `sh scripts/install_hooks.sh` once for the pre-push hygiene check.
