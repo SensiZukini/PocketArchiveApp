@@ -142,6 +142,7 @@ struct PriceChart: View {
         }
         .chartYScale(domain: .automatic(includesZero: false))
         .chartXSelection(value: $picked)
+        .chartXScale(range: .plotDimension(startPadding: 0, endPadding: 9))   // keeps the last dot off the axis labels
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(theme.hairline)
