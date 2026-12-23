@@ -12,7 +12,7 @@ struct ExploreTab: View {
         NavigationStack(path: $model.explorePath) {
             ExploreHome()
                 .navigationDestination(for: ExploreDest.self) { d in
-                    switch d {
+                    Group { switch d {
                     case .catalog(let l): CatalogEraList(language: l)
                     case .era(let id, let name): EraSetList(eraID: id, eraName: name)
                     case .pokedex: PokedexView()
@@ -21,7 +21,8 @@ struct ExploreTab: View {
                     case .cardShow: CardShowView()
                     case .about: AboutView()
                     case .search: SearchView()
-                    }
+                    } }
+                    .screenBackground()
                 }
                 .routeDestinations()
         }
@@ -155,8 +156,7 @@ struct SetCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.gates.isOpen(.setLogos) {
-                SetMark(setID: set.id).frame(height: 54).frame(maxWidth: .infinity)
-                    .background(theme.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                SetMark(setID: set.id, fallback: set.monogram).frame(height: 54).frame(maxWidth: .infinity)
             }
             Text(set.englishName).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true)
             HStack { LanguageBadge(language: set.language); Text(set.released).font(.caption2).foregroundStyle(.secondary) }
@@ -199,7 +199,7 @@ struct CatalogEraList: View {
                 HStack {
                     Text(era.name).font(.cardTitle)
                     Spacer()
-                    Text("\(era.setCount) sets").font(.caption).foregroundStyle(.secondary)
+                    Text(plural(era.setCount, "set")).font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(minHeight: 44)
             }
@@ -248,7 +248,7 @@ struct SetGridView: View {
                     MasterSetButtons(name: set.englishName, cards: all, source: .init(kind: .set, parameter: setID, languages: [set.language.rawValue]), created: $created)
                     Picker("Show", selection: $filter) { ForEach(OwnershipFilter.allCases) { Text($0.title).tag($0) } }
                         .pickerStyle(.segmented)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing)],
+                    LazyVGrid(columns: [.cards(theme)],
                               spacing: theme.density.spacing) {
                         ForEach(cards) { c in
                             NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog, owned: owned.contains(c.id)) }
@@ -287,7 +287,7 @@ struct SearchView: View {
                     if results.isEmpty && !query.isEmpty {
                         EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try the English or Japanese name, or a card number.")
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing)], spacing: theme.density.spacing) {
+                    LazyVGrid(columns: [.cards(theme)], spacing: theme.density.spacing) {
                         ForEach(results) { c in
                             NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog) }.buttonStyle(.plain)
                         }

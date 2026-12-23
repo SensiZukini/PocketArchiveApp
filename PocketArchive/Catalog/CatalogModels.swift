@@ -31,6 +31,15 @@ struct CardSet: Identifiable, Hashable {
     let code: String?
 }
 
+extension CardSet {
+    /// Short badge text when the set has no logo: its code ("BS", "SV2a"), else the initials of its English name.
+    var monogram: String {
+        if let code, !code.isEmpty { return String(code.prefix(5)) }
+        let initials = englishName.split(separator: " ").compactMap { $0.first(where: \.isLetter) ?? $0.first }
+        return String(initials.prefix(3)).uppercased()
+    }
+}
+
 struct Era: Identifiable, Hashable {
     let id: String
     let name: String

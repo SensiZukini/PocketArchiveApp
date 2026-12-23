@@ -226,7 +226,38 @@ struct FixtureBanner: View {
 }
 
 /// "1 card", "2 cards".
-func cardCount(_ n: Int) -> String { "\(n.formatted()) card\(n == 1 ? "" : "s")" }
+func cardCount(_ n: Int) -> String { plural(n, "card") }
+
+/// "1 set", "3 sets", "1 copy", "2 copies" (pass the plural when it isn't word + "s").
+func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String {
+    "\(n.formatted()) \(n == 1 ? one : (many ?? one + "s"))"
+}
+
+/// The palette's paper behind a whole screen. Lists and forms drop their grey so their rows sit on it too.
+/// Every tab root, pushed screen and sheet uses it, so the chosen palette shows everywhere, not only in accents.
+struct ScreenBackground: ViewModifier {
+    @Environment(\.theme) private var theme
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(theme.paper.ignoresSafeArea())
+    }
+}
+extension View { func screenBackground() -> some View { modifier(ScreenBackground()) } }
+
+/// A NavigationStack whose root sits on the palette's paper (a stack draws its own opaque background, so the colour
+/// has to be set inside it). Used for sheets; the tab stacks get it from routeDestinations().
+struct PaperNavigationStack<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View { NavigationStack { content().screenBackground() } }
+}
+
+extension GridItem {
+    /// Adaptive card column, top-aligned so tiles with a second (Japanese) name line don't push their row neighbours down.
+    static func cards(_ theme: Theme) -> GridItem {
+        GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing, alignment: .top)
+    }
+}
 
 /// Minimum 44pt hit area for icon-only controls.
 struct HitTarget: ViewModifier {

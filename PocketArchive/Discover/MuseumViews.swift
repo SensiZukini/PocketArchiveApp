@@ -40,7 +40,7 @@ private struct TimelineSection: View {
             .frame(height: 180)
             .accessibilityLabel("Cards released per year")
             ForEach(years.reversed()) { y in
-                NavigationLink { YearView(year: y.year) } label: {
+                NavigationLink { YearView(year: y.year).screenBackground() } label: {
                     HStack {
                         Text(y.year).font(.title3.weight(.bold)).monospacedDigit()
                         Spacer()
@@ -209,7 +209,7 @@ struct SetRow: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         HStack(spacing: 12) {
-            SetMark(setID: set.id).frame(width: 64, height: 36)
+            SetMark(setID: set.id, fallback: set.monogram).frame(width: 64, height: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(set.englishName).font(.subheadline.weight(.semibold))
                 if set.language == .ja && set.name != set.englishName { Text(set.name).font(.caption).foregroundStyle(.secondary) }
@@ -221,15 +221,27 @@ struct SetRow: View {
     }
 }
 
-/// Set logo, else symbol, else nothing (the name is always shown beside it).
+/// Set logo, else symbol, else the fallback badge (the set code) if one is given, else nothing.
 struct SetMark: View {
     let setID: String
     var prefersSymbol = false
+    var fallback: String? = nil
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     @State private var image: UIImage?
     var body: some View {
         Group {
-            if let image { Image(uiImage: image).resizable().scaledToFit() } else { Color.clear }
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else if let fallback {
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(theme.accent.opacity(0.11))
+                    .overlay {
+                        Text(fallback).font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .foregroundStyle(theme.accent).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 6)
+                    }
+            } else {
+                Color.clear
+            }
         }
         .task(id: setID) {
             guard model.gates.isOpen(.setLogos), let c = model.catalog else { return }

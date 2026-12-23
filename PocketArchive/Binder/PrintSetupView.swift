@@ -26,7 +26,7 @@ struct PrintSetupView: View {
         let planner = PrintPlanner(paper: paper, gapMM: gap, marginMM: margin)
         let pages = chosenPages()
         let oversize = pages.filter { !planner.fits(columns: layout.pages[$0].columns, rows: layout.pages[$0].rows) }
-        NavigationStack {
+        PaperNavigationStack {
             Form {
                 Section {
                     Text("Prints exactly this binder's pages and layouts at actual card size (63 × 88 mm). Print at 100% / Actual Size; do not use “Fit to page”.")
@@ -49,7 +49,7 @@ struct PrintSetupView: View {
                 }
                 if !oversize.isEmpty {
                     Section("Some pages don't fit \(paper.title) at actual size") {
-                        Text("\(oversize.count) page(s) need more than \(paper.title) holds (\(planner.capacity.columns)×\(planner.capacity.rows) cards per sheet). Choose:")
+                        Text("\(plural(oversize.count, "page")) \(oversize.count == 1 ? "needs" : "need") more than \(paper.title) holds (\(planner.capacity.columns)×\(planner.capacity.rows) cards per sheet). Choose:")
                             .font(.caption)
                         Picker("Option", selection: $choice) { ForEach(OversizeChoice.allCases) { Text($0.title).tag($0) } }
                             .pickerStyle(.inline)

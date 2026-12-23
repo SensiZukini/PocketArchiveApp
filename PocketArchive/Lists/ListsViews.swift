@@ -28,7 +28,7 @@ struct ListsHome: View {
             Section("Your lists") {
                 if lists.isEmpty { Text("No lists yet.").foregroundStyle(.secondary) }
                 ForEach(lists) { l in
-                    NavigationLink { ListDetailView(list: l) } label: {
+                    NavigationLink { ListDetailView(list: l).screenBackground() } label: {
                         VStack(alignment: .leading) {
                             Text(l.name).font(.cardTitle)
                             Text(l.kind.rawValue.capitalized).font(.caption).foregroundStyle(.secondary)
@@ -53,7 +53,7 @@ struct NewListSheet: View {
     @State private var kind = ListKind.manual
     @State private var parameter = ""
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             Form {
                 TextField("Name", text: $name)
                 Picker("Type", selection: $kind) {
@@ -91,7 +91,7 @@ struct ListDetailView: View {
         let cards = resolve()
         ScrollView {
             if let catalog = app.catalog {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin))], spacing: theme.density.spacing) {
+                LazyVGrid(columns: [.cards(theme)], spacing: theme.density.spacing) {
                     ForEach(cards) { c in NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog) }.buttonStyle(.plain) }
                 }
                 .padding(16)
@@ -116,7 +116,7 @@ struct AddToListSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Query(filter: #Predicate<UserList> { $0.kindRaw == "manual" }) private var lists: [UserList]
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             List {
                 if lists.isEmpty { Text("Create a manual list first in the Lists tab.").foregroundStyle(.secondary) }
                 ForEach(lists) { l in
@@ -152,7 +152,7 @@ struct WishlistView: View {
             }
             Section {
                 if shown.isEmpty { Text("Nothing here.").foregroundStyle(.secondary) }
-                ForEach(shown) { w in NavigationLink { WishEditor(entry: w) } label: { WishRow(entry: w) } }
+                ForEach(shown) { w in NavigationLink { WishEditor(entry: w).screenBackground() } label: { WishRow(entry: w) } }
                     .onDelete { $0.map { shown[$0] }.forEach { context.delete($0) } }
             }
             Section {

@@ -10,7 +10,7 @@ struct CardGrid: View {
     var body: some View {
         if let catalog = model.catalog {
             let owned = Set(holdings.map(\.cardID))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing)], spacing: theme.density.spacing + 4) {
+            LazyVGrid(columns: [.cards(theme)], spacing: theme.density.spacing + 4) {
                 ForEach(cards) { c in
                     NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog, owned: owned.contains(c.id)) }.buttonStyle(.plain)
                 }
@@ -65,8 +65,8 @@ struct ArtistDirectoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ScopePicker()
-                Text("\(artists.count) illustrators, ordered by credited cards").font(.caption).foregroundStyle(.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                Text("\(plural(artists.count, "illustrator")), ordered by credited cards").font(.caption).foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(shown) { a in
                         NavigationLink(value: Route.artist(a.id)) { ArtistTile(artist: a) }.buttonStyle(.plain)
                             .accessibilityIdentifier("artist-\(a.id)")
@@ -225,7 +225,7 @@ struct CameoCardsView: View {
         let cards = model.catalog?.cameoCards(dex: dex, scope: model.scope) ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("\(cards.count) cards where \(name) appears in another Pokémon's artwork.").font(.callout).foregroundStyle(.secondary)
+                Text("\(cardCount(cards.count)) where \(name) appears in another Pokémon's artwork.").font(.callout).foregroundStyle(.secondary)
                 MasterSetButtons(name: "\(name) cameos", cards: cards, source: .init(kind: .cards, parameter: "cameo:\(dex)", languages: model.scope.languages.map(\.rawValue)), created: $created)
                 ScopePicker()
                 CardGrid(cards: cards)
@@ -390,7 +390,7 @@ struct DiscoverView: View {
                     SectionHeader(title: "Looks like this", subtitle: "Tap one to keep exploring")
                     let next = catalog.similar(to: current.id)
                     if next.isEmpty { Text("No similar artwork recorded for this card.").font(.callout).foregroundStyle(.secondary) }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 14) {
                         ForEach(next) { c in
                             Button { trail.append(c) } label: { CardTile(card: c, catalog: catalog) }.buttonStyle(.plain)
                         }

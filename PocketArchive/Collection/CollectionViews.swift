@@ -44,14 +44,14 @@ struct CollectionHome: View {
             }
             if !needsVariant.isEmpty || !holdings.isEmpty {
                 Section("Tools") {
-                    NavigationLink { QualityCenterView() } label: {
+                    NavigationLink { QualityCenterView().screenBackground() } label: {
                         Label("Quality Center (\(needsVariant.count) need a variant)", systemImage: "checkmark.seal")
                     }
-                    NavigationLink { ValueChartView() } label: { Label("Recorded value over time", systemImage: "chart.xyaxis.line") }
+                    NavigationLink { ValueChartView().screenBackground() } label: { Label("Recorded value over time", systemImage: "chart.xyaxis.line") }
                     if model.gates.isOpen(.catalog) {
-                        NavigationLink { MissingPlannerView() } label: { Label("Missing-card planner", systemImage: "list.bullet.clipboard") }
+                        NavigationLink { MissingPlannerView().screenBackground() } label: { Label("Missing-card planner", systemImage: "list.bullet.clipboard") }
                     }
-                    NavigationLink { ActivityLogView() } label: { Label("Activity log", systemImage: "clock.arrow.circlepath") }
+                    NavigationLink { ActivityLogView().screenBackground() } label: { Label("Activity log", systemImage: "clock.arrow.circlepath") }
                     if !AppTab.visible(model.gates).contains(.binders) {
                         NavigationLink(value: Route.binders) { Label("Binders", systemImage: "book.closed") }
                     }
@@ -64,7 +64,7 @@ struct CollectionHome: View {
                         .listRowBackground(Color.clear)
                 }
                 ForEach(holdings) { h in
-                    NavigationLink { HoldingEditor(holding: h) } label: { HoldingRow(holding: h) }
+                    NavigationLink { HoldingEditor(holding: h).screenBackground() } label: { HoldingRow(holding: h) }
                 }
             }
         }
@@ -116,7 +116,7 @@ struct AddHoldingSheet: View {
     @State private var price = ""
 
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             Form {
                 Section { CardTitle(card: card); Text(variant.name).font(.callout) }
                 Section("Copy") {
@@ -206,7 +206,7 @@ struct QualityCenterView: View {
         let unknown = holdings.filter { model.catalog != nil && model.catalog?.card($0.cardID) == nil }
         List {
             Section("Needs a variant chosen (\(needs.count))") {
-                ForEach(needs) { h in NavigationLink { HoldingEditor(holding: h) } label: { HoldingRow(holding: h) } }
+                ForEach(needs) { h in NavigationLink { HoldingEditor(holding: h).screenBackground() } label: { HoldingRow(holding: h) } }
             }
             Section("Card not in installed catalog (\(unknown.count))") {
                 ForEach(unknown) { h in Text(h.cardID).font(.caption.monospaced()) }

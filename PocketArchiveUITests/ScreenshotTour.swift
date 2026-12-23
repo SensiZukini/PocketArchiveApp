@@ -56,9 +56,38 @@ final class ScreenshotTour: XCTestCase {
         tab(app, "collection"); shot(app, "10-collection-empty")
         tab(app, "binders"); shot(app, "20-binders-empty")
         tab(app, "lists"); shot(app, "30-lists")
-        app.buttons["open-wishlist"].tap(); shot(app, "31-wishlist")
+        app.buttons["open-wishlist"].tap()
+        _ = app.navigationBars["Wishlist"].waitForExistence(timeout: 5); settle(); shot(app, "31-wishlist")
         tab(app, "profile"); shot(app, "40-profile")
-        app.buttons["open-settings"].tap(); shot(app, "41-settings")
+        app.buttons["open-settings"].tap()
+        _ = app.navigationBars["Settings"].waitForExistence(timeout: 5); settle(); shot(app, "41-settings")
+    }
+
+    /// Lets a push animation finish so the screenshot isn't caught mid-slide.
+    func settle() { usleep(600_000) }
+
+    /// Dark mode and a second palette: the paper background and accent must read well in both.
+    /// Settings are @AppStorage, so "-key value" launch arguments set them for this run only.
+    func testDarkModeAndPalette() {
+        var app = launch(["-appearance", "dark"])
+        XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
+        shot(app, "90-dark-explore")
+        app.buttons["explore-catalogEN"].tap()
+        XCTAssertTrue(app.navigationBars["English catalog"].waitForExistence(timeout: 5))
+        app.cells.firstMatch.tap(); settle(); shot(app, "91-dark-era-sets")
+        tab(app, "collection"); shot(app, "92-dark-collection")
+        tab(app, "profile"); shot(app, "93-dark-profile")
+        app.terminate()
+
+        app = launch(["-appearance", "dark", "-openSet", "japanese/pokemon-card-151"])
+        XCTAssertTrue(app.otherElements["set-grid"].waitForExistence(timeout: 10) || app.scrollViews.firstMatch.waitForExistence(timeout: 10))
+        shot(app, "94-dark-set-grid")
+        app.terminate()
+
+        app = launch(["-appearance", "light", "-palette", "slate"])
+        XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
+        shot(app, "95-slate-explore")
+        tab(app, "lists"); shot(app, "96-slate-lists")
     }
 
     func testCardDetailAndAdd() {

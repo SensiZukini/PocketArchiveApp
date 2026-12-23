@@ -25,11 +25,11 @@ struct BinderListView: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(binders) { b in
-                NavigationLink { BinderEditorView(binder: b) } label: {
+                NavigationLink { BinderEditorView(binder: b).screenBackground() } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(b.name).font(.cardTitle)
                         let l = b.layout
-                        Text("\(b.mode.title) · \(l.pages.count) pages · \(l.placedRefs.count) cards\(l.tray.isEmpty ? "" : " · \(l.tray.count) unplaced")")
+                        Text("\(b.mode.title) · \(plural(l.pages.count, "page")) · \(cardCount(l.placedRefs.count))\(l.tray.isEmpty ? "" : " · \(l.tray.count) unplaced")")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(minHeight: 44)
@@ -61,7 +61,7 @@ struct NewBinderSheet: View {
     @State private var param = ""
 
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             Form {
                 TextField("Name", text: $name)
                 Picker("Start from", selection: $template) { ForEach(BinderTemplate.visible(model.gates)) { Text($0.title).tag($0) } }
@@ -144,7 +144,7 @@ struct AddToBinderSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             List {
                 if binders.isEmpty { Text("Create a binder first in the Binders tab.").foregroundStyle(.secondary) }
                 ForEach(binders) { b in

@@ -31,7 +31,7 @@ struct ProfileHome: View {
                         Text("Collector level \(level)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if let profile { NavigationLink("Edit profile") { ProfileEditor(profile: profile) } }
+                if let profile { NavigationLink("Edit profile") { ProfileEditor(profile: profile).screenBackground() } }
             }
             Section("Collector card") {
                 let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
@@ -50,11 +50,11 @@ struct ProfileHome: View {
                 Text("Accounts and cloud sync: setup required (no backend is configured in this build).").font(.caption).foregroundStyle(.secondary)
             }
             Section("Settings") {
-                NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }.accessibilityIdentifier("open-settings")
+                NavigationLink { SettingsView().screenBackground() } label: { Label("Settings", systemImage: "gearshape") }.accessibilityIdentifier("open-settings")
                 NavigationLink(value: Route.dataStatus) { Label("Data status & catalog pack", systemImage: "externaldrive") }.accessibilityIdentifier("open-data-status")
                 if app.catalog != nil {
                     NavigationLink(value: Route.imageHealth) { Label("Image health", systemImage: "photo.on.rectangle") }
-                    NavigationLink { ImageReviewView() } label: { Label("Image review", systemImage: "checkmark.rectangle.stack") }
+                    NavigationLink { ImageReviewView().screenBackground() } label: { Label("Image review", systemImage: "checkmark.rectangle.stack") }
                 }
                 NavigationLink(value: Route.about) { Label("About the catalog & sources", systemImage: "info.circle") }
             }
@@ -158,7 +158,7 @@ struct SettingsView: View {
             if !app.gates.isOpen(.scanner) {
                 Section("Scanner") { Text("The scanner is not part of this build: it hasn't passed validation on iPhone.").font(.caption) }
             }
-            Section("Data") { NavigationLink("Backup & restore") { BackupView() } }
+            Section("Data") { NavigationLink("Backup & restore") { BackupView().screenBackground() } }
         }
         .navigationTitle("Settings")
     }
@@ -323,7 +323,7 @@ struct BackupView: View {
         .navigationTitle("Backup & restore")
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
             guard case .success(let url) = r else { return }
-            do { let n = try BackupService.restore(from: url, context: context); message = "Restored \(n) items. A pre-restore backup was saved." }
+            do { let n = try BackupService.restore(from: url, context: context); message = "Restored \(plural(n, "item")). A pre-restore backup was saved." }
             catch { message = error.localizedDescription }
         }
     }

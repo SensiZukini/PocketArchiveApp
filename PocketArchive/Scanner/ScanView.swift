@@ -6,7 +6,7 @@ import UIKit
 /// Nothing is selected for them, and below the pack's similarity floor it shows no candidates at all.
 struct ScanTab: View {
     var body: some View {
-        NavigationStack { ScanView().routeDestinations() }
+        PaperNavigationStack { ScanView().routeDestinations() }
     }
 }
 

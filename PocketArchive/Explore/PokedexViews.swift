@@ -10,7 +10,7 @@ struct PokedexView: View {
             $0.nameEN.localizedCaseInsensitiveContains(query) || $0.nameJA.contains(query) || String($0.dex) == query
         }
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12, alignment: .top)], spacing: 12) {
                 ForEach(shown) { s in
                     NavigationLink(value: Route.species(s.dex)) {
                         VStack(spacing: 6) {
@@ -95,7 +95,7 @@ struct SpeciesView: View {
                     if let b = createdBinder { Label("Created binder “\(b)” in Binders", systemImage: "checkmark").font(.caption) }
                     ScopePicker()
                     Picker("Filter", selection: $filter) { ForEach(SpeciesFilter.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing)], spacing: theme.density.spacing) {
+                    LazyVGrid(columns: [.cards(theme)], spacing: theme.density.spacing) {
                         ForEach(shown) { c in
                             NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog, owned: (counts[c.id] ?? 0) > 0) }.buttonStyle(.plain)
                         }
@@ -136,7 +136,7 @@ struct PrintingExplorerView: View {
         List {
             Section { Text("Find a card, then see every documented printing, edition and finish of the same artwork across English and Japanese.").font(.caption) }
             ForEach(results) { c in
-                NavigationLink { PrintingFamilyView(card: c) } label: {
+                NavigationLink { PrintingFamilyView(card: c).screenBackground() } label: {
                     VStack(alignment: .leading) { CardTitle(card: c); Text(c.id).font(.caption2.monospaced()).foregroundStyle(.secondary) }
                 }
             }
@@ -204,7 +204,7 @@ struct FinishGuideView: View {
                     }
                     SectionHeader(title: "All finishes")
                     ForEach(finishes) { f in
-                        NavigationLink { FinishCardsView(id: f.id, label: f.entry.label, tell: f.entry.tell) } label: {
+                        NavigationLink { FinishCardsView(id: f.id, label: f.entry.label, tell: f.entry.tell).screenBackground() } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(f.entry.label).font(.subheadline.weight(.semibold))
                                 if let t = f.entry.tell { Text(t).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }

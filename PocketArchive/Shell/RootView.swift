@@ -72,11 +72,13 @@ struct BottomBar: View {
 }
 
 /// Shared navigation destinations, so every stack can open cards, sets, species and user screens.
+/// Also gives the stack's root and every route the palette's paper background.
 struct RouteDestinations: ViewModifier {
     func body(content: Content) -> some View {
         content
+            .screenBackground()
             .navigationDestination(for: Route.self) { route in
-                RouteView(route: route)
+                RouteView(route: route).screenBackground()
             }
     }
 }

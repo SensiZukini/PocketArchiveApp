@@ -58,7 +58,7 @@ struct CardDetailView: View {
                 AddHoldingSheet(card: card, variant: v) { holding in offerFulfil = WishMatcher.match(holding, in: wishes, catalog: catalog) }
             }
             .sheet(isPresented: $reportOpen) { ReportImageSheet(card: card) }
-            .sheet(isPresented: $compareOpen) { NavigationStack { CompareView(left: card).routeDestinations() } }
+            .sheet(isPresented: $compareOpen) { PaperNavigationStack { CompareView(left: card).routeDestinations() } }
             .alert(item: $offerFulfil) { w in
                 Alert(title: Text("Mark wishlist target fulfilled?"),
                       message: Text("\(w.displayName) matches what you just added. Nothing changes unless you confirm."),
@@ -149,7 +149,7 @@ struct CollectionPanel: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(holdings) { h in
-                    NavigationLink { HoldingEditor(holding: h) } label: {
+                    NavigationLink { HoldingEditor(holding: h).screenBackground() } label: {
                         HStack {
                             Text("\(h.quantity)×").monospacedDigit()
                             Text(h.variantID ?? "Variant not chosen").font(.callout)
@@ -292,7 +292,7 @@ struct ReportImageSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var reason = "Image shows a different printing"
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             Form {
                 Section("What's wrong?") {
                     Picker("Reason", selection: $reason) {

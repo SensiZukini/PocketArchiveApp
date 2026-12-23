@@ -99,7 +99,7 @@ struct ValuePanel: View {
                 ForEach(value.totals.keys.sorted(), id: \.self) { cur in
                     Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.title.weight(.bold)).monospacedDigit()
                 }
-                Text("\(value.priced) copies priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact variant" : "")\(value.day.isEmpty ? "" : " · prices of \(value.day)")")
+                Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact variant" : "")\(value.day.isEmpty ? "" : " · prices of \(value.day)")")
                     .font(.caption).foregroundStyle(.secondary)
                 Text("TCGplayer market price (USD), or Cardmarket (EUR) where TCGplayer has none. Condition and grading are not priced.").font(.caption2).foregroundStyle(.secondary)
             } else {

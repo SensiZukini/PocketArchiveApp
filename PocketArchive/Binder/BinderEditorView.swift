@@ -318,7 +318,7 @@ struct ModeChangeSheet: View {
 
     var body: some View {
         let preview = computed()
-        NavigationStack {
+        PaperNavigationStack {
             Form {
                 Picker("Mode", selection: $mode) { ForEach(BinderMode.allCases) { Text($0.title).tag($0) } }
                 if mode == .artwork { Picker("Representative", selection: $rep) { ForEach(RepresentativePreference.allCases) { Text($0.title).tag($0) } } }
@@ -385,7 +385,7 @@ struct CardPickerSheet: View {
     enum PickSource: String, CaseIterable, Identifiable { case catalog = "Catalog", owned = "Owned", wishlist = "Wishlist"; var id: String { rawValue } }
 
     var body: some View {
-        NavigationStack {
+        PaperNavigationStack {
             List {
                 Picker("Source", selection: $source) { ForEach(PickSource.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                 ScopePicker()

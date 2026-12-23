@@ -48,19 +48,28 @@ struct CatalogImage: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
             } else {
-                RoundedRectangle(cornerRadius: cornerRadius).fill(theme.tint)
+                // A quiet card-shaped blank: soft wash, inset border like a card's frame, one line of why.
+                let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                shape.fill(LinearGradient(colors: [theme.accent.opacity(0.10), theme.accent.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                    .overlay(shape.inset(by: 4).strokeBorder(theme.accent.opacity(0.14), lineWidth: 1))
                     .overlay {
-                        VStack(spacing: 6) {
-                            Image(systemName: "photo.badge.exclamationmark").font(.title3)
-                            Text(failed ? ImageAbsence.notInstalled.rawValue : (url == nil ? absence.rawValue : "Loading"))
-                                .font(.caption2).multilineTextAlignment(.center)
+                        if url != nil && !failed {
+                            ProgressView()
+                        } else {
+                            VStack(spacing: 6) {
+                                Image(systemName: failed ? "exclamationmark.triangle" : "photo")
+                                    .font(.title3.weight(.light)).foregroundStyle(theme.accent.opacity(0.55))
+                                Text(failed ? ImageAbsence.notInstalled.rawValue : absence.rawValue)
+                                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                                    .lineLimit(3).minimumScaleFactor(0.8)
+                            }
+                            .padding(10)
                         }
-                        .foregroundStyle(.secondary).padding(6)
                     }
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .task(id: url) {
             image = nil; failed = false
             guard let url else { return }
