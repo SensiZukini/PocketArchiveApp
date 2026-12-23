@@ -44,4 +44,5 @@ is closed, its tab, Home row, binder template, list type and deep-link route are
 
 - Core catalog, Pokédex and every section above marked **Open**: **PASS** on the production pack built 2026-12-23 (12 parts, 4.95 GB, 66,780 files). Every file's sha256, its part, and all card, variant, set and picture ids were checked by a separate script; the pack was not yet installed on a phone.
 - Withheld: scanner, and the 10 artwork tags that missed 80% (mountains, volcano, sky, space, sunny, rain, snowfall, storm, sunset, painterly).
-- App checks: 38 unit tests and 10 UI tests (1 skipped) pass on the iOS simulator in CI. Screenshots were reviewed. None of this was tested on a real iPhone.
+- App checks: 65 unit tests (1 skipped: scanner parity runs in its own job), 12 UI tests, 2 pack installs through the app (one file, and in parts) and the 6-test demo tour pass on the iOS simulator in CI. Screenshots were reviewed. None of this was tested on a real iPhone.
+- The app's catalog queries were run and timed on the production catalog, on a server: the slowest, the full artist list, takes 0.2 s.
