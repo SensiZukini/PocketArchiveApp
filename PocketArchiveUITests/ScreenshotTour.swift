@@ -175,7 +175,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["add-unlimited-holo"].waitForExistence(timeout: 10))
         shot(app, "50-card-detail")
         app.swipeUp(); shot(app, "51-card-detail-variants")
-        app.buttons["add-unlimited-holo"].tap()
+        reach(app, app.buttons["add-unlimited-holo"]).tap()   // the price chart above it loads late and pushes it down
         XCTAssertTrue(app.buttons["confirm-add"].waitForExistence(timeout: 5))
         shot(app, "52-add-holding")
         app.buttons["confirm-add"].tap()
