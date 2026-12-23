@@ -95,4 +95,42 @@ final class DemoTour: XCTestCase {
         tab(app, "collection"); shot(app, "d09-xl-collection")
         app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL", "-openCard", "english/base-set/4"]); pages(app, "d10-xl-card", 2)
     }
+
+    /// The pages and sheets one step further in: editors, comparison, printing and single museum, artist and list pages.
+    func testDetailScreens() {
+        var app = launch(["-openCard", "english/base-set/4"])
+        tap(app, "add-to-collection"); shot(app, "e01-add-copy"); app.buttons["Cancel"].firstMatch.tap()
+        let compare = app.buttons["Compare printings"].firstMatch
+        if compare.waitForExistence(timeout: 5) { compare.tap(); shot(app, "e02-compare") }
+
+        app = launch()
+        tab(app, "collection")
+        let asList = app.buttons["Show as a list"]
+        for _ in 0..<6 where !asList.isHittable { app.swipeUp(velocity: 900) }
+        if asList.isHittable {
+            asList.tap(); shot(app, "e03-collection-list")
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'NM' OR label CONTAINS 'PSA'")).firstMatch
+            if row.exists { row.tap(); pages(app, "e04-copy", 1) }
+        } else { XCTFail("the list switch can't be reached") }
+        tab(app, "lists")
+        tap(app, "create-list"); shot(app, "e05-new-list"); app.buttons["Cancel"].firstMatch.tap()
+        let list = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Every Pikachu' AND NOT label BEGINSWITH 'Options'")).firstMatch
+        if list.waitForExistence(timeout: 5) { list.tap(); shot(app, "e06-list"); app.navigationBars.buttons.firstMatch.tap() }
+        tap(app, "open-wishlist"); Thread.sleep(forTimeInterval: 1)
+        let wish = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Scarlet & Violet 151'")).firstMatch
+        if wish.waitForExistence(timeout: 5) { wish.tap(); shot(app, "e07-wish") }
+        tab(app, "binders")
+        tap(app, "open-binder"); tap(app, "binder-menu"); shot(app, "e08-binder-menu")
+        let printing = app.buttons["Print / PDF…"].firstMatch
+        if printing.waitForExistence(timeout: 5) { printing.tap(); shot(app, "e09-print") }
+
+        for (n, route) in ["artist:ken-sugimori", "cameos:16", "distribution:base-set-cosmos-holo-test-print", "connecting:demo-a", "imageHealth", "dataStatus"].enumerated() {
+            app = launch(["-openRoute", route]); shot(app, "e1\(n)-\(route.prefix { $0 != ":" })")
+        }
+    }
+
+    private func tap(_ app: XCUIApplication, _ id: String) {
+        let b = app.buttons[id].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "\(id) is on screen"); b.tap()
+    }
 }
