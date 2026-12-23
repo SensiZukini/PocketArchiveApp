@@ -2,7 +2,7 @@
 
 ## Two stores
 
-- **Reference catalog** (read-only SQLite, ~89 MB): `sets`, `cards`, `variants`, `species`, `artists`,
+- **Reference catalog** (read-only SQLite, ~180 MB with card text, similar cards and colours): `sets`, `cards`, `variants`, `species`, `artists`,
   `card_artists`, `card_species`, `pieces`, `images`, `gates`, `meta`, and an FTS5 `card_search` table
   with the `trigram` tokenizer, so Japanese substring search works. Queries shorter than 3 characters
   fall back to `LIKE`. It is accessed through a small `SQLite3` wrapper (`Catalog/SQLiteDB.swift`), and
@@ -20,10 +20,14 @@ separate records linked by canonical ids. Nothing is derived from filenames or t
 audit.py             read-only audit -> PocketArchiveWork/audit
 fetch_hf_missing.py  range-read only missing pictures from the pinned HF revision
 build_catalog.py     snapshot -> catalog.sqlite (+ evidence-based gates); --fixture for CI
-build_pack.py        catalog.sqlite + images + species art -> .papack
+fetch_set_marks.py   set logos (960 px) and symbols (480 px)
+compute_artwork.py   colours of every illustration, SigLIP 2 embedding of every painting
+tag_contact_sheets.py  random samples per artwork tag, for the check by eye
+enrich_catalog.py    card text, links, distributions, cameos, similar cards, colours, tags -> catalog.sqlite
+build_pack.py        catalog.sqlite + images + species art -> .papack, or numbered parts with --part-size
 ```
 
-## Asset pack (`.papack` v1)
+## Asset pack (`.papack`)
 
 `PAPACK01 | u64 manifest length | manifest JSON | entries back to back`. The manifest lists every entry
 (path, size, sha256). On the iPhone, `PackImporter`:
@@ -33,6 +37,12 @@ build_pack.py        catalog.sqlite + images + species art -> .papack
 3. saves its progress every 250 entries (choosing the same file again resumes),
 4. opens and checks the staged catalog (schema, not a fixture),
 5. atomically swaps staging in for `active` (`replaceItemAt`). The old catalog is removed only after the swap.
+
+**Format 2** is the same file cut into numbered parts (`part`, `parts` in the manifest; the same `catalog_sha256` in all).
+Part 1 holds the catalog, whose `images.part` column says which part every picture is in. Staging keeps the parts that are
+in, `StagedPack` records them, and step 5 runs when nothing is missing. Pictures the installed catalog already has with the
+same sha256 are hard-linked into staging, so a part holding only those is never asked for. A different pack can't replace a
+half-installed one until the user discards it.
 
 The catalog folder is excluded from iCloud backup. The app works without a pack: Collection, Binders, Lists and
 Profile need no catalog. Catalog sections stay hidden until a pack is installed.

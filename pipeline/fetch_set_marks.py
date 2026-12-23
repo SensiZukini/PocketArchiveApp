@@ -16,7 +16,7 @@ def main():
     want = []
     for cat in ('english', 'japanese'):
         for s in json.loads((cache / 'sets' / f'{cat}.json').read_bytes())['sets']:
-            for kind, w in (('logo', 480), ('symbol', 240)):
+            for kind, w in (('logo', 960), ('symbol', 480)):
                 if s.get(kind):
                     want.append((kind, w, s[kind], s['id']))
     log = (out / 'fetch.csv'); out.mkdir(exist_ok=True)

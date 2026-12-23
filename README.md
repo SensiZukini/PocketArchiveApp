@@ -3,8 +3,8 @@
 A native SwiftUI (iOS 17+) archive for collectors of **physical** Pokémon cards in English and Japanese.
 Unofficial fan project. Built entirely by GitHub Actions; no Mac needed.
 
-The app contains no card images or catalog. You build a catalog pack on your own PC from data you have
-the right to use, and copy it to your phone.
+The app contains no card images or catalog. Those come in a catalog pack, built on your own computer from data you
+have the right to use and copied to your phone.
 
 ## Install the app
 
@@ -22,22 +22,33 @@ python -I PocketArchiveApp\pipeline\build_catalog.py --root . --out PocketArchiv
 python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchiveWork\pack\catalog.sqlite --out PocketArchiveWork\PocketArchive-catalog.papack
 ```
 
+That is the plain catalog. For everything the app can show, do these between `build_catalog.py` and `build_pack.py`:
+
+1. **Pictures at 960 px**: `fetch_hf_missing.py --missing <csv of image_id>` (needs `pip install pyarrow`), then `fetch_set_marks.py` for logos and symbols.
+2. **Colours and similar cards**: `compute_artwork.py pal`, then `compute_artwork.py emb` with the SigLIP 2 vision model (about an hour on a CPU).
+3. **Artwork tags**: `tag_contact_sheets.py` draws 30 random pictures per tag. Look at them and write down how many are right in `review.json`; only tags at 80% or better are shown.
+4. **All of it into the catalog**: `enrich_catalog.py`, which also adds printed card text, reprint links, distributions and cameos, and opens each section only when its data passed its checks.
+
+Each script's first lines say how to call it. `--part-size 520000000` makes `build_pack.py` write numbered parts instead of one file of about 5 GB.
+
 To include the card scanner's files (about 175 MB; the Scan tab still only appears once its gate opens), first run
 `python -I PocketArchiveApp\pipeline\build_scanner.py --out PocketArchiveWork\scanner-pack --catalog PocketArchiveWork\pack\catalog.sqlite`
 (numpy only; it downloads the pinned CardCorpus scanner release and checks every file) and add `--scanner PocketArchiveWork\scanner-pack`
 to the `build_pack.py` line. See `docs/SCANNER_RESEARCH.md`.
 
-(`pipeline/fetch_hf_missing.py` fills missing pictures from the pinned Hugging Face revision; it needs `pip install pyarrow`.)
-
-Copy the `.papack` file (about 3 GB) to the iPhone using any of:
+Copy the `.papack` file, or its parts, to the iPhone using any of:
 
 - **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone tap the file once so it downloads.
-- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install <file>** button, no file picker needed.
+- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install** button, no file picker needed.
 - **USB drive** attached to the iPhone.
 
-Then in the app: **Profile → Data status → Choose pack file.** The import checks free space
-(about 3.3 GB needed), verifies every file's checksum, resumes if interrupted (choose the same file again), and
-switches catalogs only after everything verifies. No server or account is needed.
+Then in the app: **Profile → Data status → Choose pack files.** You can pick several at once. The import checks free
+space, verifies every file's checksum, resumes if interrupted (choose the same file again), and switches catalogs only
+after everything verifies. No server or account is needed.
+
+A pack in parts can go in one part at a time, in any order; the catalog you have stays in use until the last one is in.
+Start with part 1: it lets the app work out which pictures you already have and which parts you can skip. Once Data
+status says a part is in, its file can be deleted.
 
 ## Develop
 

@@ -8,12 +8,11 @@ Outputs (in --out, resumable by chunk; nothing here goes into the git repo):
 enrich_catalog.py turns them into similar cards, colours and artwork tags.
 
     pip install onnxruntime pillow numpy     (Pillow 11.3 or later reads AVIF)
-    python pipeline/compute_artwork.py emb --root <root> --paintings paintings.json --model vision_model.onnx --out derived
-    python pipeline/compute_artwork.py pal --root <root> --paintings paintings.json --out derived
+    python pipeline/compute_artwork.py emb --root <root> --catalog catalog.sqlite --model vision_model.onnx --out derived
+    python pipeline/compute_artwork.py pal --root <root> --catalog catalog.sqlite --out derived
 Model: onnx-community/siglip2-base-patch16-224-ONNX, onnx/vision_model.onnx (Apache-2.0).
-paintings.json: {painting id, or picture id where the source names no painting: [picture ids]}.
 """
-import argparse, json, pathlib, sys
+import argparse, pathlib, sqlite3, sys
 import numpy as np
 from PIL import Image
 
@@ -47,15 +46,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('what', choices=['emb', 'pal'])
     ap.add_argument('--root', required=True, type=pathlib.Path)
-    ap.add_argument('--paintings', required=True, type=pathlib.Path)
+    ap.add_argument('--catalog', required=True, type=pathlib.Path, help='build_catalog.py output')
     ap.add_argument('--out', required=True, type=pathlib.Path)
     ap.add_argument('--model', type=pathlib.Path)
     ap.add_argument('--threads', type=int, default=4)
     ap.add_argument('--part', default='0/1', help='i/n: this process does every n-th chunk')
     a = ap.parse_args()
     pics = a.root / 'pokemon_images_hf960' / 'images'
-    paintings = json.loads(a.paintings.read_text())
-    ids = sorted({v[0] for v in paintings.values()} if a.what == 'emb' else {i for v in paintings.values() for i in v})
+    # One picture per painting for the embeddings; a card whose painting the source doesn't name stands for itself.
+    pick = 'MIN(image_id) FROM cards WHERE image_exact=1 GROUP BY COALESCE(painting_id, image_id)' if a.what == 'emb' else 'image_id FROM cards WHERE image_exact=1'
+    ids = sorted({i for i, in sqlite3.connect(a.catalog).execute(f'SELECT {pick}')})
     a.out.mkdir(parents=True, exist_ok=True)
     part, parts = map(int, a.part.split('/'))
     session = None

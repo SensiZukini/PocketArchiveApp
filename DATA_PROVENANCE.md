@@ -3,9 +3,12 @@
 | Data | Source | Revision / date | Licence | Where it lives |
 |---|---|---|---|---|
 | Sets, cards, variants, artists, paintings (shared artwork), pieces, species names/types/families | CardCorpus `pokemon-card-dataset` v1 | v2.0.0, fetched 2026-12-16, snapshot sha256 `5a86f1dc…6706` | CC BY 4.0 (credit "CardCorpus", cardcorpus.com) | Local cache → `catalog.sqlite` in the asset pack |
-| Card pictures (480 px) | `img.cardcorpus.com/s1/480/{id}.avif` | Downloaded before this rebuild by `download_pokemon_images.py` | **No licence granted.** © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists | Local only; asset pack only |
-| Card pictures (960 px), the gap | HF `cardcorpus/pokemon-card-pictures` | revision `c07ff034cc322b7e01d2568e4566ab1bc008d538` (dataset release 2026-11-27) | Pictures: no licence granted (dataset notice); ids/metadata CC BY 4.0 | Local only; asset pack only |
-| 38 pictures absent from that HF revision | `img.cardcorpus.com/s1/960/{id}.avif`, singly | 2026-12-16 | As above | Local only |
+| Card pictures (480 px), first pack only | `img.cardcorpus.com/s1/480/{id}.avif` | Downloaded before this rebuild by `download_pokemon_images.py` | **No licence granted.** © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists | Local only; asset pack only |
+| Card pictures (960 px): the gap in the first pack, all 64,343 it holds since the 2026-12-23 pack | HF `cardcorpus/pokemon-card-pictures` | revision `c07ff034cc322b7e01d2568e4566ab1bc008d538` (dataset release 2026-11-27) | Pictures: no licence granted (dataset notice); ids/metadata CC BY 4.0 | Local only; asset pack only |
+| 171 pictures newer than that HF revision (38 in the first pack) | `img.cardcorpus.com/s1/960/{id}.avif`, singly | 2026-12-23 | As above | Local only |
+| The 2026-12-23 pack's cards, variants, links, printed card text, set logo ids | CardCorpus `pokemon-card-dataset` | tag `2026-12-22.2` | CC BY 4.0 for the data; the words on the cards are © their owners | Asset pack only; the fixture and the demo use made-up text |
+| Cameos | TCGdex `cards-database` | commit `ec9cef5d` | MIT | Asset pack only |
+| Similar cards, artwork tags | Computed with SigLIP 2 base patch16-224 (`onnx-community/siglip2-base-patch16-224-ONNX`) | n/a | Model Apache-2.0 | Asset pack only |
 | Species height, weight, evolves-from | PokéAPI `data/v2/csv` | commit `8ad64654` | BSD 3-Clause (data) | Local cache → `catalog.sqlite` |
 | Species official artwork PNGs | PokéAPI sprites (pre-existing download in `PokemonAssets/`) | pre-existing | Artwork © Nintendo/Creatures/GAME FREAK | Asset pack only |
 | Japanese card pages | pokemon-card.com | n/a | Reference search links only, nothing fetched | Link in app |

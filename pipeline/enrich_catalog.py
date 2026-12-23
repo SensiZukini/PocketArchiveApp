@@ -87,6 +87,13 @@ def text(x):
     return (x or {}).get('text') if isinstance(x, dict) else x
 
 
+def chunks(folder, what):
+    """compute_artwork.py's output put back together: picture ids and one row each."""
+    import numpy as np
+    z = [np.load(f) for f in sorted(folder.glob(f'{what}-[0-9]*.npz'))]
+    return [str(i) for c in z for i in c['ids']], np.concatenate([c[what] for c in z]).astype(np.float32)
+
+
 def tag_scores(E, text_model, tokenizer):
     """Cosine of every embedding with every tag's prompt. Only the order within a tag is used, so no logit scale is needed."""
     import numpy as np, onnxruntime as ort
@@ -284,14 +291,11 @@ def main():
     pal_ok = tags_ok = False
     if a.artwork and not fixture and a.artwork.exists():
         import numpy as np
-        def chunks(what):
-            z = [np.load(f) for f in sorted(a.artwork.glob(f'{what}-[0-9]*.npz'))]
-            return [str(i) for c in z for i in c['ids']], np.concatenate([c[what] for c in z]).astype(np.float32)
         img_cards = defaultdict(list)
         for cid, r in cards.items():
             if r[3] and r[2]: img_cards[r[2]].append(cid)
 
-        ids, P = chunks('pal')
+        ids, P = chunks(a.artwork, 'pal')
         pos = {i: k for k, i in enumerate(ids)}
         db.execute('DELETE FROM palettes'); db.execute('DELETE FROM card_colors')
         have = 0
@@ -311,22 +315,21 @@ def main():
 
         # One embedding stands for a painting, so every print of it gets the same neighbours: other paintings, each shown
         # by its first print in the reader's language where there is one.
-        ids, E = chunks('emb')
+        ids, E = chunks(a.artwork, 'emb')
         art_of = {cid: r[1] or r[2] for cid, r in cards.items() if r[3] and r[2]}
         by_art = defaultdict(list)
         for cid in sorted(art_of, key=lambda c: (cards[c][5] or '', c)): by_art[art_of[cid]].append(cid)
-        arts = [art_of[img_cards[i][0]] if i in img_cards else None for i in ids]
+        rows = [(k, art) for k, i in enumerate(ids) for art in sorted({art_of[c] for c in img_cards.get(i, ())})]   # a picture can show two paintings
         lang = lambda c: c.split('/')[0]
         first = {(art, l): next((c for c in cl if lang(c) == l), cl[0]) for art, cl in by_art.items() for l in ('english', 'japanese')}
-        keep = [k for k, art in enumerate(arts) if art]
-        arts = [arts[k] for k in keep]; E = E[keep]
+        pics = [ids[k] for k, _ in rows]; arts = [art for _, art in rows]; E = E[[k for k, _ in rows]]
         db.execute('DELETE FROM similar')
         for b0 in range(0, len(arts), 2048):
             S = E[b0:b0 + 2048] @ E.T
-            top = np.argpartition(-S, 13, axis=1)[:, :13]
+            top = np.argpartition(-S, 14, axis=1)[:, :14]
             for i, cand in enumerate(top):
                 art = arts[b0 + i]
-                near = [(arts[j], float(S[i, j])) for j in cand[np.argsort(-S[i, cand])] if arts[j] != art][:12]
+                near = [(arts[j], float(S[i, j])) for j in cand[np.argsort(-S[i, cand])] if arts[j] != art and pics[j] != pics[b0 + i]][:12]
                 for c in by_art[art]:
                     db.executemany('INSERT INTO similar VALUES (?,?,?,?)', [(c, first[o, lang(c)], r, sc) for r, (o, sc) in enumerate(near)])
         ev['similar_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM similar').fetchone()[0]
