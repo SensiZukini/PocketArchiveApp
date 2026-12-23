@@ -83,7 +83,7 @@ struct CollectionHome: View {
             }
             if !searching { tools }
         }
-        .searchable(text: $query, prompt: "Find in your collection")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find in your collection")   // a page opened from Profile would hide the field until pulled
         .navigationTitle("Collection").navigationBarTitleDisplayMode(.large)
         .toolbar { GridMenu() }
         .accessibilityIdentifier("collection-list")

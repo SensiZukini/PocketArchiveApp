@@ -34,6 +34,11 @@ struct LogoPicture<Fallback: View>: View {
     }
 }
 
+private extension AppModel {
+    func hasLogo(_ set: CardSet) -> Bool { gates.isOpen(.setLogos) && catalog?.setsWithLogo().contains(set.id) == true }
+    func hasLogo(_ era: Era) -> Bool { gates.isOpen(.setLogos) && catalog?.eraLogoURLs(era.id).isEmpty == false }
+}
+
 /// A set's logo at a given height. A set that never had one shows its official symbol, if there is one, over its name.
 struct SetLogo: View {
     let set: CardSet
@@ -121,7 +126,7 @@ struct EraTile: View {
             VStack(spacing: wide ? 16 : 12) {
                 EraLogo(era: era, height: wide ? 96 : 66, maxPixel: wide ? 760 : 480).padding(.horizontal, wide ? 24 : 0)
                 VStack(spacing: 2) {
-                    Lettering(era.title, .card).lineLimit(1).minimumScaleFactor(0.75)
+                    if model.hasLogo(era) { Lettering(era.title, .card).lineLimit(1).minimumScaleFactor(0.75) }   // without a logo the name already stands in its place
                     HStack(spacing: 6) {
                         Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                         if have > 0 { Label(have.formatted(), systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(theme.goldText).fontWeight(.semibold) }
@@ -178,7 +183,7 @@ struct EraView: View {
             let without = sets.filter { !logos.contains($0.id) }.count
             PageColumn(light: catalog.eraCard(eraID).map { PageLight.card($0, catalog, height: 420) }, spacing: 30) {
                 VStack(spacing: 14) {
-                    EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10)
+                    if model.hasLogo(era) { EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10) }
                     VStack(spacing: 3) {
                         Lettering(era.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                         if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.secondary) }
@@ -241,7 +246,7 @@ struct SetTile: View {
     private let logoHeight: CGFloat = 78
 
     var body: some View {
-        let hasLogo = model.gates.isOpen(.setLogos) && model.catalog?.setsWithLogo().contains(set.id) == true
+        let hasLogo = model.hasLogo(set)
         NavigationLink(value: Route.set(set.id)) {
             VStack(spacing: 12) {
                 VStack(spacing: 12) {
@@ -280,13 +285,17 @@ struct SetTile: View {
 /// A set you have started: its logo and how far along you are.
 struct SetProgressTile: View {
     let progress: SetProgress
+    @Environment(AppModel.self) private var model
     var body: some View {
         NavigationLink(value: Route.set(progress.id)) {
             HStack(spacing: 16) {
-                SetLogo(set: progress.set, height: 74).frame(width: 124)
+                if model.hasLogo(progress.set) { SetLogo(set: progress.set, height: 74).frame(width: 124) }
+                else if model.gates.isOpen(.setLogos), let symbol = model.catalog?.setSymbolURL(progress.id) {
+                    LogoPicture(url: symbol, maxPixel: 160) { EmptyView() }.frame(width: 48, height: 48)
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     Lettering(progress.set.englishName, .card).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(progress.have)").font(.number.monospacedDigit()) + Text(" of \(progress.total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)
+                    (Text("\(progress.have)").font(.number.monospacedDigit()) + Text(" of \(progress.total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)).lineLimit(1).minimumScaleFactor(0.6)
                     ProgressTrack(value: progress.fraction)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

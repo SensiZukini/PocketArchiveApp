@@ -610,11 +610,9 @@ struct Chip: View {
 /// The closed state of a menu: what is chosen now.
 struct MenuPill: View {
     let title: String
-    var symbol: String? = nil
     @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).imageScale(.small) }
             Text(title).lineLimit(1)
             Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
         }

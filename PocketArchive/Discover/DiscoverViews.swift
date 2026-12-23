@@ -49,8 +49,8 @@ struct ArtistDirectoryView: View {
         PageColumn(light: q.isEmpty ? model.catalog.flatMap { c in spotlight?.cards.first.map { PageLight.card($0, c, height: 420) } } : nil, spacing: 24) {
             if q.isEmpty, let s = spotlight {
                 NavigationLink(value: Route.artist(s.artist.id)) {
-                    HStack(spacing: 14) {
-                        CardFan(cards: s.cards, width: 76)
+                    HStack(spacing: 28) {
+                        CardFan(cards: s.cards, width: 70).padding(.leading, 12)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("In the spotlight today").font(.eyebrow).foregroundStyle(.secondary)
                             Lettering(s.artist.name, .title).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
@@ -67,10 +67,6 @@ struct ArtistDirectoryView: View {
                 HStack(spacing: 8) {
                     Text(plural(shown.count, "illustrator")).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 0)
-                    Menu {
-                        Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
-                    } label: { MenuPill(title: (Sorting(rawValue: sortRaw) ?? .cards).title, symbol: "arrow.up.arrow.down") }
-                        .accessibilityLabel("Order").accessibilityIdentifier("order-artists")
                     ScopePicker()
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
@@ -84,6 +80,12 @@ struct ArtistDirectoryView: View {
         }
         .searchable(text: $query, prompt: "Illustrator name")
         .navigationTitle("Artists").navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            Menu {
+                Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
+            } label: { Image(systemName: "arrow.up.arrow.down") }
+            .accessibilityLabel("Order").accessibilityIdentifier("order-artists")
+        }
         .task(id: [model.scope.rawValue, model.catalog?.meta["built_at"] ?? ""]) { load() }   // the tab outlives a newly installed pack
     }
 
@@ -120,7 +122,7 @@ struct ArtistTile: View {
                 if let c = cover {
                     // The illustration window of the card, edge to edge, not its frame.
                     let w = g.size.width * 1.2
-                    CardPicture(card: c, maxPixel: 480).frame(width: w).offset(x: -g.size.width * 0.1, y: -w * 88 / 63 * 0.115)
+                    CardPicture(card: c, maxPixel: 480).frame(width: w, height: w * 88 / 63).offset(x: -g.size.width * 0.1, y: -w * 88 / 63 * 0.115)
                 } else { Energy.psychic.field }
             }
             .frame(height: 104).clipped()
@@ -235,7 +237,7 @@ struct CameoIndexView: View {
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
         }
         .tint(theme.accent)
-        .searchable(text: $query, prompt: "Pokémon or number")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pokémon or number")
         .navigationTitle("Cameos").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { rows = model.catalog?.cameoSpecies(scope: model.scope) ?? []; loaded = true }
     }

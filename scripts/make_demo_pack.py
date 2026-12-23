@@ -119,7 +119,8 @@ def set_marks(job):
     d0 = out / 'images' / 'sets'; d0.mkdir(parents=True, exist_ok=True); slug = sid.replace('/', '-')
     words = plain(name).replace('(Base Set)', '').strip().split(); mid = math.ceil(len(words) / 2); lines = [' '.join(words[:mid]), ' '.join(words[mid:])] if len(words) > 1 else words
     im = Image.new('RGBA', (900, 380)); d = ImageDraw.Draw(im)
-    for i, l in enumerate(lines): d.text((450, 110 + 150 * i if len(lines) > 1 else 190), l, font=font(120), anchor='mm', fill=rgb(hue, .35, 1), stroke_width=12, stroke_fill=rgb(hue, .8, .35))
+    size = min(120, int(120 * 860 / max(font(120).getlength(l) for l in lines)))
+    for i, l in enumerate(lines): d.text((450, 110 + 150 * i if len(lines) > 1 else 190), l, font=font(size), anchor='mm', fill=rgb(hue, .35, 1), stroke_width=12, stroke_fill=rgb(hue, .8, .35))
     if logo: im.crop(im.getbbox()).save(d0 / f'{slug}-logo.png')
     s = Image.new('RGBA', (120, 120)); d = ImageDraw.Draw(s); d.regular_polygon((60, 60, 54), 3 + len(name) % 5, fill=rgb(hue, .8, .35)); d.ellipse([42, 42, 78, 78], fill='white')
     if symbol: s.save(d0 / f'{slug}-symbol.png')

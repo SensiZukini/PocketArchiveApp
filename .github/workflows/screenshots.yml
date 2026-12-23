@@ -12,14 +12,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    # Everything that needs a simulator, on one machine: hosted Macs are scarce, and jobs that queue too long are
-    # cancelled. The app is built once; a failing part doesn't stop the next one, and the last step reports all of them.
+    # Two machines at once: "checks" runs every test, "photos" photographs the app on the demo catalog. A failing step
+    # doesn't stop the next one, and the last step reports all of them.
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
     runs-on: macos-15-intel
-    timeout-minutes: 150
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, photos]
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
+        if: matrix.part == 'checks'
         run: |
           set -o pipefail
           python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
@@ -31,6 +36,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
       - name: Draw the demo catalog
+        if: matrix.part == 'photos'
         # Generated card pictures and a made-up collection, to see the design with artwork: no scans, nothing published.
         # The names of all real eras and sets come from the public dataset at the catalog's own release (CC BY 4.0).
         run: |
@@ -52,6 +58,7 @@ jobs:
       #    Data status screen. First, while the simulator is still untouched. Real-iPhone signing is not covered.
       - name: Install and launch on a fresh simulator
         id: install
+        if: matrix.part == 'checks'
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
@@ -69,6 +76,7 @@ jobs:
           ls -l "$DATA/Documents"
       - name: Install a pack through the app (UI test, production mode)
         id: pack
+        if: matrix.part == 'checks'
         run: |
           set -o pipefail
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
@@ -80,7 +88,7 @@ jobs:
       # 2. Unit and UI tests on the bundled fixture catalog.
       - name: Unit + UI tests
         id: tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'checks' }}
         run: |
           set -o pipefail
           xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
@@ -91,7 +99,7 @@ jobs:
       # 3. The same app on the demo catalog, photographed screen by screen.
       - name: Demo tour
         id: demo
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'photos' }}
         run: |
           set -o pipefail
           xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
@@ -115,7 +123,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: screens-and-logs
+          name: screens-and-logs-${{ matrix.part }}
           path: |
             screenshots.zip
             demo-shots.zip
@@ -132,11 +140,11 @@ jobs:
           NOTES="Simulator only, from pull request #$PR at $HEAD. Demo pictures are generated: not real cards. Replaced by every run."
           gh release create "pr-$PR-screens" --target "$HEAD" --prerelease --title "Screenshots of PR #$PR" --notes "$NOTES" 2>/dev/null \
             || gh release edit "pr-$PR-screens" --notes "$NOTES"
-          for f in screenshots.zip demo-shots.zip test.log demo.log; do
+          for f in ${{ matrix.part == 'checks' && 'screenshots.zip test.log' || 'demo-shots.zip demo.log' }}; do
             if [ -s "$f" ]; then gh release upload "pr-$PR-screens" "$f" --clobber; fi
           done
       - name: Publish release
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && github.ref == 'refs/heads/main' && matrix.part == 'checks'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -149,11 +157,15 @@ jobs:
       - name: Result of every part
         if: always()
         run: |
-          echo "Install and launch: ${{ steps.install.outcome }}"
-          echo "Pack through the app: ${{ steps.pack.outcome }}"
-          echo "Unit + UI tests: ${{ steps.tests.outcome }}"
-          echo "Demo tour: ${{ steps.demo.outcome }}"
-          [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }} ${{ steps.demo.outcome }}" = "success success success success" ]
+          if [ "${{ matrix.part }}" = photos ]; then
+            echo "Demo tour: ${{ steps.demo.outcome }}"
+            [ "${{ steps.demo.outcome }}" = success ]
+          else
+            echo "Install and launch: ${{ steps.install.outcome }}"
+            echo "Pack through the app: ${{ steps.pack.outcome }}"
+            echo "Unit + UI tests: ${{ steps.tests.outcome }}"
+            [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ]
+          fi
 
   scanner-parity:
     # Slow (about an hour of macOS time), so on pull requests it runs only when the PR has the "scanner" label.

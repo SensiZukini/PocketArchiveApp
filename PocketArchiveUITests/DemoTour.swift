@@ -98,7 +98,8 @@ final class DemoTour: XCTestCase {
         tab(app, "explore")
         for (i, id) in ["printingExplorer", "finishGuide", "cardShow", "about"].enumerated() {
             let b = app.buttons["explore-\(id)"]
-            for _ in 0..<14 where !b.isHittable { app.swipeUp(velocity: 1800) }
+            let floor = app.buttons["tab-explore"].frame.minY - 20   // a row half under the bottom bar would give the tap to the bar
+            for _ in 0..<14 where !b.isHittable || b.frame.midY > floor { app.swipeUp(velocity: 1800) }
             guard b.isHittable else { XCTFail("\(id) can't be reached"); continue }
             b.tap(); pages(app, "c1\(i)-\(id)", 1)
             app.navigationBars.buttons.firstMatch.tap(); Thread.sleep(forTimeInterval: 0.6)

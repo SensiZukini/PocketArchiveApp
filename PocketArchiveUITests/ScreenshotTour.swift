@@ -20,6 +20,9 @@ final class ScreenshotTour: XCTestCase {
     func tab(_ app: XCUIApplication, _ id: String) {
         let b = app.buttons["tab-\(id)"]
         XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(id) exists")
+        // A slow test Mac draws the first page seconds before it answers to taps.
+        let end = Date().addingTimeInterval(30)
+        while !b.isHittable && Date() < end { settle() }
         b.tap()
     }
 

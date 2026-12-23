@@ -346,7 +346,7 @@ struct CatalogSetsView: View {
             }
         }
         .scrollDismissesKeyboard(.immediately)
-        .searchable(text: $query, prompt: "Set name or code")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Set name or code")
         .navigationTitle("All \(language.label) sets")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { SetOrderMenu(newestFirst: $newestFirst) }
