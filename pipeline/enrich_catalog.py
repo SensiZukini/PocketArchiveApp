@@ -109,9 +109,15 @@ def tag_scores(E, text_model, tokenizer):
     return S - S.mean(1, keepdims=True)
 
 
-# Pictures of Energy cards, Items and Tools show an object, not a scene, so they get no tags.
-NO_SCENE = """SELECT c.image_id FROM cards c LEFT JOIN card_text t ON t.card_id=c.id WHERE c.image_id IS NOT NULL
-              AND (c.card_type='energy' OR (c.card_type='trainer' AND json_extract(t.body, '$.subtype') IN ('Item', 'Pokémon Tool', 'Pokémon Tool F', 'Technical Machine')))"""
+# Pictures of Energy cards, Items and Tools show an object, not a scene, so they get no tags. Old trainers and many
+# Japanese ones don't say what kind they are: those count as an Item when a card of that name or painting does.
+NO_SCENE = """WITH k AS (SELECT c.image_id, c.painting_id, c.name, c.english_name, c.card_type, json_extract(t.body, '$.subtype') AS kind
+                         FROM cards c LEFT JOIN card_text t ON t.card_id=c.id WHERE c.card_type IN ('energy', 'trainer')),
+              item AS (SELECT * FROM k WHERE card_type='trainer' AND kind IN ('Item', 'Pokémon Tool', 'Pokémon Tool F', 'Technical Machine', 'Rocket''s Secret Machine'))
+              SELECT image_id FROM k WHERE image_id IS NOT NULL AND (card_type='energy' OR kind IN (SELECT kind FROM item)
+              OR ((kind IS NULL OR kind='Trainer') AND (painting_id IN (SELECT painting_id FROM item) OR name IN (SELECT name FROM item)
+                  OR english_name IN (SELECT name FROM item) OR english_name IN (SELECT english_name FROM item)
+                  OR english_name LIKE '%Technical Machine%')))"""
 
 
 def color_name(r, g, b):

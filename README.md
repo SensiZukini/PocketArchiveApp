@@ -29,7 +29,7 @@ That is the plain catalog. For everything the app can show, do these between `bu
 3. **Artwork tags**: `tag_contact_sheets.py` draws 30 random pictures per tag. Look at them and write down how many are right in `review.json`; only tags at 80% or better are shown.
 4. **All of it into the catalog**: `enrich_catalog.py`, which also adds printed card text, reprint links, distributions and cameos, and opens each section only when its data passed its checks.
 
-Each script's first lines say how to call it. `--part-size 520000000` makes `build_pack.py` write numbered parts instead of one file of about 5 GB.
+Each script's first lines say how to call it. `--part-size 419400000` makes `build_pack.py` write numbered parts instead of one file of about 5 GB.
 
 To include the card scanner's files (about 175 MB; the Scan tab still only appears once its gate opens), first run
 `python -I PocketArchiveApp\pipeline\build_scanner.py --out PocketArchiveWork\scanner-pack --catalog PocketArchiveWork\pack\catalog.sqlite`

@@ -40,3 +40,18 @@ from the installed pack (`EraQueries.swift`, `EraBook.swift`, `EraViews.swift`).
 Next:
 1. Use the redesign on a real iPhone with the full catalog: scrolling speed, haptics, card tilt (no motion sensor in the simulator).
 2. The open items of checkpoint 2.
+
+## 2026-12-23 checkpoint 4
+
+Done: a new production pack from CardCorpus `2026-12-22.2`. All 64,514 exact pictures are 960 px (about 50,000 were 480 px),
+similar cards and artwork tags were redone with SigLIP 2 (17 tags instead of 3), and 47,073 cards have their printed text
+("On the card" on the card page). It comes in 12 numbered parts of at most 419 MB (pack format 2), so it can be sent as
+normal files. The app installs the parts in any order, keeps pictures it already has, and swaps catalogs only when all
+the parts it needs are in (`PackImporter.swift`, `PackInstaller.swift`). App builds up to preview 31 can't read these parts.
+
+The pack, its pictures and the text stay outside git. To rebuild it: `pipeline/` in the order of ARCHITECTURE.md.
+
+Next:
+1. Install the parts on a real iPhone: time per part, free space, memory while scrolling 960 px pictures.
+2. The 10 artwork tags that missed 80% need better prompts or a stronger model.
+3. The open items of checkpoints 2 and 3 (scanner; trying the redesign on a real iPhone).
