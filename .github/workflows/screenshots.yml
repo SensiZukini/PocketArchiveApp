@@ -12,12 +12,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
+    # Everything that needs a simulator, on one machine: hosted Macs are scarce, and jobs that queue too long are
+    # cancelled. The app is built once; a failing part doesn't stop the next one, and the last step reports all of them.
     runs-on: macos-15
-    timeout-minutes: 80
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
-        run: python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
       - uses: ./.github/actions/setup-toolchain
       - name: Pick simulator
         id: sim
@@ -25,24 +29,81 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
-      - name: Unit + UI tests
-        id: tests
+      - name: Draw the demo catalog
+        # Generated card pictures and a made-up collection, to see the design with artwork: no scans, nothing published.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
+          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo
+      - name: Build
         run: |
           set -o pipefail
-          xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
+          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
+
+      # 1. Installs the app like a fresh device, launches it, then installs a catalog pack through the app's own
+      #    Data status screen. First, while the simulator is still untouched. Real-iPhone signing is not covered.
+      - name: Install and launch on a fresh simulator
+        id: install
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
+          xcrun simctl launch "$UDID" app.pocketarchive.ios
+          sleep 8
+          xcrun simctl spawn "$UDID" launchctl list | grep -q app.pocketarchive.ios || { echo "app not running after launch"; exit 1; }
+          mkdir -p screenshots && xcrun simctl io "$UDID" screenshot screenshots/00-fresh-launch.png
+          xcrun simctl terminate "$UDID" app.pocketarchive.ios
+          # Fixture metadata relabelled as a production catalog so the real importer accepts it. CI-only, never published.
+          mkdir -p /tmp/cipack && cp PocketArchive/Resources/Fixture/catalog.sqlite /tmp/cipack/catalog.sqlite
+          sqlite3 /tmp/cipack/catalog.sqlite "UPDATE meta SET value='0' WHERE key='fixture'; UPDATE gates SET enabled=1 WHERE section='catalog';"
+          python3 pipeline/build_pack.py --root /tmp/cipack --catalog /tmp/cipack/catalog.sqlite --out /tmp/cipack/ci-test.papack
+          DATA=$(xcrun simctl get_app_container "$UDID" app.pocketarchive.ios data)
+          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-test.papack "$DATA/Documents/"
+          ls -l "$DATA/Documents"
+      - name: Install a pack through the app (UI test, production mode)
+        id: pack
+        run: |
+          set -o pipefail
+          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
+          TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
+            -only-testing:PocketArchiveUITests/PackInstallTests 2>&1 | tee install-test.log
+          grep -q "Executed 1 test, with 0 failures" install-test.log || { echo "pack install test did not run and pass"; exit 1; }
+
+      # 2. Unit and UI tests on the bundled fixture catalog.
+      - name: Unit + UI tests
+        id: tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
+          xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
-            -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log
+            -resultBundlePath TestResults.xcresult 2>&1 | tee -a test.log
+
+      # 3. The same app on the demo catalog, photographed screen by screen.
+      - name: Demo tour
+        id: demo
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
+          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Demo.xcresult \
+            -only-testing:PocketArchiveUITests/DemoTour 2>&1 | tee demo.log
+
       - name: Collect screenshots
         if: always()
         run: |
-          mkdir -p screenshots
-          if [ -d TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
-          fi
-          cat pipeline-test.log >> test.log || true
-          grep -E "Executed [0-9]+ tests?" test.log | tail -3 || true
-          (cd screenshots && zip -qr ../screenshots.zip .)
+          mkdir -p screenshots demo-shots
+          [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path screenshots/install || true
+          [ -d TestResults.xcresult ] && xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          [ -d Demo.xcresult ] && xcrun xcresulttool export attachments --path Demo.xcresult --output-path demo-shots || true
+          cat pipeline-test.log install-test.log >> test.log || true
+          touch demo.log
+          grep -E "Executed [0-9]+ tests?" test.log demo.log | tail -6 || true
+          (cd screenshots && zip -qr ../screenshots.zip .) || true
+          (cd demo-shots && zip -qr ../demo-shots.zip .) || true
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -50,7 +111,9 @@ jobs:
           name: screens-and-logs
           path: |
             screenshots.zip
+            demo-shots.zip
             test.log
+            demo.log
       - name: Show the pictures on the pull request's screenshot release
         # One release per pull request, replaced by every run. A PR from a fork has a read-only token, so it is skipped.
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -62,7 +125,9 @@ jobs:
           NOTES="Simulator only, from pull request #$PR at $HEAD. Demo pictures are generated: not real cards. Replaced by every run."
           gh release create "pr-$PR-screens" --target "$HEAD" --prerelease --title "Screenshots of PR #$PR" --notes "$NOTES" 2>/dev/null \
             || gh release edit "pr-$PR-screens" --notes "$NOTES"
-          gh release upload "pr-$PR-screens" screenshots.zip test.log --clobber
+          for f in screenshots.zip demo-shots.zip test.log demo.log; do
+            if [ -s "$f" ]; then gh release upload "pr-$PR-screens" "$f" --clobber; fi
+          done
       - name: Publish release
         if: always() && github.ref == 'refs/heads/main'
         env:
@@ -74,117 +139,14 @@ jobs:
             --title "Screenshots ${{ github.run_number }} (tests: $STATUS)" \
             --notes "Simulator only, synthetic fixture catalog. Tests outcome: $STATUS. Commit ${{ github.sha }}." \
             --prerelease
-      - name: Fail if tests failed
-        if: steps.tests.outcome != 'success'
-        run: exit 1
-
-  install-test:
-    # Installs the app on an iOS simulator like a fresh device, launches it, then installs a catalog pack
-    # through the app's own Data status screen. Simulator only: real-iPhone signing is not covered.
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-toolchain
-      - name: Pick simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID"
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee install-test.log
-      - name: Install and launch on a fresh simulator
-        run: |
-          UDID=${{ steps.sim.outputs.udid }}
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
-          xcrun simctl launch "$UDID" app.pocketarchive.ios
-          sleep 8
-          xcrun simctl spawn "$UDID" launchctl list | grep -q app.pocketarchive.ios || { echo "app not running after launch"; exit 1; }
-          mkdir -p install-shots && xcrun simctl io "$UDID" screenshot install-shots/00-fresh-launch.png
-          xcrun simctl terminate "$UDID" app.pocketarchive.ios
-      - name: Build a CI test pack and copy it into the app's Documents
-        run: |
-          # Fixture metadata relabelled as a production catalog so the real importer accepts it. CI-only, never published.
-          mkdir -p /tmp/cipack && cp PocketArchive/Resources/Fixture/catalog.sqlite /tmp/cipack/catalog.sqlite
-          sqlite3 /tmp/cipack/catalog.sqlite "UPDATE meta SET value='0' WHERE key='fixture'; UPDATE gates SET enabled=1 WHERE section='catalog';"
-          python3 pipeline/build_pack.py --root /tmp/cipack --catalog /tmp/cipack/catalog.sqlite --out /tmp/cipack/ci-test.papack
-          DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)
-          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-test.papack "$DATA/Documents/"
-          ls -l "$DATA/Documents"
-      - name: Install pack through the app (UI test, production mode)
-        run: |
-          set -o pipefail
-          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
-          TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
-            -only-testing:PocketArchiveUITests/PackInstallTests 2>&1 | tee -a install-test.log
-          grep -q "Executed 1 test, with 0 failures" install-test.log || { echo "pack install test did not run and pass"; exit 1; }
-      - name: Collect
+      - name: Result of every part
         if: always()
         run: |
-          [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path install-shots || true
-          (cd install-shots 2>/dev/null && zip -qr ../install-shots.zip .) || true
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: install-test
-          path: |
-            install-test.log
-            install-shots.zip
-
-  demo:
-    # The same app with generated card pictures and a made-up collection, to see the design with artwork.
-    # The pictures are drawn on the runner (scripts/make_demo_pack.py): no scans, nothing published.
-    runs-on: macos-15
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-toolchain
-      - name: Draw the demo catalog
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
-          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo
-      - name: Pick simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-      - name: Tour
-        run: |
-          set -o pipefail
-          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Demo.xcresult CODE_SIGNING_ALLOWED=NO \
-            -only-testing:PocketArchiveUITests/DemoTour 2>&1 | tee demo.log
-      - name: Collect
-        if: always()
-        run: |
-          [ -d Demo.xcresult ] && xcrun xcresulttool export attachments --path Demo.xcresult --output-path demo-shots || true
-          (cd demo-shots 2>/dev/null && zip -qr ../demo-shots.zip .) || true
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: demo
-          path: |
-            demo.log
-            demo-shots.zip
-      - name: Show the pictures on the pull request's screenshot release
-        # One release per pull request, replaced by every run. A PR from a fork has a read-only token, so it is skipped.
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          NOTES="Simulator only, from pull request #$PR at $HEAD. Demo pictures are generated: not real cards. Replaced by every run."
-          gh release create "pr-$PR-screens" --target "$HEAD" --prerelease --title "Screenshots of PR #$PR" --notes "$NOTES" 2>/dev/null \
-            || gh release edit "pr-$PR-screens" --notes "$NOTES"
-          gh release upload "pr-$PR-screens" demo-shots.zip demo.log --clobber
+          echo "Install and launch: ${{ steps.install.outcome }}"
+          echo "Pack through the app: ${{ steps.pack.outcome }}"
+          echo "Unit + UI tests: ${{ steps.tests.outcome }}"
+          echo "Demo tour: ${{ steps.demo.outcome }}"
+          [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }} ${{ steps.demo.outcome }}" = "success success success success" ]
 
   scanner-parity:
     # Slow (about an hour of macOS time), so on pull requests it runs only when the PR has the "scanner" label.

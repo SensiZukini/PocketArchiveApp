@@ -11,7 +11,7 @@ the right to use, and copy it to your phone.
 1. Download `PocketArchive-unsigned.ipa` from the latest `pocket-archive-build-N` release (it is ad-hoc signed; iOS 17 or later).
 2. Sign and install it with your Apple ID using a sideloading tool such as Sideloadly or AltStore (free Apple ID: re-sign every 7 days).
 
-CI installs and launches every build on an iOS simulator and installs a test pack through the app (`install-test` job). That does not cover installing on a real iPhone.
+CI installs and launches every build on an iOS simulator and installs a test pack through the app (the `test` job). That does not cover installing on a real iPhone.
 
 ## Build and install the catalog pack (Windows)
 

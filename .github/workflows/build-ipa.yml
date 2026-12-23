@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     if: github.event.action != 'labeled' || github.event.label.name == 'preview'
-    runs-on: macos-15
+    runs-on: macos-15-intel   # any Mac can build for iPhone, and these are easier to get than the arm64 ones the tests need
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
