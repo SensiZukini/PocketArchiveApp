@@ -7,6 +7,7 @@
 | Scanner: geometry, resize and index search; Swift matcher against the numpy reference on 190 synthetic photos | `PocketArchiveTests/ScannerTests.swift` (parity part runs only in the CI `scanner-parity` job) | iOS Simulator (CI) |
 | Scanner reference and evaluation set | `pipeline/scanner_ref.py`, `pipeline/scanner_eval.py`, `pipeline/scanner_baseline.json` | Windows locally and CI (macOS) |
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
+| Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI `demo` job) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
