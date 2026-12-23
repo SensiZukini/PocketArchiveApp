@@ -210,6 +210,7 @@ struct DataStatusView: View {
     private func start(_ urls: [URL]) {
         guard task == nil, !urls.isEmpty else { return }
         message = nil; progress = nil
+        UIApplication.shared.isIdleTimerDisabled = true   // several parts take minutes, and a locked iPhone pauses the copy
         task = Task { @MainActor in
             do {
                 // By name, so that part 1 comes first: it tells which of the others are needed.
@@ -234,6 +235,7 @@ struct DataStatusView: View {
             progress = nil
             await look()
             task = nil
+            UIApplication.shared.isIdleTimerDisabled = false
             if !app.pendingPacks.isEmpty { let next = app.pendingPacks; app.pendingPacks = []; start(next) }
         }
     }

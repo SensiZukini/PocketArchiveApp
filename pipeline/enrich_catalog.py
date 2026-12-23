@@ -95,14 +95,22 @@ def chunks(folder, what):
 
 
 def tag_scores(E, text_model, tokenizer):
-    """Cosine of every embedding with every tag's prompt. Only the order within a tag is used, so no logit scale is needed."""
+    """How much better each embedding fits a tag's prompt than it fits the prompts on average, by cosine. Without the average,
+    pictures that resemble any description at all would crowd the top of every tag."""
     import numpy as np, onnxruntime as ort
     from tokenizers import Tokenizer
-    tok = Tokenizer.from_file(str(tokenizer)); tok.enable_padding(length=64); tok.enable_truncation(64)
+    tok = Tokenizer.from_file(str(tokenizer)).compile()   # tokenizers 1.0 or later; the file itself pads to the model's 64 tokens
     ids = np.array([tok.encode(t[3].lower()).ids for t in TAGS], np.int64)
+    assert ids.shape == (len(TAGS), 64), ids.shape
     m = ort.InferenceSession(str(text_model), providers=['CPUExecutionProvider'])
     T = m.run(['pooler_output'], {'input_ids': ids})[0]
-    return E @ (T / np.linalg.norm(T, axis=1, keepdims=True)).T
+    S = E @ (T / np.linalg.norm(T, axis=1, keepdims=True)).T
+    return S - S.mean(1, keepdims=True)
+
+
+# Pictures of Energy cards, Items and Tools show an object, not a scene, so they get no tags.
+NO_SCENE = """SELECT c.image_id FROM cards c LEFT JOIN card_text t ON t.card_id=c.id WHERE c.image_id IS NOT NULL
+              AND (c.card_type='energy' OR (c.card_type='trainer' AND json_extract(t.body, '$.subtype') IN ('Item', 'Pokémon Tool', 'Pokémon Tool F', 'Technical Machine')))"""
 
 
 def color_name(r, g, b):
@@ -340,7 +348,8 @@ def main():
         db.execute('DELETE FROM card_tags'); db.execute('DELETE FROM tag_info')
         if a.text_model:
             score = tag_scores(E, a.text_model, a.tokenizer)
-            score[[all(cards[c][4] == 'energy' for c in by_art[art]) for art in arts]] = -1   # an Energy card has no scene
+            objects = {i for i, in db.execute(NO_SCENE)}
+            score[[i in objects for i in pics]] = -1
             for ti, (tag, grp, label, _) in enumerate(TAGS):
                 r = review.get(tag) or {}
                 ok = r.get('precision', 0) >= 0.8

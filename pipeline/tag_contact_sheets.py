@@ -5,7 +5,7 @@ For each tag, the threshold is set so the --top best paintings pass; then --n of
 best scores), so the reviewer's hit count estimates the precision of the whole published set. Writes <out>/<tag>.jpg
 (numbered illustration crops) and <out>/thresholds.json. A tag that misses can be tried again with a smaller --top.
 
-    python pipeline/tag_contact_sheets.py --root "<Pocket Archiveq>" --catalog catalog.sqlite --artwork derived \\
+    python pipeline/tag_contact_sheets.py --root "<Pocket Archiveq>" --catalog enriched.sqlite --artwork derived \\
         --text-model base_t.onnx --tokenizer tokenizer.json --out review/ [--top 400] [--tags forest,ocean]
 The reviewer then writes review.json {tag: {"precision": hits/n, "threshold": t}} for enrich --tag-review.
 """
@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from enrich_catalog import TAGS, chunks, tag_scores   # noqa: E402  the same tags and scores as the published ones
+from enrich_catalog import NO_SCENE, TAGS, chunks, tag_scores   # noqa: E402  the same tags and scores as the published ones
 from compute_artwork import ART_BOX                   # noqa: E402
 
 
@@ -26,9 +26,9 @@ def main():
     ap.add_argument('--tags', help='only these, comma separated')
     a = ap.parse_args()
     ids, E = chunks(a.artwork, 'emb')
-    energy = {i for i, in sqlite3.connect(a.catalog).execute("SELECT image_id FROM cards WHERE image_id IS NOT NULL GROUP BY image_id HAVING MIN(card_type)='energy' AND MAX(card_type)='energy'")}
+    objects = {i for i, in sqlite3.connect(a.catalog).execute(NO_SCENE)}
     score = tag_scores(E, a.text_model, a.tokenizer)
-    score[[i in energy for i in ids]] = -1
+    score[[i in objects for i in ids]] = -1
     a.out.mkdir(parents=True, exist_ok=True)
     rng = random.Random(0)
     f = a.out / 'thresholds.json'

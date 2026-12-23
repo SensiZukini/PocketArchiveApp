@@ -3,9 +3,10 @@
 | Layer | Where | Runs on |
 |---|---|---|
 | Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (macOS) |
-| Unit: BinderEngine, PrintPlanner, gates and entry points, fixture catalog, pack format, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
+| Unit: BinderEngine, PrintPlanner, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
 | Scanner: geometry, resize and index search; Swift matcher against the numpy reference on 190 synthetic photos | `PocketArchiveTests/ScannerTests.swift` (parity part runs only in the CI `scanner-parity` job) | iOS Simulator (CI) |
 | Scanner reference and evaluation set | `pipeline/scanner_ref.py`, `pipeline/scanner_eval.py`, `pipeline/scanner_baseline.json` | Windows locally and CI (macOS) |
+| Installing a pack through the app: a whole one, then a newer one in parts with one part missing at first | `PocketArchiveUITests/PackInstallTests.swift`, `scripts/make_ci_packs.py` | iOS Simulator (CI `checks` job) |
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI `test` job) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
@@ -15,8 +16,8 @@ Tests fail the workflow. Logs and screenshots are uploaded even on failure. The 
 
 ## What is NOT tested
 
-- No real-iPhone testing. Camera, printing at 100%, AVIF decoding speed on device, and importing the real 3 GB pack
-  on a device have not been done.
+- No real-iPhone testing. Camera, printing at 100%, AVIF decoding speed on device, and importing the real pack
+  on a device have not been checked by the project; only the user can.
 - The simulator runs the **synthetic fixture** (5 sets, metadata only, no card images). It is not the production catalog.
   The production catalog import path is covered only by the format tests and the Python round trip.
 - Scanner: only **synthetic** photos, made from catalog pictures that are in the scanner's own index (leakage), plus 40
