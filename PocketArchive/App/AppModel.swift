@@ -47,6 +47,7 @@ final class AppModel {
     var gates: FeatureGates = .closed
     var catalogError: String?
     var pendingPacks: [URL] = []   // packs handed over by Files / Share; Data status imports them in turn
+    let installer = PackInstaller()
     var selectedTab: AppTab = .explore
     var explorePath = NavigationPath()
     var pokedexPath = NavigationPath()
@@ -61,6 +62,7 @@ final class AppModel {
     init(launch: LaunchOptions = .parse()) {
         self.launch = launch
         scope = LanguageScope(rawValue: UserDefaults.standard.string(forKey: "languageScope") ?? "") ?? .both
+        installer.onInstalled = { [weak self] in self?.reloadCatalog() }
         reloadCatalog()
     }
 

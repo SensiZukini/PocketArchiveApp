@@ -158,6 +158,20 @@ final class PackPartsTests: XCTestCase {
     }
 }
 
+final class PackInstallerTests: XCTestCase {
+    /// Files handed over while an install runs wait for their turn instead of starting beside it.
+    @MainActor func testASecondStartWaits() async throws {
+        let bad = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".papack")
+        try Data("not a pack at all".utf8).write(to: bad)
+        let i = PackInstaller()
+        i.start([bad]); XCTAssertTrue(i.busy)
+        i.start([bad, bad]); i.discard(); XCTAssertTrue(i.busy)
+        for _ in 0..<200 where i.busy { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(i.busy)
+        XCTAssertEqual(i.message, PackError.badMagic.localizedDescription)
+    }
+}
+
 final class CardTextTests: XCTestCase {
     func testEnergySignsAreCutOutOfTheWords() {
         XCTAssertEqual(CardTextPiece.pieces("Attach a {Fire} Energy."), [.words("Attach a "), .energy(.fire), .words(" Energy.")])
