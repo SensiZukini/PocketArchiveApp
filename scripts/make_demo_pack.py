@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""A demo catalog for screenshots: the committed fixture's metadata with generated pictures.
+
+The fixture has no pictures, so screenshots of it can't show how the app looks with artwork. This draws made-up
+landscapes and shapes for every card, set and Pokémon (no scans, nothing downloaded) and opens every section but
+the scanner. CI only: the output is never committed, published or installed on a phone.
+
+    python3 scripts/make_demo_pack.py --out /tmp/demo
+"""
+import argparse, colorsys, hashlib, math, os, pathlib, random, shutil, sqlite3, unicodedata
+from concurrent.futures import ProcessPoolExecutor
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+W, H = 400, 559
+HUES = {'grass': 118, 'fire': 14, 'water': 212, 'electric': 48, 'psychic': 322, 'fighting': 24, 'poison': 285, 'ground': 36, 'rock': 42,
+        'bug': 76, 'ghost': 262, 'dragon': 236, 'normal': 38, 'fairy': 334, 'ice': 190, 'steel': 205, 'dark': 230, 'flying': 200}
+NAMED = {'red': (219, 46, 46), 'orange': (242, 140, 33), 'yellow': (247, 212, 51), 'green': (64, 166, 77), 'teal': (33, 158, 158), 'blue': (46, 102, 217),
+         'purple': (128, 77, 191), 'pink': (240, 128, 179), 'brown': (128, 84, 51), 'black': (26, 26, 26), 'white': (245, 245, 245), 'gray': (140, 140, 140)}
+TAGS = [('demo-sunset', 'Setting', 'Sunset'), ('demo-night', 'Setting', 'Night sky'), ('demo-hills', 'Setting', 'Hills'), ('demo-close', 'Composition', 'Close-up')]
+
+
+def rgb(h, s, v):
+    return tuple(int(255 * c) for c in colorsys.hsv_to_rgb((h % 360) / 360, max(0, min(1, s)), max(0, min(1, v))))
+
+
+def scene(size, hue, seed):
+    """Sky, sun, three ridges and a round creature, all from one hue family."""
+    r = random.Random(seed); w, h = size
+    night = r.random() < 0.3
+    top, low = (rgb(hue + r.uniform(-30, 30), 0.75, 0.28), rgb(hue + 25, 0.6, 0.72)) if night else (rgb(hue + r.uniform(-45, 45), 0.42, 0.97), rgb(hue + 20, 0.16, 1))
+    grad = Image.new('RGB', (1, h))
+    for y in range(h):
+        t = y / h
+        grad.putpixel((0, y), tuple(int(a + (b - a) * t) for a, b in zip(top, low)))
+    im = grad.resize((w, h)); d = ImageDraw.Draw(im, 'RGBA')
+    if night:
+        for _ in range(60):
+            x, y = r.uniform(0, w), r.uniform(0, h * .6); d.ellipse([x, y, x + 2.5, y + 2.5], fill=(255, 255, 255, 200))
+    sx, sy, sr = r.uniform(.15, .85) * w, r.uniform(.12, .4) * h, r.uniform(.1, .2) * w
+    for k in (2.2, 1.6, 1): d.ellipse([sx - sr * k, sy - sr * k, sx + sr * k, sy + sr * k], fill=(255, 250, 225, 60 if k > 1 else 240))
+    for i in range(3):
+        base, amp, ph, fr = h * (.55 + .14 * i), h * .07, r.uniform(0, 6), r.uniform(1.2, 3)
+        pts = [(x, base + amp * math.sin(ph + fr * x / w * 6.28) + amp * .4 * math.sin(ph * 2 + 9 * x / w)) for x in range(0, w + 8, 8)]
+        d.polygon(pts + [(w, h), (0, h)], fill=rgb(hue + 14 * i - 14, .5 + .12 * i, (.42 if night else .82) - .13 * i))
+    # creature
+    cx, cy, cr = w * r.uniform(.38, .62), h * r.uniform(.52, .62), min(w, h) * r.uniform(.24, .33)
+    body = rgb(hue + r.choice([0, 0, 160, 40]), r.uniform(.55, .85), .95); dark = tuple(int(c * .62) for c in body)
+    ear = r.choice(['point', 'round', 'fin'])
+    for s in (-1, 1):
+        ex = cx + s * cr * .62
+        if ear == 'point': d.polygon([(ex - cr * .28, cy - cr * .6), (ex + cr * .28, cy - cr * .6), (ex + s * cr * .32, cy - cr * 1.65)], fill=dark)
+        elif ear == 'round': d.ellipse([ex - cr * .36, cy - cr * 1.32, ex + cr * .36, cy - cr * .6], fill=dark)
+        else: d.polygon([(cx + s * cr * .8, cy - cr * .3), (cx + s * cr * 1.75, cy - cr * .75), (cx + s * cr * .8, cy + cr * .35)], fill=dark)
+    d.ellipse([cx - cr, cy - cr, cx + cr, cy + cr], fill=body)
+    d.ellipse([cx - cr * .62, cy - cr * .05, cx + cr * .62, cy + cr * .95], fill=(255, 250, 235, 215))
+    for s in (-1, 1):
+        ex, ey, er = cx + s * cr * .4, cy - cr * .28, cr * .15
+        d.ellipse([ex - er, ey - er * 1.3, ex + er, ey + er * 1.3], fill=(28, 26, 40)); d.ellipse([ex - er * .1, ey - er * .9, ex + er * .55, ey - er * .2], fill=(255, 255, 255))
+        d.ellipse([ex + s * cr * .2 - er, ey + cr * .28, ex + s * cr * .2 + er, ey + cr * .5], fill=(255, 120, 110, 150))
+    d.arc([cx - cr * .16, cy - cr * .16, cx + cr * .16, cy + cr * .1], 20, 160, fill=(28, 26, 40), width=max(2, int(cr * .05)))
+    return im, night
+
+
+def plain(t): return unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode()   # the built-in font has no accents
+
+
+def font(px): return ImageFont.load_default(size=px)
+
+
+def card(job):
+    path, name, number, hue, kind, full, seed, tint = job; name = plain(name)
+    if kind == 'energy':
+        im = Image.new('RGB', (W, H), rgb(hue, .55, .95)); d = ImageDraw.Draw(im, 'RGBA')
+        for i in range(24):
+            a = i * math.pi / 12; d.polygon([(W / 2, H / 2), (W / 2 + 700 * math.cos(a), H / 2 + 700 * math.sin(a)), (W / 2 + 700 * math.cos(a + .13), H / 2 + 700 * math.sin(a + .13))], fill=(255, 255, 255, 40))
+        d.ellipse([W / 2 - 105, H / 2 - 105, W / 2 + 105, H / 2 + 105], fill=rgb(hue, .85, .7), outline=(255, 255, 255), width=8); d.text((24, 20), name, font=font(26), fill=(30, 25, 40)); night = False
+    elif full:
+        im, night = scene((W, H), hue, seed); d = ImageDraw.Draw(im, 'RGBA')
+        d.text((25, 21), name, font=font(28), fill=(255, 255, 255), stroke_width=2, stroke_fill=(25, 22, 40))
+        for i, wd in enumerate((250, 300, 210)): d.rounded_rectangle([26, 440 + i * 24, 26 + wd, 448 + i * 24], 4, fill=(255, 255, 255, 205))
+        d.rounded_rectangle([6, 6, W - 7, H - 7], 16, outline=(255, 255, 255, 170), width=3)
+    else:
+        border = (247, 211, 78) if kind == 'pokemon' else (206, 210, 220)
+        im = Image.new('RGB', (W, H), border); d = ImageDraw.Draw(im, 'RGBA')
+        d.rounded_rectangle([18, 18, W - 18, H - 18], 8, fill=rgb(hue, .3 if kind == 'pokemon' else .08, .97))
+        art, night = scene((W - 68, 226), hue, seed); im.paste(art, (34, 62)); d.rectangle([32, 60, W - 33, 289], outline=(170, 140, 60), width=4)
+        d.text((34, 25), name, font=font(24), fill=(30, 25, 40))
+        for i, wd in enumerate((300, 270, 0, 310, 240, 285)):
+            if wd: d.rounded_rectangle([38, 322 + i * 26, 38 + wd, 330 + i * 26], 4, fill=(40, 35, 55, 150))
+    d.text((30, H - 39), number, font=font(15), fill=(30, 25, 40) if not full else (255, 255, 255))
+    if tint: im = Image.blend(im, Image.new('RGB', im.size, tint), .10)
+    p = pathlib.Path(path); p.parent.mkdir(parents=True, exist_ok=True); im.save(p, quality=84)
+    small = im.crop((30, 60, W - 30, 300)).resize((40, 28)).quantize(5).convert('RGB')
+    cols = sorted(small.getcolors(1200), reverse=True)[:5]; total = sum(n for n, _ in cols)
+    return [('%02X%02X%02X' % c, n / total) for n, c in cols], night
+
+
+def species_art(job):
+    path, hue, seed = job
+    r = random.Random(seed); im = Image.new('RGBA', (320, 320)); d = ImageDraw.Draw(im)
+    body = rgb(hue, r.uniform(.5, .85), .95); dark = tuple(int(c * .65) for c in body); cx, cy, cr = 160, 180, 104
+    for s in (-1, 1):
+        if seed % 3 == 0: d.polygon([(cx + s * 30, cy - 70), (cx + s * 92, cy - 50), (cx + s * 105, cy - 168)], fill=dark)
+        elif seed % 3 == 1: d.ellipse([cx + s * 66 - 40, cy - 142, cx + s * 66 + 40, cy - 55], fill=dark)
+        else: d.polygon([(cx + s * 80, cy - 30), (cx + s * 155, cy - 90), (cx + s * 85, cy + 40)], fill=dark)
+        d.ellipse([cx + s * 45 - 26, cy + 82, cx + s * 45 + 26, cy + 122], fill=dark)
+    d.ellipse([cx - cr, cy - cr, cx + cr, cy + cr], fill=body); d.ellipse([cx - 62, cy - 6, cx + 62, cy + 98], fill=(255, 250, 235, 225))
+    for s in (-1, 1): d.ellipse([cx + s * 40 - 14, cy - 48, cx + s * 40 + 14, cy - 12], fill=(28, 26, 40)); d.ellipse([cx + s * 40 - 2, cy - 42, cx + s * 40 + 8, cy - 32], fill='white')
+    p = pathlib.Path(path); p.parent.mkdir(parents=True, exist_ok=True); im.save(p)
+
+
+def set_marks(out, sid, name, hue):
+    d0 = out / 'images' / 'sets'; d0.mkdir(parents=True, exist_ok=True); slug = sid.replace('/', '-')
+    words = plain(name).replace('(Base Set)', '').strip().split(); mid = math.ceil(len(words) / 2); lines = [' '.join(words[:mid]), ' '.join(words[mid:])] if len(words) > 1 else words
+    im = Image.new('RGBA', (900, 380)); d = ImageDraw.Draw(im)
+    for i, l in enumerate(lines): d.text((450, 110 + 150 * i if len(lines) > 1 else 190), l, font=font(120), anchor='mm', fill=rgb(hue, .35, 1), stroke_width=12, stroke_fill=rgb(hue, .8, .35))
+    im.crop(im.getbbox()).save(d0 / f'{slug}-logo.png')
+    s = Image.new('RGBA', (120, 120)); d = ImageDraw.Draw(s); d.regular_polygon((60, 60, 54), 3 + len(name) % 5, fill=rgb(hue, .8, .35)); d.ellipse([42, 42, 78, 78], fill='white'); s.save(d0 / f'{slug}-symbol.png')
+    return f'images/sets/{slug}-logo.png', f'images/sets/{slug}-symbol.png'
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True, type=pathlib.Path); out = ap.parse_args().out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / 'PocketArchive/Resources/Fixture/catalog.sqlite', out / 'catalog.sqlite')
+    db = sqlite3.connect(out / 'catalog.sqlite')
+    db.execute("UPDATE meta SET value='0' WHERE key='fixture'"); db.execute("UPDATE meta SET value='Demo pictures' WHERE key='source'")
+    db.execute("UPDATE gates SET enabled=1 WHERE section NOT IN ('scanner','prices')")
+    types = {d: t.split(',')[0] for d, t in db.execute('SELECT dex, types FROM species')}
+    first = {}
+    for c, d in db.execute('SELECT card_id, dex FROM card_species ORDER BY dex DESC'): first[c] = d
+    cards = db.execute('SELECT id, english_name, number, rarity, card_type, image_id, painting_id FROM cards ORDER BY sort').fetchall()
+    jobs, byid, tints = [], {}, [None, (255, 120, 60), (80, 140, 255), (120, 220, 140), (220, 120, 255)]
+    for cid, name, number, rarity, kind, iid, pid in cards:
+        seed = int(hashlib.sha1((pid or cid).encode()).hexdigest()[:8], 16)
+        hue = HUES[types[first[cid]]] if cid in first else (seed % 360 if kind == 'energy' else 210)
+        full = kind == 'pokemon' and any(k in (rarity or '') for k in ('Illustration', 'Ultra', 'Art Rare', 'Hyper', 'Super'))
+        ids = [i for i, in db.execute("SELECT DISTINCT image_id FROM variants WHERE card_id=? AND image_id IS NOT NULL AND image_id<>? ORDER BY sort", (cid, iid))]
+        for n, i in enumerate([iid] + ids):
+            if i in byid: continue
+            byid[i] = (cid, len(jobs)); jobs.append((str(out / f'images/cards/{i[:2]}/{i}.jpg'), name, number or '', hue, kind, full, seed, tints[n % 5]))
+    with ProcessPoolExecutor(os.cpu_count()) as ex:
+        made = list(ex.map(card, jobs, chunksize=16))
+        list(ex.map(species_art, [(str(out / f'images/species/{d}.png'), HUES[t], d) for d, t in types.items()], chunksize=32))
+    for i in byid: db.execute("INSERT OR REPLACE INTO images VALUES (?,?,'demo','',0)", (i, f'images/cards/{i[:2]}/{i}.jpg'))
+    db.execute("UPDATE cards SET image_exact=1 WHERE image_id IN (SELECT image_id FROM images)"); db.execute("UPDATE variants SET image_exact=1 WHERE image_id IN (SELECT image_id FROM images)")
+    db.execute("UPDATE species SET artwork='images/species/' || dex || '.png'")
+    for n, (sid, name) in enumerate(db.execute('SELECT id, english_name FROM sets ORDER BY sort').fetchall()):
+        logo, symbol = set_marks(out, sid, name, (28 + n * 77) % 360); db.execute('UPDATE set_info SET logo_file=?, symbol_file=? WHERE set_id=?', (logo, symbol, sid))
+    for tag, grp, label in TAGS: db.execute('INSERT INTO tag_info VALUES (?,?,?,0.9,1)', (tag, grp, label))
+    group = {}
+    for cid, name, number, rarity, kind, iid, pid in cards:
+        pal, night = made[byid[iid][1]]
+        for k, (hx, wt) in enumerate(pal): db.execute('INSERT INTO palettes VALUES (?,?,?,?)', (cid, k, hx, wt))
+        near = {}
+        for hx, wt in pal:
+            c = [int(hx[j:j + 2], 16) for j in (0, 2, 4)]; nm = min(NAMED, key=lambda q: sum((a - b) ** 2 for a, b in zip(NAMED[q], c))); near[nm] = near.get(nm, 0) + wt
+        for nm, wt in near.items(): db.execute('INSERT INTO card_colors VALUES (?,?,?)', (cid, nm, wt))
+        db.execute('INSERT INTO card_tags VALUES (?,?,?)', (cid, 'demo-night' if night else 'demo-sunset', .8)); db.execute('INSERT INTO card_tags VALUES (?,?,?)', (cid, 'demo-hills', .6))
+        group.setdefault((types.get(first.get(cid)), kind), []).append(cid)
+    for ids in group.values():
+        for n, cid in enumerate(ids):
+            for k, o in enumerate([ids[(n + s) % len(ids)] for s in range(1, min(13, len(ids)))]): db.execute('INSERT OR IGNORE INTO similar VALUES (?,?,?,?)', (cid, o, k, .9 - k * .01))
+    quad = [c for c, in db.execute("SELECT id FROM cards WHERE set_id='english/scarlet-violet-151' ORDER BY sort LIMIT 6")]
+    for n, cid in enumerate(quad): db.execute('INSERT INTO pieces VALUES (?,?,?,?)', (cid, 'v-union' if n < 4 else 'legend', n if n < 4 else n - 4, 'demo-a' if n < 4 else 'demo-b'))
+    db.commit(); db.execute('VACUUM'); db.close()
+    print(f'{len(jobs)} card pictures, {len(types)} species, {sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) // 1_000_000} MB in {out}')
+
+
+if __name__ == '__main__':
+    main()

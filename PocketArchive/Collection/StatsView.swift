@@ -14,7 +14,7 @@ struct StatsView: View {
         let catalog = model.catalog
         let cards = catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
         let byID = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        PageColumn(light: catalog.flatMap { c in cards.first(where: \.imageExact).map { .card($0, c, height: 360) } }) {
+        PageColumn(light: catalog.flatMap { c in cards.first(where: \.imageExact).map { PageLight.card($0, c, height: 360) } }) {
             if model.gates.isOpen(.prices) { ValuePanel(value: value) }
             VStack(alignment: .leading, spacing: 18) {
                 StatRow([("\(holdings.reduce(0) { $0 + $1.quantity })", "copies"), ("\(Set(holdings.map(\.cardID)).count)", "different cards")])

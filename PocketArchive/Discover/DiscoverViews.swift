@@ -82,7 +82,7 @@ struct ArtistView: View {
             let cards = catalog.cards(artist: artistID, scope: model.scope)
             let owned = holdings.countByCard
             let cover = a.coverCardID.flatMap { catalog.card($0) } ?? cards.first
-            PageColumn(light: cover.map { .card($0, catalog, height: 420) }) {
+            PageColumn(light: cover.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 18) {
                     CardFan(cards: Array(([cover].compactMap { $0 } + cards.filter { $0.id != cover?.id && $0.imageExact == (cover?.imageExact ?? false) }).prefix(3)), width: 108)
                         .frame(maxWidth: .infinity).padding(.top, 10)
@@ -252,7 +252,7 @@ struct ConnectingGroupView: View {
     var body: some View {
         let ids = (try? model.catalog?.db.query("SELECT card_id FROM pieces WHERE group_key=? ORDER BY position", [.text(groupKey)]) { $0.text(0) }) ?? []
         let cards = model.catalog?.cards(ids: ids) ?? []
-        PageColumn(light: model.catalog.flatMap { c in cards.first.map { .card($0, c, height: 420) } }) {
+        PageColumn(light: model.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 420) } }) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 0) {
                     ForEach(cards) { c in
@@ -330,7 +330,7 @@ struct DiscoverView: View {
     var body: some View {
         let current = trail.last
         ScrollViewReader { proxy in
-            PageColumn(light: model.catalog.flatMap { c in current.map { .card($0, c, height: 520) } }, spacing: 24) {
+            PageColumn(light: model.catalog.flatMap { c in current.map { PageLight.card($0, c, height: 520) } }, spacing: 24) {
                 if let current, let catalog = model.catalog {
                     VStack(spacing: 16) {
                         NavigationLink(value: Route.card(current.id)) {

@@ -131,7 +131,7 @@ struct DistributionView: View {
     var body: some View {
         if let catalog = model.catalog, let d = catalog.distribution(id) {
             let cards = catalog.distributionCards(id)
-            PageColumn(light: cards.first.map { .card($0, catalog, height: 380) }) {
+            PageColumn(light: cards.first.map { PageLight.card($0, catalog, height: 380) }) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text([catalog.vocab("distribution", d.category)?.label ?? d.category, d.year.map { "first appeared \($0)" }].compactMap { $0 }.joined(separator: " · "))
                         .font(.eyebrow).foregroundStyle(.secondary)
@@ -182,7 +182,7 @@ struct CuratedView: View {
         let items = model.catalog?.collectionItems(id) ?? []
         let sections = Array(NSOrderedSet(array: items.map(\.section))) as? [String] ?? []
         let first = items.first.flatMap { model.catalog?.card($0.cardID) }
-        PageColumn(light: model.catalog.flatMap { c in first.map { .card($0, c, height: 420) } }) {
+        PageColumn(light: model.catalog.flatMap { c in first.map { PageLight.card($0, c, height: 420) } }) {
             if let col {
                 VStack(alignment: .leading, spacing: 10) {
                     Lettering(col.title, .hero)

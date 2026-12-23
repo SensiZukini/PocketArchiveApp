@@ -56,7 +56,7 @@ struct CollectionHome: View {
     var body: some View {
         let owned = ownedCards()
         let targets = CollectorLevel.uniqueTargets(holdings)
-        PageColumn(light: model.catalog.flatMap { c in owned.first.map { .card($0.card, c, height: 420) } }, spacing: 30) {
+        PageColumn(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 420) } }, spacing: 30) {
             if holdings.isEmpty {
                 empty
             } else {

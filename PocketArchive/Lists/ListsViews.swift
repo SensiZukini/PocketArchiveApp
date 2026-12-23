@@ -22,7 +22,7 @@ struct ListsHome: View {
 
     var body: some View {
         let wants = model.catalog?.cards(ids: Array(wanted.compactMap(\.cardID).prefix(3))) ?? []
-        PageColumn(light: model.catalog.flatMap { c in wants.first.map { .card($0, c, height: 380) } }) {
+        PageColumn(light: model.catalog.flatMap { c in wants.first.map { PageLight.card($0, c, height: 380) } }) {
             NavigationLink(value: Route.wishlist) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -62,13 +62,16 @@ struct ListsHome: View {
                     Lettering(l.name, .row).lineLimit(2).multilineTextAlignment(.leading)
                     Text("\(cardCount(cards.count)) · \(l.kind.title)").font(.footnote).foregroundStyle(.secondary)
                 }
+                .padding(.trailing, 40)
                 Spacer(minLength: 0)
-                Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).hitTarget() }
-                    .accessibilityLabel("Options for \(l.name)")
             }
             .surface(padding: 12).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        .overlay(alignment: .trailing) {
+            Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).hitTarget() }
+                .padding(.trailing, 8).accessibilityLabel("Options for \(l.name)")
+        }
     }
 }
 
@@ -152,7 +155,7 @@ struct ListDetailView: View {
     var body: some View {
         let cards = list.cards(in: app.catalog, scope: app.scope, holdings: holdings)
         let owned = holdings.countByCard
-        PageColumn(light: app.catalog.flatMap { c in cards.first.map { .card($0, c, height: 380) } }) {
+        PageColumn(light: app.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 380) } }) {
             if cards.isEmpty {
                 EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.kind == .manual ? "Open a card and choose List to put it here." : "No cards match this list in the chosen language.",
                                action: list.kind == .manual ? "Find a card" : nil) { app.selectedTab = .explore; app.explorePath.append(ExploreDest.search) }
@@ -309,8 +312,7 @@ struct WishRow: View {
             .frame(width: 45)
             VStack(alignment: .leading, spacing: 3) {
                 Lettering(card?.title ?? entry.displayName, .row).lineLimit(2).multilineTextAlignment(.leading)
-                Text(([entry.kind == .artwork ? "Any printing of this artwork" : app.catalog.flatMap { c in card.flatMap { c.set($0.setID)?.englishName } } ?? "Exact printing",
-                       entry.languageLimit.flatMap { CatalogLanguage(rawValue: $0)?.label }] as [String?]).compactMap { $0 }.joined(separator: " · "))
+                Text(target(card))
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                 if entry.state == .fulfilled { Label("Found", systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                 else { PriorityStars(priority: entry.priority) }
@@ -321,6 +323,15 @@ struct WishRow: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func target(_ card: Card?) -> String {
+        if entry.kind == .artwork {
+            let language = entry.languageLimit.flatMap { CatalogLanguage(rawValue: $0) }
+            return language.map { "Any \($0.label) printing of this artwork" } ?? "Any printing of this artwork"
+        }
+        guard let card, let set = app.catalog?.set(card.setID) else { return "This printing" }
+        return set.englishName
     }
 }
 

@@ -125,6 +125,43 @@ jobs:
             install-test.log
             install-shots.zip
 
+  demo:
+    # The same app with generated card pictures and a made-up collection, to see the design with artwork.
+    # The pictures are drawn on the runner (scripts/make_demo_pack.py): no scans, nothing published.
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-toolchain
+      - name: Draw the demo catalog
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
+          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+      - name: Tour
+        run: |
+          set -o pipefail
+          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Demo.xcresult CODE_SIGNING_ALLOWED=NO \
+            -only-testing:PocketArchiveUITests/DemoTour 2>&1 | tee demo.log
+      - name: Collect
+        if: always()
+        run: |
+          [ -d Demo.xcresult ] && xcrun xcresulttool export attachments --path Demo.xcresult --output-path demo-shots || true
+          (cd demo-shots 2>/dev/null && zip -qr ../demo-shots.zip .) || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: demo
+          path: |
+            demo.log
+            demo-shots.zip
+
   scanner-parity:
     # Slow (about an hour of macOS time), so on pull requests it runs only when the PR has the "scanner" label.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')

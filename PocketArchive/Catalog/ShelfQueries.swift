@@ -3,7 +3,7 @@ import Foundation
 // Read-only queries behind the shelves: which cards stand for a set, and how far a collection has come.
 
 struct SetProgress: Identifiable, Hashable {
-    var id: String { set.id }
+    var id: String { self.set.id }
     let set: CardSet
     let have: Int
     let total: Int

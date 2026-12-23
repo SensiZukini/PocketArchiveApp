@@ -11,7 +11,7 @@ struct PocketArchiveApp: App {
         let launch = LaunchOptions.parse()
         let schema = Schema(UserSchema.models)
         // UI tests use an in-memory store so every run starts empty; real users start empty too (no samples).
-        let config = ModelConfiguration("PocketArchive", schema: schema, isStoredInMemoryOnly: launch.uiTesting)
+        let config = ModelConfiguration("PocketArchive", schema: schema, isStoredInMemoryOnly: launch.inMemory)
         do {
             container = try ModelContainer(for: schema, configurations: [config])
         } catch {
@@ -27,6 +27,9 @@ struct PocketArchiveApp: App {
                 .environment(model)
                 .modelContainer(container)
                 .onAppear {
+                    #if DEBUG
+                    if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c) }
+                    #endif
                     model.applyLaunchRoutes()
                     // iOS only lists the app under Files → On My iPhone once its Documents folder has something in it.
                     let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

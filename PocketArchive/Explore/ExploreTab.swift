@@ -525,7 +525,7 @@ struct SetGridView: View {
             let owned = holdings.countByCard
             let all = catalog.cards(inSet: setID)
             let best = catalog.highlights(set: setID)
-            PageColumn(light: best.first.map { .card($0, catalog, height: 420) }) {
+            PageColumn(light: best.first.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 16) {
                     CardFan(cards: best, width: 112).frame(maxWidth: .infinity).padding(.top, 10)
                     VStack(alignment: .leading, spacing: 4) {

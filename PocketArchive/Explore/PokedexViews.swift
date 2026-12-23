@@ -298,7 +298,7 @@ struct PrintingFamilyView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let family = card.paintingID.flatMap { model.catalog?.cards(painting: $0) } ?? [card]
-        PageColumn(light: model.catalog.map { .card(card, $0, height: 380) }, spacing: 16) {
+        PageColumn(light: model.catalog.map { PageLight.card(card, $0, height: 380) }, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Lettering(card.title, .hero).lineLimit(2).minimumScaleFactor(0.7)
                 Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.secondary)

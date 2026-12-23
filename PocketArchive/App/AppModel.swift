@@ -8,6 +8,19 @@ struct LaunchOptions {
     var openSet: String?
     var openRoute: String?
     var resetData = false
+    #if DEBUG
+    var demoCatalog: String?      // folder made by scripts/make_demo_pack.py (screenshots only)
+    var demoCollection = false
+    #endif
+
+    /// Runs that must leave the real collection alone.
+    var inMemory: Bool {
+        #if DEBUG
+        return uiTesting || demoCatalog != nil
+        #else
+        return uiTesting
+        #endif
+    }
 
     static func parse(_ args: [String] = ProcessInfo.processInfo.arguments) -> LaunchOptions {
         var o = LaunchOptions()
@@ -20,6 +33,10 @@ struct LaunchOptions {
         o.openCard = value(after: "-openCard")
         o.openSet = value(after: "-openSet")
         o.openRoute = value(after: "-openRoute")
+        #if DEBUG
+        o.demoCatalog = value(after: "-demoCatalog")
+        o.demoCollection = args.contains("-demoCollection")
+        #endif
         return o
     }
 }
@@ -51,6 +68,14 @@ final class AppModel {
     func reloadCatalog() {
         catalog = nil; gates = .closed; catalogError = nil
         do {
+            #if DEBUG
+            if let demo = launch.demoCatalog {
+                let store = try CatalogStore(root: URL(fileURLWithPath: demo, isDirectory: true))
+                catalog = store
+                gates = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture)
+                return
+            }
+            #endif
             if launch.uiTesting, let fixture = Bundle.main.url(forResource: "catalog", withExtension: "sqlite") {
                 let store = try CatalogStore(root: fixture.deletingLastPathComponent())
                 catalog = store
