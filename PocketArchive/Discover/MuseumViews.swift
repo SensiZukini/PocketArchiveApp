@@ -227,24 +227,3 @@ private struct ErrorsSection: View {
         }
     }
 }
-
-/// Set logo, else symbol, else whatever stands in for it.
-struct SetMark<Fallback: View>: View {
-    let setID: String
-    var logoOnly = false
-    @ViewBuilder let fallback: () -> Fallback
-    @Environment(AppModel.self) private var model
-    @State private var image: UIImage?
-    @State private var looked = false
-    var body: some View {
-        ZStack {
-            if let image { Image(uiImage: image).resizable().scaledToFit() } else if looked { fallback() } else { Color.clear }
-        }
-        .task(id: setID) {
-            defer { looked = true }
-            guard model.gates.isOpen(.setLogos), let c = model.catalog, let url = c.setLogoURL(setID) ?? (logoOnly ? nil : c.setSymbolURL(setID)) else { image = nil; return }
-            image = await ImageLoader.shared.image(at: url, maxPixel: logoOnly ? 700 : 360)
-        }
-        .accessibilityHidden(true)
-    }
-}

@@ -26,27 +26,26 @@ final class ScreenshotTour: XCTestCase {
     func testTour() {
         let app = launch()
         XCTAssertTrue(app.otherElements["fixture-banner"].waitForExistence(timeout: 10) || app.staticTexts["FIXTURE DATA: synthetic test catalog, not the production catalog"].exists)
-        // Gated tabs must not exist.
-        XCTAssertFalse(app.buttons["tab-scan"].exists)
-        shot(app, "01-explore")
+        for t in ["explore", "pokedex", "artists", "binders", "profile"] { XCTAssertTrue(app.buttons["tab-\(t)"].exists, "\(t) is in the bar") }
+        for t in ["scan", "collection", "lists"] { XCTAssertFalse(app.buttons["tab-\(t)"].exists, "\(t) is not in the bar") }
+        shot(app, "01-home")
 
-        app.buttons["explore-catalogEN"].tap()
-        XCTAssertTrue(app.navigationBars["English catalog"].waitForExistence(timeout: 5))
-        shot(app, "02-catalog-en")
-        openFirstSet(app); settle()
-        shot(app, "03-set")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.navigationBars.buttons.firstMatch.tap()
-
-        app.buttons["explore-pokedex"].tap()
+        tab(app, "pokedex")
+        XCTAssertTrue(app.navigationBars["Pokédex"].waitForExistence(timeout: 5)); settle()
         shot(app, "04-pokedex")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["species-1"].tap()
+        XCTAssertTrue(contains(app, "Bulbasaur").waitForExistence(timeout: 5)); settle(); shot(app, "04b-pokedex-species")
+        tab(app, "pokedex")
+        XCTAssertTrue(app.buttons["species-1"].waitForExistence(timeout: 5), "tapping the tab again goes back to its first page")
 
-        app.buttons["explore-finishGuide"].tap()
+        tab(app, "explore")
+        reach(app, app.buttons["explore-finishGuide"]).tap(); settle()
         shot(app, "05-finish-guide")
         app.navigationBars.buttons.firstMatch.tap()
 
-        app.buttons["explore-search"].tap()
+        let search = app.buttons["explore-search"]
+        for _ in 0..<8 where !search.isHittable { app.swipeDown(velocity: 2500) }
+        search.tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(); field.typeText("Charizard")
@@ -56,26 +55,90 @@ final class ScreenshotTour: XCTestCase {
         let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
         field.typeText("\n")
-        let bar = app.buttons["tab-collection"]
+        let bar = app.buttons["tab-binders"]
         wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: bar)], timeout: 8)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Charizard'")).firstMatch.exists, "the results stay when the keyboard goes")
 
-        tab(app, "collection"); shot(app, "10-collection-empty")
-        tab(app, "binders"); shot(app, "20-binders-empty")
-        tab(app, "lists"); shot(app, "30-lists")
+        tab(app, "binders"); settle(); shot(app, "20-binders-empty")
+        tab(app, "profile"); settle(); shot(app, "40-profile")
+        app.buttons["open-collection"].tap()
+        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5), "Profile opens the collection"); settle(); shot(app, "10-collection-empty")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["open-lists"].waitForExistence(timeout: 5)); app.buttons["open-lists"].tap()
+        XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 5), "Profile opens the lists"); settle(); shot(app, "30-lists")
         app.buttons["open-wishlist"].tap()
-        _ = app.navigationBars["Wishlist"].waitForExistence(timeout: 5); settle(); shot(app, "31-wishlist")
-        tab(app, "profile"); shot(app, "40-profile")
+        XCTAssertTrue(app.navigationBars["Wishlist"].waitForExistence(timeout: 5)); settle(); shot(app, "31-wishlist")
+        tab(app, "profile")   // the tab you are on goes back to its first page
         app.buttons["open-settings"].tap()
         _ = app.navigationBars["Settings"].waitForExistence(timeout: 5); settle(); shot(app, "41-settings")
     }
 
-    /// Taps the first set on the catalog page and checks its page opened.
-    func openFirstSet(_ app: XCUIApplication) {
-        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'set-english/'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 5), "sets are listed")
-        tile.tap()
-        XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 5), "the set's page opens")
+    /// Home → language → era → set → card, in both languages, and back.
+    func testEraBrowsing() {
+        let app = launch()
+        for (language, era, set, card, others) in [
+            ("English", "english/scarlet-violet", "english/scarlet-violet-151", "english/scarlet-violet-151/1", ["english/original-series", "english/black-white"]),
+            ("Japanese", "japanese/original-era", "japanese/expansion-pack-base-set", "japanese/expansion-pack-base-set/no-001", ["japanese/scarlet-violet"])] {
+            reach(app, app.buttons[language]).tap(); settle()
+            for e in others + [era] { XCTAssertTrue(app.buttons["era-\(e)"].waitForExistence(timeout: 5), "\(e) is on the home page") }
+            let foreign = language == "English" ? "japanese/" : "english/"
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "era-" + foreign)).firstMatch.exists, "only the eras of the chosen language")
+            shot(app, "02-eras-\(language.lowercased())")
+            openSet(app, era: era, set: set)
+            shot(app, "03-set-\(language.lowercased())")
+            let tile = reach(app, app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-\(set)/")).firstMatch)
+            shot(app, "03b-set-cards-\(language.lowercased())")
+            tile.tap()
+            XCTAssertTrue(app.buttons["add-to-collection"].waitForExistence(timeout: 8), "a card of the set opens (\(card))")
+            back(app); back(app)
+            XCTAssertTrue(app.buttons["set-\(set)"].waitForExistence(timeout: 5), "back on the era")
+            back(app)
+            XCTAssertTrue(app.buttons["era-\(era)"].waitForExistence(timeout: 5), "back home")
+        }
+        reach(app, app.buttons["all-sets"], down: false).tap()
+        XCTAssertTrue(app.navigationBars["All Japanese sets"].waitForExistence(timeout: 5)); settle(); shot(app, "02c-all-sets")
+    }
+
+    /// Bottom bar → illustrator → their cards.
+    func testArtistsTab() {
+        let app = launch()
+        tab(app, "artists")
+        XCTAssertTrue(app.navigationBars["Artists"].waitForExistence(timeout: 5)); settle(); shot(app, "71b-artists-tab")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Sugimori")
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
+        let artist = app.buttons["artist-ken-sugimori"]
+        XCTAssertTrue(artist.waitForExistence(timeout: 5)); artist.tap()
+        XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 5), "the illustrator's page opens")
+        reach(app, app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'")).firstMatch).tap()
+        XCTAssertTrue(app.buttons["add-to-collection"].waitForExistence(timeout: 8), "a card of the illustrator opens")
+    }
+
+    /// From the home page through an era to a set's page.
+    func openSet(_ app: XCUIApplication, era: String, set: String) {
+        reach(app, app.buttons["era-\(era)"]).tap()
+        let tile = app.buttons["set-\(set)"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 8), "the era lists its sets"); settle()
+        shot(app, "02b-era-\(era.replacingOccurrences(of: "/", with: "-"))")
+        reach(app, tile).tap()
+        XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 8), "the set's page opens"); settle()
+    }
+
+    /// Scrolls until something can be tapped where it is, clear of the bottom bar.
+    @discardableResult func reach(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true) -> XCUIElement {
+        XCTAssertTrue(e.waitForExistence(timeout: 8), "\(e) exists")
+        let floor = app.buttons["tab-explore"].frame.minY - 20
+        for _ in 0..<12 where !e.isHittable || e.frame.midY > floor { if down { app.swipeUp(velocity: 700) } else { app.swipeDown(velocity: 700) }; settle() }
+        return e
+    }
+
+    func back(_ app: XCUIApplication) { app.navigationBars.buttons.firstMatch.tap(); settle(); settle() }
+
+    func openCollection(_ app: XCUIApplication) {
+        tab(app, "profile")
+        XCTAssertTrue(app.buttons["open-collection"].waitForExistence(timeout: 5)); app.buttons["open-collection"].tap()
+        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5)); settle()
     }
 
     /// Lets a push animation finish so the screenshot isn't caught mid-slide.
@@ -87,11 +150,10 @@ final class ScreenshotTour: XCTestCase {
         var app = launch(["-appearance", "dark"])
         XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
         shot(app, "90-dark-explore")
-        app.buttons["explore-catalogEN"].tap()
-        XCTAssertTrue(app.navigationBars["English catalog"].waitForExistence(timeout: 5))
-        openFirstSet(app); settle(); shot(app, "91-dark-set")
-        tab(app, "collection"); shot(app, "92-dark-collection")
-        tab(app, "profile"); shot(app, "93-dark-profile")
+        reach(app, app.buttons["English"]).tap()
+        openSet(app, era: "english/original-series", set: "english/base-set"); shot(app, "91-dark-set")
+        tab(app, "profile"); settle(); shot(app, "93-dark-profile")
+        openCollection(app); shot(app, "92-dark-collection")
         app.terminate()
 
         app = launch(["-appearance", "dark", "-openSet", "japanese/pokemon-card-151"])
@@ -102,7 +164,7 @@ final class ScreenshotTour: XCTestCase {
         app = launch(["-appearance", "light", "-palette", "slate"])
         XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
         shot(app, "95-slate-explore")
-        tab(app, "lists"); shot(app, "96-slate-lists")
+        tab(app, "profile"); app.buttons["open-lists"].tap(); settle(); shot(app, "96-slate-lists")
     }
 
     func testCardDetailAndAdd() {
@@ -114,7 +176,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["confirm-add"].waitForExistence(timeout: 5))
         shot(app, "52-add-holding")
         app.buttons["confirm-add"].tap()
-        tab(app, "collection")
+        openCollection(app)
         // Other tabs stay alive behind this one, so look for the card marked as owned, not just its name.
         let owned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Charizard' AND label CONTAINS 'In collection'")).firstMatch
         XCTAssertTrue(owned.waitForExistence(timeout: 5), "added holding appears")

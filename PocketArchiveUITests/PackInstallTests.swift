@@ -21,7 +21,7 @@ final class PackInstallTests: XCTestCase {
         shot("92-pack-installed")
         XCTAssertTrue(msg.label.hasPrefix("Installed catalog pack"), msg.label)
         app.buttons["tab-explore"].tap()
-        XCTAssertTrue(app.buttons["explore-catalogEN"].waitForExistence(timeout: 10), "Explore catalog opens after install")
+        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10), "the eras are on the home page after install")
         shot("93-explore-after-install")
     }
 }

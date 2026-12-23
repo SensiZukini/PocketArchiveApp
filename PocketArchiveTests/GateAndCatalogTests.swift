@@ -8,19 +8,30 @@ final class GateTests: XCTestCase {
     func testDefaultGatesAreClosedAndRemoveEveryCatalogEntryPoint() {
         let g = FeatureGates.closed
         for f in Feature.allCases { XCTAssertFalse(g.isOpen(f), "\(f) must default closed") }
-        XCTAssertEqual(AppTab.visible(g), [.explore, .collection, .binders, .lists, .profile])
+        XCTAssertEqual(AppTab.visible(g), [.explore, .binders, .profile])
         XCTAssertEqual(ExploreEntry.visible(g), [.finishGuide, .about])
         XCTAssertEqual(BinderTemplate.visible(g), [.blank, .wishlist])
         XCTAssertFalse(Route.card("x").allowed(g))
         XCTAssertFalse(Route.species(6).allowed(g))
+        XCTAssertFalse(Route.era("english/xy").allowed(g))
         XCTAssertTrue(Route.binders.allowed(g))
+        XCTAssertTrue(Route.collection.allowed(g), "your own records open without a catalog")
+        XCTAssertTrue(Route.lists.allowed(g))
+    }
+
+    func testBottomBarWithAFullCatalog() {
+        let g = FeatureGates(catalogGates: ["catalog", "pokedex", "artists"].map { gate($0, true) })
+        XCTAssertEqual(AppTab.visible(g), [.explore, .pokedex, .artists, .binders, .profile])
+        XCTAssertEqual(AppTab.visible(g).map(\.title), ["Home", "Pokédex", "Artists", "Binders", "Profile"])
     }
 
     func testClosedScannerAndArtistsRemoveEntryPoints() {
         let g = FeatureGates(catalogGates: [gate("catalog", true)])
         XCTAssertFalse(AppTab.visible(g).contains(.scan))
         XCTAssertTrue(AppTab.visible(g).contains(.binders), "Binder Studio always keeps its tab")
-        XCTAssertFalse(ExploreEntry.visible(g).contains(.artists))
+        XCTAssertFalse(AppTab.visible(g).contains(.artists))
+        XCTAssertFalse(AppTab.visible(g).contains(.pokedex))
+        XCTAssertTrue(ExploreEntry.visible(g).contains(.eras))
         XCTAssertFalse(Route.artist("ken-sugimori").allowed(g))
         XCTAssertFalse(Route.page(.artists).allowed(g))
         for e in [ExploreEntry.museum, .palette, .artwork, .discover] { XCTAssertFalse(ExploreEntry.visible(g).contains(e)) }
@@ -31,7 +42,7 @@ final class GateTests: XCTestCase {
 
     func testOpenGatesShowTheirSections() {
         let g = FeatureGates(catalogGates: ["catalog", "artists", "cameos", "history_museum", "palette_search", "visual_similarity", "family_tree"].map { gate($0, true) })
-        for e in [ExploreEntry.artists, .cameos, .museum, .palette, .discover] { XCTAssertTrue(ExploreEntry.visible(g).contains(e), "\(e)") }
+        for e in [ExploreEntry.cameos, .museum, .palette, .discover] { XCTAssertTrue(ExploreEntry.visible(g).contains(e), "\(e)") }
         XCTAssertFalse(ExploreEntry.visible(g).contains(.artwork))
         XCTAssertTrue(Route.familyTree("x").allowed(g))
         XCTAssertTrue(BinderTemplate.visible(g).contains(.artist))
@@ -67,6 +78,10 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(Route.parse("binders"), .binders)
         XCTAssertEqual(Route.parse("page:museum"), .page(.museum))
         XCTAssertEqual(Route.parse("familyTree:english/base-set/4"), .familyTree("english/base-set/4"))
+        XCTAssertEqual(Route.parse("era:japanese/xy"), .era("japanese/xy"))
+        XCTAssertEqual(Route.parse("collection"), .collection)
+        XCTAssertEqual(Route.parse("lists"), .lists)
+        XCTAssertNil(Route.parse("era"))
         XCTAssertNil(Route.parse("page:nope"))
         XCTAssertNil(Route.parse("nonsense"))
     }
@@ -128,6 +143,50 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertTrue(store.featured(scope: .ja, day: 1).allSatisfy { $0.language == .ja })
         XCTAssertNotEqual(store.artistDirectory(scope: .en).map(\.cardCount), store.artistDirectory(scope: .both).map(\.cardCount))
         XCTAssertEqual(store.allSpecies().map(\.dex), Array(1...1025))
+    }
+
+    /// Language → era → set: nothing may fall out on the way.
+    func testErasHoldEverySetOfTheirLanguageOnce() throws {
+        for lang in CatalogLanguage.allCases {
+            let eras = store.eras(lang)
+            XCTAssertFalse(eras.isEmpty)
+            let listed = eras.flatMap { store.sets(era: $0.id) }
+            XCTAssertEqual(listed.map(\.id).sorted(), store.sets(language: lang).map(\.id).sorted())
+            XCTAssertTrue(listed.allSatisfy { $0.language == lang })
+            for e in eras {
+                XCTAssertEqual(store.sets(era: e.id).count, e.setCount)
+                XCTAssertEqual(store.era(e.id), e)
+                let grouped = SetGroup.allCases.flatMap { g in store.sets(era: e.id).filter { SetGroup(type: $0.type) == g } }
+                XCTAssertEqual(grouped.count, e.setCount, "every set has a group on the era's page")
+            }
+        }
+        XCTAssertNil(store.era("english/no-such-era"))
+        XCTAssertEqual(SetGroup(type: nil), .more)
+        XCTAssertEqual(SetGroup(type: "something new"), .more)
+    }
+
+    func testErasFollowTheirOwnLanguage() throws {
+        XCTAssertEqual(store.eras(.en).map(\.title), ["Original Series", "Black & White", "Scarlet & Violet"])
+        let sv = try XCTUnwrap(store.eras(.ja).last)
+        XCTAssertEqual(sv.title, "Scarlet & Violet")
+        XCTAssertEqual(sv.subtitle, "スカーレット＆バイオレット")
+        XCTAssertEqual(sv.years, "2023")
+        XCTAssertNil(store.eraLogoURL(sv.id), "fixture never points at image files")
+        XCTAssertNotNil(store.eraCard(sv.id))
+        // A logo is only ever borrowed from a set of the same language.
+        for (era, set) in EraBook.logoSets { XCTAssertEqual(era.split(separator: "/").first, set.split(separator: "/").first, era) }
+        XCTAssertEqual(EraBook.logoSets.count, 31, "15 English and 16 Japanese eras")
+        for lang in CatalogLanguage.allCases { for e in store.eras(lang) { XCTAssertNotNil(EraBook.logoSets[e.id], e.id) } }
+    }
+
+    @MainActor func testEraRowsShowEveryEra() {
+        let all = (1...16).map { Era(id: "e\($0)", name: "", language: .en, setCount: 1, cardCount: 1, firstRelease: nil, lastRelease: nil) }
+        for n in 0...16 {
+            let rows = EraShelf.rows(Array(all.prefix(n)), single: false)
+            XCTAssertEqual(rows.flatMap { $0 }, Array(all.prefix(n)))
+            XCTAssertTrue(rows.allSatisfy { (1...2).contains($0.count) })
+            XCTAssertEqual(EraShelf.rows(Array(all.prefix(n)), single: true).count, n)
+        }
     }
 
     func testDiscoveryQueries() throws {

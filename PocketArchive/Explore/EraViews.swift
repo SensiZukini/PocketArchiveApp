@@ -1,0 +1,287 @@
+import SwiftUI
+import SwiftData
+
+// Language → era → set → cards. Eras and sets are shown by their official logos, from the installed pack.
+
+// MARK: Logos
+
+/// A picture from the pack that arrives when it is ready, or the name when there is no picture.
+struct LogoPicture<Fallback: View>: View {
+    let url: URL?
+    var maxPixel: CGFloat = 480
+    @ViewBuilder let fallback: () -> Fallback
+    @State private var image: UIImage?
+    @State private var looked = false
+    var body: some View {
+        ZStack {
+            if let image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
+            else if looked || url == nil { fallback() }
+            else { Color.clear }
+        }
+        .task(id: url) {
+            guard let url else { image = nil; return }
+            let found = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
+            withAnimation(.easeOut(duration: 0.2)) { image = found; looked = true }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A set's logo at a given height. A set that never had one shows its official symbol, if there is one, over its name.
+struct SetLogo: View {
+    let set: CardSet
+    var height: CGFloat = 84
+    var maxPixel: CGFloat = 480
+    var name: LetteringStyle = .row
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let logos = model.gates.isOpen(.setLogos)
+        LogoPicture(url: logos ? model.catalog?.setLogoURL(set.id) : nil, maxPixel: maxPixel) {
+            VStack(spacing: 8) {
+                if logos, let symbol = model.catalog?.setSymbolURL(set.id) {
+                    LogoPicture(url: symbol, maxPixel: 120) { EmptyView() }.frame(height: height * 0.36)
+                }
+                Lettering(set.englishName, name).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: height)
+    }
+}
+
+struct EraLogo: View {
+    let era: Era
+    var height: CGFloat
+    var maxPixel: CGFloat = 480
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        LogoPicture(url: model.gates.isOpen(.setLogos) ? model.catalog?.eraLogoURL(era.id) : nil, maxPixel: maxPixel) {
+            Lettering(era.title, .title).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity).frame(height: height)
+    }
+}
+
+// MARK: Eras, on the home page
+
+/// Choose a language, then an era of that language.
+struct EraShelf: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Query private var holdings: [Holding]
+    @Binding var language: CatalogLanguage
+
+    var body: some View {
+        let eras = Array((model.catalog?.eras(language) ?? []).reversed())   // newest first
+        let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+        let have = Dictionary(grouping: started, by: { $0.set.eraID ?? Era.otherID($0.set.language) }).mapValues { $0.reduce(0) { $0 + $1.have } }
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title: "Browse by era", subtitle: "\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))") {
+                NavigationLink("All sets", value: ExploreDest.catalog(language)).font(.subheadline.weight(.semibold)).accessibilityIdentifier("all-sets")
+            }
+            SegmentBar(selection: $language, segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
+            VStack(spacing: 12) {
+                ForEach(Self.rows(eras, single: typeSize.isAccessibilitySize), id: \.first?.id) { row in
+                    HStack(spacing: 12) { ForEach(row) { e in EraTile(era: e, wide: row.count == 1, have: have[e.id] ?? 0) } }
+                }
+            }
+            .id(language).transition(.opacity)
+        }
+    }
+
+    /// The newest era across the page, the rest in pairs. An odd one out at the end gets the full width too.
+    static func rows(_ eras: [Era], single: Bool) -> [[Era]] {
+        guard !single, let newest = eras.first else { return eras.map { [$0] } }
+        let rest = Array(eras.dropFirst())
+        return [[newest]] + stride(from: 0, to: rest.count, by: 2).map { Array(rest[$0..<min($0 + 2, rest.count)]) }
+    }
+}
+
+struct EraTile: View {
+    let era: Era
+    var wide = false
+    /// Cards of this era in the collection.
+    var have = 0
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    var body: some View {
+        NavigationLink(value: Route.era(era.id)) {
+            VStack(spacing: wide ? 16 : 12) {
+                EraLogo(era: era, height: wide ? 96 : 66, maxPixel: wide ? 760 : 480).padding(.horizontal, wide ? 24 : 0)
+                VStack(spacing: 2) {
+                    Lettering(era.title, .card).lineLimit(1).minimumScaleFactor(0.75)
+                    HStack(spacing: 6) {
+                        Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+                        if have > 0 { Label(have.formatted(), systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(theme.goldText).fontWeight(.semibold) }
+                    }
+                    .font(.caption).lineLimit(1).minimumScaleFactor(0.65)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12).padding(.top, wide ? 22 : 18).padding(.bottom, 14)
+            .background { EraLight(era: era) }
+            .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+            .contentShape(Rectangle())
+            .modifier(CardZoomSource(id: era.id))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([era.title, era.years, plural(era.setCount, "set"), have > 0 ? "\(cardCount(have)) in your collection" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("era-\(era.id)")
+    }
+}
+
+/// A tile's surface with a little of the era's own colour, taken from one of its cards.
+private struct EraLight: View {
+    let era: Era
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let colors = model.catalog.flatMap { c in c.eraCard(era.id).map { c.glow(of: $0) } } ?? []
+        theme.surface.overlay {
+            if !colors.isEmpty {
+                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .opacity(theme.glow * (theme.isDark ? 0.26 : 0.16))
+            }
+        }
+    }
+}
+
+// MARK: One era
+
+/// Every set of an era, by its logo: expansions first, then promos, decks, boxes and the rest.
+struct EraView: View {
+    let eraID: String
+    @Environment(AppModel.self) private var model
+    @AppStorage("setsNewestFirst") private var newestFirst = true
+    @Query private var holdings: [Holding]
+
+    var body: some View {
+        if let catalog = model.catalog, let era = catalog.era(eraID) {
+            let sets = catalog.sets(era: eraID)
+            let progress = Dictionary(catalog.progress(owned: Set(holdings.map(\.cardID))).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let groups = Dictionary(grouping: newestFirst ? sets.reversed() : sets) { SetGroup(type: $0.type) }
+            let logos = model.gates.isOpen(.setLogos) ? catalog.setsWithLogo() : []
+            let without = sets.filter { !logos.contains($0.id) }.count
+            PageColumn(light: catalog.eraCard(eraID).map { PageLight.card($0, catalog, height: 420) }, spacing: 30) {
+                VStack(spacing: 14) {
+                    EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10)
+                    VStack(spacing: 3) {
+                        Lettering(era.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                        if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.secondary) }
+                        Text([era.language.label, era.years, plural(sets.count, "set")].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    ProgressRow(title: "Collected", have: sets.reduce(0) { $0 + (progress[$1.id]?.have ?? 0) }, total: era.cardCount).surface().padding(.top, 6)
+                }
+                .frame(maxWidth: .infinity)
+                ForEach(SetGroup.allCases) { g in
+                    if let list = groups[g] {
+                        VStack(alignment: .leading, spacing: 14) {
+                            SectionHeader(title: g.rawValue, subtitle: plural(list.count, "set"))
+                            SetGrid(sets: list, progress: progress)
+                        }
+                    }
+                }
+                if without > 0 && without < sets.count {
+                    Note("The catalog has no official logo for \(plural(without, "set")) here, so \(without == 1 ? "it shows its name" : "they show their names").")
+                }
+            }
+            .navigationTitle(era.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { SetOrderMenu(newestFirst: $newestFirst) }
+            .accessibilityIdentifier("era-page")
+        } else {
+            EmptyStateView(symbol: "questionmark", title: "Era not found", message: "The installed catalog has no era by that name.")
+        }
+    }
+}
+
+struct SetOrderMenu: View {
+    @Binding var newestFirst: Bool
+    var body: some View {
+        Menu {
+            Picker("Order", selection: $newestFirst) { Text("Newest first").tag(true); Text("Oldest first").tag(false) }
+        } label: { Image(systemName: "arrow.up.arrow.down") }
+        .accessibilityLabel("Order")
+    }
+}
+
+// MARK: Sets on a shelf
+
+struct SetGrid: View {
+    let sets: [CardSet]
+    var progress: [String: SetProgress] = [:]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
+            ForEach(sets) { s in SetTile(set: s, have: progress[s.id]?.have ?? 0, total: progress[s.id]?.total ?? 0) }
+        }
+    }
+}
+
+/// A set as a tile: its official logo, then its name and size. Without a logo the name takes the logo's place.
+struct SetTile: View {
+    let set: CardSet
+    var have = 0
+    var total = 0
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    private let logoHeight: CGFloat = 78
+
+    var body: some View {
+        let hasLogo = model.gates.isOpen(.setLogos) && model.catalog?.setsWithLogo().contains(set.id) == true
+        NavigationLink(value: Route.set(set.id)) {
+            VStack(spacing: 12) {
+                VStack(spacing: 12) {
+                    if hasLogo { SetLogo(set: set, height: logoHeight) } else { Color.clear.frame(height: logoHeight) }
+                    Lettering(set.englishName, .card).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).opacity(hasLogo ? 1 : 0).accessibilityHidden(!hasLogo)
+                }
+                .overlay { if !hasLogo { SetLogo(set: set, height: logoHeight + 34) } }   // the same height either way, so rows line up
+                VStack(spacing: 9) {
+                    HStack(spacing: 6) {
+                        Text([String(set.released.prefix(4)), set.cardCount.map(cardCount)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
+                        if set.language == .ja { LanguageBadge(language: .ja) }
+                    }
+                    if have > 0 {
+                        HStack(spacing: 8) {
+                            ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
+                            Text("\(have)/\(total)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 13)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([set.englishName, set.language == .ja ? "Japanese" : nil, String(set.released.prefix(4)), set.cardCount.map(cardCount),
+                             have > 0 ? "\(have) of \(total) collected" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("set-\(set.id)")
+    }
+}
+
+/// A set you have started: its logo and how far along you are.
+struct SetProgressTile: View {
+    let progress: SetProgress
+    var body: some View {
+        NavigationLink(value: Route.set(progress.id)) {
+            HStack(spacing: 16) {
+                SetLogo(set: progress.set, height: 74).frame(width: 124)
+                VStack(alignment: .leading, spacing: 6) {
+                    Lettering(progress.set.englishName, .card).lineLimit(2).multilineTextAlignment(.leading)
+                    Text("\(progress.have)").font(.number.monospacedDigit()) + Text(" of \(progress.total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)
+                    ProgressTrack(value: progress.fraction)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .surface(padding: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine)
+    }
+}

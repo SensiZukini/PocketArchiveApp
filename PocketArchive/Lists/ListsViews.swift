@@ -1,16 +1,6 @@
 import SwiftUI
 import SwiftData
 
-struct ListsTab: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.listsPath) {
-            ListsHome().routeDestinations()
-        }
-    }
-}
-
 struct ListsHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -159,7 +149,7 @@ struct ListDetailView: View {
         PageColumn(light: app.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 380) } }) {
             if cards.isEmpty {
                 EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.kind == .manual ? "Open a card and choose List to put it here." : "No cards match this list in the chosen language.",
-                               action: list.kind == .manual ? "Find a card" : nil) { app.selectedTab = .explore; app.explorePath.append(ExploreDest.search) }
+                               action: list.kind == .manual ? "Find a card" : nil) { app.open(.search) }
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -254,7 +244,7 @@ struct WishlistView: View {
         PageColumn(spacing: 20) {
             if entries.isEmpty {
                 EmptyStateView(symbol: "star.fill", title: "Nothing on your wishlist", message: "Open a card and tap Wishlist. Ask for that exact printing, or any printing of its artwork.", action: "Find a card") {
-                    app.selectedTab = .explore; app.explorePath.append(ExploreDest.search)
+                    app.open(.search)
                 }
             } else {
                 SegmentBar(selection: $stateFilter, segments: [Segment(value: "wanted", title: "Wanted"), Segment(value: "fulfilled", title: "Found"), Segment(value: "all", title: "All")])

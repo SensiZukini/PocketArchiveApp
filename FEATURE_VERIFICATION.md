@@ -2,7 +2,7 @@
 
 Gates are stored in the catalog's `gates` table, written by `pipeline/build_catalog.py` from evidence. Every
 gate defaults to closed. A fixture catalog never opens a release gate (`FeatureGates`, unit-tested). When a gate
-is closed, its tab, Explore row, binder template, list type and deep-link route are removed (`AppTab.visible`,
+is closed, its tab, Home row, binder template, list type and deep-link route are removed (`AppTab.visible`,
 `ExploreEntry.visible`, `BinderTemplate.visible`, `Route.allowed`; see `GateTests`).
 
 ## Catalog-dependent sections
@@ -12,7 +12,7 @@ is closed, its tab, Explore row, binder template, list type and deep-link route 
 | Core EN+JA catalog | `catalog` | **Open** | All 53,855 cards of the pinned snapshot; 64,511/64,511 published exact pictures present (DATA_AUDIT.md) |
 | Pokédex (1,025 species) | `pokedex` | **Open** | 1,025 species, 1,025 official artworks, height/weight for all from PokéAPI |
 | Official set/series logos | `set_logos` | **Open** | Every logo and symbol CardCorpus publishes for EN/JA sets is in the pack (0 missing); sets without one show their name |
-| Era logos | `era_logos` | Closed | No verified complete official era branding |
+| Eras and their logos | `set_logos` | **Open** | 15 English and 16 Japanese eras as CardCorpus groups them; together they hold all 775 sets once. An era shows the official logo of the set that carries its branding (`EraBook.swift`), from the pack; no separate artwork is made. 160 sets (130 English, 30 Japanese) have no logo in the source and show their symbol or name |
 | Artist directory | `artists` | **Open** | 493 CardCorpus artists, each with every credited card; artist and illustration master-set binders |
 | Cameo collections | `cameos` | **Open** | TCGdex cameo data on 1,218 cards, carried to every print of the same artwork (3,375 cards). Only community-documented cameos |
 | Connecting cards | `connecting_art` | **Open** | CardCorpus piece groups (LEGEND, V-UNION and others); every group complete |
@@ -41,5 +41,5 @@ is closed, its tab, Explore row, binder template, list type and deep-link route 
 ## Pass/fail summary
 
 - Core catalog, Pokédex and every section above marked **Open**: **PASS** on the production pack built 2026-12-17 (3.18 GB, 66,777 entries).
-- Withheld: scanner, era logos, and the 24 artwork tags that missed 80%.
+- Withheld: scanner, and the 24 artwork tags that missed 80%.
 - App checks: 38 unit tests and 10 UI tests (1 skipped) pass on the iOS simulator in CI. Screenshots were reviewed. None of this was tested on a real iPhone.

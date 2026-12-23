@@ -49,9 +49,9 @@ final class AppModel {
     var pendingPack: URL?   // pack handed over by Files / Share; Data status imports it
     var selectedTab: AppTab = .explore
     var explorePath = NavigationPath()
-    var collectionPath = NavigationPath()
+    var pokedexPath = NavigationPath()
+    var artistsPath = NavigationPath()
     var bindersPath = NavigationPath()
-    var listsPath = NavigationPath()
     var profilePath = NavigationPath()
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
@@ -96,9 +96,9 @@ final class AppModel {
     func open(_ route: Route) {
         switch selectedTab {
         case .explore, .scan: explorePath.append(route)
-        case .collection: collectionPath.append(route)
+        case .pokedex: pokedexPath.append(route)
+        case .artists: artistsPath.append(route)
         case .binders: bindersPath.append(route)
-        case .lists: listsPath.append(route)
         case .profile: profilePath.append(route)
         }
     }
@@ -106,9 +106,9 @@ final class AppModel {
     func popToRoot(_ tab: AppTab) {
         switch tab {
         case .explore: explorePath = NavigationPath()
-        case .collection: collectionPath = NavigationPath()
+        case .pokedex: pokedexPath = NavigationPath()
+        case .artists: artistsPath = NavigationPath()
         case .binders: bindersPath = NavigationPath()
-        case .lists: listsPath = NavigationPath()
         case .profile: profilePath = NavigationPath()
         case .scan: break
         }
@@ -121,8 +121,11 @@ final class AppModel {
         if let r = launch.openRoute, let route = Route.parse(r), route.allowed(gates) {
             switch route {
             case .binders: selectedTab = .binders
-            case .wishlist: selectedTab = .lists; listsPath.append(route)
-            case .about, .imageHealth, .dataStatus: selectedTab = .profile; profilePath.append(route)
+            case .species: selectedTab = .pokedex; pokedexPath.append(route)
+            case .page(.artists): selectedTab = .artists
+            case .artist: selectedTab = .artists; artistsPath.append(route)
+            case .wishlist: selectedTab = .profile; profilePath = NavigationPath([Route.lists, route])
+            case .collection, .lists, .about, .imageHealth, .dataStatus: selectedTab = .profile; profilePath.append(route)
             default: selectedTab = .explore; explorePath.append(route)
             }
         }

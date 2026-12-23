@@ -33,6 +33,10 @@ catalog with drawn pictures (`scripts/make_demo_pack.py`) and a screenshot tour 
 and tests on pull requests, preview builds through the `preview` label. The catalog format, the saved-data models and
 the backup format did not change.
 
+Then, on the same day: a new bottom bar (Home, Pokédex, Artists, Binders, Profile) with Collection and Lists inside Profile,
+and browsing by language → era → set → cards. Eras come from the catalog, per language; eras and sets show official logos
+from the installed pack (`EraQueries.swift`, `EraBook.swift`, `EraViews.swift`). No pack rebuild is needed.
+
 Next:
 1. Use the redesign on a real iPhone with the full catalog: scrolling speed, haptics, card tilt (no motion sensor in the simulator).
 2. The open items of checkpoint 2.

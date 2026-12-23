@@ -19,30 +19,92 @@ struct PageView: View {
 
 // MARK: Artists
 
+struct ArtistsTab: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.artistsPath) { ArtistDirectoryView().routeDestinations() }
+    }
+}
+
+/// Every illustrator in the catalog. One of them is in the spotlight each day.
 struct ArtistDirectoryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("artistSort") private var sortRaw = Sorting.cards.rawValue
     @State private var query = ""
     @State private var artists: [ArtistInfo] = []
+    @State private var spotlight: (artist: ArtistInfo, cards: [Card])?
     @State private var loaded = false
+
+    enum Sorting: String, CaseIterable, Identifiable {
+        case cards, name, recent
+        var id: String { rawValue }
+        var title: String { switch self { case .cards: "Most cards"; case .name: "Name"; case .recent: "Newest work" } }
+    }
+
     var body: some View {
-        let shown = query.isEmpty ? artists : artists.filter { $0.name.localizedCaseInsensitiveContains(query) }
-        PageColumn(spacing: 18) {
-            HStack {
-                Text("\(plural(artists.count, "illustrator")), most cards first").font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
-                ScopePicker()
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let shown = ordered(q.isEmpty ? artists : artists.filter { $0.name.localizedCaseInsensitiveContains(q) })
+        PageColumn(light: q.isEmpty ? model.catalog.flatMap { c in spotlight?.cards.first.map { PageLight.card($0, c, height: 420) } } : nil, spacing: 24) {
+            if q.isEmpty, let s = spotlight {
+                NavigationLink(value: Route.artist(s.artist.id)) {
+                    HStack(spacing: 14) {
+                        CardFan(cards: s.cards, width: 76)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("In the spotlight today").font(.eyebrow).foregroundStyle(.secondary)
+                            Lettering(s.artist.name, .title).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
+                            Text([cardCount(s.artist.cardCount), s.artist.years].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .surface(padding: 16).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("spotlight-artist")
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
-                ForEach(shown) { a in
-                    NavigationLink(value: Route.artist(a.id)) { ArtistTile(artist: a) }.buttonStyle(.pressable)
-                        .accessibilityIdentifier("artist-\(a.id)")
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Text(plural(shown.count, "illustrator")).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Menu {
+                        Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
+                    } label: { MenuPill(title: (Sorting(rawValue: sortRaw) ?? .cards).title, symbol: "arrow.up.arrow.down") }
+                        .accessibilityLabel("Order").accessibilityIdentifier("order-artists")
+                    ScopePicker()
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                    ForEach(shown) { a in
+                        NavigationLink(value: Route.artist(a.id)) { ArtistTile(artist: a) }.buttonStyle(.pressable)
+                            .accessibilityIdentifier("artist-\(a.id)")
+                    }
                 }
             }
             if loaded && shown.isEmpty { EmptyStateView(symbol: "paintbrush.pointed.fill", title: "No illustrator found", message: "Try part of the name, or another language.") }
         }
         .searchable(text: $query, prompt: "Illustrator name")
-        .navigationTitle("Artists").navigationBarTitleDisplayMode(.inline)
-        .task(id: model.scope) { artists = model.catalog?.artistDirectory(scope: model.scope) ?? []; loaded = true }
+        .navigationTitle("Artists").navigationBarTitleDisplayMode(.large)
+        .task(id: [model.scope.rawValue, model.catalog?.meta["built_at"] ?? ""]) { load() }   // the tab outlives a newly installed pack
+    }
+
+    private func load() {
+        guard let catalog = model.catalog else { return }
+        artists = catalog.artistDirectory(scope: model.scope)
+        // Someone with a body of work to look through; another person every day.
+        let known = artists.filter { $0.cardCount >= 12 && $0.coverCardID != nil }
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
+        spotlight = (known.isEmpty ? nil : known[(day * 37) % known.count]).map { a in
+            (artist: a, cards: Array(catalog.cards(artist: a.id, scope: model.scope).filter(\.imageExact).reversed().prefix(3)))
+        }
+        loaded = true
+    }
+
+    private func ordered(_ list: [ArtistInfo]) -> [ArtistInfo] {
+        switch Sorting(rawValue: sortRaw) ?? .cards {
+        case .cards: list   // the catalog's own order
+        case .name: list.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .recent: list.sorted { ($0.lastYear ?? "", $0.cardCount) > ($1.lastYear ?? "", $1.cardCount) }
+        }
     }
 }
 

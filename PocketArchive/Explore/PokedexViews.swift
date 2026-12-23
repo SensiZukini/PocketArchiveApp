@@ -3,6 +3,14 @@ import SwiftData
 
 // MARK: Pokédex
 
+struct PokedexTab: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.pokedexPath) { PokedexView().routeDestinations() }
+    }
+}
+
 struct PokedexView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -43,13 +51,13 @@ struct PokedexView: View {
                 }
             }
             if shown.isEmpty {
-                EmptyStateView(symbol: "circle.grid.cross.fill", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
+                EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
                     query = ""; region = 0; type = nil; collectedOnly = false
                 }
             }
         }
         .searchable(text: $query, prompt: "Name, 名前 or number")
-        .navigationTitle("Pokédex").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Pokédex").navigationBarTitleDisplayMode(.large)
         .toolbar {
             Menu {
                 Toggle("Only collected", systemImage: "checkmark.seal", isOn: $collectedOnly)
@@ -194,7 +202,7 @@ struct SpeciesView: View {
         let l = UserList(name: "\(s.nameEN) master set", kind: .masterSet, parameter: String(s.dex))
         l.cardIDs = cards.map(\.id)
         context.insert(l)
-        made = "Created list “\(l.name)” in Lists"
+        made = "Created list “\(l.name)” in Profile, Lists"
     }
 
     func makeBinder(_ s: Species, _ cards: [Card], mode: BinderMode) -> String {

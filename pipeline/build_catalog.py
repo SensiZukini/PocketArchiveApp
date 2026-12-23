@@ -216,7 +216,6 @@ def main():
                      'variants_borrowed_picture': stats['variants_borrowed']})),
         ('pokedex', catalog_ok and species_ok and art_ok and hw_ok, 'Requires catalog gate, 1025 species, 1025 official artworks, height/weight for all.', ''),
         ('set_logos', False, 'Source lacks logos for 296 EN/JA sets; textual headings are used instead.', ''),
-        ('era_logos', False, 'No verified complete official era branding.', ''),
         ('artists', False, 'Artist thumbnails (fixed crops) not yet produced and verified for the full directory.', ''),
         ('cameos', False, 'No independently verified complete cameo inventory.', ''),
         ('connecting_art', False, 'Source pieces data not independently verified for geometry and completeness.', ''),

@@ -2,16 +2,6 @@ import SwiftUI
 import SwiftData
 import Charts
 
-struct CollectionTab: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.collectionPath) {
-            CollectionHome().routeDestinations()
-        }
-    }
-}
-
 /// Collector level from unique owned card+variant targets (re-adding a removed card can't farm it).
 enum CollectorLevel {
     static func uniqueTargets(_ holdings: [Holding]) -> Int { Set(holdings.filter { $0.variantID != nil }.map(\.targetKey)).count }
@@ -104,8 +94,7 @@ struct CollectionHome: View {
         return EmptyStateView(symbol: "square.stack.fill", title: "Your collection starts here",
                               message: open ? "Find a card you own, pick its version, and it takes its place here." : "Install the catalog pack to add cards.",
                               action: open ? "Find a card" : "Install catalog pack") {
-            if open { model.selectedTab = .explore; model.explorePath.append(ExploreDest.search) }
-            else { model.collectionPath.append(Route.dataStatus) }
+            model.open(open ? .search : .dataStatus)
         }
     }
 
@@ -171,10 +160,6 @@ struct CollectionHome: View {
                     RowDivider()
                 }
                 NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }.buttonStyle(.plain)
-                if !AppTab.visible(model.gates).contains(.binders) {
-                    RowDivider()
-                    NavigationLink(value: Route.binders) { RowLabel(title: "Binders", symbol: "book.closed.fill", energy: .fire) }.buttonStyle(.plain)
-                }
             }
         }
     }

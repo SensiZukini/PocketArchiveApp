@@ -40,13 +40,6 @@ extension CardSet {
     }
 }
 
-struct Era: Identifiable, Hashable {
-    let id: String
-    let name: String
-    let language: CatalogLanguage
-    let setCount: Int
-}
-
 struct Card: Identifiable, Hashable {
     let id: String              // canonical: "<catalog>/<set>/<card>"
     let setID: String

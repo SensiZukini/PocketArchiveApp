@@ -15,13 +15,23 @@ struct ProfileTab: View {
 
 struct ProfileHome: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
     @Query private var profiles: [UserProfile]
-    @Query private var holdings: [Holding]
+    @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
+    @Query private var lists: [UserList]
+    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wanted: [WishlistEntry]
 
     var body: some View {
-        PageColumn {
+        PageColumn(spacing: 24) {
             TrainerCard(profile: profiles.first, holdings: holdings)
+            VStack(spacing: 12) {
+                let copies = holdings.reduce(0) { $0 + $1.quantity }
+                shelf("Collection", copies == 0 ? "The cards you own" : "\(cardCount(copies)) you own", empty: "square.stack.fill",
+                      cards: newest(holdings.map(\.cardID)), route: .collection)
+                shelf("Lists", lists.isEmpty && wanted.isEmpty ? "Your wishlist, and lists of your own" : "\(cardCount(wanted.count)) wanted, \(plural(lists.count, "list"))", empty: "star.fill",
+                      cards: newest(wanted.compactMap(\.cardID)), route: .lists)
+            }
             if app.gates.isOpen(.catalog) || app.catalog != nil {
                 panel {
                     if app.gates.isOpen(.catalog) {
@@ -48,6 +58,33 @@ struct ProfileHome: View {
         .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
         .toolbar { if let p = profiles.first { NavigationLink("Edit", value: Screen.editProfile(p)).accessibilityLabel("Edit profile") } }
         .task { if profiles.isEmpty { context.insert(UserProfile()) } }   // an empty profile record, not sample data
+    }
+
+    /// The first three different cards, in the order given.
+    private func newest(_ ids: [String]) -> [Card] {
+        var first: [String] = []
+        for id in ids where !first.contains(id) { first.append(id); if first.count == 3 { break } }
+        return app.catalog?.cards(ids: first) ?? []
+    }
+
+    /// A door to a place of its own: its name, what is in it, and a hand of its cards.
+    private func shelf(_ title: String, _ detail: String, empty symbol: String, cards: [Card], route: Route) -> some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Lettering(title, .title).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !typeSize.isAccessibilitySize {
+                    if cards.isEmpty { PocketFan(symbol: symbol, width: 46) } else { CardFan(cards: cards, width: 56) }
+                }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .surface(padding: 16).contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("open-\(title.lowercased())")
     }
 
     private func panel<C: View>(@ViewBuilder _ content: @escaping () -> C) -> some View { RowPanel(content: content) }
@@ -317,7 +354,7 @@ struct DataStatusView: View {
                 Note("The import checks free space and every file's checksum. It can resume if interrupted, and only switches catalogs once everything is verified.")
             }
             if let c = app.catalog {
-                let gates = c.gates()
+                let gates = c.gates().filter { $0.section != "era_logos" }   // packs built before eras took their logos from the set logos
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "What this catalog includes", subtitle: "Sections open only when their data passed its checks.")
                     RowPanel {

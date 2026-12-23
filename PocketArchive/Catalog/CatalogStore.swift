@@ -37,21 +37,12 @@ final class CatalogStore: @unchecked Sendable {
         }) ?? []
     }
 
-    // MARK: Sets and eras
-    private static let setCols = "id, language, name, english_name, era_id, era_name, type, printed_total, card_count, released, code"
-    private func mapSet(_ r: SQLiteDB.Row) -> CardSet {
+    // MARK: Sets (eras: EraQueries.swift)
+    static let setCols = "id, language, name, english_name, era_id, era_name, type, printed_total, card_count, released, code"
+    func mapSet(_ r: SQLiteDB.Row) -> CardSet {
         CardSet(id: r.text(0), language: CatalogLanguage(rawValue: r.text(1)) ?? .en, name: r.text(2), englishName: r.text(3),
                 eraID: r.string(4), eraName: r.string(5), type: r.string(6), printedTotal: r.int(7), cardCount: r.int(8),
                 released: r.text(9), code: r.string(10))
-    }
-
-    func eras(_ lang: CatalogLanguage) -> [Era] {
-        (try? db.query("SELECT era_id, era_name, COUNT(*), MIN(sort) s FROM sets WHERE language=? AND era_id IS NOT NULL GROUP BY era_id ORDER BY s",
-                       [.text(lang.rawValue)]) { Era(id: $0.text(0), name: $0.text(1), language: lang, setCount: $0.int(2) ?? 0) }) ?? []
-    }
-
-    func sets(era: String) -> [CardSet] {
-        (try? db.query("SELECT \(Self.setCols) FROM sets WHERE era_id=? ORDER BY sort", [.text(era)], map: mapSet)) ?? []
     }
 
     func sets(language: CatalogLanguage) -> [CardSet] {

@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 enum ExploreDest: Hashable {
-    case catalog(CatalogLanguage), pokedex, printingExplorer, finishGuide, cardShow, about, search
+    case catalog(CatalogLanguage), printingExplorer, finishGuide, cardShow, about
 }
 
 struct ExploreTab: View {
@@ -14,12 +14,10 @@ struct ExploreTab: View {
                 .navigationDestination(for: ExploreDest.self) { d in
                     Group { switch d {
                     case .catalog(let l): CatalogSetsView(language: l)
-                    case .pokedex: PokedexView()
                     case .printingExplorer: PrintingExplorerView()
                     case .finishGuide: FinishGuideView()
                     case .cardShow: CardShowView()
                     case .about: AboutView()
-                    case .search: SearchView()
                     } }
                     .screenBackground()
                 }
@@ -32,6 +30,9 @@ struct ExploreHome: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Query private var holdings: [Holding]
+    /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
+    @AppStorage("browseLanguage") private var browse = ""
+    private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
 
     var body: some View {
         let entries = ExploreEntry.visible(model.gates)
@@ -44,21 +45,22 @@ struct ExploreHome: View {
                         let featured = catalog.featured(scope: model.scope, day: day)
                         if !featured.isEmpty { Showcase(cards: featured).id(featured.first?.id).zIndex(-1) }   // its light reaches up behind the search field
                     }
-                    let started = catalog.progress(owned: Set(holdings.map(\.cardID))).filter { model.scope.includes($0.set.language) }
+                    EraShelf(language: Binding(get: { language }, set: { browse = $0.rawValue }))
+                    let latest = catalog.latestSets(scope: language == .en ? .en : .ja)
+                    if !latest.isEmpty {
+                        VStack(alignment: .leading, spacing: 14) {
+                            SectionHeader(title: "Latest \(language.label) sets")
+                            Carousel { ForEach(latest) { s in SetTile(set: s).frame(width: 172) } }
+                        }
+                    }
+                    let started = catalog.progress(owned: Set(holdings.map(\.cardID)))
                     if !started.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             SectionHeader(title: "Sets in progress")
                             Carousel { ForEach(started.prefix(12)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * 0.82 } } }
                         }
                     }
-                    let latest = catalog.latestSets(scope: model.scope)
-                    if !latest.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            SectionHeader(title: "Latest sets")
-                            Carousel { ForEach(latest) { s in SetTile(set: s).frame(width: 172) } }
-                        }
-                    }
-                    Browse(entries: entries, day: day)
+                    ArtShelf(entries: entries)
                 } else {
                     CatalogMissingCard()
                 }
@@ -67,11 +69,10 @@ struct ExploreHome: View {
             .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28)
         }
         .tint(theme.accent)
-        .navigationTitle("Explore").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Home").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { Lettering("Pocket Archive", .section).fixedSize().accessibilityAddTraits(.isHeader) }
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
-            if model.gates.isOpen(.catalog) { ToolbarItem(placement: .topBarTrailing) { ScopeButton() } }
         }
     }
 }
@@ -98,7 +99,7 @@ struct ScopeButton: View {
 private struct SearchPrompt: View {
     @Environment(\.theme) private var theme
     var body: some View {
-        NavigationLink(value: ExploreDest.search) {
+        NavigationLink(value: Route.search) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.body.weight(.semibold))
                 Text("Card name, 名前 or number")
@@ -167,28 +168,11 @@ private struct Showcase: View {
     }
 }
 
-/// Ways into the catalog, then ways in through the artwork.
-private struct Browse: View {
+/// Ways in through the artwork.
+private struct ArtShelf: View {
     let entries: [ExploreEntry]
-    let day: Int
-    @Environment(AppModel.self) private var model
-
     var body: some View {
-        let shelves = entries.filter { $0 == .catalogEN || $0 == .catalogJA }
-        let art = entries.filter { [.artists, .palette, .artwork, .discover, .cameos, .connectingArt].contains($0) }
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "The catalog")
-            if !shelves.isEmpty {
-                HStack(spacing: 12) {
-                    ForEach(shelves) { e in
-                        e.link { LanguageShelf(language: e == .catalogEN ? .en : .ja) }.buttonStyle(.pressable).accessibilityIdentifier("explore-\(e.rawValue)")
-                    }
-                }
-            }
-            if entries.contains(.pokedex) {
-                ExploreEntry.pokedex.link { PokedexShelf(day: day) }.buttonStyle(.pressable).accessibilityIdentifier("explore-pokedex")
-            }
-        }
+        let art = entries.filter { [.palette, .artwork, .discover, .cameos, .connectingArt].contains($0) }
         if !art.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Through the artwork")
@@ -197,60 +181,6 @@ private struct Browse: View {
                 }
             }
         }
-    }
-}
-
-private struct LanguageShelf: View {
-    let language: CatalogLanguage
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    var body: some View {
-        let scope: LanguageScope = language == .en ? .en : .ja
-        let newest = model.catalog?.latestSets(scope: scope, limit: 1).first
-        let cards = newest.flatMap { model.catalog?.highlights(set: $0.id, limit: 2) } ?? []
-        VStack(alignment: .leading, spacing: 2) {
-            Lettering(language.label, .section).lineLimit(1).minimumScaleFactor(0.6)
-            Text(plural(model.catalog?.sets(language: language).count ?? 0, "set")).font(.footnote.weight(.medium)).opacity(0.85)
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-        .padding(16)
-        .background(alignment: .bottomTrailing) {
-            ZStack {
-                ForEach(Array(cards.enumerated()), id: \.element.id) { i, c in
-                    CardPicture(card: c, maxPixel: 260).frame(width: 82).rotationEffect(.degrees(i == 0 ? 9 : -7))
-                        .offset(x: i == 0 ? 8 : -46, y: i == 0 ? 44 : 56).shadow(color: .black.opacity(0.3), radius: 6, y: 3).zIndex(i == 0 ? 1 : 0)
-                }
-            }
-        }
-        .background((language == .en ? Energy.water : Energy.fire).field)
-        .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct PokedexShelf: View {
-    let day: Int
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @Query private var holdings: [Holding]
-    var body: some View {
-        let all = model.catalog?.allSpecies() ?? []
-        let have = model.catalog?.species(ownedCards: Set(holdings.map(\.cardID))).count ?? 0
-        let picks = all.isEmpty ? [] : (0..<4).map { all[(day * 37 + $0 * 211) % all.count] }
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Lettering("Pokédex", .section)
-                Text(have > 0 ? "\(have) of \(all.count.formatted()) collected" : "\(all.count.formatted()) Pokémon").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: -10) { ForEach(picks) { s in SpeciesThumb(species: s, size: 50) } }.accessibilityHidden(true)
-        }
-        .padding(16)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -296,17 +226,13 @@ private struct EntryRows: View {
 extension ExploreEntry {
     @ViewBuilder func link<L: View>(@ViewBuilder label: () -> L) -> some View {
         switch self {
-        case .artists: NavigationLink(value: Route.page(.artists), label: label)
         case .cameos: NavigationLink(value: Route.page(.cameos), label: label)
         case .connectingArt: NavigationLink(value: Route.page(.connecting), label: label)
         case .museum: NavigationLink(value: Route.page(.museum), label: label)
         case .palette: NavigationLink(value: Route.page(.palette), label: label)
         case .artwork: NavigationLink(value: Route.page(.artwork), label: label)
         case .discover: NavigationLink(value: Route.page(.discover), label: label)
-        case .search: NavigationLink(value: ExploreDest.search, label: label)
-        case .catalogEN: NavigationLink(value: ExploreDest.catalog(.en), label: label)
-        case .catalogJA: NavigationLink(value: ExploreDest.catalog(.ja), label: label)
-        case .pokedex: NavigationLink(value: ExploreDest.pokedex, label: label)
+        case .search, .eras: NavigationLink(value: Route.search, label: label)   // both are drawn on the home page itself
         case .printingExplorer: NavigationLink(value: ExploreDest.printingExplorer, label: label)
         case .finishGuide: NavigationLink(value: ExploreDest.finishGuide, label: label)
         case .cardShow: NavigationLink(value: ExploreDest.cardShow, label: label)
@@ -316,16 +242,14 @@ extension ExploreEntry {
 
     var title: String {
         switch self {
-        case .search: "Search"; case .catalogEN: "English sets"; case .catalogJA: "Japanese sets"; case .pokedex: "Pokédex"
-        case .artists: "Artists"; case .cameos: "Cameos"; case .connectingArt: "Connecting cards"; case .museum: "History museum"
+        case .search: "Search"; case .eras: "Eras"; case .cameos: "Cameos"; case .connectingArt: "Connecting cards"; case .museum: "History museum"
         case .palette: "By colour"; case .artwork: "By scene"; case .discover: "Look-alikes"
         case .printingExplorer: "Printings"; case .finishGuide: "Finishes"; case .cardShow: "Card-show mode"; case .about: "About and sources"
         }
     }
     var detail: String {
         switch self {
-        case .search: ""; case .catalogEN: "Series, sets and every card"; case .catalogJA: "ポケモンカードゲーム"
-        case .pokedex: "1,025 species and their cards"; case .artists: "Every illustrator and their work"
+        case .search, .eras: ""
         case .cameos: "Pokémon hiding in the background"; case .connectingArt: "Cards that form one picture"
         case .museum: "Timeline, releases and errors"; case .palette: "Art in the colour you pick"; case .artwork: "Places, weather and mood"
         case .discover: "Follow art that looks similar"; case .printingExplorer: "Every edition of an artwork"
@@ -334,8 +258,7 @@ extension ExploreEntry {
     }
     var symbol: String {
         switch self {
-        case .search: "magnifyingglass"; case .catalogEN: "books.vertical.fill"; case .catalogJA: "character.book.closed.fill.ja"
-        case .pokedex: "circle.grid.cross.fill"; case .artists: "paintbrush.pointed.fill"; case .cameos: "eye.fill"
+        case .search: "magnifyingglass"; case .eras: "books.vertical.fill"; case .cameos: "eye.fill"
         case .connectingArt: "puzzlepiece.fill"; case .museum: "building.columns.fill"; case .palette: "paintpalette.fill"
         case .artwork: "photo.artframe"; case .discover: "sparkle.magnifyingglass"; case .printingExplorer: "square.on.square.fill"
         case .finishGuide: "sparkles"; case .cardShow: "star.fill"; case .about: "info"
@@ -343,72 +266,9 @@ extension ExploreEntry {
     }
     var energy: Energy {
         switch self {
-        case .search, .about: .normal; case .catalogEN: .water; case .catalogJA: .fire; case .pokedex: .fire
-        case .artists: .psychic; case .palette: .dragon; case .artwork: .grass; case .discover: .ghost; case .cameos: .fighting
+        case .search, .eras, .about: .normal; case .palette: .dragon; case .artwork: .grass; case .discover: .ghost; case .cameos: .fighting
         case .connectingArt: .ice; case .museum: .ground; case .printingExplorer: .flying; case .finishGuide: .psychic; case .cardShow: .electric
         }
-    }
-}
-
-// MARK: Sets on a shelf
-
-/// A set as a tile: its logo, or a hand of its best cards when it has none.
-struct SetTile: View {
-    let set: CardSet
-    var have = 0
-    var total = 0
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        NavigationLink(value: Route.set(set.id)) {
-            VStack(alignment: .leading, spacing: 10) {
-                SetMark(setID: set.id) { CardFan(cards: model.catalog?.highlights(set: set.id) ?? [], width: 54) }
-                    .frame(maxWidth: .infinity).frame(height: 88)
-                VStack(alignment: .leading, spacing: 2) {
-                    Lettering(set.englishName, .card).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
-                    HStack(spacing: 5) {
-                        Text([String(set.released.prefix(4)), set.cardCount.map(cardCount)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
-                        Spacer(minLength: 0)
-                        if set.language == .ja { LanguageBadge(language: .ja) }
-                    }
-                }
-                if have > 0 {
-                    HStack(spacing: 8) {
-                        ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
-                        Text("\(have)/\(total)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .surface(padding: 13)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("set-\(set.id)")
-    }
-}
-
-/// A set you have started: how far along, and which cards show it off.
-struct SetProgressTile: View {
-    let progress: SetProgress
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        NavigationLink(value: Route.set(progress.id)) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Lettering(progress.set.englishName, .row).lineLimit(2).multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    Text("\(progress.have)").font(.number.monospacedDigit()) + Text(" of \(progress.total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)
-                    ProgressTrack(value: progress.fraction)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                CardFan(cards: model.catalog?.highlights(set: progress.id) ?? [], width: 58)
-            }
-            .surface(padding: 16)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -441,7 +301,7 @@ struct CatalogMissingCard: View {
     }
 }
 
-// MARK: Catalog browsing: one page per language, sets grouped by series
+// MARK: Every set of a language on one page, searchable by name or code
 
 struct CatalogSetsView: View {
     let language: CatalogLanguage
@@ -462,9 +322,7 @@ struct CatalogSetsView: View {
                     ForEach(groups) { g in
                         SectionHeader(title: g.name, subtitle: [CatalogStore.years(g.sets), plural(g.sets.count, "set")].compactMap { $0 }.joined(separator: " · "))
                             .padding(.top, g.id == groups.first?.id ? 10 : 20).id(g.id)
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
-                            ForEach(g.sets) { s in SetTile(set: s, have: progress[s.id]?.have ?? 0, total: progress[s.id]?.total ?? 0) }
-                        }
+                        SetGrid(sets: g.sets, progress: progress)
                     }
                     if groups.isEmpty { EmptyStateView(symbol: "magnifyingglass", title: "No set by that name", message: "Try part of the name, or the set code printed on the card.") }
                 }
@@ -489,14 +347,9 @@ struct CatalogSetsView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $query, prompt: "Set name or code")
-        .navigationTitle(language == .en ? "English catalog" : "Japanese catalog")
+        .navigationTitle("All \(language.label) sets")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Menu {
-                Picker("Order", selection: $newestFirst) { Text("Newest first").tag(true); Text("Oldest first").tag(false) }
-            } label: { Image(systemName: "arrow.up.arrow.down") }
-            .accessibilityLabel("Order")
-        }
+        .toolbar { SetOrderMenu(newestFirst: $newestFirst) }
         .accessibilityIdentifier("set-shelf")
     }
 
@@ -506,14 +359,8 @@ struct CatalogSetsView: View {
         let sets = catalog.sets(language: language).filter {
             q.isEmpty || $0.englishName.localizedCaseInsensitiveContains(q) || $0.name.localizedCaseInsensitiveContains(q) || ($0.code ?? "").localizedCaseInsensitiveContains(q)
         }
-        let names = Dictionary(catalog.eras(language).map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-        var order: [String] = [], byEra: [String: [CardSet]] = [:]
-        for s in sets {
-            let k = s.eraID ?? "other"
-            if byEra[k] == nil { order.append(k) }
-            byEra[k, default: []].append(s)
-        }
-        let out = order.map { k in Series(id: k, name: names[k] ?? "Other sets", sets: newestFirst ? (byEra[k] ?? []).reversed() : (byEra[k] ?? [])) }
+        let byEra = Dictionary(grouping: sets) { $0.eraID ?? Era.otherID(language) }
+        let out = catalog.eras(language).compactMap { e in byEra[e.id].map { Series(id: e.id, name: e.title, sets: newestFirst ? $0.reversed() : $0) } }
         return newestFirst ? out.reversed() : out
     }
 }
@@ -528,19 +375,22 @@ struct SetGridView: View {
         if let catalog = model.catalog, let set = catalog.set(setID) {
             let owned = holdings.countByCard
             let all = catalog.cards(inSet: setID)
-            let best = catalog.highlights(set: setID)
-            PageColumn(light: best.first.map { PageLight.card($0, catalog, height: 420) }) {
+            PageColumn(light: catalog.highlights(set: setID, limit: 1).first.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 16) {
-                    CardFan(cards: best, width: 112).frame(maxWidth: .infinity).padding(.top, 10)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(spacing: 10) {
                         // The set's own logo is its title; the name in the bar above says it in words.
-                        SetMark(setID: setID, logoOnly: true) { Lettering(set.englishName, .hero).lineLimit(3).minimumScaleFactor(0.7) }
-                            .frame(maxHeight: 96, alignment: .leading)
+                        SetLogo(set: set, height: 128, maxPixel: 1000, name: .hero).padding(.horizontal, 12).padding(.top, 10)
                             .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
-                        if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).foregroundStyle(.secondary) }
-                        Text([set.eraName, longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.subheadline).foregroundStyle(.secondary).padding(.top, 2)
+                        VStack(spacing: 3) {
+                            if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).multilineTextAlignment(.center) }
+                            Text([longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        if let era = catalog.era(set.eraID ?? Era.otherID(set.language)) {
+                            NavigationLink(value: Route.era(era.id)) { Chip(title: era.title, symbol: "square.stack.fill") }.buttonStyle(.pressable)
+                                .accessibilityLabel("Era: \(era.title)").accessibilityIdentifier("open-era")
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                     if let d = catalog.setDescription(setID), !d.isEmpty { ExpandableText(text: d, lines: 2) }
                     ProgressRow(title: "Collected", have: all.filter { owned[$0.id] != nil }.count, total: all.count).surface()
                     MasterSetButtons(name: set.englishName, cards: all, source: .init(kind: .set, parameter: setID, languages: [set.language.rawValue]), created: $created)

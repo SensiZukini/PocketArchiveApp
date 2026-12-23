@@ -5,9 +5,13 @@ The fixture has no pictures, so screenshots of it can't show how the app looks w
 landscapes and shapes for every card, set and Pokémon (no scans, nothing downloaded) and opens every section but
 the scanner. CI only: the output is never committed, published or installed on a phone.
 
-    python3 scripts/make_demo_pack.py --out /tmp/demo
+    python3 scripts/make_demo_pack.py --out /tmp/demo [--sets DIR]
+
+--sets: a folder with eras.json, english.json and japanese.json from the CardCorpus dataset (CC BY 4.0). Adds every real
+era and set by name, so the home page can be photographed at its real length. A set gets a drawn wordmark only where the
+source publishes a logo, so the sets without one show as they do on a phone.
 """
-import argparse, colorsys, hashlib, math, os, pathlib, random, shutil, sqlite3, unicodedata
+import argparse, colorsys, hashlib, json, math, os, pathlib, random, shutil, sqlite3, unicodedata
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
 
@@ -110,23 +114,48 @@ def species_art(job):
     p = pathlib.Path(path); p.parent.mkdir(parents=True, exist_ok=True); im.save(p)
 
 
-def set_marks(out, sid, name, hue):
+def set_marks(job):
+    out, sid, name, hue, logo, symbol = job
     d0 = out / 'images' / 'sets'; d0.mkdir(parents=True, exist_ok=True); slug = sid.replace('/', '-')
     words = plain(name).replace('(Base Set)', '').strip().split(); mid = math.ceil(len(words) / 2); lines = [' '.join(words[:mid]), ' '.join(words[mid:])] if len(words) > 1 else words
     im = Image.new('RGBA', (900, 380)); d = ImageDraw.Draw(im)
     for i, l in enumerate(lines): d.text((450, 110 + 150 * i if len(lines) > 1 else 190), l, font=font(120), anchor='mm', fill=rgb(hue, .35, 1), stroke_width=12, stroke_fill=rgb(hue, .8, .35))
-    im.crop(im.getbbox()).save(d0 / f'{slug}-logo.png')
-    s = Image.new('RGBA', (120, 120)); d = ImageDraw.Draw(s); d.regular_polygon((60, 60, 54), 3 + len(name) % 5, fill=rgb(hue, .8, .35)); d.ellipse([42, 42, 78, 78], fill='white'); s.save(d0 / f'{slug}-symbol.png')
-    return f'images/sets/{slug}-logo.png', f'images/sets/{slug}-symbol.png'
+    if logo: im.crop(im.getbbox()).save(d0 / f'{slug}-logo.png')
+    s = Image.new('RGBA', (120, 120)); d = ImageDraw.Draw(s); d.regular_polygon((60, 60, 54), 3 + len(name) % 5, fill=rgb(hue, .8, .35)); d.ellipse([42, 42, 78, 78], fill='white')
+    if symbol: s.save(d0 / f'{slug}-symbol.png')
+    return f'images/sets/{slug}-logo.png' if logo else None, f'images/sets/{slug}-symbol.png' if symbol else None, sid
+
+
+def real_sets(db, folder):
+    """Every era and set the catalog has on a phone. The newest expansion of an era without cards borrows a few, for its colours."""
+    pos = {e['id']: e['position'] for e in json.loads((folder / 'eras.json').read_text('utf-8'))['eras']}
+    have = {s for s, in db.execute('SELECT id FROM sets')}; lit = {e for e, in db.execute('SELECT era_id FROM sets')}
+    cols = [c[1] for c in db.execute('PRAGMA table_info(cards)')]; pool = db.execute("SELECT * FROM cards WHERE card_type='pokemon' ORDER BY sort").fetchall()
+    n, newest = 0, {}
+    for cat, lang in (('english', 'en'), ('japanese', 'ja')):
+        for s in json.loads((folder / f'{cat}.json').read_text('utf-8'))['sets']:
+            n += 1; era = s['era']; day = (s.get('released') or {}).get('date') or ''
+            if s['id'] in have: db.execute('UPDATE sets SET sort=? WHERE id=?', (n, s['id'])); continue
+            db.execute('INSERT INTO sets VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (s['id'], cat, lang, s['name'], s.get('englishName') or s['name'], era['id'], era['name'],
+                       s.get('type'), s.get('printedTotal'), s.get('cardCount'), day, s.get('code'), s.get('logo'), s.get('symbol'), n))
+            db.execute('INSERT INTO set_info VALUES (?,NULL,?,NULL,NULL)', (s['id'], pos.get(era['id'])))
+            if s.get('type') == 'expansion' and era['id'] not in lit: newest[era['id']] = (s['id'], lang, day)
+    for k, (sid, lang, day) in enumerate(newest.values()):
+        for i in range(6):
+            c = dict(zip(cols, pool[(k * 41 + i * 13) % len(pool)]))
+            c.update(id=f'{sid}/{i + 1}', set_id=sid, local_id=str(i + 1), language=lang, number=str(i + 1), painting_id=None, released_sort=day, sort=900000 + k * 10 + i)
+            db.execute(f"INSERT INTO cards ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [c[x] for x in cols])
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True, type=pathlib.Path); out = ap.parse_args().out.resolve()
+    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True, type=pathlib.Path); ap.add_argument('--sets', type=pathlib.Path)
+    a = ap.parse_args(); out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / 'PocketArchive/Resources/Fixture/catalog.sqlite', out / 'catalog.sqlite')
     db = sqlite3.connect(out / 'catalog.sqlite')
     db.execute("UPDATE meta SET value='0' WHERE key='fixture'"); db.execute("UPDATE meta SET value='Demo pictures' WHERE key='source'")
     db.execute("UPDATE gates SET enabled=1 WHERE section NOT IN ('scanner','prices')")
+    if a.sets: real_sets(db, a.sets)
     types = {d: t.split(',')[0] for d, t in db.execute('SELECT dex, types FROM species')}
     first = {}
     for c, d in db.execute('SELECT card_id, dex FROM card_species ORDER BY dex DESC'): first[c] = d
@@ -143,11 +172,12 @@ def main():
     with ProcessPoolExecutor(os.cpu_count()) as ex:
         made = list(ex.map(card, jobs, chunksize=16))
         list(ex.map(species_art, [(str(out / f'images/species/{d}.png'), HUES[t], d) for d, t in types.items()], chunksize=32))
+        sets = db.execute('SELECT id, english_name, logo, symbol FROM sets ORDER BY sort').fetchall()
+        marks = list(ex.map(set_marks, [(out, sid, name, (28 + n * 77) % 360, bool(logo), bool(symbol)) for n, (sid, name, logo, symbol) in enumerate(sets)], chunksize=16))
     for i in byid: db.execute("INSERT OR REPLACE INTO images VALUES (?,?,'demo','',0)", (i, f'images/cards/{i[:2]}/{i}.jpg'))
     db.execute("UPDATE cards SET image_exact=1 WHERE image_id IN (SELECT image_id FROM images)"); db.execute("UPDATE variants SET image_exact=1 WHERE image_id IN (SELECT image_id FROM images)")
     db.execute("UPDATE species SET artwork='images/species/' || dex || '.png'")
-    for n, (sid, name) in enumerate(db.execute('SELECT id, english_name FROM sets ORDER BY sort').fetchall()):
-        logo, symbol = set_marks(out, sid, name, (28 + n * 77) % 360); db.execute('UPDATE set_info SET logo_file=?, symbol_file=? WHERE set_id=?', (logo, symbol, sid))
+    db.executemany('UPDATE set_info SET logo_file=?, symbol_file=? WHERE set_id=?', marks)
     for tag, grp, label in TAGS: db.execute('INSERT INTO tag_info VALUES (?,?,?,0.9,1)', (tag, grp, label))
     group = {}
     for cid, name, number, rarity, kind, iid, pid in cards:

@@ -32,9 +32,15 @@ jobs:
           xcrun simctl boot "$UDID" || true
       - name: Draw the demo catalog
         # Generated card pictures and a made-up collection, to see the design with artwork: no scans, nothing published.
+        # The names of all real eras and sets come from the public dataset at the catalog's own release (CC BY 4.0).
         run: |
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
-          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo
+          mkdir -p "$RUNNER_TEMP/sets"
+          for f in eras.json sets/english.json sets/japanese.json; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/sets/$(basename "$f")" \
+              "https://raw.githubusercontent.com/cardcorpus/pokemon-card-dataset/2026-12-16/v1/$f"
+          done
+          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
       - name: Build
         run: |
           set -o pipefail
