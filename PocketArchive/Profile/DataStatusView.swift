@@ -91,7 +91,7 @@ struct DataStatusView: View {
         } message: { Text("The parts already copied into the app are removed. Your installed catalog and your collection stay as they are.") }
         .confirmationDialog("Delete these pack files?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { p in
             Button("Delete \(plural(p.files.count, "file"))", role: .destructive) { for f in p.files { try? FileManager.default.removeItem(at: f.url) }; Task { await look() } }
-        } message: { p in Text("The pack is installed, so the app no longer needs them. This frees \(size(p.bytes)). Keep a copy elsewhere if you may want to install it again.") }
+        } message: { p in Text("The app has already copied everything it needs from them. This frees \(size(p.bytes)). Keep a copy elsewhere if you may want to install it again.") }
         .task { await look() }
         .task(id: app.pendingPacks) {
             guard !app.pendingPacks.isEmpty, task == nil else { return }
@@ -136,18 +136,22 @@ struct DataStatusView: View {
     @ViewBuilder private func localRow(_ p: LocalPack) -> some View {
         let needed = unfinished?.catalogSHA == p.sha ? unfinished?.needed : nil   // nil: not known yet, so all of them
         let wanted = p.files.filter { f in needed?.contains(f.part ?? 0) ?? true }
-        if p.parts != nil, p.sha == installedSHA {
-            Button { deleting = p } label: {
-                RowLabel(title: "Delete installed pack files", detail: "\(plural(p.files.count, "file")) you no longer need · \(size(p.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
-            }
-            .buttonStyle(.plain).disabled(task != nil).accessibilityIdentifier("delete-local-pack")
-        } else if let parts = p.parts {
+        let spare = LocalPack(sha: p.sha, version: p.version, parts: p.parts, files: p.sha == installedSHA ? p.files : p.files.filter { f in !wanted.contains(f) })
+        if let parts = p.parts, p.sha != installedSHA {
             Button { start(wanted.map(\.url)) } label: {
                 RowLabel(title: wanted.isEmpty ? "No new parts here" : "Install \(plural(wanted.count, "part"))",
                          detail: "Pack \(p.version) · parts \(partList(p.files.compactMap(\.part))) of \(parts) are on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false)
             }
             .buttonStyle(.plain).disabled(task != nil || wanted.isEmpty).accessibilityIdentifier("install-local-parts")
-        } else {
+        }
+        if p.parts != nil, !spare.files.isEmpty {
+            if p.sha != installedSHA { RowDivider() }
+            Button { deleting = spare } label: {
+                RowLabel(title: "Delete installed pack files", detail: "\(plural(spare.files.count, "file")) you no longer need · \(size(spare.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
+            }
+            .buttonStyle(.plain).disabled(task != nil).accessibilityIdentifier("delete-local-pack")
+        }
+        if p.parts == nil {
             Button { start(p.files.map(\.url)) } label: { RowLabel(title: "Install \(p.files[0].url.lastPathComponent)", detail: "Found on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false) }
                 .buttonStyle(.plain).disabled(task != nil).accessibilityIdentifier("install-local-pack")
         }
@@ -156,7 +160,7 @@ struct DataStatusView: View {
     private func unfinishedPack(_ u: StagedPack) -> some View {
         let needed = u.needed ?? [], parts = u.parts ?? 0
         return VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "New pack, not complete yet", subtitle: "Your installed catalog stays in use until the last part is in.")
+            SectionHeader(title: "New pack, not complete yet", subtitle: app.catalog == nil ? "The catalog opens once the last part is in." : "Your installed catalog stays in use until the last part is in.")
             VStack(alignment: .leading, spacing: 12) {
                 ProgressRow(title: "Parts in", have: parts - (u.needed?.count ?? parts), total: parts)
                 Text(u.needed == nil ? "No part is complete yet." : "Still needed: \(needed.count == 1 ? "part" : "parts") \(partList(needed)).").font(.callout.weight(.medium)).accessibilityIdentifier("parts-needed")
