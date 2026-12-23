@@ -67,23 +67,24 @@ jobs:
           xcrun simctl spawn "$UDID" launchctl list | grep -q app.pocketarchive.ios || { echo "app not running after launch"; exit 1; }
           mkdir -p screenshots && xcrun simctl io "$UDID" screenshot screenshots/00-fresh-launch.png
           xcrun simctl terminate "$UDID" app.pocketarchive.ios
-          # Fixture metadata relabelled as a production catalog so the real importer accepts it. CI-only, never published.
-          mkdir -p /tmp/cipack && cp PocketArchive/Resources/Fixture/catalog.sqlite /tmp/cipack/catalog.sqlite
-          sqlite3 /tmp/cipack/catalog.sqlite "UPDATE meta SET value='0' WHERE key='fixture'; UPDATE gates SET enabled=1 WHERE section='catalog';"
-          python3 pipeline/build_pack.py --root /tmp/cipack --catalog /tmp/cipack/catalog.sqlite --out /tmp/cipack/ci-test.papack
+          # A whole pack and a newer one in parts, made from the fixture. CI-only, never published.
+          python3 scripts/make_ci_packs.py --out /tmp/cipack
           DATA=$(xcrun simctl get_app_container "$UDID" app.pocketarchive.ios data)
-          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-test.papack "$DATA/Documents/"
+          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-whole.papack /tmp/cipack/ci-parts-01-of-03.papack /tmp/cipack/ci-parts-03-of-03.papack "$DATA/Documents/"
           ls -l "$DATA/Documents"
       - name: Install a pack through the app (UI test, production mode)
         id: pack
         if: matrix.part == 'checks'
         run: |
           set -o pipefail
+          # The parts test asks for the missing part by writing this file.
+          DOCS="$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)/Documents"
+          ( for _ in $(seq 1200); do [ -e /tmp/cipack/want-part-2 ] && cp /tmp/cipack/ci-parts-02-of-03.papack "$DOCS/" && break; sleep 1; done ) >/dev/null 2>&1 &
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
           TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
             -only-testing:PocketArchiveUITests/PackInstallTests 2>&1 | tee install-test.log
-          grep -q "Executed 1 test, with 0 failures" install-test.log || { echo "pack install test did not run and pass"; exit 1; }
+          grep -q "Executed 2 tests, with 0 failures" install-test.log || { echo "pack install tests did not run and pass"; exit 1; }
 
       # 2. Unit and UI tests on the bundled fixture catalog.
       - name: Unit + UI tests

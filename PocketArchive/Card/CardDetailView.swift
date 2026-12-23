@@ -29,6 +29,7 @@ struct CardDetailView: View {
                 }
                 CopiesPanel(card: card, variants: variants)
                 if let d = catalog.cardDescription(card.id), !d.isEmpty { ExpandableText(text: d, lines: 4) }
+                CardTextPanel(card: card)
                 MarketPanel(card: card, variants: variants, pricesOpen: model.gates.isOpen(.prices), prices: $prices)
                 VariantTable(card: card, variants: variants, holdings: holdings, prices: prices ?? [:]) { addVariant = $0 }
                 CardFacts(card: card, set: set, catalog: catalog)

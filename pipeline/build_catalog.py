@@ -230,7 +230,7 @@ def main():
         ('schema_version', '1'), ('fixture', '1' if a.fixture else '0'),
         ('source', 'CardCorpus'), ('source_version', index.get('version', '')), ('source_snapshot_sha256', snap.hexdigest()),
         ('built_at', datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')),
-        ('image_sources', 'img.cardcorpus.com s1/480 (pre-existing local download); HF cardcorpus/pokemon-card-pictures@c07ff03'),
+        ('image_sources', '960 px: HF cardcorpus/pokemon-card-pictures@c07ff03; pictures added since from img.cardcorpus.com'),
         ('counts', json.dumps({k: v if isinstance(v, int) else len(v) for k, v in stats.items() if k != 'digital_sets'})),
     ])
     db.executescript(INDEXES)

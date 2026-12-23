@@ -24,4 +24,56 @@ final class PackInstallTests: XCTestCase {
         XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10), "the eras are on the home page after install")
         shot("93-explore-after-install")
     }
+
+    /// A newer pack in three parts. Parts 1 and 3 are on the phone; part 3 holds only a picture the first pack installed.
+    /// CI copies part 2 in when this test asks for it (scripts/make_ci_packs.py, screenshots.yml).
+    func testInstallPackInParts() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
+        let app = XCUIApplication()
+        app.launch()
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func openDataStatus() {
+            let open = app.buttons["open-data-status"]
+            XCTAssertTrue(open.waitForExistence(timeout: 10)); open.tap()
+        }
+        let profile = app.buttons["tab-profile"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 30)); profile.tap()
+        openDataStatus()
+        let install = app.buttons["install-local-parts"]
+        XCTAssertTrue(install.waitForExistence(timeout: 10), "the parts are listed as one pack")
+        XCTAssertTrue(install.label.contains("Install 2 parts"), install.label)
+        install.tap()
+        let needed = app.staticTexts["parts-needed"]
+        XCTAssertTrue(needed.waitForExistence(timeout: 60))
+        XCTAssertTrue(NSPredicate(format: "label == %@", "Still needed: part 2.").evaluate(with: needed), needed.label)
+        XCTAssertTrue(app.staticTexts["import-message"].waitForExistence(timeout: 30))
+        shot("94-part-1-in")
+        app.buttons["tab-explore"].tap()
+        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10), "the installed catalog stays in use")
+
+        try Data().write(to: URL(fileURLWithPath: "/tmp/cipack/want-part-2"))
+        profile.tap()
+        let last = NSPredicate(format: "label CONTAINS 'Install 1 part'")
+        for _ in 0..<15 {
+            app.navigationBars["Data status"].buttons.firstMatch.tap()   // back to Profile, then look again
+            openDataStatus()
+            if install.waitForExistence(timeout: 5), last.evaluate(with: install) { break }
+        }
+        XCTAssertTrue(last.evaluate(with: install), install.label)
+        shot("95-part-2-found")
+        install.tap()
+        let message = app.staticTexts["import-message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 60))
+        XCTAssertTrue(message.label.hasPrefix("Installed catalog pack"), message.label)
+        XCTAssertFalse(needed.exists, "nothing is missing any more")
+
+        let delete = app.buttons["delete-local-pack"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10)); shot("96-pack-complete")
+        delete.tap()
+        let confirm = app.buttons["Delete 3 files"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
+        app.buttons["tab-explore"].tap()
+        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10))
+    }
 }

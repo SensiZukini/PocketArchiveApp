@@ -95,5 +95,47 @@ class PackFormatTests(unittest.TestCase):
             self.assertEqual(sorted(e['path'] for e in read_pack(out)['entries']), ['catalog.sqlite', 'marks/logo/m1.avif', 'marks/symbol/m1.avif'])
 
 
+class SplitPackTests(unittest.TestCase):
+    """--part-size: numbered parts that together hold the pack, trainer and energy pictures in parts of their own."""
+
+    def test_parts_hold_every_file_once_and_the_catalog_names_them(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            pics = t / 'root' / 'pokemon_images_hf960' / 'images'; pics.mkdir(parents=True)
+            cat = t / 'catalog.sqlite'
+            db = sqlite3.connect(cat)
+            db.executescript("CREATE TABLE meta(key, value); INSERT INTO meta VALUES('fixture','0'); CREATE TABLE species(dex, artwork);"
+                             "CREATE TABLE images(image_id PRIMARY KEY, file, source, sha256, bytes); CREATE TABLE sets(id, sort); INSERT INTO sets VALUES('s',1);"
+                             "CREATE TABLE cards(id, set_id, sort); CREATE TABLE variants(card_id, image_id, image_exact, sort); CREATE TABLE card_species(card_id, dex);")
+            for n in range(12):   # every third card is a trainer
+                data = bytes([n]) * 300_000
+                (pics / f'p{n}.avif').write_bytes(data)
+                db.execute('INSERT INTO images VALUES (?,?,?,?,?)', (f'p{n}', f'images/p{n}.avif', 'cardcorpus-hf-960', hashlib.sha256(data).hexdigest(), len(data)))
+                db.execute('INSERT INTO cards VALUES (?,?,?)', (f's/{n}', 's', n)); db.execute('INSERT INTO variants VALUES (?,?,1,0)', (f's/{n}', f'p{n}'))
+                if n % 3: db.execute('INSERT INTO card_species VALUES (?,1)', (f's/{n}',))
+            db.commit(); db.close()
+            before = cat.read_bytes()
+            size = 1_000_000
+            subprocess.run([sys.executable, '-I', str(HERE / 'build_pack.py'), '--root', str(t / 'root'), '--catalog', str(cat),
+                            '--out', str(t / 'x.papack'), '--part-size', str(size), '--reserve', '0'], check=True)
+            files = sorted(t.glob('x-*.papack'))
+            packs = [read_pack(f) for f in files]
+            self.assertEqual([f.name for f in files], [f'x-{n:02d}-of-{len(files):02d}.papack' for n in range(1, len(files) + 1)])
+            self.assertTrue(all(f.stat().st_size <= size for f in files))
+            self.assertEqual([(m['format'], m['part'], m['parts']) for m in packs], [(2, n, len(files)) for n in range(1, len(files) + 1)])
+            self.assertEqual(len({m['catalog_sha256'] for m in packs}), 1)
+            self.assertEqual(packs[0]['entries'][0]['path'], 'catalog.sqlite')
+            held = {e['path']: m['part'] for m in packs for e in m['entries']}
+            self.assertEqual(sum(len(m['entries']) for m in packs), 13); self.assertEqual(len(held), 13)
+            with open(files[0], 'rb') as f:   # the packed catalog says where every picture is
+                f.seek(8); n = struct.unpack('<Q', f.read(8))[0]; f.seek(16 + n)
+                (t / 'packed.sqlite').write_bytes(f.read(packs[0]['entries'][0]['size']))
+            rows = sqlite3.connect(t / 'packed.sqlite').execute('SELECT file, part, CAST(substr(image_id, 2) AS INTEGER) FROM images').fetchall()
+            self.assertEqual({f: p for f, p, _ in rows}, {k: v for k, v in held.items() if k != 'catalog.sqlite'})
+            trainers = {p for _, p, n in rows if n % 3 == 0}
+            self.assertFalse(trainers & {p for _, p, n in rows if n % 3}, 'trainer pictures share no part with the others')
+            self.assertEqual(cat.read_bytes(), before, 'the source catalog is left alone')
+
+
 if __name__ == '__main__':
     unittest.main()

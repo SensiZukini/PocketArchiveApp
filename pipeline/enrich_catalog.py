@@ -2,12 +2,13 @@
 """Add the discovery features to a catalog built by build_catalog.py. Every row cites its source.
 
 Sources (all pinned, nothing fabricated):
-  --cardcorpus   CardCorpus dataset checkout at tag 2026-12-16 (same snapshot as the catalog): artists, paintings
+  --cardcorpus   CardCorpus dataset checkout at the catalog's own release: artists, paintings
                  (reprints / counterparts / parallels), distributions + series, collections, eras, vocabulary,
-                 marketplace product ids, ids/tcgdex.json
+                 marketplace product ids, ids/tcgdex.json, and text/ (what each card prints)
   --tcgdex       TCGdex cards-database checkout (MIT): community-documented `cameoDexIds`
   --marks        pokemon_set_marks/ from fetch_set_marks.py: set logos and symbols
-  --artwork      derived/artwork chunks from compute_artwork.py: palettes, and SigLIP embeddings for tags
+  --artwork      compute_artwork.py's output: pal-*.npz (palettes) and emb-*.npz (SigLIP 2 embeddings, one per painting)
+  --text-model   the same model's text half (onnx/text_model.onnx) with --tokenizer (tokenizer.json), for the tags
   --tag-review   JSON of hand-checked tag precision; only tags that passed review are published
 
     python -I pipeline/enrich_catalog.py --catalog X.sqlite --cardcorpus ... --tcgdex ... [--fixture]
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS similar(card_id TEXT NOT NULL, other_id TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS palettes(card_id TEXT NOT NULL, rank INTEGER NOT NULL, rgb TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, rank));
 CREATE TABLE IF NOT EXISTS card_colors(card_id TEXT NOT NULL, color TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, color));
 CREATE TABLE IF NOT EXISTS card_tags(card_id TEXT NOT NULL, tag TEXT NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, tag));
+CREATE TABLE IF NOT EXISTS card_text(card_id TEXT PRIMARY KEY, hp INTEGER, checked TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tag_info(tag TEXT PRIMARY KEY, grp TEXT NOT NULL, label TEXT NOT NULL, precision REAL, reviewed INTEGER NOT NULL);
 """
 INDEXES = """
@@ -85,6 +87,17 @@ def text(x):
     return (x or {}).get('text') if isinstance(x, dict) else x
 
 
+def tag_scores(E, text_model, tokenizer):
+    """Cosine of every embedding with every tag's prompt. Only the order within a tag is used, so no logit scale is needed."""
+    import numpy as np, onnxruntime as ort
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(str(tokenizer)); tok.enable_padding(length=64); tok.enable_truncation(64)
+    ids = np.array([tok.encode(t[3].lower()).ids for t in TAGS], np.int64)
+    m = ort.InferenceSession(str(text_model), providers=['CPUExecutionProvider'])
+    T = m.run(['pooler_output'], {'input_ids': ids})[0]
+    return E @ (T / np.linalg.norm(T, axis=1, keepdims=True)).T
+
+
 def color_name(r, g, b):
     h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
     if v < 0.18: return 'black'
@@ -110,6 +123,9 @@ def main():
     ap.add_argument('--marks', type=pathlib.Path)
     ap.add_argument('--artwork', type=pathlib.Path)
     ap.add_argument('--tag-review', type=pathlib.Path)
+    ap.add_argument('--text-model', type=pathlib.Path)
+    ap.add_argument('--tokenizer', type=pathlib.Path)
+    ap.add_argument('--release', required=True, help='CardCorpus dataset tag of the checkout, e.g. 2026-12-22.2')
     a = ap.parse_args()
     v1 = a.cardcorpus / 'v1'
     db = sqlite3.connect(a.catalog)
@@ -252,18 +268,30 @@ def main():
 
     sim_ok = False
 
-    # Palettes + tags from compute_artwork.py output.
+    # What each card prints: HP, abilities, attacks, rules, weakness, flavour text. Empty parts are left out.
+    db.execute('DELETE FROM card_text')
+    for sid in sorted(sets):
+        f = v1 / 'text' / f'{sid}.json'
+        if not f.exists(): continue
+        for c in load(f)['cards']:
+            cid = f"{c['set']}/{c['id']}"
+            body = {k: v for k, v in (c.get('text') or {}).items() if v not in (None, '', [], {})}
+            if cid not in cards or fixture or not body: continue   # the public fixture never carries printed card text
+            db.execute('INSERT INTO card_text VALUES (?,?,?,?)', (cid, body.pop('hp', None), c['checked'], json.dumps(body, ensure_ascii=False, separators=(',', ':'))))
+    ev['cards_with_text'] = db.execute('SELECT COUNT(*) FROM card_text').fetchone()[0]
+
+    # Palettes, similar cards and tags from compute_artwork.py output.
     pal_ok = tags_ok = False
     if a.artwork and not fixture and a.artwork.exists():
         import numpy as np
+        def chunks(what):
+            z = [np.load(f) for f in sorted(a.artwork.glob(f'{what}-[0-9]*.npz'))]
+            return [str(i) for c in z for i in c['ids']], np.concatenate([c[what] for c in z]).astype(np.float32)
         img_cards = defaultdict(list)
         for cid, r in cards.items():
             if r[3] and r[2]: img_cards[r[2]].append(cid)
-        ids, embs, pals = [], [], []
-        for f in sorted(a.artwork.glob('chunk-*.npz')):
-            z = np.load(f); ids += list(z['ids']); embs.append(z['emb']); pals.append(z['pal'])
-        E = np.concatenate(embs).astype(np.float32) if embs else None
-        P = np.concatenate(pals) if pals else None
+
+        ids, P = chunks('pal')
         pos = {i: k for k, i in enumerate(ids)}
         db.execute('DELETE FROM palettes'); db.execute('DELETE FROM card_colors')
         have = 0
@@ -280,51 +308,43 @@ def main():
                 db.executemany('INSERT INTO card_colors VALUES (?,?,?)', [(c, n, w) for n, w in named.items() if w >= 0.12])
         ev['palette_pictures'] = have; ev['exact_pictures'] = len(img_cards)
         pal_ok = have == len(img_cards)
-        # Visually similar: nearest neighbours of each illustration crop's SigLIP embedding, skipping the same artwork.
-        if E is not None:
-            pic = [k for k, i in enumerate(ids) if i in img_cards]
-            X = E[pic]
-            paint = [cards[img_cards[ids[k]][0]][1] or ids[k] for k in pic]
-            db.execute('DELETE FROM similar')
-            for b0 in range(0, len(pic), 2048):
-                S = X[b0:b0 + 2048] @ X.T
-                top = np.argpartition(-S, 80, axis=1)[:, :80]
-                for i, cand in enumerate(top):
-                    gi = b0 + i
-                    cand = cand[np.argsort(-S[i, cand])]
-                    out, seen = [], {paint[gi]}
-                    for j in cand:
-                        if paint[j] in seen: continue   # skip the same artwork (reprints, other languages)
-                        seen.add(paint[j]); out.append((img_cards[ids[pic[j]]][0], float(S[i, j])))
-                        if len(out) == 12: break
-                    for c in img_cards[ids[pic[gi]]]:
-                        db.executemany('INSERT INTO similar VALUES (?,?,?,?)', [(c, o, r, sc) for r, (o, sc) in enumerate(out)])
-            ev['similar_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM similar').fetchone()[0]
-            ev['exact_cards'] = sum(len(v) for v in img_cards.values())
-            sim_ok = ev['similar_cards'] >= 0.99 * ev['exact_cards']
+
+        # One embedding stands for a painting, so every print of it gets the same neighbours: other paintings, each shown
+        # by its first print in the reader's language where there is one.
+        ids, E = chunks('emb')
+        art_of = {cid: r[1] or r[2] for cid, r in cards.items() if r[3] and r[2]}
+        by_art = defaultdict(list)
+        for cid in sorted(art_of, key=lambda c: (cards[c][5] or '', c)): by_art[art_of[cid]].append(cid)
+        arts = [art_of[img_cards[i][0]] if i in img_cards else None for i in ids]
+        lang = lambda c: c.split('/')[0]
+        first = {(art, l): next((c for c in cl if lang(c) == l), cl[0]) for art, cl in by_art.items() for l in ('english', 'japanese')}
+        keep = [k for k, art in enumerate(arts) if art]
+        arts = [arts[k] for k in keep]; E = E[keep]
+        db.execute('DELETE FROM similar')
+        for b0 in range(0, len(arts), 2048):
+            S = E[b0:b0 + 2048] @ E.T
+            top = np.argpartition(-S, 13, axis=1)[:, :13]
+            for i, cand in enumerate(top):
+                art = arts[b0 + i]
+                near = [(arts[j], float(S[i, j])) for j in cand[np.argsort(-S[i, cand])] if arts[j] != art][:12]
+                for c in by_art[art]:
+                    db.executemany('INSERT INTO similar VALUES (?,?,?,?)', [(c, first[o, lang(c)], r, sc) for r, (o, sc) in enumerate(near)])
+        ev['similar_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM similar').fetchone()[0]
+        ev['exact_cards'] = len(art_of)
+        sim_ok = ev['similar_cards'] >= 0.99 * ev['exact_cards']
+
         review = load(a.tag_review) if a.tag_review and a.tag_review.exists() else {}
         db.execute('DELETE FROM card_tags'); db.execute('DELETE FROM tag_info')
-        if E is not None:
-            import torch, open_clip
-            model, _, _ = open_clip.create_model_and_transforms('ViT-B-16-SigLIP', pretrained='webli')
-            tok = open_clip.get_tokenizer('ViT-B-16-SigLIP')
-            with torch.no_grad():
-                T = torch.nn.functional.normalize(model.encode_text(tok([t[3] for t in TAGS])), dim=-1).numpy()
-                scale, bias = float(model.logit_scale.exp()), float(model.logit_bias)
-            prob = 1 / (1 + np.exp(-(E @ T.T * scale + bias)))
-            # Energy cards have no scene; tag only pictures of Pokémon and Trainer cards.
-            prob[[all(cards[c][4] == 'energy' for c in img_cards.get(i, [])) for i in ids]] = 0
+        if a.text_model:
+            score = tag_scores(E, a.text_model, a.tokenizer)
+            score[[all(cards[c][4] == 'energy' for c in by_art[art]) for art in arts]] = -1   # an Energy card has no scene
             for ti, (tag, grp, label, _) in enumerate(TAGS):
                 r = review.get(tag) or {}
                 ok = r.get('precision', 0) >= 0.8
                 db.execute('INSERT INTO tag_info VALUES (?,?,?,?,?)', (tag, grp, label, r.get('precision'), 1 if ok else 0))
                 if not ok: continue
-                thr = r['threshold']
-                for k in np.nonzero(prob[:, ti] >= thr)[0]:
-                    for c in img_cards.get(ids[k], []):
-                        db.execute('INSERT INTO card_tags VALUES (?,?,?)', (c, tag, float(prob[k, ti])))
-            if a.tag_review is None:   # export scores so a reviewer can pick thresholds
-                np.save(a.artwork / 'tag-probs.npy', prob.astype(np.float16)); (a.artwork / 'tag-ids.json').write_text(json.dumps(ids))
+                for k in np.nonzero(score[:, ti] >= r['threshold'])[0]:
+                    db.executemany('INSERT INTO card_tags VALUES (?,?,?)', [(c, tag, float(score[k, ti])) for c in by_art[arts[k]]])
             tags_ok = db.execute('SELECT COUNT(*) FROM tag_info WHERE reviewed=1').fetchone()[0] > 0
 
     # Gates: open only on the evidence gathered above.
@@ -338,9 +358,9 @@ def main():
         'history_museum': (ev['distributions'] > 0, f"{ev['distributions']} documented distributions, their series and CardCorpus curated collections."),
         'prices': (True, 'Live from prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR) with the date of each price; nothing shown when unavailable.'),
         'set_logos': (marks_missing == 0 and a.marks is not None, 'Every logo and symbol the source publishes for EN/JA sets is present; sets without one use their name.'),
-        'visual_similarity': (sim_ok, 'Nearest neighbours by SigLIP embedding of the illustration crop of each card picture, excluding the same artwork.'),
+        'visual_similarity': (sim_ok, 'Nearest neighbours by SigLIP 2 embedding of the illustration, one per painting, excluding the same artwork.'),
         'palette_search': (pal_ok, 'Five-colour palette of each illustration, computed from the local pictures.'),
-        'artwork_explorer': (tags_ok, 'Automatic tags from a SigLIP image model; only tags whose precision was hand-checked at 80% or more are shown.'),
+        'artwork_explorer': (tags_ok, 'Automatic tags from the SigLIP 2 image model; only tags whose precision was hand-checked at 80% or more are shown.'),
         # Stays closed until a real-photo evaluation exists: the only test set is synthetic photos made from pictures that
         # are in the scanner's own index (leakage), and 1,918 EN/JA cards have no fingerprint (FEATURE_VERIFICATION.md).
         'scanner': (False, 'Ported to iOS and matched to the reference on synthetic photos only; no real-photo evaluation yet, and 1,918 catalog cards have no scanner fingerprint.'),
@@ -348,7 +368,8 @@ def main():
     for g, (ok, reason) in gates.items():
         db.execute('UPDATE gates SET enabled=?, reason=?, evidence=? WHERE section=?', (1 if (ok and not fixture) else 0, reason, json.dumps(ev), g))
     db.executescript(INDEXES)
-    db.execute("INSERT OR REPLACE INTO meta VALUES ('enriched_with', ?)", (json.dumps({'cardcorpus_tag': '2026-12-16', 'tcgdex': bool(a.tcgdex), 'artwork': bool(a.artwork)}),))
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('enriched_with', ?)", (json.dumps({'cardcorpus_tag': a.release, 'tcgdex': bool(a.tcgdex), 'artwork': bool(a.artwork)}),))
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('source_release', ?)", (a.release,))
     db.commit()
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     db.execute('VACUUM'); db.close()

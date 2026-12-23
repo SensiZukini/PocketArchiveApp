@@ -46,7 +46,7 @@ final class AppModel {
     var catalog: CatalogStore?
     var gates: FeatureGates = .closed
     var catalogError: String?
-    var pendingPack: URL?   // pack handed over by Files / Share; Data status imports it
+    var pendingPacks: [URL] = []   // packs handed over by Files / Share; Data status imports them in turn
     var selectedTab: AppTab = .explore
     var explorePath = NavigationPath()
     var pokedexPath = NavigationPath()

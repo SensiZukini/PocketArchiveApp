@@ -280,13 +280,13 @@ struct CatalogMissingCard: View {
             PocketFan(symbol: "shippingbox.fill", width: 92).frame(maxWidth: .infinity).padding(.top, 10)
             VStack(alignment: .leading, spacing: 8) {
                 Lettering("Bring in your catalog", .title)
-                Text("Card data and pictures come in a catalog pack you build on your computer. Your collection, binders and lists work without it.")
+                Text("Card data and pictures come in a catalog pack: one file, or several numbered parts. Your collection, binders and lists work without it.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 12) {
-                step(1, "Build the pack on your computer")
-                step(2, "Copy the .papack file to this iPhone")
-                step(3, "Choose it in Data status")
+                step(1, "Save the pack's .papack files to this iPhone")
+                step(2, "Open Data status and choose them")
+                step(3, "Browse every card, even offline")
             }
             if let e = model.catalogError { Text(e).font(.footnote).foregroundStyle(.red) }
             NavigationLink("Install catalog pack", value: Route.dataStatus).buttonStyle(.pill).accessibilityIdentifier("install-pack")

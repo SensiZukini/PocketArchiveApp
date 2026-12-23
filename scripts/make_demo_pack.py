@@ -127,6 +127,23 @@ def set_marks(job):
     return f'images/sets/{slug}-logo.png' if logo else None, f'images/sets/{slug}-symbol.png' if symbol else None, sid
 
 
+def sample_text(db, cards):
+    """Made-up card text in the pack's own form: nothing here is what a real card says."""
+    db.execute('CREATE TABLE IF NOT EXISTS card_text(card_id TEXT PRIMARY KEY, hp INTEGER, checked TEXT NOT NULL, body TEXT NOT NULL)')
+    tcg = {'fire': 'Fire', 'water': 'Water', 'ice': 'Water', 'grass': 'Grass', 'bug': 'Grass', 'electric': 'Lightning', 'psychic': 'Psychic', 'ghost': 'Psychic', 'fighting': 'Fighting',
+           'rock': 'Fighting', 'ground': 'Fighting', 'dark': 'Darkness', 'poison': 'Darkness', 'steel': 'Metal', 'dragon': 'Dragon'}
+    for n, (cid, name, kind, t) in enumerate(cards):
+        ja = cid.startswith('japanese/'); e = tcg.get(t, 'Colorless')
+        if kind == 'pokemon':
+            body = {'name': name, 'kind': kind, 'stage': 'Stage 1', 'evolvesFrom': 'みほん' if ja else 'a sample Pokémon', 'types': [e],
+                    'abilities': [{'label': '特性' if ja else 'Ability', 'name': 'みほんのとくせい' if ja else 'Sample Ability', 'text': f'これは みほんの テキスト。{{{e}}}エネルギーを1枚 つける。' if ja else f'Placeholder words. Once during your turn, you may attach a {{{e}}} Energy card to this Pokémon.'}],
+                    'attacks': [{'label': None, 'cost': ['Colorless'], 'name': 'みほんのワザ' if ja else 'Sample Tap', 'damage': '20', 'text': ''},
+                                {'label': None, 'cost': [e, e, 'Colorless'], 'name': 'おおきなワザ' if ja else 'Placeholder Storm', 'damage': '120+', 'text': 'みほんの せつめい。' if ja else f'This attack does 10 more damage for each {{{e}}} Energy attached. Not a real card text.'}],
+                    'weakness': [{'type': 'Water' if e != 'Water' else 'Lightning', 'value': '×2'}], 'retreat': 1 + n % 3, 'flavor': 'みほんの ずかん せつめい。' if ja else 'Placeholder flavor text, made up for screenshots.'}
+        else: body = {'name': name, 'kind': kind, 'subtype': 'Item' if kind == 'trainer' else 'Basic Energy', 'effect': ['Placeholder text for a card without attacks.']}
+        db.execute('INSERT INTO card_text VALUES (?,?,?,?)', (cid, 60 + n % 12 * 10 if kind == 'pokemon' else None, 'source' if ja else 'agreed', json.dumps(body, ensure_ascii=False)))
+
+
 def real_sets(db, folder):
     """Every era and set the catalog has on a phone. The newest expansion of an era without cards borrows a few, for its colours."""
     pos = {e['id']: e['position'] for e in json.loads((folder / 'eras.json').read_text('utf-8'))['eras']}
@@ -180,6 +197,7 @@ def main():
     db.execute("UPDATE species SET artwork='images/species/' || dex || '.png'")
     db.executemany('UPDATE set_info SET logo_file=?, symbol_file=? WHERE set_id=?', marks)
     for tag, grp, label in TAGS: db.execute('INSERT INTO tag_info VALUES (?,?,?,0.9,1)', (tag, grp, label))
+    sample_text(db, [(cid, name, kind, types.get(first.get(cid), 'normal')) for cid, name, _, _, kind, _, _ in cards])
     group = {}
     for cid, name, number, rarity, kind, iid, pid in cards:
         pal, night = made[byid[iid][1]]
