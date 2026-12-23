@@ -14,8 +14,9 @@ jobs:
   test:
     # Everything that needs a simulator, on one machine: hosted Macs are scarce, and jobs that queue too long are
     # cancelled. The app is built once; a failing part doesn't stop the next one, and the last step reports all of them.
-    runs-on: macos-15
-    timeout-minutes: 100
+    # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
+    runs-on: macos-15-intel
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
