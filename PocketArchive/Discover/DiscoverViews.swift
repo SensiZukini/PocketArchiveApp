@@ -54,13 +54,14 @@ struct ArtistTile: View {
     var body: some View {
         let cover = artist.coverCardID.flatMap { model.catalog?.card($0) }
         VStack(alignment: .leading, spacing: 2) {
-            ZStack {
+            GeometryReader { g in
                 if let c = cover {
-                    CardPicture(card: c, maxPixel: 420).scaleEffect(1.25, anchor: UnitPoint(x: 0.5, y: 0.24))   // the illustration window, not the frame
-                        .frame(maxHeight: .infinity, alignment: .top)
+                    // The illustration window of the card, edge to edge, not its frame.
+                    let w = g.size.width * 1.2
+                    CardPicture(card: c, maxPixel: 480).frame(width: w).offset(x: -g.size.width * 0.1, y: -w * 88 / 63 * 0.115)
                 } else { Energy.psychic.field }
             }
-            .frame(maxWidth: .infinity).frame(height: 104, alignment: .top).clipped()
+            .frame(height: 104).clipped()
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).padding(.bottom, 8)
             Lettering(artist.name, .card).lineLimit(1)
             Text(([cardCount(artist.cardCount)] + [artist.years].compactMap { $0 }).joined(separator: " · "))
@@ -139,6 +140,7 @@ struct MasterSetButtons: View {
 // MARK: Cameos
 
 struct CameoIndexView: View {
+    @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var rows: [CameoSpecies] = []
@@ -170,6 +172,7 @@ struct CameoIndexView: View {
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
         }
+        .tint(theme.accent)
         .searchable(text: $query, prompt: "Pokémon or number")
         .navigationTitle("Cameos").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { rows = model.catalog?.cameoSpecies(scope: model.scope) ?? []; loaded = true }
@@ -205,6 +208,7 @@ struct CameoCardsView: View {
 // MARK: Connecting cards (printed in pieces)
 
 struct ConnectingIndexView: View {
+    @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var groups: [PieceGroup] = []
     @State private var loaded = false
@@ -221,6 +225,7 @@ struct ConnectingIndexView: View {
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
         }
+        .tint(theme.accent)
         .navigationTitle("Connecting cards").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { groups = model.catalog?.pieceGroups(scope: model.scope) ?? []; loaded = true }
     }
@@ -235,7 +240,7 @@ struct PieceGroupRow: View {
             HStack(spacing: 0) { ForEach(cards) { c in CardPicture(card: c, maxPixel: 300) } }
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(cards.first?.title ?? group.id, .row)
-                Text("\(group.format.replacingOccurrences(of: "_", with: " ").capitalized) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.secondary)
+                Text("\(group.format.asLabel) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -449,7 +454,7 @@ struct ArtworkExplorerView: View {
     @Environment(AppModel.self) private var model
     @State private var tag: String?
     var body: some View {
-        let tags = model.catalog?.tags() ?? []
+        let tags = (model.catalog?.tags() ?? []).filter { $0.cardCount > 0 }
         PageColumn(spacing: 24) {
             if tags.isEmpty {
                 EmptyStateView(symbol: "photo.artframe", title: "No reviewed tags", message: "This catalog has no tags that passed review.")
@@ -457,7 +462,7 @@ struct ArtworkExplorerView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(Array(Set(tags.map(\.group))).sorted(), id: \.self) { group in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(group.replacingOccurrences(of: "_", with: " ").capitalized).font(.eyebrow).foregroundStyle(.secondary)
+                            Text(group.asLabel).font(.eyebrow).foregroundStyle(.secondary)
                             Carousel(spacing: 8) {
                                 ForEach(tags.filter { $0.group == group }) { t in
                                     Button { tag = t.id } label: { Chip(title: t.label, selected: tag == t.id) }.buttonStyle(.pressable)

@@ -199,8 +199,8 @@ struct CardActions: View {
             if let v = variants.first(where: { $0.variantID == card.defaultVariant }) ?? variants.first {
                 Button { onAdd(v) } label: {
                     HStack(spacing: 8) {
-                        if owned > 0 { OwnedSeal(count: owned) }
                         Label(owned > 0 ? "Add another copy" : "Add to collection", systemImage: "plus")
+                        if owned > 0 { OwnedSeal(count: owned) }
                     }
                 }
                 .buttonStyle(.pill).accessibilityIdentifier("add-to-collection")
@@ -351,7 +351,7 @@ struct CardFacts: View {
         }
     }
     private var facts: [(String, String)] {
-        [("Set", set?.englishName), ("Series", set?.eraName), ("Number", card.number), ("Rarity", card.rarity), ("Type", card.cardType?.capitalized),
+        [("Set", set?.englishName), ("Series", set?.eraName), ("Number", card.number), ("Rarity", card.rarity), ("Type", card.cardType == "pokemon" ? "Pokémon" : card.cardType?.asLabel),
          ("Illustrator", card.credit), ("Released", set.map { longDate($0.released) }), ("Language", card.language.label), ("Catalog ID", card.id)]
             .compactMap { k, v in v.flatMap { $0.isEmpty ? nil : (k, $0) } }
     }
@@ -437,6 +437,7 @@ struct ReportImageSheet: View {
                 } footer: { Text("Saved on this device in Image review. Nothing is sent anywhere.") }
                 .listRowBackground(theme.surface)
             }
+            .tint(theme.accent)
             .navigationTitle("Report wrong image").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

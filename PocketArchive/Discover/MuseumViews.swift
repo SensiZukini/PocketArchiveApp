@@ -25,10 +25,12 @@ struct MuseumView: View {
 private struct TimelineSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var picked: String?
+    @State private var picked: Int?
     var body: some View {
         let years = model.catalog?.timeline(scope: model.scope) ?? []
-        let shown = years.first { $0.year == picked }
+        let shown = years.first { Int($0.year) == picked }
+        let numbers = years.compactMap { Int($0.year) }
+        let first = (numbers.min() ?? 1996) - 1, last = (numbers.max() ?? 2026) + 1
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
@@ -41,12 +43,15 @@ private struct TimelineSection: View {
                 }
                 if years.count > 1 {
                     Chart(years) { y in
-                        BarMark(x: .value("Year", y.year), y: .value("Cards", y.cards), width: .ratio(0.72))
-                            .foregroundStyle(theme.chart.opacity(picked == nil || picked == y.year ? 1 : 0.35))
+                        BarMark(x: .value("Year", Int(y.year) ?? first), y: .value("Cards", y.cards), width: .fixed(min(18, 210 / CGFloat(last - first))))
+                            .foregroundStyle(theme.chart.opacity(shown == nil || shown?.year == y.year ? 1 : 0.35))
                             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                     }
                     .chartXSelection(value: $picked)
-                    .chartXAxis { AxisMarks(values: years.map(\.year).filter { (Int($0) ?? 1) % 5 == 0 }) { AxisValueLabel() } }
+                    .chartXScale(domain: first...last)
+                    .chartXAxis {
+                        AxisMarks(values: (first...last).filter { $0 % 5 == 0 }) { v in AxisValueLabel { if let y = v.as(Int.self) { Text(verbatim: String(y)) } } }
+                    }
                     .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(theme.hairline); AxisValueLabel() } }
                     .frame(height: 170)
                     .sensoryFeedback(.selection, trigger: picked)
@@ -230,16 +235,19 @@ private struct ErrorsSection: View {
 /// Set logo, else symbol, else whatever stands in for it.
 struct SetMark<Fallback: View>: View {
     let setID: String
+    var logoOnly = false
     @ViewBuilder let fallback: () -> Fallback
     @Environment(AppModel.self) private var model
     @State private var image: UIImage?
+    @State private var looked = false
     var body: some View {
         ZStack {
-            if let image { Image(uiImage: image).resizable().scaledToFit() } else { fallback() }
+            if let image { Image(uiImage: image).resizable().scaledToFit() } else if looked { fallback() } else { Color.clear }
         }
         .task(id: setID) {
-            guard model.gates.isOpen(.setLogos), let c = model.catalog, let url = c.setLogoURL(setID) ?? c.setSymbolURL(setID) else { image = nil; return }
-            image = await ImageLoader.shared.image(at: url, maxPixel: 360)
+            defer { looked = true }
+            guard model.gates.isOpen(.setLogos), let c = model.catalog, let url = c.setLogoURL(setID) ?? (logoOnly ? nil : c.setSymbolURL(setID)) else { image = nil; return }
+            image = await ImageLoader.shared.image(at: url, maxPixel: logoOnly ? 700 : 360)
         }
         .accessibilityHidden(true)
     }

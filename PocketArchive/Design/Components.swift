@@ -28,7 +28,9 @@ struct Backdrop: View {
             LinearGradient(colors: light.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             if let image {
                 Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
-                    .blur(radius: 46, opaque: true).saturation(1.4).transition(.opacity)
+                    .blur(radius: 46, opaque: true).saturation(1.3)
+                    .brightness(theme.isDark ? -0.14 : 0.14)   // text on the page is ink in light mode and white in dark mode
+                    .transition(.opacity)
             }
         }
         .frame(height: total)
@@ -51,9 +53,11 @@ struct PageColumn<Content: View>: View {
     var light: PageLight? = nil
     var spacing: CGFloat = 28
     @ViewBuilder let content: () -> Content
+    @Environment(\.theme) private var theme
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) { content() }
+                .tint(theme.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
@@ -136,6 +140,7 @@ struct QuickActionLabel: View {
                 .overlay(Circle().strokeBorder(theme.hairline, lineWidth: 0.5))
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // up to four share a row; past this the names would shrink unevenly
         .frame(maxWidth: .infinity).contentShape(Rectangle())
     }
 }
@@ -189,6 +194,7 @@ struct OwnedSeal: View {
         .frame(minWidth: size, minHeight: size)
         .background(theme.gold, in: Capsule())
         .overlay(Capsule().strokeBorder(theme.paper, lineWidth: 2).padding(-2))
+        .fixedSize()
         .accessibilityLabel(count > 1 ? "\(count) in collection" : "In collection")
     }
 }

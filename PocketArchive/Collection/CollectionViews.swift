@@ -206,10 +206,11 @@ struct LevelBar: View {
             Text("\(level)").font(.system(.title2, design: .rounded).weight(.heavy)).foregroundStyle(Color(hex: "2A1C00")).minimumScaleFactor(0.6).lineLimit(1)
                 .frame(width: 46, height: 46).background(theme.gold, in: Circle())
             VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Collector level \(level)").font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text("\(plural(left, "printing")) to \(level + 1)").font(.footnote).foregroundStyle(.secondary)
+                let title = Text("Collector level \(level)").font(.subheadline.weight(.semibold))
+                let next = Text("\(plural(left, "printing")) to \(level + 1)").font(.footnote).foregroundStyle(.secondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) { title.lineLimit(1); Spacer(); next.lineLimit(1) }
+                    VStack(alignment: .leading, spacing: 1) { title; next }
                 }
                 ProgressTrack(value: CollectorLevel.progress(for: targets))
             }
@@ -316,6 +317,7 @@ struct AddHoldingSheet: View {
                 }
                 .padding(Metrics.margin)
             }
+            .tint(theme.accent)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 Button(action: add) { Text(quantity > 1 ? "Add \(quantity) copies" : "Add to collection") }
@@ -425,6 +427,7 @@ struct HoldingEditor: View {
             .listRowBackground(theme.surface)
             Section { Button("Remove from collection", role: .destructive) { confirmDelete = true } }.listRowBackground(theme.surface)
         }
+        .tint(theme.accent)
         .navigationTitle("Copy").navigationBarTitleDisplayMode(.inline)
         .toolbar { NavigationLink("Open card", value: Route.card(holding.cardID)) }
         .onChange(of: holding.quantity) { holding.updatedAt = Date() }

@@ -45,7 +45,12 @@ final class DemoTour: XCTestCase {
         app = launch()
         app.buttons["explore-search"].tap(); shot(app, "a08-search")
         let field = app.searchFields.firstMatch
-        if field.waitForExistence(timeout: 5) { field.tap(); field.typeText("char"); shot(app, "a09-search-results") }
+        if field.waitForExistence(timeout: 5) {
+            field.tap(); field.typeText("char")
+            let tip = app.buttons["Continue"]
+            if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
+            shot(app, "a09-search-results")
+        }
     }
 
     func testCollectionBindersLists() {

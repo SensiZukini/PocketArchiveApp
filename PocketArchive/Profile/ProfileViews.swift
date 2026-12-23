@@ -150,6 +150,7 @@ struct ProfileEditor: View {
             } header: { Text("Banner") } footer: { Text("Photos are centre-cropped and re-encoded on this iPhone, which strips location and other metadata.") }
             .listRowBackground(theme.surface)
         }
+        .tint(theme.accent)
         .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
         .onChange(of: avatarItem) { Task { profile.avatarData = await ImageSanitizer.load(avatarItem, aspect: 1, maxSide: 512) } }
         .onChange(of: bannerItem) { Task { profile.bannerData = await ImageSanitizer.load(bannerItem, aspect: 3, maxSide: 1500) } }

@@ -55,6 +55,7 @@ struct BinderEditorView: View {
 struct BinderEditorContent: View {
     @Bindable var m: BinderEditorModel
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     @Query private var holdings: [Holding]
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     @State private var renaming = false
@@ -81,6 +82,7 @@ struct BinderEditorContent: View {
                 LegendView()
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+            .tint(theme.accent)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if m.selected != nil || m.selectedTray != nil { PocketActionBar(m: m).transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -252,22 +254,22 @@ struct BinderSheetView: View {
 
     var body: some View {
         let gap: CGFloat = page.columns > 3 ? 7 : 9
-        HStack(spacing: 0) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: page.columns), spacing: gap) {
+            ForEach(Array(page.slots.enumerated()), id: \.element.id) { i, slot in
+                let a = SlotAddress(page: pageIndex, slot: i)
+                PocketCell(slot: slot, status: status.status(slot), selected: m.selected == a, targeted: (m.selected != nil && m.selected != a || m.selectedTray != nil) && !slot.locked)
+                    .onTapGesture { tap(a, slot) }
+                    .draggable(DragPayload.encode(a))
+                    .dropDestination(for: String.self) { items, _ in drop(items.first, at: a) }
+                    .contextMenu { menu(a, slot) }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { tap(a, slot) }
+            }
+        }
+        .padding(.vertical, 11).padding(.trailing, 11).padding(.leading, 27).frame(maxWidth: .infinity)
+        .overlay(alignment: .leading) {
             VStack { ForEach(0..<3, id: \.self) { i in if i > 0 { Spacer() }; Circle().fill(theme.paper).overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)).frame(width: 13, height: 13) } }
                 .padding(.vertical, 34).frame(width: 27).accessibilityHidden(true)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: page.columns), spacing: gap) {
-                ForEach(Array(page.slots.enumerated()), id: \.element.id) { i, slot in
-                    let a = SlotAddress(page: pageIndex, slot: i)
-                    PocketCell(slot: slot, status: status.status(slot), selected: m.selected == a, targeted: (m.selected != nil && m.selected != a || m.selectedTray != nil) && !slot.locked)
-                        .onTapGesture { tap(a, slot) }
-                        .draggable(DragPayload.encode(a))
-                        .dropDestination(for: String.self) { items, _ in drop(items.first, at: a) }
-                        .contextMenu { menu(a, slot) }
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { tap(a, slot) }
-                }
-            }
-            .padding(.vertical, 11).padding(.trailing, 11)
         }
         .background(theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .continuous))
         .shadow(color: theme.shadow, radius: 10, y: 5)
@@ -470,6 +472,7 @@ struct ModeChangeSheet: View {
                 }
                 .listRowBackground(theme.surface)
             }
+            .tint(theme.accent)
             .navigationTitle("Change mode").navigationBarTitleDisplayMode(.inline)
             .onAppear { mode = m.binder.mode; rep = m.binder.representative; wcd = m.binder.includeWorldChampionship; jumbo = m.binder.includeJumbo; errors = m.binder.includeErrors }
             .toolbar {
@@ -503,6 +506,7 @@ struct ModeChangeSheet: View {
 }
 
 struct CardPickerSheet: View {
+    @Environment(\.theme) private var theme
     let onPick: (PocketRef) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -542,6 +546,7 @@ struct CardPickerSheet: View {
                 }
                 .padding(.horizontal, Metrics.margin).padding(.vertical, 8)
             }
+            .tint(theme.accent)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
             .navigationTitle("Add card").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

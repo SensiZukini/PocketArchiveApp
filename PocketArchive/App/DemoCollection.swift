@@ -22,7 +22,7 @@ import SwiftData
 
         for (n, card) in modern.filter({ $0.isFullArt }).enumerated() where n % 3 == 1 && n < 24 {
             let w = WishlistEntry(printing: card.id, variantID: card.defaultVariant, name: card.title)
-            w.priority = n % 3 + 1; w.targetPrice = n % 2 == 0 ? Double(20 + n * 5) : nil
+            w.priority = n / 3 % 3 + 1; w.targetPrice = n % 2 == 0 ? Double(20 + n * 5) : nil
             context.insert(w)
         }
         func binder(_ name: String, _ cards: [Card], columns: Int = 3, rows: Int = 3) {

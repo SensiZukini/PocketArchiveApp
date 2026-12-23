@@ -24,12 +24,24 @@ struct RootView: View {
                             .opacity(tab == model.selectedTab ? 1 : 0)
                             .allowsHitTesting(tab == model.selectedTab)
                             .accessibilityHidden(tab != model.selectedTab)
+                            // Each tab has its own UIKit navigation bar; the one in front must be the one that gets the taps.
+                            .zIndex(tab == model.selectedTab ? 1 : 0)
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .environment(\.barInset, BottomBar.height + 14)
+        .overlay {
+            // Pages fade out behind the bar, all the way down, instead of showing in slivers around it.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(stops: [.init(color: theme.paper.opacity(0), location: 0), .init(color: theme.paper.opacity(0.9), location: 0.5), .init(color: theme.paper, location: 0.8)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 132)
+            }
+            .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }
         .overlay {
             // Its own full-height column, so the keyboard slides over the bar instead of pushing it up the screen.
             VStack(spacing: 0) {
@@ -40,7 +52,7 @@ struct RootView: View {
         }
         .background(theme.paper.ignoresSafeArea())
         .environment(\.theme, theme)
-        .tint(theme.accent)
+        .tint(theme.ink)   // bars and back buttons sit on artwork light of any colour, where only ink always reads; pages tint their own links
         .preferredColorScheme(mode.scheme)
         .onAppear { opened.insert(model.selectedTab) }
         .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
@@ -94,11 +106,6 @@ struct BottomBar: View {
                 .shadow(color: theme.shadow, radius: 16, y: 6)
         }
         .padding(.horizontal, 14).padding(.bottom, 4)
-        .background(alignment: .bottom) {
-            // Content fades out under the bar instead of showing in slivers around it.
-            LinearGradient(colors: [theme.paper.opacity(0), theme.paper.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 120).ignoresSafeArea().allowsHitTesting(false)
-        }
         .sensoryFeedback(.selection, trigger: model.selectedTab)
     }
 }

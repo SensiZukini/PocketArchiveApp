@@ -24,7 +24,7 @@ struct StatsView: View {
             if holdings.isEmpty {
                 EmptyStateView(symbol: "chart.bar.fill", title: "Nothing to count yet", message: "Add cards to your collection to see what it's made of.")
             } else {
-                BarList(title: "Rarity", slices: slices(holdings, byID) { $0.rarity ?? "Not recorded" })
+                BarList(title: "Rarity", slices: slices(holdings, byID) { rarityName($0.rarity) })
                 BarList(title: "Illustrator", slices: slices(holdings, byID) { $0.credit ?? "Not recorded" })
                 BarList(title: "Condition", slices: CardCondition.allCases.map { c in Slice(id: c.title, count: holdings.filter { $0.condition == c }.reduce(0) { $0 + $1.quantity }) }.filter { $0.count > 0 })
                 BarList(title: "Language", slices: slices(holdings, byID) { $0.language.label })
@@ -44,6 +44,12 @@ struct StatsView: View {
         }
         .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)
         .task(id: holdings.count) { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
+    }
+
+    /// Japanese sets write the code after the name ("Common (C)"); both languages count as one rarity here.
+    private func rarityName(_ rarity: String?) -> String {
+        guard let rarity else { return "Not recorded" }
+        return rarity.replacingOccurrences(of: "\\s\\([A-Z]+\\)$", with: "", options: .regularExpression)
     }
 
     func slices(_ hs: [Holding], _ byID: [String: Card], key: (Card) -> String) -> [Slice] {

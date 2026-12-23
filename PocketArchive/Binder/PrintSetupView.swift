@@ -73,6 +73,7 @@ struct PrintSetupView: View {
                 }
                 .listRowBackground(theme.surface)
             }
+            .tint(theme.accent)
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
                     Button(pdfURL == nil ? "Create PDF" : "Create again") {

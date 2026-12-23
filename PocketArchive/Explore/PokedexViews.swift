@@ -181,7 +181,7 @@ struct SpeciesView: View {
                 if url != nil { FreeImage(url: url, maxPixel: 900).shadow(color: .black.opacity(0.22), radius: 14, y: 10) }
                 else { EnergyOrb(energy: s.energy, size: 124).shadow(color: .black.opacity(0.18), radius: 14, y: 8) }
             }
-            .frame(height: 210).frame(maxWidth: .infinity)
+            .frame(height: 176).frame(maxWidth: .infinity)
             Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary)
             Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.6)
             Text([s.nameJA, s.category].compactMap { $0 }.joined(separator: "  ·  ")).font(.title3.weight(.medium)).foregroundStyle(.secondary)
@@ -448,6 +448,19 @@ struct FinishCardsView: View {
 struct CardShowView: View {
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wants: [WishlistEntry]
     @Environment(AppModel.self) private var model
+
+    /// "Shadowless · EN · LP or better": the version by its name, not its catalog code.
+    private func terms(_ w: WishlistEntry) -> String {
+        var parts: [String] = []
+        if let id = w.variantID {
+            let known = w.cardID.flatMap { model.catalog?.variants(card: $0).first { $0.variantID == id } }
+            parts.append(known?.name ?? id.asLabel)
+        }
+        if let l = w.languageLimit { parts.append(l.uppercased()) }
+        parts.append("\(w.minCondition.rawValue) or better")
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         PageColumn(spacing: 14) {
             if wants.isEmpty {
@@ -459,7 +472,7 @@ struct CardShowView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         PriorityStars(priority: w.priority)
                         Lettering(w.displayName, .section)
-                        Text([w.variantID, w.languageLimit?.uppercased(), "\(w.minCondition.rawValue) or better"].compactMap { $0 }.joined(separator: " · ")).font(.body)
+                        Text(terms(w)).font(.body)
                         if let p = w.targetPrice { Text("Up to \(p.formatted(.currency(code: w.currency)))").font(.number) }
                     }
                     Spacer(minLength: 0)

@@ -69,7 +69,7 @@ struct ListsHome: View {
         }
         .buttonStyle(.pressable)
         .overlay(alignment: .trailing) {
-            Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).hitTarget() }
+            Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
                 .padding(.trailing, 8).accessibilityLabel("Options for \(l.name)")
         }
     }
@@ -133,6 +133,7 @@ struct NewListSheet: View {
                     .listRowBackground(theme.surface)
                 }
             }
+            .tint(theme.accent)
             .onChange(of: kind) { parameter = kind == .language ? "en" : "" }
             .navigationTitle("New list").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -313,12 +314,12 @@ struct WishRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Lettering(card?.title ?? entry.displayName, .row).lineLimit(2).multilineTextAlignment(.leading)
                 Text(target(card))
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2)
                 if entry.state == .fulfilled { Label("Found", systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                 else { PriorityStars(priority: entry.priority) }
             }
             Spacer(minLength: 6)
-            if let p = entry.targetPrice { Text(p.formatted(.currency(code: entry.currency))).font(.subheadline.weight(.semibold).monospacedDigit()) }
+            if let p = entry.targetPrice { Text(p.formatted(.currency(code: entry.currency).precision(.fractionLength(0...2)))).font(.subheadline.weight(.semibold).monospacedDigit()).fixedSize() }
             ChevronMark()
         }
         .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
@@ -377,6 +378,7 @@ struct WishEditor: View {
             }
             .listRowBackground(theme.surface)
         }
+        .tint(theme.accent)
         .navigationTitle("Wishlist target").navigationBarTitleDisplayMode(.inline)
         .toolbar { if let id = entry.cardID { NavigationLink("Open card", value: Route.card(id)) } }
     }

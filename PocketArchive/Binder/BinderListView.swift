@@ -71,7 +71,7 @@ struct BinderListView: View {
                 Menu {
                     Button("Rename…", systemImage: "pencil") { newName = b.name; renaming = b }
                     Button("Delete…", systemImage: "trash", role: .destructive) { deleting = b }
-                } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).hitTarget() }
+                } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
                 .padding(.top, -12).padding(.trailing, -10)
                 .accessibilityLabel("Options for \(b.name)")
             }
@@ -169,6 +169,7 @@ struct NewBinderSheet: View {
                 .listRowBackground(theme.surface)
                 Section("Pockets on a page") { PocketLayoutPicker(columns: $columns, rows: $rows) }.listRowBackground(theme.surface)
             }
+            .tint(theme.accent)
             .navigationTitle("New binder").navigationBarTitleDisplayMode(.inline)
             .onChange(of: template) {
                 param = ""

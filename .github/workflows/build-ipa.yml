@@ -4,15 +4,17 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]   # adding the "preview" label publishes the current commit
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
   # main builds queue (each publishes a release); a newer push to a pull request cancels its older build.
   group: build-ipa-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 jobs:
   build:
+    if: github.event.action != 'labeled' || github.event.label.name == 'preview'
     runs-on: macos-15
     timeout-minutes: 45
     steps:

@@ -29,6 +29,7 @@ struct ExploreTab: View {
 }
 
 struct ExploreHome: View {
+    @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Query private var holdings: [Holding]
 
@@ -65,6 +66,7 @@ struct ExploreHome: View {
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28)
         }
+        .tint(theme.accent)
         .navigationTitle("Explore").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { Lettering("Pocket Archive", .section).fixedSize().accessibilityAddTraits(.isHeader) }
@@ -207,7 +209,7 @@ private struct LanguageShelf: View {
         let newest = model.catalog?.latestSets(scope: scope, limit: 1).first
         let cards = newest.flatMap { model.catalog?.highlights(set: $0.id, limit: 2) } ?? []
         VStack(alignment: .leading, spacing: 2) {
-            Lettering(language.label, .section)
+            Lettering(language.label, .section).lineLimit(1).minimumScaleFactor(0.6)
             Text(plural(model.catalog?.sets(language: language).count ?? 0, "set")).font(.footnote.weight(.medium)).opacity(0.85)
             Spacer(minLength: 0)
         }
@@ -365,7 +367,7 @@ struct SetTile: View {
                     Lettering(set.englishName, .card).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                     HStack(spacing: 5) {
                         Text([String(set.released.prefix(4)), set.cardCount.map(cardCount)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
                         Spacer(minLength: 0)
                         if set.language == .ja { LanguageBadge(language: .ja) }
                     }
@@ -459,7 +461,7 @@ struct CatalogSetsView: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(groups) { g in
                         SectionHeader(title: g.name, subtitle: [CatalogStore.years(g.sets), plural(g.sets.count, "set")].compactMap { $0 }.joined(separator: " · "))
-                            .padding(.top, g.id == groups.first?.id ? 4 : 20).id(g.id)
+                            .padding(.top, g.id == groups.first?.id ? 10 : 20).id(g.id)
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) {
                             ForEach(g.sets) { s in SetTile(set: s, have: progress[s.id]?.have ?? 0, total: progress[s.id]?.total ?? 0) }
                         }
@@ -468,6 +470,7 @@ struct CatalogSetsView: View {
                 }
                 .padding(.horizontal, Metrics.margin).padding(.bottom, 28)
             }
+            .tint(theme.accent)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if groups.count > 1 && query.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -529,8 +532,10 @@ struct SetGridView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     CardFan(cards: best, width: 112).frame(maxWidth: .infinity).padding(.top, 10)
                     VStack(alignment: .leading, spacing: 4) {
-                        SetMark(setID: setID) { EmptyView() }.frame(maxHeight: 44, alignment: .leading)
-                        Lettering(set.englishName, .hero).lineLimit(3).minimumScaleFactor(0.7)
+                        // The set's own logo is its title; the name in the bar above says it in words.
+                        SetMark(setID: setID, logoOnly: true) { Lettering(set.englishName, .hero).lineLimit(3).minimumScaleFactor(0.7) }
+                            .frame(maxHeight: 96, alignment: .leading)
+                            .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
                         if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).foregroundStyle(.secondary) }
                         Text([set.eraName, longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary).padding(.top, 2)

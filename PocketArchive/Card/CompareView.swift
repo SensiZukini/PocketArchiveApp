@@ -57,6 +57,7 @@ struct CompareView: View {
             }
             .padding(Metrics.margin)
         }
+        .tint(theme.accent)
         .navigationTitle("Compare printings").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         .task { right = right ?? family.first }

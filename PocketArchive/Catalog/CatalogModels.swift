@@ -82,8 +82,8 @@ struct CardVariant: Identifiable, Hashable {
     let imageID: String?
     let imageExact: Bool
 
-    var finishLabel: String { (finish ?? "unspecified").replacingOccurrences(of: "_", with: " ").capitalized }
-    var editionLabel: String? { edition.map { $0.replacingOccurrences(of: "_", with: " ").capitalized } }
+    var finishLabel: String { (finish ?? "unspecified").asLabel }
+    var editionLabel: String? { edition.map(\.asLabel) }
 }
 
 struct Species: Identifiable, Hashable {
@@ -113,4 +113,12 @@ struct Gate: Identifiable, Hashable {
     let enabled: Bool
     let reason: String
     let evidence: String
+}
+
+extension String {
+    /// A catalog code as words: "reverse_holo" → "Reverse holo", "4th_print" → "4th print".
+    var asLabel: String {
+        let words = replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
 }
