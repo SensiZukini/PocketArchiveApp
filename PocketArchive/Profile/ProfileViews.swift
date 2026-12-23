@@ -281,7 +281,7 @@ struct DataStatusView: View {
                     SectionHeader(title: "Installed catalog")
                     VStack(alignment: .leading, spacing: 10) {
                         fact("Source", "\(c.meta["source"] ?? "") \(c.meta["source_version"] ?? "")")
-                        fact("Built", c.meta["built_at"] ?? "–")
+                        fact("Built", c.meta["built_at"].map { longDate(String($0.prefix(10))) } ?? "–")
                         fact("Snapshot", String((c.meta["source_snapshot_sha256"] ?? "").prefix(12)))
                         fact("Prices", app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
                         fact("App version", Self.appVersion)

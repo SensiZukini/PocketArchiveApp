@@ -134,9 +134,14 @@ final class DemoTour: XCTestCase {
         let wish = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Scarlet & Violet 151'")).firstMatch
         if wish.waitForExistence(timeout: 5) { wish.tap(); shot(app, "e07-wish") }
         tab(app, "binders")
-        tap(app, "open-binder"); tap(app, "binder-menu"); shot(app, "e08-binder-menu")
+        tap(app, "open-binder")
+        let menu = app.buttons["binder-menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 8)); Thread.sleep(forTimeInterval: 1)
+        // By position: XCTest can't bring a toolbar menu "into view". Lists is open behind this tab, so this also proves nothing covers the button.
+        menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let printing = app.buttons["Print / PDF…"].firstMatch
-        if printing.waitForExistence(timeout: 5) { printing.tap(); shot(app, "e09-print") }
+        XCTAssertTrue(printing.waitForExistence(timeout: 5), "the binder's menu opens"); shot(app, "e08-binder-menu")
+        printing.tap(); shot(app, "e09-print")
 
         for (n, route) in ["artist:ken-sugimori", "cameos:16", "distribution:base-set-cosmos-holo-test-print", "connecting:demo-a", "imageHealth", "dataStatus"].enumerated() {
             app = launch(["-openRoute", route]); shot(app, "e1\(n)-\(route.prefix { $0 != ":" })")

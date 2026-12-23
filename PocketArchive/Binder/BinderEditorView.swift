@@ -534,12 +534,10 @@ struct CardPickerSheet: View {
                         EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
                                        message: source == .catalog ? "Type a name or the number printed on the card." : "No card matches. Try another source or language.")
                     } else {
-                        RowPanel {
-                            LazyVStack(spacing: 0) {
-                                ForEach(list) { c in
-                                    Button { choose(c) } label: { CardRow(card: c) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.tint) } }.buttonStyle(.plain)
-                                    if c != list.last { RowDivider(inset: 74) }
-                                }
+                        RowPanel(long: true) {
+                            ForEach(list) { c in
+                                Button { choose(c) } label: { CardRow(card: c) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.tint) } }.buttonStyle(.plain)
+                                if c != list.last { RowDivider(inset: 74) }
                             }
                         }
                     }
@@ -547,6 +545,7 @@ struct CardPickerSheet: View {
                 .padding(.horizontal, Metrics.margin).padding(.vertical, 8)
             }
             .tint(theme.accent)
+            .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
             .navigationTitle("Add card").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

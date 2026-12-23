@@ -52,6 +52,13 @@ final class ScreenshotTour: XCTestCase {
         field.tap(); field.typeText("Charizard")
         sleep(1)
         shot(app, "06-search")
+        // The keyboard covers the tab bar while you type; Search puts it away, as it would for a person.
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
+        field.typeText("\n")
+        let bar = app.buttons["tab-collection"]
+        wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: bar)], timeout: 8)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Charizard'")).firstMatch.exists, "the results stay when the keyboard goes")
 
         tab(app, "collection"); shot(app, "10-collection-empty")
         tab(app, "binders"); shot(app, "20-binders-empty")

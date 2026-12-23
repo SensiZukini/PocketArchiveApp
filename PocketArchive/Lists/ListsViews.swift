@@ -262,7 +262,7 @@ struct WishlistView: View {
                     EmptyStateView(symbol: "star.fill", title: stateFilter == "fulfilled" ? "None found yet" : "Nothing here", message: "No entry matches these filters.",
                                    action: "Show everything") { stateFilter = "all"; language = "all"; kind = "all" }
                 } else {
-                    RowPanel {
+                    RowPanel(long: true) {
                         ForEach(shown) { w in
                             NavigationLink(value: Screen.wish(w)) { WishRow(entry: w) }.buttonStyle(.plain)
                                 .contextMenu { Button("Remove from wishlist", systemImage: "trash", role: .destructive) { context.delete(w) } }

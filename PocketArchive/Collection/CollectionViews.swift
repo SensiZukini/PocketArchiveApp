@@ -137,13 +137,11 @@ struct CollectionHome: View {
             if owned.isEmpty && !query.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass", title: "Not in your collection", message: "No card you own matches “\(query)”.")
             } else if asList {
-                RowPanel {
-                    LazyVStack(spacing: 0) {
-                        ForEach(owned) { o in
-                            ForEach(o.holdings) { h in
-                                NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
-                                if h.id != owned.last?.holdings.last?.id { RowDivider(inset: 74) }
-                            }
+                RowPanel(long: true) {
+                    ForEach(owned) { o in
+                        ForEach(o.holdings) { h in
+                            NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
+                            if h.id != owned.last?.holdings.last?.id { RowDivider(inset: 74) }
                         }
                     }
                 }
@@ -462,7 +460,7 @@ struct QualityCenterView: View {
             if !needs.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "Choose a version", subtitle: "\(plural(needs.count, "copy", "copies")) where the exact printing isn't recorded yet")
-                    RowPanel {
+                    RowPanel(long: true) {
                         ForEach(needs) { h in
                             NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
                             if h != needs.last { RowDivider(inset: 74) }
@@ -473,7 +471,7 @@ struct QualityCenterView: View {
             if !unknown.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "Not in the installed catalog", subtitle: "Kept in your collection. A newer catalog pack may have them.")
-                    RowPanel {
+                    RowPanel(long: true) {
                         ForEach(unknown) { h in
                             NavigationLink(value: Screen.holding(h)) { RowLabel(title: h.cardID, value: h.quantity > 1 ? "×\(h.quantity)" : nil) }.buttonStyle(.plain)
                             if h != unknown.last { RowDivider(inset: 16) }
@@ -561,7 +559,7 @@ struct ActivityLogView: View {
                 let list = days[day] ?? []
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: day.formatted(date: .long, time: .omitted))
-                    RowPanel {
+                    RowPanel(long: true) {
                         ForEach(list) { e in
                             row(e)
                             if e != list.last { RowDivider(inset: 74) }
@@ -603,7 +601,7 @@ struct MissingPlannerView: View {
             if !started.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "Sets you've started", subtitle: "Closest to complete first")
-                    RowPanel {
+                    RowPanel(long: true) {
                         ForEach(started) { p in
                             NavigationLink(value: Route.set(p.id)) {
                                 HStack(spacing: 14) {
@@ -627,7 +625,7 @@ struct MissingPlannerView: View {
                 SectionHeader(title: "Worth upgrading", subtitle: "Copies in moderately played condition or worse")
                 if upgrades.isEmpty { Note("None. Every copy is in better shape than that.") }
                 else {
-                    RowPanel {
+                    RowPanel(long: true) {
                         ForEach(upgrades) { h in
                             NavigationLink(value: Route.card(h.cardID)) { HoldingRow(holding: h) }.buttonStyle(.plain)
                             if h != upgrades.last { RowDivider(inset: 74) }

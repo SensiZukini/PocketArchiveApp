@@ -487,6 +487,7 @@ struct CatalogSetsView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .searchable(text: $query, prompt: "Set name or code")
         .navigationTitle(language == .en ? "English catalog" : "Japanese catalog")
         .navigationBarTitleDisplayMode(.inline)

@@ -393,10 +393,12 @@ extension View { func surface(padding: CGFloat = 16) -> some View { modifier(Sur
 
 /// Rows in one panel, separated by hairlines.
 struct RowPanel<Content: View>: View {
+    /// For lists that grow with the collection: rows and their pictures load as they scroll into view.
+    var long = false
     @ViewBuilder let content: () -> Content
     @Environment(\.theme) private var theme
     var body: some View {
-        VStack(spacing: 0) { content() }
+        Group { if long { LazyVStack(spacing: 0) { content() } } else { VStack(spacing: 0) { content() } } }
             .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
     }

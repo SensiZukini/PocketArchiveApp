@@ -105,24 +105,22 @@ private struct ReleasesSection: View {
                 Button { category = nil } label: { Chip(title: "All", selected: category == nil) }.buttonStyle(.pressable)
                 ForEach(cats) { c in Button { category = c.id } label: { Chip(title: "\(c.label) \(c.count)", selected: category == c.id) }.buttonStyle(.pressable) }
             }
-            RowPanel {
-                LazyVStack(spacing: 0) {
-                    ForEach(rows) { d in
-                        NavigationLink(value: Route.distribution(d.id)) {
-                            HStack(spacing: 14) {
-                                Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary).frame(width: 42, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(d.name).font(.body.weight(.medium)).multilineTextAlignment(.leading)
-                                    Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 6)
-                                ChevronMark()
+            RowPanel(long: true) {
+                ForEach(rows) { d in
+                    NavigationLink(value: Route.distribution(d.id)) {
+                        HStack(spacing: 14) {
+                            Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary).frame(width: 42, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(d.name).font(.body.weight(.medium)).multilineTextAlignment(.leading)
+                                Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.secondary)
                             }
-                            .padding(.horizontal, 16).padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
+                            Spacer(minLength: 6)
+                            ChevronMark()
                         }
-                        .buttonStyle(.plain)
-                        if d != rows.last { RowDivider(inset: 72) }
+                        .padding(.horizontal, 16).padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    if d != rows.last { RowDivider(inset: 72) }
                 }
             }
             if more { Note("Showing the 300 most recent. Pick a category to narrow.") }
@@ -219,12 +217,10 @@ private struct ErrorsSection: View {
             }
             if rows.isEmpty { EmptyStateView(symbol: "exclamationmark.triangle.fill", title: "No documented errors", message: "None in the chosen language.") }
             else {
-                RowPanel {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { r in
-                            NavigationLink(value: Route.card(r.card.id)) { CardRow(card: r.card, detail: r.errors.joined(separator: " · ")) }.buttonStyle(.plain)
-                            if r != rows.last { RowDivider(inset: 74) }
-                        }
+                RowPanel(long: true) {
+                    ForEach(rows) { r in
+                        NavigationLink(value: Route.card(r.card.id)) { CardRow(card: r.card, detail: r.errors.joined(separator: " · ")) }.buttonStyle(.plain)
+                        if r != rows.last { RowDivider(inset: 74) }
                     }
                 }
             }

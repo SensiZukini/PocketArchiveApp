@@ -25,8 +25,10 @@ struct PokedexView: View {
         let inRegion = region == 0 ? all : all.filter { $0.generation == region }
         PageColumn(spacing: 20) {
             VStack(alignment: .leading, spacing: 18) {
-                ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
-                            have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
+                if q.isEmpty {   // while searching, the matches come first
+                    ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
+                                have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
+                }
                 Carousel(spacing: 8) {
                     Button { region = 0 } label: { Chip(title: "All regions", selected: region == 0) }.buttonStyle(.pressable)
                     ForEach(Self.regions, id: \.0) { r in
@@ -246,7 +248,7 @@ struct PrintingExplorerView: View {
                                message: query.isEmpty ? "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese."
                                                       : "Try the English or Japanese name, or the number printed on the card.")
             } else {
-                RowPanel {
+                RowPanel(long: true) {
                     ForEach(results) { c in
                         NavigationLink(value: Screen.printings(c)) { CardRow(card: c) }.buttonStyle(.plain)
                         if c != results.last { RowDivider(inset: 74) }
