@@ -1,0 +1,11 @@
+# One line ending (LF) for every text file, on Windows and macOS alike.
+* text=auto eol=lf
+
+# Binary: never touched.
+*.sqlite binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.zip binary
+*.f16 binary
