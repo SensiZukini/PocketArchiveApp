@@ -9,7 +9,7 @@ the scanner. CI only: the output is never committed, published or installed on a
 """
 import argparse, colorsys, hashlib, math, os, pathlib, random, shutil, sqlite3, unicodedata
 from concurrent.futures import ProcessPoolExecutor
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 W, H = 400, 559
