@@ -50,6 +50,11 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
+          # On a busy machine it can take minutes before Xcode sees the simulator, and a build before that fails.
+          for _ in $(seq 20); do
+            xcodebuild -showdestinations -project PocketArchive.xcodeproj -scheme PocketArchive 2>/dev/null | grep -q "${{ steps.sim.outputs.udid }}" && break
+            echo "Xcode doesn't see the simulator yet"; sleep 10
+          done
           xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
