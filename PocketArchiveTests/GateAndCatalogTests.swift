@@ -243,4 +243,10 @@ final class PriceParsingTests: XCTestCase {
         XCTAssertEqual(PriceService.split("japanese/sv2a/no-006")?.set, "japanese/sv2a")
         XCTAssertEqual(PriceService.split("japanese/sv2a/no-006")?.local, "no-006")
     }
+
+    func testPriceURLsEncodeOddIDs() throws {
+        XCTAssertEqual(PriceService.url("english/base-set.json")?.absoluteString, "https://prices.cardcorpus.com/english/base-set.json")
+        let odd = try XCTUnwrap(PriceService.url("history/english/promo/unown ?.json"), "spaces and ? must not drop the request")
+        XCTAssertEqual(odd.absoluteString, "https://prices.cardcorpus.com/history/english/promo/unown%20%3F.json")
+    }
 }

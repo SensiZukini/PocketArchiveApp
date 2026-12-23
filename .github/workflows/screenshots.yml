@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 80
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
         run: python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
       - name: Install XcodeGen
@@ -46,14 +46,14 @@ jobs:
           (cd screenshots && zip -qr ../screenshots.zip .)
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: screens-and-logs
           path: |
             screenshots.zip
             test.log
       - name: Publish release
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -73,7 +73,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
@@ -121,7 +121,7 @@ jobs:
         run: |
           [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path install-shots || true
           (cd install-shots 2>/dev/null && zip -qr ../install-shots.zip .) || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: install-test
@@ -136,11 +136,11 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/scanner-cache
           key: scanner-${{ hashFiles('pipeline/build_scanner.py', 'pipeline/scanner_baseline.json') }}
@@ -163,16 +163,19 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
       - name: Swift scanner vs reference (simulator)
+        timeout-minutes: 40
         run: |
           set -o pipefail
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
+          # Optimised build: the matcher runs ~760 ViT forward passes, which at -Onone outlasted the job timeout.
           TEST_RUNNER_SCANNER_PACK="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_FIXTURES="$RUNNER_TEMP/scanfix" \
             xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            SWIFT_OPTIMIZATION_LEVEL=-O ENABLE_TESTABILITY=YES \
             -only-testing:PocketArchiveTests/ScannerParityTests -only-testing:PocketArchiveTests/ScannerGeometryTests 2>&1 | tee -a scanner-parity.log
           grep -q "testSwiftMatchesNumpyReference\]' passed" scanner-parity.log || { echo "parity test did not run and pass"; exit 1; }
           grep "SCANNER_PARITY" scanner-parity.log | tail -1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: scanner-parity

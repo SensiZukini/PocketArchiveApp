@@ -12,7 +12,7 @@ Sources (all pinned, nothing fabricated):
 
     python -I pipeline/enrich_catalog.py --catalog X.sqlite --cardcorpus ... --tcgdex ... [--fixture]
 """
-import argparse, colorsys, glob, gzip, json, pathlib, re, sqlite3, sys
+import argparse, colorsys, json, pathlib, re, sqlite3, sys
 from collections import defaultdict
 
 SCHEMA = """

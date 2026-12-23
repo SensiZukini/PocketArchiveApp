@@ -44,7 +44,7 @@ actor PriceService {
 
     func prices(set: String) async -> SetPrices? {
         if let hit = sets[set] { return hit }
-        guard let url = URL(string: "\(set).json", relativeTo: Self.base), let data = await fetch(url),
+        guard let url = Self.url("\(set).json"), let data = await fetch(url),
               let parsed = Self.parseSet(data) else { return nil }
         sets[set] = parsed
         return parsed
@@ -58,10 +58,16 @@ actor PriceService {
     func history(card cardID: String) async -> PriceHistory? {
         if let hit = histories[cardID] { return hit }
         guard let (s, local) = Self.split(cardID),
-              let url = URL(string: "history/\(s)/\(local).json", relativeTo: Self.base), let data = await fetch(url),
+              let url = Self.url("history/\(s)/\(local).json"), let data = await fetch(url),
               let parsed = Self.parseHistory(data) else { return nil }
         histories[cardID] = parsed
         return parsed
+    }
+
+    /// Percent-encodes the path so ids with spaces, "?" or "#" still form a valid URL (URL(string:) returns nil for them).
+    static func url(_ path: String) -> URL? {
+        guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
+        return URL(string: encoded, relativeTo: base)
     }
 
     private func fetch(_ url: URL) async -> Data? {
