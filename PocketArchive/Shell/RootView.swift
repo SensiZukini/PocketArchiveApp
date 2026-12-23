@@ -5,81 +5,120 @@ struct RootView: View {
     @Environment(\.colorScheme) private var systemScheme
     @AppStorage("palette") private var palette = Palette.gallery.rawValue
     @AppStorage("density") private var density = Density.regular.rawValue
-    @AppStorage("style") private var style = ThemeStyle.subtle.rawValue
+    @AppStorage("style") private var style = ThemeStyle.colorful.rawValue
     @AppStorage("appearance") private var appearance = AppearanceMode.system.rawValue
+    /// Tabs opened so far. They stay alive behind the current one, so each keeps its scroll position and search.
+    @State private var opened: Set<AppTab> = []
 
     var body: some View {
         let mode = AppearanceMode(rawValue: appearance) ?? .system
         let scheme = mode.scheme ?? systemScheme
         let theme = Theme(palette: Palette(rawValue: palette) ?? .gallery, density: Density(rawValue: density) ?? .regular,
-                          style: ThemeStyle(rawValue: style) ?? .subtle, scheme: scheme)
-        // Content and bar share one vertical stack: scrolling content always ends above the bar.
+                          style: ThemeStyle(rawValue: style) ?? .colorful, scheme: scheme)
         VStack(spacing: 0) {
             if model.isFixturePreview { FixtureBanner() }
             ZStack {
-                switch model.selectedTab {
-                case .explore: ExploreTab()
-                case .collection: CollectionTab()
-                case .scan: ScanTab()
-                case .binders: BindersTab()
-                case .lists: ListsTab()
-                case .profile: ProfileTab()
+                ForEach(AppTab.visible(model.gates)) { tab in
+                    if tab == model.selectedTab || opened.contains(tab) {
+                        root(tab)
+                            .opacity(tab == model.selectedTab ? 1 : 0)
+                            .allowsHitTesting(tab == model.selectedTab)
+                            .accessibilityHidden(tab != model.selectedTab)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            BottomBar()
+        }
+        .environment(\.barInset, BottomBar.height + 14)
+        .overlay {
+            // Its own full-height column, so the keyboard slides over the bar instead of pushing it up the screen.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0).allowsHitTesting(false)
+                BottomBar()
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .background(theme.paper.ignoresSafeArea())
         .environment(\.theme, theme)
         .tint(theme.accent)
         .preferredColorScheme(mode.scheme)
+        .onAppear { opened.insert(model.selectedTab) }
+        .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
+    }
+
+    @ViewBuilder private func root(_ tab: AppTab) -> some View {
+        switch tab {
+        case .explore: ExploreTab()
+        case .collection: CollectionTab()
+        case .scan: ScanTab()
+        case .binders: BindersTab()
+        case .lists: ListsTab()
+        case .profile: ProfileTab()
+        }
     }
 }
 
+/// Floating tab bar. Tapping the tab you are on goes back to its first page.
 struct BottomBar: View {
+    static let height: CGFloat = 62
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Namespace private var ns
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.visible(model.gates)) { tab in
+                let on = model.selectedTab == tab
                 Button {
-                    model.selectedTab = tab
+                    if on { model.popToRoot(tab) } else { withAnimation(.snappy(duration: 0.26)) { model.selectedTab = tab } }
                 } label: {
-                    let on = model.selectedTab == tab
                     VStack(spacing: 3) {
-                        Image(systemName: tab.symbol).font(.system(size: 18, weight: on ? .bold : .regular))
-                            .symbolVariant(on ? .fill : .none)
-                            .frame(width: 52, height: 28)
-                            .background(on ? theme.accent.opacity(0.15) : .clear, in: Capsule())
-                        Text(tab.title).font(.caption2.weight(on ? .semibold : .regular))
+                        Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none).frame(height: 23)
+                        Text(tab.title).font(.system(size: 10.5, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .foregroundStyle(on ? theme.accent : Color.secondary)
+                    .foregroundStyle(on ? theme.accent : Color.primary.opacity(0.55))
+                    .frame(maxWidth: .infinity, minHeight: Self.height - 12)
+                    .background { if on { Capsule().fill(theme.accent.opacity(theme.isDark ? 0.20 : 0.11)).matchedGeometryEffect(id: "tab", in: ns) } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tab-\(tab.rawValue)")
                 .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(model.selectedTab == tab ? .isSelected : [])
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.top, 6)
-        .background(.bar)
-        .overlay(alignment: .top) { Rectangle().fill(theme.hairline).frame(height: 0.5) }
-        .animation(.snappy(duration: 0.2), value: model.selectedTab)
+        .padding(6)
+        .background {
+            Capsule().fill(.regularMaterial).overlay(Capsule().fill(theme.surface.opacity(0.72)))
+                .overlay(Capsule().strokeBorder(theme.hairline, lineWidth: 0.5))
+                .shadow(color: theme.shadow, radius: 16, y: 6)
+        }
+        .padding(.horizontal, 14).padding(.bottom, 4)
+        .background(alignment: .bottom) {
+            // Content fades out under the bar instead of showing in slivers around it.
+            LinearGradient(colors: [theme.paper.opacity(0), theme.paper.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 120).ignoresSafeArea().allowsHitTesting(false)
+        }
+        .sensoryFeedback(.selection, trigger: model.selectedTab)
     }
 }
 
 /// Shared navigation destinations, so every stack can open cards, sets, species and user screens.
-/// Also gives the stack's root and every route the palette's paper background.
+/// Also gives the stack's root and every route the palette's paper background, and lets a card's page grow out of its tile.
 struct RouteDestinations: ViewModifier {
+    @Namespace private var cards
     func body(content: Content) -> some View {
         content
             .screenBackground()
+            .environment(\.cardNamespace, cards)
             .navigationDestination(for: Route.self) { route in
-                RouteView(route: route).screenBackground()
+                Group {
+                    if case .card(let id) = route { RouteView(route: route).screenBackground().modifier(CardZoomTarget(id: id, ns: cards)) }
+                    else { RouteView(route: route).screenBackground() }
+                }
+                .environment(\.cardNamespace, cards)
             }
+            .navigationDestination(for: Screen.self) { ScreenView(screen: $0).screenBackground().environment(\.cardNamespace, cards) }
     }
 }
 extension View { func routeDestinations() -> some View { modifier(RouteDestinations()) } }
@@ -89,7 +128,7 @@ struct RouteView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if !route.allowed(model.gates) {
-            EmptyStateView(symbol: "lock", title: "Not available", message: "This section is not part of this build.")
+            EmptyStateView(symbol: "lock.fill", title: "Not available", message: "This section is not part of this build.")
         } else {
             switch route {
             case .card(let id): CardDetailView(cardID: id)

@@ -33,8 +33,8 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["explore-catalogEN"].tap()
         XCTAssertTrue(app.navigationBars["English catalog"].waitForExistence(timeout: 5))
         shot(app, "02-catalog-en")
-        app.cells.firstMatch.tap()
-        shot(app, "03-era-sets")
+        openFirstSet(app); settle()
+        shot(app, "03-set")
         app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -63,6 +63,14 @@ final class ScreenshotTour: XCTestCase {
         _ = app.navigationBars["Settings"].waitForExistence(timeout: 5); settle(); shot(app, "41-settings")
     }
 
+    /// Taps the first set on the catalog page and checks its page opened.
+    func openFirstSet(_ app: XCUIApplication) {
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'set-english/'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "sets are listed")
+        tile.tap()
+        XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 5), "the set's page opens")
+    }
+
     /// Lets a push animation finish so the screenshot isn't caught mid-slide.
     func settle() { usleep(600_000) }
 
@@ -74,7 +82,7 @@ final class ScreenshotTour: XCTestCase {
         shot(app, "90-dark-explore")
         app.buttons["explore-catalogEN"].tap()
         XCTAssertTrue(app.navigationBars["English catalog"].waitForExistence(timeout: 5))
-        app.cells.firstMatch.tap(); settle(); shot(app, "91-dark-era-sets")
+        openFirstSet(app); settle(); shot(app, "91-dark-set")
         tab(app, "collection"); shot(app, "92-dark-collection")
         tab(app, "profile"); shot(app, "93-dark-profile")
         app.terminate()
@@ -100,7 +108,9 @@ final class ScreenshotTour: XCTestCase {
         shot(app, "52-add-holding")
         app.buttons["confirm-add"].tap()
         tab(app, "collection")
-        XCTAssertTrue(contains(app, "Charizard").waitForExistence(timeout: 5), "added holding appears")
+        // Other tabs stay alive behind this one, so look for the card marked as owned, not just its name.
+        let owned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Charizard' AND label CONTAINS 'In collection'")).firstMatch
+        XCTAssertTrue(owned.waitForExistence(timeout: 5), "added holding appears")
         shot(app, "53-collection-with-card")
     }
 
@@ -128,7 +138,10 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Create binder"].tap()
         app.buttons["Unique Artwork"].tap()
         tab(app, "binders")
-        app.cells.firstMatch.tap()
+        let made = app.buttons["open-binder"].firstMatch
+        XCTAssertTrue(made.waitForExistence(timeout: 5), "the new binder is on the shelf")
+        shot(app, "60b-binder-shelf")
+        made.tap()
         XCTAssertTrue(app.otherElements["binder-editor"].waitForExistence(timeout: 5) || app.scrollViews.firstMatch.exists)
         shot(app, "61-binder-editor")
         // Toolbar Menu buttons reject XCUITest's AX scroll-to-visible; tap by coordinate instead.

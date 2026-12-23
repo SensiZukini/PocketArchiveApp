@@ -6,6 +6,7 @@ final class CatalogStore: @unchecked Sendable {
     let rootURL: URL          // folder holding catalog.sqlite and images/
     let isFixture: Bool
     let meta: [String: String]
+    let energyCache = NSCache<NSString, NSString>()   // card id -> type that colours it (Energy.swift)
 
     init(root: URL) throws {
         rootURL = root

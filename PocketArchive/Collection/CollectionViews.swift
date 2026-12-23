@@ -17,139 +17,373 @@ enum CollectorLevel {
     static func uniqueTargets(_ holdings: [Holding]) -> Int { Set(holdings.filter { $0.variantID != nil }.map(\.targetKey)).count }
     static func level(for targets: Int) -> Int { Int((Double(targets) / 10).squareRoot()) + 1 }
     static func nextThreshold(level: Int) -> Int { level * level * 10 }
+    /// How far from this level's start to the next one, 0...1.
+    static func progress(for targets: Int) -> Double {
+        let l = level(for: targets), start = nextThreshold(level: l - 1), end = nextThreshold(level: l)
+        return Double(targets - start) / Double(max(end - start, 1))
+    }
+}
+
+extension CardCondition {
+    var title: String {
+        switch self { case .nm: "Near mint"; case .lp: "Lightly played"; case .mp: "Moderately played"; case .hp: "Heavily played"; case .damaged: "Damaged" }
+    }
+}
+
+/// One card you own, with every copy of it.
+struct OwnedCard: Identifiable {
+    let card: Card
+    let holdings: [Holding]
+    var id: String { card.id }
+    var copies: Int { holdings.reduce(0) { $0 + $1.quantity } }
+    var changed: Date { holdings.map(\.updatedAt).max() ?? .distantPast }
 }
 
 struct CollectionHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
-    @Query(sort: \ActivityEvent.date, order: .reverse) private var activity: [ActivityEvent]
+    @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
+    @AppStorage("collectionAsList") private var asList = false
+    @State private var query = ""
+
+    enum Sorting: String, CaseIterable, Identifiable {
+        case recent, name, set, copies
+        var id: String { rawValue }
+        var title: String { switch self { case .recent: "Last added or changed"; case .name: "Name"; case .set: "Set and number"; case .copies: "Most copies" } }
+    }
 
     var body: some View {
+        let owned = ownedCards()
         let targets = CollectorLevel.uniqueTargets(holdings)
-        let level = CollectorLevel.level(for: targets)
-        let needsVariant = holdings.filter { $0.variantID == nil }
-        List {
-            Section {
-                HStack(spacing: 16) {
-                    stat("\(holdings.reduce(0) { $0 + $1.quantity })", "copies")
-                    stat("\(targets)", "unique printings")
-                    stat("Lv \(level)", "collector level")
-                }
-                .frame(maxWidth: .infinity)
-                if model.gates.isOpen(.catalog) {
-                    NavigationLink(value: Route.page(.stats)) { Label("Statistics & market value", systemImage: "chart.bar.xaxis") }
-                        .accessibilityIdentifier("open-stats")
-                }
-            }
-            if !needsVariant.isEmpty || !holdings.isEmpty {
-                Section("Tools") {
-                    NavigationLink { QualityCenterView().screenBackground() } label: {
-                        Label("Quality Center (\(needsVariant.count) need a variant)", systemImage: "checkmark.seal")
+        PageColumn(light: model.catalog.flatMap { c in owned.first.map { .card($0.card, c, height: 420) } }, spacing: 30) {
+            if holdings.isEmpty {
+                empty
+            } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .center, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(holdings.reduce(0) { $0 + $1.quantity }.formatted()).font(.system(size: 54, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
+                            Text(holdings.reduce(0) { $0 + $1.quantity } == 1 ? "card in your collection" : "cards in your collection").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        Spacer(minLength: 0)
+                        CardFan(cards: owned.prefix(3).map(\.card), width: 74)
                     }
-                    NavigationLink { ValueChartView().screenBackground() } label: { Label("Recorded value over time", systemImage: "chart.xyaxis.line") }
-                    if model.gates.isOpen(.catalog) {
-                        NavigationLink { MissingPlannerView().screenBackground() } label: { Label("Missing-card planner", systemImage: "list.bullet.clipboard") }
-                    }
-                    NavigationLink { ActivityLogView().screenBackground() } label: { Label("Activity log", systemImage: "clock.arrow.circlepath") }
-                    if !AppTab.visible(model.gates).contains(.binders) {
-                        NavigationLink(value: Route.binders) { Label("Binders", systemImage: "book.closed") }
+                    LevelBar(targets: targets).surface()
+                }
+                attention
+                let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+                if !started.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SectionHeader(title: "Sets in progress")
+                        Carousel { ForEach(started.prefix(16)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * 0.82 } } }
                     }
                 }
+                cards(owned)
             }
-            Section("Holdings") {
-                if holdings.isEmpty {
-                    EmptyStateView(symbol: "square.stack.3d.up", title: "Your collection is empty",
-                                   message: model.gates.isOpen(.catalog) ? "Open any card and tap Add on the exact variant you own." : "Install the catalog pack to add cards.")
-                        .listRowBackground(Color.clear)
-                }
-                ForEach(holdings) { h in
-                    NavigationLink { HoldingEditor(holding: h).screenBackground() } label: { HoldingRow(holding: h) }
-                }
-            }
+            tools
         }
-        .navigationTitle("Collection")
+        .searchable(text: $query, prompt: "Find in your collection")
+        .navigationTitle("Collection").navigationBarTitleDisplayMode(.large)
+        .toolbar { GridMenu() }
         .accessibilityIdentifier("collection-list")
     }
 
-    func stat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+    private var empty: some View {
+        let open = model.gates.isOpen(.catalog)
+        return EmptyStateView(symbol: "square.stack.fill", title: "Your collection starts here",
+                              message: open ? "Find a card you own, pick its version, and it takes its place here." : "Install the catalog pack to add cards.",
+                              action: open ? "Find a card" : "Install catalog pack") {
+            if open { model.selectedTab = .explore; model.explorePath.append(ExploreDest.search) }
+            else { model.collectionPath.append(Route.dataStatus) }
         }
-        .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+    }
+
+    /// Only when something is waiting for the user.
+    @ViewBuilder private var attention: some View {
+        let waiting = holdings.filter { $0.variantID == nil }.count
+        if waiting > 0 {
+            NavigationLink(value: Screen.quality) {
+                RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which version you own so it counts.", symbol: "questionmark", energy: .electric)
+            }
+            .buttonStyle(.pressable)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        }
+    }
+
+    private func cards(_ owned: [OwnedCard]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title: query.isEmpty ? "Your cards" : "Matches", subtitle: plural(owned.count, "different card")) {
+                HStack(spacing: 0) {
+                    Menu {
+                        Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
+                    } label: { Image(systemName: "arrow.up.arrow.down").hitTarget() }
+                    .accessibilityLabel("Order")
+                    Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").hitTarget() }
+                        .accessibilityLabel(asList ? "Show as pictures" : "Show as a list")
+                }
+                .font(.body.weight(.semibold))
+            }
+            if owned.isEmpty && !query.isEmpty {
+                EmptyStateView(symbol: "magnifyingglass", title: "Not in your collection", message: "No card you own matches “\(query)”.")
+            } else if asList {
+                RowPanel {
+                    LazyVStack(spacing: 0) {
+                        ForEach(owned) { o in
+                            ForEach(o.holdings) { h in
+                                NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
+                                if h.id != owned.last?.holdings.last?.id { RowDivider(inset: 74) }
+                            }
+                        }
+                    }
+                }
+            } else {
+                CardGrid(cards: owned.map(\.card))
+            }
+            let unknown = holdings.filter { model.catalog?.card($0.cardID) == nil }
+            if !unknown.isEmpty && query.isEmpty {
+                Note(model.catalog == nil ? "Install the catalog pack to see your cards' names and pictures. Your records are safe."
+                                          : "\(plural(unknown.count, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
+            }
+        }
+    }
+
+    private var tools: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Look closer")
+            RowPanel {
+                if model.gates.isOpen(.catalog) {
+                    NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Market value, rarities and set completion", symbol: "chart.bar.fill", energy: .water) }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-stats")
+                    RowDivider()
+                }
+                if !holdings.isEmpty {
+                    NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis", energy: .grass) }.buttonStyle(.plain)
+                    RowDivider()
+                    if model.gates.isOpen(.catalog) {
+                        NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill", energy: .fighting) }.buttonStyle(.plain)
+                        RowDivider()
+                    }
+                    NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill", energy: .psychic) }.buttonStyle(.plain)
+                    RowDivider()
+                }
+                NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }.buttonStyle(.plain)
+                if !AppTab.visible(model.gates).contains(.binders) {
+                    RowDivider()
+                    NavigationLink(value: Route.binders) { RowLabel(title: "Binders", symbol: "book.closed.fill", energy: .fire) }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func ownedCards() -> [OwnedCard] {
+        guard let catalog = model.catalog, !holdings.isEmpty else { return [] }
+        let byCard = Dictionary(grouping: holdings, by: \.cardID)
+        let q = query.trimmingCharacters(in: .whitespaces)
+        var list = catalog.cards(ids: Array(byCard.keys)).compactMap { c in byCard[c.id].map { OwnedCard(card: c, holdings: $0) } }
+        if !q.isEmpty { list = list.filter { $0.card.title.localizedCaseInsensitiveContains(q) || $0.card.name.contains(q) || ($0.card.number ?? "").hasPrefix(q) } }
+        switch Sorting(rawValue: sortRaw) ?? .recent {
+        case .recent: return list.sorted { $0.changed > $1.changed }
+        case .name: return list.sorted { $0.card.title.localizedStandardCompare($1.card.title) == .orderedAscending }
+        case .copies: return list.sorted { ($0.copies, $1.card.title) > ($1.copies, $0.card.title) }
+        case .set:
+            return list.sorted { a, b in
+                a.card.setID == b.card.setID ? (a.card.number ?? "").localizedStandardCompare(b.card.number ?? "") == .orderedAscending : a.card.setID < b.card.setID
+            }
+        }
+    }
+}
+
+/// Collector level and the road to the next one.
+struct LevelBar: View {
+    let targets: Int
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let level = CollectorLevel.level(for: targets)
+        let left = CollectorLevel.nextThreshold(level: level) - targets
+        HStack(spacing: 14) {
+            Text("\(level)").font(.system(.title2, design: .rounded).weight(.heavy)).foregroundStyle(Color(hex: "2A1C00")).minimumScaleFactor(0.6).lineLimit(1)
+                .frame(width: 46, height: 46).background(theme.gold, in: Circle())
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Collector level \(level)").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(plural(left, "printing")) to \(level + 1)").font(.footnote).foregroundStyle(.secondary)
+                }
+                ProgressTrack(value: CollectorLevel.progress(for: targets))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Collector level \(level), \(plural(targets, "unique printing")), \(left) more to level \(level + 1)")
     }
 }
 
 struct HoldingRow: View {
     let holding: Holding
+    var chevron = true
     @Environment(AppModel.self) private var model
     var body: some View {
         let card = model.catalog?.card(holding.cardID)
-        HStack(spacing: 12) {
-            if let card, let c = model.catalog {
-                CatalogImage(url: card.imageExact ? c.imageURL(card.imageID) : nil, absence: c.isFixture ? .fixture : .notPublished, maxPixel: 160).frame(width: 44)
-            }
+        let variant = holding.variantID.map { id in model.catalog?.variants(card: holding.cardID).first { $0.variantID == id }?.name ?? id }
+        HStack(spacing: 13) {
+            if let card { CardPicture(card: card, maxPixel: 160).frame(width: 45) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(card?.title ?? holding.cardID).font(.callout.weight(.medium))
-                if let ja = card?.subtitle { Text(ja).font(.caption2).foregroundStyle(.secondary) }
-                Text([holding.variantID ?? "Variant not chosen", holding.condition.rawValue, holding.gradingCompany.isEmpty ? nil : "\(holding.gradingCompany) \(holding.grade)"]
-                    .compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
+                Lettering(card?.title ?? holding.cardID, .row).lineLimit(2).multilineTextAlignment(.leading)
+                if let ja = card?.subtitle { Text(ja).font(.caption).foregroundStyle(.secondary) }
+                Text([variant ?? "Version not chosen", holding.gradingCompany.isEmpty ? holding.condition.rawValue : "\(holding.gradingCompany) \(holding.grade)"].joined(separator: " · "))
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
             }
-            Spacer()
-            Text("×\(holding.quantity)").monospacedDigit()
+            Spacer(minLength: 6)
+            if holding.quantity > 1 { Text("×\(holding.quantity)").font(.system(.subheadline, design: .rounded).weight(.bold)) }
+            if chevron { ChevronMark() }
         }
-        .frame(minHeight: 44)
+        .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
+// MARK: Adding and editing copies
+
+/// Which version, in what condition, how many. Everything else can be filled in later from the copy itself.
 struct AddHoldingSheet: View {
     let card: Card
-    let variant: CardVariant
-    var onAdded: (Holding) -> Void = { _ in }
+    let variants: [CardVariant]
+    let onAdded: (Holding) -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
     @AppStorage("defaultCondition") private var defaultCondition = CardCondition.nm.rawValue
     @AppStorage("currency") private var currency = "USD"
+    @State private var variant: CardVariant
     @State private var condition = CardCondition.nm
     @State private var quantity = 1
     @State private var price = ""
+    @FocusState private var pricing: Bool
+
+    init(card: Card, variant: CardVariant, variants: [CardVariant], onAdded: @escaping (Holding) -> Void = { _ in }) {
+        self.card = card; self.variants = variants.isEmpty ? [variant] : variants; self.onAdded = onAdded
+        _variant = State(initialValue: variant)
+    }
 
     var body: some View {
         PaperNavigationStack {
-            Form {
-                Section { CardTitle(card: card); Text(variant.name).font(.callout) }
-                Section("Copy") {
-                    Picker("Condition", selection: $condition) { ForEach(CardCondition.allCases) { Text($0.rawValue).tag($0) } }
-                    Stepper("Quantity: \(quantity)", value: $quantity, in: 1...999)
-                    TextField("Purchase price (\(currency), optional)", text: $price).keyboardType(.decimalPad)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    HStack(spacing: 16) {
+                        CardPicture(card: card, maxPixel: 320).frame(width: 84).shadow(color: theme.shadow, radius: 6, y: 4)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7)
+                            Text([card.subtitle, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Version").font(.headline)
+                        RowPanel {
+                            ForEach(variants) { v in
+                                Button { variant = v } label: {
+                                    HStack(spacing: 13) {
+                                        FoilSwatch(foil: Foil(finish: v.finish), width: 26)
+                                        Text(v.name).font(.body.weight(v == variant ? .semibold : .regular)).multilineTextAlignment(.leading)
+                                        Spacer(minLength: 6)
+                                        Image(systemName: v == variant ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(v == variant ? theme.accent : Color.primary.opacity(0.22))
+                                    }
+                                    .padding(.horizontal, 14).padding(.vertical, 8).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).accessibilityAddTraits(v == variant ? .isSelected : [])
+                                if v != variants.last { RowDivider(inset: 53) }
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack { Text("Condition").font(.headline); Spacer(); Text(condition.title).font(.subheadline).foregroundStyle(.secondary) }
+                        SegmentBar(selection: $condition, segments: CardCondition.allCases.map { Segment(value: $0, title: $0 == .damaged ? "DMG" : $0.rawValue) })
+                    }
+                    HStack(alignment: .top, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Copies").font(.headline)
+                            CountStepper(value: $quantity)
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Paid each").font(.headline)
+                            HStack(spacing: 8) {
+                                Text(currency).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                                TextField("Optional", text: $price).keyboardType(.decimalPad).focused($pricing)
+                            }
+                            .padding(.horizontal, 16).frame(height: 50).background(theme.surface, in: Capsule())
+                        }
+                    }
                 }
+                .padding(Metrics.margin)
             }
-            .navigationTitle("Add to collection")
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                Button(action: add) { Text(quantity > 1 ? "Add \(quantity) copies" : "Add to collection") }
+                    .buttonStyle(.pill).accessibilityIdentifier("confirm-add")
+                    .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
+                    .background(theme.paper.opacity(0.95).ignoresSafeArea())
+            }
+            .navigationTitle("Add to collection").navigationBarTitleDisplayMode(.inline)
             .onAppear { condition = CardCondition(rawValue: defaultCondition) ?? .nm }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        let h = Holding(cardID: card.id, variantID: variant.variantID, condition: condition, quantity: quantity)
-                        h.purchasePrice = Double(price.replacingOccurrences(of: ",", with: "."))
-                        h.currency = currency
-                        if h.purchasePrice != nil { h.purchaseDate = Date() }
-                        context.insert(h)
-                        context.insert(ActivityEvent(kind: "add", summary: "Added \(quantity)× \(card.title) (\(variant.name))", cardID: card.id))
-                        onAdded(h)
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("confirm-add")
-                }
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { pricing = false } }
             }
         }
+        .sensoryFeedback(.selection, trigger: variant)
+    }
+
+    private func add() {
+        let h = Holding(cardID: card.id, variantID: variant.variantID, condition: condition, quantity: quantity)
+        h.purchasePrice = Double(price.replacingOccurrences(of: ",", with: "."))
+        h.currency = currency
+        if h.purchasePrice != nil { h.purchaseDate = Date() }
+        context.insert(h)
+        context.insert(ActivityEvent(kind: "add", summary: "Added \(quantity)× \(card.title) (\(variant.name))", cardID: card.id))
+        onAdded(h)
+        dismiss()
+    }
+}
+
+/// Minus, the number, plus.
+struct CountStepper: View {
+    @Binding var value: Int
+    var range = 1...999
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { value = max(range.lowerBound, value - 1) } label: { Image(systemName: "minus").hitTarget() }.disabled(value <= range.lowerBound).accessibilityLabel("Fewer")
+            Text("\(value)").font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit().frame(minWidth: 34).contentTransition(.numericText(value: Double(value)))
+            Button { value = min(range.upperBound, value + 1) } label: { Image(systemName: "plus").hitTarget() }.disabled(value >= range.upperBound).accessibilityLabel("More")
+        }
+        .font(.body.weight(.bold)).foregroundStyle(.primary)
+        .padding(.horizontal, 4).frame(height: 50).background(theme.surface, in: Capsule())
+        .animation(.snappy(duration: 0.2), value: value)
+        .sensoryFeedback(.selection, trigger: value)
+        .accessibilityElement(children: .contain).accessibilityValue("\(value)")
+    }
+}
+
+/// The top of an editing form: which card this is about.
+struct FormCardHeader: View {
+    let card: Card?
+    let fallback: String
+    var body: some View {
+        HStack(spacing: 16) {
+            if let card { CardPicture(card: card, maxPixel: 320).frame(width: 78) }
+            VStack(alignment: .leading, spacing: 3) {
+                Lettering(card?.title ?? fallback, .title).lineLimit(3).minimumScaleFactor(0.7)
+                Text([card?.subtitle, card?.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
     }
 }
 
 struct HoldingEditor: View {
     @Bindable var holding: Holding
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
@@ -157,46 +391,53 @@ struct HoldingEditor: View {
     var body: some View {
         let variants = model.catalog?.variants(card: holding.cardID) ?? []
         Form {
-            Section("Printing") {
-                Text(model.catalog?.card(holding.cardID)?.title ?? holding.cardID)
-                Picker("Variant", selection: $holding.variantID) {
+            Section { FormCardHeader(card: model.catalog?.card(holding.cardID), fallback: holding.cardID) }
+            Section {
+                Picker("Version", selection: $holding.variantID) {
                     Text("Not chosen").tag(String?.none)
                     ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) }
                 }
+                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
+                Stepper("Copies: \(holding.quantity)", value: $holding.quantity, in: 1...999)
             }
-            Section("Copy") {
-                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.rawValue).tag($0.rawValue) } }
-                Stepper("Quantity: \(holding.quantity)", value: $holding.quantity, in: 1...999)
-            }
+            .listRowBackground(theme.surface)
             Section("Grading") {
-                TextField("Company", text: $holding.gradingCompany)
-                TextField("Grade", text: $holding.grade)
-                TextField("Cert number", text: $holding.certNumber)
+                LabeledContent("Company") { TextField("PSA, BGS, CGC", text: $holding.gradingCompany).multilineTextAlignment(.trailing) }
+                LabeledContent("Grade") { TextField("None", text: $holding.grade).multilineTextAlignment(.trailing) }
+                LabeledContent("Certificate") { TextField("Number", text: $holding.certNumber).multilineTextAlignment(.trailing) }
             }
+            .listRowBackground(theme.surface)
             Section("Purchase") {
-                TextField("Price", value: $holding.purchasePrice, format: .number).keyboardType(.decimalPad)
-                TextField("Currency", text: $holding.currency)
-                DatePicker("Date", selection: Binding(get: { holding.purchaseDate ?? Date() }, set: { holding.purchaseDate = $0 }), displayedComponents: .date)
-                TextField("Seller", text: $holding.seller)
+                LabeledContent("Price each") { TextField("Not recorded", value: $holding.purchasePrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                LabeledContent("Currency") { TextField("USD", text: $holding.currency).multilineTextAlignment(.trailing).textInputAutocapitalization(.characters) }
+                if holding.purchaseDate == nil {
+                    Button("Add purchase date") { holding.purchaseDate = Date() }
+                } else {
+                    DatePicker("Date", selection: Binding(get: { holding.purchaseDate ?? Date() }, set: { holding.purchaseDate = $0 }), displayedComponents: .date)
+                }
+                LabeledContent("Seller") { TextField("Not recorded", text: $holding.seller).multilineTextAlignment(.trailing) }
             }
-            Section("Storage & notes (private)") {
-                TextField("Storage location", text: $holding.storageLocation)
+            .listRowBackground(theme.surface)
+            Section("Storage and notes (private)") {
+                LabeledContent("Kept in") { TextField("Box, shelf, binder", text: $holding.storageLocation).multilineTextAlignment(.trailing) }
                 TextField("Notes", text: $holding.notes, axis: .vertical)
             }
-            Section {
-                Button("Remove from collection", role: .destructive) { confirmDelete = true }
-            }
+            .listRowBackground(theme.surface)
+            Section { Button("Remove from collection", role: .destructive) { confirmDelete = true } }.listRowBackground(theme.surface)
         }
-        .navigationTitle("Copy")
+        .navigationTitle("Copy").navigationBarTitleDisplayMode(.inline)
+        .toolbar { NavigationLink("Open card", value: Route.card(holding.cardID)) }
         .onChange(of: holding.quantity) { holding.updatedAt = Date() }
         .confirmationDialog("Remove this copy from your collection?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
-                context.insert(ActivityEvent(kind: "remove", summary: "Removed \(holding.cardID)", cardID: holding.cardID))
+                context.insert(ActivityEvent(kind: "remove", summary: "Removed \(model.catalog?.card(holding.cardID)?.title ?? holding.cardID)", cardID: holding.cardID))
                 context.delete(holding); dismiss()
             }
         }
     }
 }
+
+// MARK: Tools
 
 struct QualityCenterView: View {
     @Query private var holdings: [Holding]
@@ -204,43 +445,52 @@ struct QualityCenterView: View {
     var body: some View {
         let needs = holdings.filter { $0.variantID == nil }
         let unknown = holdings.filter { model.catalog != nil && model.catalog?.card($0.cardID) == nil }
-        List {
-            Section("Needs a variant chosen (\(needs.count))") {
-                ForEach(needs) { h in NavigationLink { HoldingEditor(holding: h).screenBackground() } label: { HoldingRow(holding: h) } }
+        PageColumn {
+            if needs.isEmpty && unknown.isEmpty {
+                EmptyStateView(symbol: "checkmark.seal.fill", title: "All in order", message: "Every copy has a version, and every card is in the installed catalog.")
             }
-            Section("Card not in installed catalog (\(unknown.count))") {
-                ForEach(unknown) { h in Text(h.cardID).font(.caption.monospaced()) }
+            if !needs.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Choose a version", subtitle: "\(plural(needs.count, "copy", "copies")) where the exact printing isn't recorded yet")
+                    RowPanel {
+                        ForEach(needs) { h in
+                            NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
+                            if h != needs.last { RowDivider(inset: 74) }
+                        }
+                    }
+                }
+            }
+            if !unknown.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Not in the installed catalog", subtitle: "Kept in your collection. A newer catalog pack may have them.")
+                    RowPanel {
+                        ForEach(unknown) { h in
+                            NavigationLink(value: Screen.holding(h)) { RowLabel(title: h.cardID, value: h.quantity > 1 ? "×\(h.quantity)" : nil) }.buttonStyle(.plain)
+                            if h != unknown.last { RowDivider(inset: 16) }
+                        }
+                    }
+                }
             }
         }
-        .navigationTitle("Quality Center")
+        .navigationTitle("Quality Center").navigationBarTitleDisplayMode(.inline)
     }
 }
 
+/// What you recorded paying, added up over time. One chart per currency: amounts in different currencies are never summed.
 struct ValueChartView: View {
     @Query(sort: \Holding.purchaseDate) private var holdings: [Holding]
     var body: some View {
         let priced = holdings.filter { $0.purchasePrice != nil && $0.purchaseDate != nil }
         let byCurrency = Dictionary(grouping: priced, by: \.currency)
-        List {
-            Section {
-                Text("Built only from purchase prices you recorded. Today's market value is under Collection › Statistics.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        PageColumn {
             if priced.isEmpty {
-                EmptyStateView(symbol: "chart.xyaxis.line", title: "No recorded prices", message: "Add a purchase price to a copy to see it here.")
-            }
-            ForEach(byCurrency.keys.sorted(), id: \.self) { cur in
-                let points = cumulative(byCurrency[cur] ?? [])
-                Section("Cumulative recorded cost, \(cur)") {
-                    Chart(points) { p in
-                        LineMark(x: .value("Date", p.date), y: .value(cur, p.total))
-                    }
-                    .frame(height: 200)
-                    .accessibilityLabel("Cumulative recorded cost in \(cur)")
-                }
+                EmptyStateView(symbol: "chart.line.uptrend.xyaxis", title: "No prices recorded", message: "Fill in what you paid for a copy to see your spending build up here.")
+            } else {
+                ForEach(byCurrency.keys.sorted(), id: \.self) { cur in SpendingPanel(currency: cur, points: cumulative(byCurrency[cur] ?? [])) }
+                Note("Built only from purchase prices you recorded. Today's market value is under Statistics.")
             }
         }
-        .navigationTitle("Recorded value")
+        .navigationTitle("What you paid").navigationBarTitleDisplayMode(.inline)
     }
     struct Point: Identifiable { let id: Int; let date: Date; let total: Double }
     func cumulative(_ hs: [Holding]) -> [Point] {
@@ -251,44 +501,131 @@ struct ValueChartView: View {
     }
 }
 
-struct ActivityLogView: View {
-    @Query(sort: \ActivityEvent.date, order: .reverse) private var events: [ActivityEvent]
+private struct SpendingPanel: View {
+    let currency: String
+    let points: [ValueChartView.Point]
+    @Environment(\.theme) private var theme
+    @State private var picked: Date?
     var body: some View {
-        List(events) { e in
-            VStack(alignment: .leading) {
-                Text(e.summary).font(.callout)
-                Text(e.date.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.secondary)
+        let shown = picked.flatMap { p in points.last { $0.date <= p } } ?? points.last
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text((shown?.total ?? 0).formatted(.currency(code: currency))).font(.bigNumber)
+                Text(picked == nil ? "paid in total" : "paid by \((shown?.date ?? .now).formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(.secondary)
+            }
+            if points.count > 1 {
+                Chart {
+                    ForEach(points) { p in
+                        LineMark(x: .value("Date", p.date), y: .value("Total", p.total)).interpolationMethod(.stepEnd)
+                            .foregroundStyle(theme.chart).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    }
+                    if let s = shown {
+                        PointMark(x: .value("Date", s.date), y: .value("Total", s.total)).foregroundStyle(theme.surface).symbolSize(170)
+                        PointMark(x: .value("Date", s.date), y: .value("Total", s.total)).foregroundStyle(theme.chart).symbolSize(72)
+                    }
+                }
+                .chartXSelection(value: $picked)
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(theme.hairline)
+                        AxisValueLabel { if let d = v.as(Double.self) { Text(d.formatted(.currency(code: currency).precision(.fractionLength(0)))) } }
+                    }
+                }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)) } }
+                .frame(height: 180)
+                .accessibilityLabel("Cumulative recorded cost in \(currency)")
             }
         }
-        .overlay { if events.isEmpty { EmptyStateView(symbol: "clock", title: "No activity yet", message: "") } }
-        .navigationTitle("Activity")
+        .surface()
     }
 }
 
-/// Upgrades + missing: for each species you own a card of, the printings you still lack.
-struct MissingPlannerView: View {
+struct ActivityLogView: View {
+    @Query(sort: \ActivityEvent.date, order: .reverse) private var events: [ActivityEvent]
     @Environment(AppModel.self) private var model
-    @Query private var holdings: [Holding]
     var body: some View {
-        let owned = Set(holdings.map(\.cardID))
-        let ownedCards = model.catalog?.cards(ids: Array(owned)) ?? []
-        let upgrades = holdings.filter { $0.condition.rank >= CardCondition.mp.rank }
-        List {
-            Section("Upgrade candidates (MP or worse)") {
-                if upgrades.isEmpty { Text("None").foregroundStyle(.secondary) }
-                ForEach(upgrades) { h in HoldingRow(holding: h) }
-            }
-            Section("Sets you've started") {
-                let bySet = Dictionary(grouping: ownedCards, by: \.setID)
-                ForEach(bySet.keys.sorted(), id: \.self) { sid in
-                    if let s = model.catalog?.set(sid) {
-                        NavigationLink(value: Route.set(sid)) {
-                            HStack { Text(s.englishName); Spacer(); Text("\(bySet[sid]?.count ?? 0)/\(s.cardCount ?? 0)").monospacedDigit() }
+        let days = Dictionary(grouping: events) { Calendar.current.startOfDay(for: $0.date) }
+        PageColumn {
+            if events.isEmpty { EmptyStateView(symbol: "clock.fill", title: "No activity yet", message: "Cards you add to or remove from your collection are noted here.") }
+            ForEach(days.keys.sorted(by: >), id: \.self) { day in
+                let list = days[day] ?? []
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: day.formatted(date: .long, time: .omitted))
+                    RowPanel {
+                        ForEach(list) { e in
+                            row(e)
+                            if e != list.last { RowDivider(inset: 74) }
                         }
                     }
                 }
             }
         }
-        .navigationTitle("Missing-card planner")
+        .navigationTitle("Activity").navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func row(_ e: ActivityEvent) -> some View {
+        let card = e.cardID.flatMap { model.catalog?.card($0) }
+        let label = HStack(spacing: 13) {
+            Group {
+                if let card { CardPicture(card: card, maxPixel: 160) }
+                else { Image(systemName: e.kind == "remove" ? "minus" : "plus").font(.body.weight(.semibold)).foregroundStyle(.secondary) }
+            }
+            .frame(width: 45)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.summary).font(.body).multilineTextAlignment(.leading)
+                Text(e.date.formatted(date: .omitted, time: .shortened)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
+        if let card { NavigationLink(value: Route.card(card.id)) { label }.buttonStyle(.plain) } else { label }
+    }
+}
+
+/// Copies worth replacing with a better one, and the sets you've started.
+struct MissingPlannerView: View {
+    @Environment(AppModel.self) private var model
+    @Query private var holdings: [Holding]
+    var body: some View {
+        let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+        let upgrades = holdings.filter { $0.condition.rank >= CardCondition.mp.rank }
+        PageColumn {
+            if !started.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Sets you've started", subtitle: "Closest to complete first")
+                    RowPanel {
+                        ForEach(started) { p in
+                            NavigationLink(value: Route.set(p.id)) {
+                                HStack(spacing: 14) {
+                                    ProgressRing(value: p.fraction, size: 40)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Lettering(p.set.englishName, .row).multilineTextAlignment(.leading)
+                                        Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 6)
+                                    ChevronMark()
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if p != started.last { RowDivider(inset: 70) }
+                        }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Worth upgrading", subtitle: "Copies in moderately played condition or worse")
+                if upgrades.isEmpty { Note("None. Every copy is in better shape than that.") }
+                else {
+                    RowPanel {
+                        ForEach(upgrades) { h in
+                            NavigationLink(value: Route.card(h.cardID)) { HoldingRow(holding: h) }.buttonStyle(.plain)
+                            if h != upgrades.last { RowDivider(inset: 74) }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Missing-card planner").navigationBarTitleDisplayMode(.inline)
     }
 }

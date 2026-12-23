@@ -7,6 +7,7 @@ struct PrintSetupView: View {
     let binder: Binder
     let layout: BinderLayout
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Query private var holdings: [Holding]
     @AppStorage("printPaper") private var paperRaw = Paper.a4.rawValue
@@ -29,17 +30,16 @@ struct PrintSetupView: View {
         PaperNavigationStack {
             Form {
                 Section {
-                    Text("Prints exactly this binder's pages and layouts at actual card size (63 × 88 mm). Print at 100% / Actual Size; do not use “Fit to page”.")
-                        .font(.caption)
-                }
-                Section("Paper") {
-                    Picker("Paper", selection: $paperRaw) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }
-                    Stepper("Gap: \(gap, specifier: "%.0f") mm", value: $gap, in: 0...6)
+                    LabeledContent("Paper") { Picker("Paper", selection: $paperRaw) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden() }
+                    Stepper("Gap between cards: \(gap, specifier: "%.0f") mm", value: $gap, in: 0...6)
                     Stepper("Margin: \(margin, specifier: "%.0f") mm", value: $margin, in: 4...20)
+                } footer: {
+                    Text("Prints this binder's pages at real card size, 63 × 88 mm. Print at 100% or Actual Size, never “Fit to page”.")
                 }
+                .listRowBackground(theme.surface)
                 Section("Pages") {
                     ForEach(layout.pages.indices, id: \.self) { i in
-                        Toggle("\(layout.pages[i].name) (\(layout.pages[i].columns)×\(layout.pages[i].rows))", isOn: Binding(
+                        Toggle("\(layout.pages[i].name) (\(layout.pages[i].columns) × \(layout.pages[i].rows))", isOn: Binding(
                             get: { pagesChosen.isEmpty || pagesChosen.contains(i) },
                             set: { on in
                                 if pagesChosen.isEmpty { pagesChosen = Set(layout.pages.indices) }
@@ -47,39 +47,47 @@ struct PrintSetupView: View {
                             }))
                     }
                 }
+                .listRowBackground(theme.surface)
                 if !oversize.isEmpty {
-                    Section("Some pages don't fit \(paper.title) at actual size") {
-                        Text("\(plural(oversize.count, "page")) \(oversize.count == 1 ? "needs" : "need") more than \(paper.title) holds (\(planner.capacity.columns)×\(planner.capacity.rows) cards per sheet). Choose:")
-                            .font(.caption)
-                        Picker("Option", selection: $choice) { ForEach(OversizeChoice.allCases) { Text($0.title).tag($0) } }
-                            .pickerStyle(.inline)
+                    Section {
+                        Picker("What to do", selection: $choice) { ForEach(OversizeChoice.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline).labelsHidden()
                         if choice == .largerPaper {
                             let worst = oversize.map { layout.pages[$0] }.max { $0.capacity < $1.capacity }!
                             if let p = PrintPlanner.smallestPaper(columns: worst.columns, rows: worst.rows, gap: gap, margin: margin) {
                                 Button("Switch to \(p.title)") { paperRaw = p.rawValue }
-                            } else { Text("No standard paper holds this grid at actual size; split it instead.").font(.caption) }
+                            } else { Text("No standard paper holds this grid at actual size; split it instead.").font(.footnote) }
                         }
+                    } header: {
+                        Text("Some pages don't fit \(paper.title)")
+                    } footer: {
+                        Text("\(plural(oversize.count, "page")) \(oversize.count == 1 ? "needs" : "need") more than \(paper.title) holds at real size (\(planner.capacity.columns) × \(planner.capacity.rows) cards a sheet).")
                     }
+                    .listRowBackground(theme.surface)
                 }
-                Section("Style") {
+                Section("Look") {
                     Picker("Style", selection: $style) { ForEach(PrintStyle.allCases) { Text($0.title).tag($0) } }
                     Picker("Cards", selection: $selection) { ForEach(PrintSelection.allCases) { Text($0.title).tag($0) } }
                     Toggle("Labels", isOn: $labels)
                     Toggle("Cut guides", isOn: $cutGuides)
-                    Toggle("Calibration page (ruler + 50 mm square)", isOn: $calibration)
+                    Toggle("Calibration page (ruler and 50 mm square)", isOn: $calibration)
                 }
-                Section {
-                    Button("Create PDF") {
+                .listRowBackground(theme.surface)
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 10) {
+                    Button(pdfURL == nil ? "Create PDF" : "Create again") {
                         pdfURL = PDFInsertRenderer(app: app, binder: binder, layout: layout, pages: pages, planner: planner, style: style,
                                                    selection: selection, oversize: choice, labels: labels, cutGuides: cutGuides,
                                                    calibration: calibration, holdings: holdings).render()
                     }
-                    .accessibilityIdentifier("create-pdf")
-                    if let pdfURL { ShareLink(item: pdfURL) { Label("Share or print PDF", systemImage: "square.and.arrow.up") } }
+                    .buttonStyle(PillStyle(kind: pdfURL == nil ? .solid : .soft)).accessibilityIdentifier("create-pdf")
+                    if let pdfURL { ShareLink(item: pdfURL) { Label("Share or print", systemImage: "square.and.arrow.up") }.buttonStyle(.pill) }
                 }
+                .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
+                .background(theme.paper.opacity(0.95).ignoresSafeArea())
             }
-            .navigationTitle("Print inserts")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .navigationTitle("Print inserts").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 

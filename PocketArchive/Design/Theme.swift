@@ -1,38 +1,59 @@
 import SwiftUI
+import UIKit
 
-/// Restrained editorial palette: paper, ink, one accent. Card art is the visual focus.
+// The app keeps its own colour out of the way: neutral paper, ink, one accent. Strong colour comes from the cards,
+// their artwork and the Pokémon types (Energy.swift), and gold means one thing everywhere: collected.
+
+/// Pick a starter: Fire, Water or Grass. The raw values are the names older builds saved in Settings.
 enum Palette: String, CaseIterable, Identifiable {
     case gallery, slate, archive
     var id: String { rawValue }
-    var title: String { switch self { case .gallery: "Gallery"; case .slate: "Slate"; case .archive: "Archive" } }
+    var title: String { switch self { case .gallery: "Fire"; case .slate: "Water"; case .archive: "Grass" } }
+    var energy: Energy { switch self { case .gallery: .fire; case .slate: .water; case .archive: .grass } }
 
     func accent(_ scheme: ColorScheme) -> Color {
         switch self {
-        case .gallery: scheme == .dark ? Color(red: 0.89, green: 0.62, blue: 0.38) : Color(red: 0.62, green: 0.30, blue: 0.13)
-        case .slate: scheme == .dark ? Color(red: 0.55, green: 0.70, blue: 0.95) : Color(red: 0.16, green: 0.32, blue: 0.62)
-        case .archive: scheme == .dark ? Color(red: 0.52, green: 0.80, blue: 0.62) : Color(red: 0.12, green: 0.42, blue: 0.27)
+        case .gallery: scheme == .dark ? Color(hex: "FF7363") : Color(hex: "D2331F")
+        case .slate: scheme == .dark ? Color(hex: "68A9FF") : Color(hex: "1C61C9")
+        case .archive: scheme == .dark ? Color(hex: "55D08E") : Color(hex: "1A7A48")
         }
+    }
+    /// Chart marks. A step darker than the accent in dark mode, so a line doesn't glare against the panel.
+    func chart(_ scheme: ColorScheme) -> Color {
+        guard scheme == .dark else { return accent(.light) }
+        switch self { case .gallery: return Color(hex: "EF5444"); case .slate: return Color(hex: "4A8FEA"); case .archive: return Color(hex: "2FA66A") }
     }
     func paper(_ scheme: ColorScheme) -> Color {
         switch self {
-        case .gallery: scheme == .dark ? Color(red: 0.08, green: 0.075, blue: 0.07) : Color(red: 0.975, green: 0.965, blue: 0.945)
-        case .slate: scheme == .dark ? Color(red: 0.06, green: 0.07, blue: 0.085) : Color(red: 0.955, green: 0.962, blue: 0.972)
-        case .archive: scheme == .dark ? Color(red: 0.06, green: 0.075, blue: 0.065) : Color(red: 0.958, green: 0.966, blue: 0.952)
+        case .gallery: scheme == .dark ? Color(hex: "100F18") : Color(hex: "F3F3F8")
+        case .slate: scheme == .dark ? Color(hex: "0A111D") : Color(hex: "EFF4FA")
+        case .archive: scheme == .dark ? Color(hex: "0A1512") : Color(hex: "EFF5F2")
         }
     }
-    func card(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.06) : Color.white
+    func surface(_ scheme: ColorScheme) -> Color {
+        guard scheme == .dark else { return .white }
+        switch self {
+        case .gallery: return Color(hex: "1D1B29")
+        case .slate: return Color(hex: "162133")
+        case .archive: return Color(hex: "152520")
+        }
     }
 }
 
+/// How many cards sit side by side. `compact` and `regular` are the raw values older builds saved.
 enum Density: String, CaseIterable, Identifiable {
-    case compact, regular
+    case large, regular, compact
     var id: String { rawValue }
-    var gridMin: CGFloat { self == .compact ? 96 : 128 }
-    var spacing: CGFloat { self == .compact ? 8 : 14 }
+    var title: String { switch self { case .large: "Large"; case .regular: "Medium"; case .compact: "Small" } }
+    var symbol: String { switch self { case .large: "square.grid.2x2"; case .regular: "square.grid.3x2"; case .compact: "square.grid.4x3.fill" } }
+    var columns: Int { switch self { case .large: 2; case .regular: 3; case .compact: 4 } }
+    var spacing: CGFloat { switch self { case .large: 16; case .regular: 12; case .compact: 8 } }
+    /// Four across leaves no room for a readable name; the picture and number carry it.
+    var showsNames: Bool { self != .compact }
 }
 
-enum ThemeStyle: String, CaseIterable, Identifiable { case subtle, colorful; var id: String { rawValue } }
+/// Colourful: artwork and types light the top of each page. Subtle: the same, turned well down.
+enum ThemeStyle: String, CaseIterable, Identifiable { case colorful, subtle; var id: String { rawValue } }
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case system, light, dark
     var id: String { rawValue }
@@ -44,26 +65,99 @@ struct Theme {
     var density: Density
     var style: ThemeStyle
     var scheme: ColorScheme
+    var isDark: Bool { scheme == .dark }
     var accent: Color { palette.accent(scheme) }
+    var chart: Color { palette.chart(scheme) }
     var paper: Color { palette.paper(scheme) }
-    var surface: Color { palette.card(scheme) }
-    var hairline: Color { Color.primary.opacity(scheme == .dark ? 0.14 : 0.08) }
-    var tint: Color { style == .colorful ? accent.opacity(0.14) : Color.primary.opacity(0.05) }
-    var shadow: Color { .black.opacity(scheme == .dark ? 0.45 : 0.08) }
-    var radius: CGFloat { 16 }
+    var surface: Color { palette.surface(scheme) }
+    /// Solid buttons and selected segments.
+    var ink: Color { isDark ? Color(hex: "F4F3FA") : Color(hex: "1A1830") }
+    var onInk: Color { isDark ? Color(hex: "14121F") : .white }
+    var onAccent: Color { isDark ? Color(hex: "14121F") : .white }
+    /// Collected: seals, progress, level.
+    var gold: Color { isDark ? Color(hex: "FFC940") : Color(hex: "F2AE00") }
+    var goldText: Color { isDark ? Color(hex: "FFD364") : Color(hex: "8A5F00") }
+    /// Recessed areas: segmented bars, progress tracks, empty pockets.
+    var well: Color { isDark ? Color.white.opacity(0.08) : Color(hex: "1A1830").opacity(0.065) }
+    var hairline: Color { Color.primary.opacity(isDark ? 0.12 : 0.09) }
+    var shadow: Color { isDark ? .black.opacity(0.5) : Color(hex: "1A1830").opacity(0.14) }
+    var glow: Double { style == .colorful ? 1 : 0.35 }
+    var radius: CGFloat { 20 }
 }
 
 private struct ThemeKey: EnvironmentKey {
-    static let defaultValue = Theme(palette: .gallery, density: .regular, style: .subtle, scheme: .light)
+    static let defaultValue = Theme(palette: .gallery, density: .regular, style: .colorful, scheme: .light)
 }
+/// Height the floating tab bar covers; pages leave this much room at the bottom. Zero in sheets.
+private struct BarInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+/// Links a card in a grid to its page for the zoom transition (iOS 18 and later).
+private struct CardNamespaceKey: EnvironmentKey { static let defaultValue: Namespace.ID? = nil }
+
 extension EnvironmentValues {
     var theme: Theme { get { self[ThemeKey.self] } set { self[ThemeKey.self] = newValue } }
+    var barInset: CGFloat { get { self[BarInsetKey.self] } set { self[BarInsetKey.self] = newValue } }
+    var cardNamespace: Namespace.ID? { get { self[CardNamespaceKey.self] } set { self[CardNamespaceKey.self] = newValue } }
 }
 
-// SF Pro with tight, heavy display weights; serif is kept for nothing so the UI reads as one family.
+extension Color {
+    init(hex: String) {
+        let v = UInt32(hex, radix: 16) ?? 0
+        self.init(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
+    }
+}
+
+// MARK: Lettering
+
+/// Headings and card names use Gill Sans, the face the early English cards were set in. It ships with iOS and follows
+/// Dynamic Type. Its figure 1 is a bare stroke ("151" reads as "I5I"), so figures come from Avenir Next instead.
+enum LetteringStyle {
+    case hero, title, section, card, row
+
+    var size: CGFloat { switch self { case .hero: 38; case .title: 29; case .section: 22; case .card: 15.5; case .row: 17.5 } }
+    var relativeTo: Font.TextStyle {
+        switch self { case .hero: .largeTitle; case .title: .title; case .section: .title3; case .card: .subheadline; case .row: .body }
+    }
+    var letters: Font { .custom(self == .card || self == .row ? "GillSans-SemiBold" : "GillSans-Bold", size: size, relativeTo: relativeTo) }
+    var figures: Font { .custom(self == .card || self == .row ? "AvenirNext-DemiBold" : "AvenirNext-Bold", size: size * 0.9, relativeTo: relativeTo) }
+}
+
+struct Lettering: View {
+    let text: String
+    let style: LetteringStyle
+    init(_ text: String, _ style: LetteringStyle) { self.text = text; self.style = style }
+
+    var body: some View { Text(Self.attributed(text, style)) }
+
+    static func attributed(_ text: String, _ style: LetteringStyle) -> AttributedString {
+        var out = AttributedString()
+        var run = "", runIsDigits = false
+        func flush() {
+            guard !run.isEmpty else { return }
+            var a = AttributedString(run)
+            a.font = runIsDigits ? style.figures : style.letters
+            out += a; run = ""
+        }
+        for ch in text {
+            let digit = ch.isASCII && ch.isNumber
+            if digit != runIsDigits { flush(); runIsDigits = digit }
+            run.append(ch)
+        }
+        flush()
+        return out
+    }
+}
+
 extension Font {
-    static let displayTitle = Font.system(.largeTitle, design: .default).weight(.bold)
-    static let sectionTitle = Font.system(.title3, design: .default).weight(.bold)
-    static let cardTitle = Font.system(.subheadline, design: .default).weight(.semibold)
-    static let eyebrow = Font.system(.caption, design: .default).weight(.semibold)
+    /// Counts, prices and levels.
+    static let bigNumber = Font.system(.largeTitle, design: .rounded).weight(.bold)
+    static let number = Font.system(.title2, design: .rounded).weight(.bold)
+    static let eyebrow = Font.system(.footnote).weight(.semibold)
+}
+
+enum NavigationLook {
+    /// Large navigation titles in the same lettering as headings. Only the text attributes: bar backgrounds stay the system's.
+    @MainActor static func apply() {
+        guard let base = UIFont(name: "GillSans-Bold", size: 38) else { return }
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: base, maximumPointSize: 54)]
+    }
 }

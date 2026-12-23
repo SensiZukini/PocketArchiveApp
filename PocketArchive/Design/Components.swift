@@ -1,28 +1,195 @@
 import SwiftUI
+import SwiftData
+
+enum Metrics { static let margin: CGFloat = 20 }
+
+// MARK: Pages and their light
+
+/// Light falling on the top of a page: the picture itself, far out of focus, or colours when there is no picture.
+struct PageLight: Equatable {
+    var colors: [Color]
+    var url: URL? = nil
+    var height: CGFloat = 440
+
+    @MainActor static func card(_ card: Card, _ catalog: CatalogStore, height: CGFloat = 520) -> PageLight {
+        PageLight(colors: catalog.glow(of: card), url: card.imageExact ? catalog.imageURL(card.imageID) : nil, height: height)
+    }
+}
+
+struct Backdrop: View {
+    let light: PageLight
+    @Environment(\.theme) private var theme
+    @State private var image: UIImage?
+    private let overscroll: CGFloat = 500   // pulled down past the top, the page keeps its colour
+
+    var body: some View {
+        let total = light.height + overscroll
+        ZStack {
+            LinearGradient(colors: light.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let image {
+                Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
+                    .blur(radius: 46, opaque: true).saturation(1.4).transition(.opacity)
+            }
+        }
+        .frame(height: total)
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: (overscroll + light.height * 0.28) / total),
+                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .opacity(theme.glow * (theme.isDark ? 0.55 : 0.5))
+        .padding(.top, -overscroll)
+        .allowsHitTesting(false).accessibilityHidden(true)
+        .task(id: light.url) {
+            guard let url = light.url else { withAnimation { image = nil }; return }
+            let small = await ImageLoader.shared.image(at: url, maxPixel: 64)   // it is only ever seen blurred
+            withAnimation(.easeInOut(duration: 0.45)) { image = small }
+        }
+        .animation(.easeInOut(duration: 0.45), value: light.colors)
+    }
+}
+
+/// The scrolling page every screen is built on: one column, one margin, an optional light at the top.
+struct PageColumn<Content: View>: View {
+    var light: PageLight? = nil
+    var spacing: CGFloat = 28
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+                .background(alignment: .top) { if let light { Backdrop(light: light) } }
+        }
+        .scrollDismissesKeyboard(.immediately)
+    }
+}
+
+/// The palette's paper behind a whole screen, and room for the floating tab bar under its content. Lists and forms drop
+/// their grey so their rows sit on the paper too. Every tab root, pushed screen and sheet uses it.
+struct ScreenBackground: ViewModifier {
+    @Environment(\.theme) private var theme
+    @Environment(\.barInset) private var barInset
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .safeAreaInset(edge: .bottom, spacing: 0) { if barInset > 0 { Color.clear.frame(height: barInset) } }
+            .background(theme.paper.ignoresSafeArea())
+    }
+}
+extension View { func screenBackground() -> some View { modifier(ScreenBackground()) } }
+
+/// A NavigationStack whose root sits on the palette's paper (a stack draws its own opaque background, so the colour
+/// has to be set inside it). Used for sheets, which have no tab bar; the tab stacks get it from routeDestinations().
+struct PaperNavigationStack<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View { NavigationStack { content().screenBackground() }.environment(\.barInset, 0) }
+}
+
+// MARK: Buttons
+
+/// Everything that can be tapped and is not a labelled button gives a little under the finger.
+struct PressableStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+    }
+}
+extension ButtonStyle where Self == PressableStyle { static var pressable: PressableStyle { PressableStyle() } }
+
+struct PillStyle: ButtonStyle {
+    enum Kind { case solid, soft }
+    var kind: Kind = .solid
+    var fills = true
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: fills ? .infinity : nil, minHeight: 48)
+            .foregroundStyle(kind == .solid ? theme.onInk : Color.primary)
+            .background(kind == .solid ? AnyShapeStyle(theme.ink) : AnyShapeStyle(theme.well), in: Capsule())
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+            .contentShape(Capsule())
+    }
+}
+extension ButtonStyle where Self == PillStyle {
+    static var pill: PillStyle { PillStyle() }
+    static var softPill: PillStyle { PillStyle(kind: .soft) }
+}
+
+/// Round icon over a short label: the secondary actions under a card or a Pokémon.
+struct QuickActionLabel: View {
+    let title: String
+    let symbol: String
+    var on = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).symbolVariant(on ? .fill : .none).accessibilityHidden(true)
+                .foregroundStyle(on ? theme.goldText : Color.primary)
+                .frame(width: 50, height: 50).background(theme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(theme.hairline, lineWidth: 0.5))
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity).contentShape(Rectangle())
+    }
+}
+
+/// Minimum 44pt hit area for icon-only controls.
+struct HitTarget: ViewModifier {
+    func body(content: Content) -> some View { content.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+}
+extension View { func hitTarget() -> some View { modifier(HitTarget()) } }
+
+// MARK: Naming a card
 
 /// English first and largest; the Japanese printed name beneath. Used everywhere a card is named.
 struct CardTitle: View {
     let card: Card
     var large = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(card.title).font(large ? .displayTitle : .cardTitle).lineLimit(large ? 3 : 2)
+        VStack(alignment: .leading, spacing: large ? 3 : 1) {
+            Lettering(card.title, large ? .hero : .card).lineLimit(large ? 3 : 1).minimumScaleFactor(large ? 0.7 : 1)
             if let ja = card.subtitle {
-                Text(ja).font(large ? .title3 : .caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(ja).font(large ? .title3.weight(.medium) : .caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
+/// Marks Japanese cards. English is the unmarked case, so a mixed grid stays quiet.
 struct LanguageBadge: View {
     let language: CatalogLanguage
     var body: some View {
         Text(language.short)
-            .font(.caption2.weight(.bold)).monospaced()
+            .font(.system(size: 10, weight: .heavy))
             .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             .accessibilityLabel(language.label)
+    }
+}
+
+/// Gold seal on a card you have; a count when there is more than one copy.
+struct OwnedSeal: View {
+    let count: Int
+    var size: CGFloat = 22
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Group {
+            if count > 1 { Text("×\(count)").font(.system(size: size * 0.55, weight: .heavy, design: .rounded)).padding(.horizontal, size * 0.32) }
+            else { Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .black)) }
+        }
+        .foregroundStyle(Color(hex: "2A1C00"))
+        .frame(minWidth: size, minHeight: size)
+        .background(theme.gold, in: Capsule())
+        .overlay(Capsule().strokeBorder(theme.paper, lineWidth: 2).padding(-2))
+        .accessibilityLabel(count > 1 ? "\(count) in collection" : "In collection")
     }
 }
 
@@ -48,122 +215,299 @@ struct StatusLabel: View {
     }
 }
 
+// MARK: Card tiles and grids
+
+/// The card, then its name and number. Missing cards can be ghosted so the ones you have stand out, like a filling binder.
 struct CardTile: View {
     let card: Card
-    let catalog: CatalogStore
-    var owned: Bool = false
+    var owned = 0
+    var ghosted = false
+    var showsName = true
+    var maxPixel: CGFloat = 420
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            CatalogImage(url: card.imageExact ? catalog.imageURL(card.imageID) : nil,
-                         absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 360, cornerRadius: 9)
-                .shadow(color: theme.shadow, radius: 6, y: 3)
-                .overlay(alignment: .topTrailing) {
-                    if owned {
-                        Image(systemName: "checkmark.circle.fill").font(.footnote.weight(.bold))
-                            .foregroundStyle(.white, theme.accent).padding(5).accessibilityLabel("In collection")
-                    }
+        VStack(alignment: .leading, spacing: showsName ? 7 : 5) {
+            CardPicture(card: card, maxPixel: maxPixel)
+                .saturation(ghosted ? 0 : 1).opacity(ghosted ? 0.34 : 1)
+                .shadow(color: ghosted ? .clear : theme.shadow, radius: 5, y: 3)
+                .overlay(alignment: .bottomTrailing) { if owned > 0 { OwnedSeal(count: owned).offset(x: 5, y: 5) } }
+            VStack(alignment: .leading, spacing: 1) {
+                if showsName { CardTitle(card: card) }
+                HStack(spacing: 4) {
+                    if let r = card.rarity { RarityMark(rarity: r) }
+                    Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if card.language == .ja && showsName { LanguageBadge(language: .ja) }
                 }
-            CardTitle(card: card)
-            HStack(spacing: 4) {
-                Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                LanguageBadge(language: card.language)
             }
+            .opacity(ghosted ? 0.7 : 1)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel([card.title, card.subtitle, card.number, card.rarity, card.language.label, owned > 0 ? "In collection" : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityIdentifier("card-\(card.id)")
     }
 }
 
-/// Rounded, softly shadowed panel: the one container style used across the app.
+/// A tile that opens the card; on iOS 18 and later the page grows out of it.
+struct CardButton: View {
+    let card: Card
+    var owned = 0
+    var ghosted = false
+    var showsName = true
+    var maxPixel: CGFloat = 420
+    var body: some View {
+        NavigationLink(value: Route.card(card.id)) {
+            CardTile(card: card, owned: owned, ghosted: ghosted, showsName: showsName, maxPixel: maxPixel).modifier(CardZoomSource(id: card.id))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+struct CardZoomSource: ViewModifier {
+    let id: String
+    @Environment(\.cardNamespace) private var ns
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let ns { content.matchedTransitionSource(id: id, in: ns) } else { content }
+    }
+}
+struct CardZoomTarget: ViewModifier {
+    let id: String
+    let ns: Namespace.ID
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content.navigationTransition(.zoom(sourceID: id, in: ns)) } else { content }
+    }
+}
+
+/// Every grid of catalog cards. Knows what you own; ghosts the rest when asked to.
+struct CardGrid: View {
+    let cards: [Card]
+    /// Ghost the cards you don't have, once you have at least one of these.
+    var album = false
+    @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("ghostMissing") private var ghostMissing = true
+    @Query private var holdings: [Holding]
+
+    var body: some View {
+        let owned = holdings.countByCard
+        let ghosting = album && ghostMissing && cards.contains { owned[$0.id] != nil }
+        let n = typeSize.isAccessibilitySize ? max(1, theme.density.columns - 1) : theme.density.columns
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: theme.density.spacing, alignment: .top), count: n), spacing: theme.density.spacing + 6) {
+            ForEach(cards) { c in
+                CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: theme.density.showsNames,
+                           maxPixel: theme.density == .large ? 620 : 420)
+            }
+        }
+        .animation(.snappy, value: theme.density)
+    }
+}
+
+/// Full-width row that scrolls sideways, running off both edges of the page.
+struct Carousel<Content: View>: View {
+    var spacing: CGFloat = 14
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: spacing) { content() }.scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, Metrics.margin, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
+        .padding(.horizontal, -Metrics.margin)
+    }
+}
+
+struct CardStrip: View {
+    let cards: [Card]
+    var width: CGFloat = 116
+    @Query private var holdings: [Holding]
+    var body: some View {
+        let owned = holdings.countByCard
+        Carousel(spacing: 12) { ForEach(cards) { c in CardButton(card: c, owned: owned[c.id] ?? 0).frame(width: width) } }
+    }
+}
+
+/// A hand of up to three cards. Illustrates a group: a set, a list, the wishlist.
+struct CardFan: View {
+    let cards: [Card]
+    var width: CGFloat = 78
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let hand = Array(cards.prefix(3))
+        ZStack {
+            ForEach(Array(hand.enumerated()), id: \.element.id) { i, c in
+                let k = Double(i) - Double(hand.count - 1) / 2
+                CardPicture(card: c, maxPixel: 260).frame(width: width)
+                    .shadow(color: theme.shadow, radius: 5, y: 3)
+                    .rotationEffect(.degrees(k * 11), anchor: .bottom)
+                    .offset(x: k * width * 0.42, y: abs(k) * width * 0.05)
+                    .zIndex(-abs(k))
+            }
+        }
+        .frame(width: width * (hand.count > 1 ? 1.95 : 1.1), height: width * 1.5)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Three empty pockets: the picture for every "nothing here yet".
+struct PocketFan: View {
+    var symbol: String
+    var width: CGFloat = 74
+    @Environment(\.theme) private var theme
+    var body: some View {
+        ZStack {
+            ForEach([-1.0, 1.0, 0.0], id: \.self) { k in
+                CardShape().fill(theme.surface)
+                    .overlay(CardShape(inset: 1).strokeBorder(theme.accent.opacity(k == 0 ? 0.9 : 0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                    .frame(width: width, height: width * 88 / 63)
+                    .rotationEffect(.degrees(k * 11), anchor: .bottom)
+                    .offset(x: k * width * 0.42, y: abs(k) * 4)
+            }
+            Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(theme.accent)
+        }
+        .frame(width: width * 2.1, height: width * 1.55)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: Panels and rows
+
+/// The one container: a plain sheet laid on the paper.
 struct Surface: ViewModifier {
     @Environment(\.theme) private var theme
     var padding: CGFloat = 16
     func body(content: Content) -> some View {
         content.padding(padding)
             .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: theme.radius, style: .continuous).stroke(theme.hairline, lineWidth: 0.5))
-            .shadow(color: theme.shadow.opacity(0.6), radius: 10, y: 4)
     }
 }
 extension View { func surface(padding: CGFloat = 16) -> some View { modifier(Surface(padding: padding)) } }
 
-/// Title, optional "See all" link and a horizontally scrolling row.
-struct CarouselSection<Content: View, Link: Hashable>: View {
-    let title: String
-    var subtitle: String? = nil
-    var seeAll: Link? = nil
+/// Rows in one panel, separated by hairlines.
+struct RowPanel<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionHeader(title: title, subtitle: subtitle)
-                if let seeAll { NavigationLink("See all", value: seeAll).font(.subheadline.weight(.semibold)) }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) { content() }.padding(.vertical, 6).padding(.horizontal, 2)
-            }
-        }
-    }
-}
-
-struct StatTile: View {
-    let value: String
-    let label: String
-    var symbol: String? = nil
     @Environment(\.theme) private var theme
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(theme.accent) }
-            Text(value).font(.title2.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(padding: 14)
-        .accessibilityElement(children: .combine)
+        VStack(spacing: 0) { content() }
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
     }
 }
 
-struct Chip: View {
+/// Icon, title, optional detail and value. The body of a navigation row inside a RowPanel.
+struct RowLabel: View {
     let title: String
+    var detail: String? = nil
     var symbol: String? = nil
-    var selected = false
-    @Environment(\.theme) private var theme
+    var energy: Energy? = nil
+    var value: String? = nil
+    var chevron = true
     var body: some View {
-        HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol) }
-            Text(title)
-        }
-        .font(.subheadline.weight(.medium))
-        .padding(.horizontal, 12).frame(minHeight: 34)
-        .background(selected ? theme.accent : theme.surface, in: Capsule())
-        .overlay(Capsule().stroke(theme.hairline, lineWidth: selected ? 0 : 0.5))
-        .foregroundStyle(selected ? Color.white : Color.primary)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// Feature launcher tile used on the Explore home grid.
-struct FeatureTile: View {
-    let title: String
-    let detail: String
-    let symbol: String
-    @Environment(\.theme) private var theme
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent)
-                .frame(width: 36, height: 36).background(theme.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        HStack(spacing: 13) {
+            if let symbol {
+                if let energy { EnergyOrb(energy: energy, symbol: symbol, size: 34) }
+                else { Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+            }
+            Spacer(minLength: 8)
+            if let value { Text(value).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
+            if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 56)
+        .contentShape(Rectangle())
+    }
+}
+struct RowDivider: View {
+    var inset: CGFloat = 63
+    @Environment(\.theme) private var theme
+    var body: some View { Rectangle().fill(theme.hairline).frame(height: 0.5).padding(.leading, inset) }
+}
+
+/// Two or three figures side by side.
+struct StatRow: View {
+    struct Item: Identifiable { let value: String; let label: String; var id: String { label } }
+    let items: [Item]
+    init(_ items: [(String, String)]) { self.items = items.map { Item(value: $0.0, label: $0.1) } }
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(items) { i in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(i.value).font(.number).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                    Text(i.label).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(padding: 14)
-        .contentShape(Rectangle())
+    }
+}
+
+struct SectionHeader<Trailing: View>: View {
+    let title: String
+    var subtitle: String?
+    let trailing: Trailing
+    init(title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) { self.title = title; self.subtitle = subtitle; self.trailing = trailing() }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Lettering(title, .section)
+                if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            trailing
+        }
+    }
+}
+extension SectionHeader where Trailing == EmptyView {
+    init(title: String, subtitle: String? = nil) { self.init(title: title, subtitle: subtitle) { EmptyView() } }
+}
+
+/// Small print: sources, caveats, how something is counted.
+struct Note: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+}
+
+/// Long text shows its first lines and opens on tap.
+struct ExpandableText: View {
+    let text: String
+    var lines = 3
+    @State private var open = false
+    var body: some View {
+        Button { withAnimation(.snappy) { open.toggle() } } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(open ? nil : lines)
+                Text(open ? "Show less" : "Read more").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: Progress
+
+/// Gold fill in a recessed track.
+struct ProgressTrack: View {
+    let value: Double
+    var height: CGFloat = 8
+    @Environment(\.theme) private var theme
+    var body: some View {
+        GeometryReader { g in
+            Capsule().fill(theme.well)
+                .overlay(alignment: .leading) {
+                    if value > 0 { Capsule().fill(theme.gold).frame(width: max(height, g.size.width * min(1, value))) }
+                }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 
@@ -172,58 +516,221 @@ struct ProgressRow: View {
     let title: String
     let have: Int
     let total: Int
-    @Environment(\.theme) private var theme
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Text("\(have)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(have)").font(.subheadline.weight(.bold).monospacedDigit()) + Text(" of \(total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)
             }
-            ProgressView(value: Double(have), total: Double(max(total, 1))).tint(theme.accent)
+            ProgressTrack(value: Double(have) / Double(max(total, 1)))
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-struct SectionHeader: View {
-    let title: String
-    var subtitle: String? = nil
+struct ProgressRing: View {
+    let value: Double
+    var size: CGFloat = 40
+    var line: CGFloat = 5
+    @Environment(\.theme) private var theme
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.sectionTitle)
-            if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.secondary) }
+        ZStack {
+            Circle().stroke(theme.well, lineWidth: line)
+            Circle().trim(from: 0, to: min(1, max(value > 0 ? 0.02 : 0, value))).stroke(theme.gold, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityAddTraits(.isHeader)
+        .padding(line / 2).frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
+
+// MARK: Choosing and filtering
+
+struct Segment<T: Hashable>: Identifiable {
+    let value: T
+    let title: String
+    var id: T { value }
+}
+
+/// Every either/or choice on a page: a recessed bar with one solid segment that slides.
+struct SegmentBar<T: Hashable>: View {
+    @Binding var selection: T
+    let segments: [Segment<T>]
+    @Environment(\.theme) private var theme
+    @Namespace private var ns
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(segments) { s in
+                let on = s.value == selection
+                Button { withAnimation(.snappy(duration: 0.24)) { selection = s.value } } label: {
+                    Text(s.title).font(.subheadline.weight(on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(on ? theme.onInk : Color.primary.opacity(0.72))
+                        .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 38)
+                        .background { if on { Capsule().fill(theme.ink).matchedGeometryEffect(id: "on", in: ns) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3).background(theme.well, in: Capsule())
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+struct Chip: View {
+    let title: String
+    var symbol: String? = nil
+    var energy: Energy? = nil
+    var selected = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 6) {
+            if let energy { EnergyOrb(energy: energy, size: 20).padding(.leading, -5) }
+            if let symbol { Image(systemName: symbol).imageScale(.small) }
+            Text(title).lineLimit(1)
+        }
+        .font(.subheadline.weight(selected ? .semibold : .medium))
+        .padding(.horizontal, 14).frame(minHeight: 38)
+        .background(selected ? theme.ink : theme.surface, in: Capsule())
+        .foregroundStyle(selected ? theme.onInk : Color.primary)
+        .contentShape(Capsule())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The closed state of a menu: what is chosen now.
+struct MenuPill: View {
+    let title: String
+    var symbol: String? = nil
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).imageScale(.small) }
+            Text(title).lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+        }
+        .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .background(theme.well, in: Capsule()).contentShape(Capsule())
+    }
+}
+
+/// English, Japanese or both, for the whole app. A pill, so it can share a line with a page's own filter.
+struct ScopePicker: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        @Bindable var model = model
+        Menu {
+            Picker("Language", selection: $model.scope) {
+                Text("English").tag(LanguageScope.en)
+                Text("Japanese").tag(LanguageScope.ja)
+                Text("English and Japanese").tag(LanguageScope.both)
+            }
+        } label: { MenuPill(title: model.scope.label) }
+        .accessibilityLabel("Language: \(model.scope.label)")
+        .accessibilityIdentifier("scope-picker")
+    }
+}
+
+/// Card size and ghosting, in the navigation bar of every page with a card grid.
+struct GridMenu: View {
+    var album = false
+    @AppStorage("density") private var density = Density.regular.rawValue
+    @AppStorage("ghostMissing") private var ghostMissing = true
+    var body: some View {
+        Menu {
+            Picker("Card size", selection: $density) { ForEach(Density.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) } }
+            if album { Toggle("Ghost missing cards", isOn: $ghostMissing) }
+        } label: { Image(systemName: (Density(rawValue: density) ?? .regular).symbol) }
+        .accessibilityLabel("Card size").accessibilityIdentifier("grid-menu")
+    }
+}
+
+/// Have / need, for any page that lists cards.
+enum OwnershipFilter: String, CaseIterable, Identifiable {
+    case all, have, need, dupes
+    var id: String { rawValue }
+    var title: String { switch self { case .all: "All"; case .have: "Have"; case .need: "Need"; case .dupes: "Doubles" } }
+    func matches(_ copies: Int) -> Bool {
+        switch self { case .all: true; case .have: copies > 0; case .need: copies == 0; case .dupes: copies > 1 }
+    }
+}
+
+/// The body of a page that is a set of cards: filter, language, grid, and a way out when the filter leaves nothing.
+struct FilteredCards: View {
+    let cards: [Card]
+    var scoped = true
+    var filters: [OwnershipFilter] = [.all, .have, .need]
+    @State private var filter = OwnershipFilter.all
+    @Query private var holdings: [Holding]
+    var body: some View {
+        let owned = holdings.countByCard
+        let shown = filter == .all ? cards : cards.filter { filter.matches(owned[$0.id] ?? 0) }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 8) {
+                SegmentBar(selection: $filter, segments: filters.map { Segment(value: $0, title: $0.title) })
+                if scoped { ScopePicker() }
+            }
+            if cards.isEmpty {
+                EmptyStateView(symbol: "rectangle.portrait.fill", title: "No cards here", message: "The catalog has none in the chosen language.")
+            } else if shown.isEmpty {
+                switch filter {
+                case .need: EmptyStateView(symbol: "checkmark", title: "You have them all", message: "Every card on this page is in your collection.", action: "Show all cards") { filter = .all }
+                case .dupes: EmptyStateView(symbol: "square.on.square.fill", title: "No doubles", message: "Cards you own more than one copy of show up here.", action: "Show all cards") { filter = .all }
+                default: EmptyStateView(symbol: "square.stack.fill", title: "None of these yet", message: "Open a card and add the version you own. It shows up here.", action: "Show all cards") { filter = .all }
+                }
+            } else {
+                CardGrid(cards: shown, album: true)
+            }
+        }
+    }
+}
+
+// MARK: Empty states and notices
 
 struct EmptyStateView: View {
     let symbol: String
     let title: String
     let message: String
+    var action: String? = nil
+    var perform: (() -> Void)? = nil
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 30, weight: .medium)).foregroundStyle(.secondary)
-                .frame(width: 64, height: 64).background(Color.primary.opacity(0.05), in: Circle())
-            Text(title).font(.sectionTitle)
-            Text(message).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            PocketFan(symbol: symbol).padding(.bottom, 20)
+            VStack(spacing: 6) {
+                Lettering(title, .section).multilineTextAlignment(.center)
+                if !message.isEmpty { Text(message).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            }
+            .accessibilityElement(children: .combine)
+            if let action, let perform { Button(action, action: perform).buttonStyle(PillStyle(fills: false)).padding(.top, 20) }
         }
-        .padding(32).frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 24).padding(.vertical, 36).frame(maxWidth: .infinity)
+    }
+}
+
+/// Confirms something was made and where it went.
+struct MadeNote: View {
+    let text: String
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Label { Text(text).foregroundStyle(.primary) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.gold) }
+            .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.opacity.combined(with: .move(edge: .top)))
     }
 }
 
 struct FixtureBanner: View {
     var body: some View {
         Label("FIXTURE DATA: synthetic test catalog, not the production catalog", systemImage: "testtube.2")
-            .font(.caption2.weight(.semibold))
-            .padding(.vertical, 4).frame(maxWidth: .infinity)
+            .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.vertical, 3).padding(.horizontal, 12).frame(maxWidth: .infinity)
             .background(Color.yellow.opacity(0.85)).foregroundStyle(.black)
             .accessibilityIdentifier("fixture-banner")
     }
 }
+
+// MARK: Words and counts
 
 /// "1 card", "2 cards".
 func cardCount(_ n: Int) -> String { plural(n, "card") }
@@ -233,53 +740,17 @@ func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String {
     "\(n.formatted()) \(n == 1 ? one : (many ?? one + "s"))"
 }
 
-/// The palette's paper behind a whole screen. Lists and forms drop their grey so their rows sit on it too.
-/// Every tab root, pushed screen and sheet uses it, so the chosen palette shows everywhere, not only in accents.
-struct ScreenBackground: ViewModifier {
-    @Environment(\.theme) private var theme
-    func body(content: Content) -> some View {
-        content
-            .scrollContentBackground(.hidden)
-            .background(theme.paper.ignoresSafeArea())
-    }
-}
-extension View { func screenBackground() -> some View { modifier(ScreenBackground()) } }
-
-/// A NavigationStack whose root sits on the palette's paper (a stack draws its own opaque background, so the colour
-/// has to be set inside it). Used for sheets; the tab stacks get it from routeDestinations().
-struct PaperNavigationStack<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    var body: some View { NavigationStack { content().screenBackground() } }
-}
-
-extension GridItem {
-    /// Adaptive card column, top-aligned so tiles with a second (Japanese) name line don't push their row neighbours down.
-    static func cards(_ theme: Theme) -> GridItem {
-        GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing, alignment: .top)
-    }
-}
-
-/// Minimum 44pt hit area for icon-only controls.
-struct HitTarget: ViewModifier {
-    func body(content: Content) -> some View { content.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-}
-extension View { func hitTarget() -> some View { modifier(HitTarget()) } }
-
-struct ScopePicker: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        @Bindable var model = model
-        Picker("Language", selection: $model.scope) {
-            ForEach(LanguageScope.allCases) { Text($0.label).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("scope-picker")
-    }
+/// "1999-01-09" as "9 January 1999" in the phone's own format; anything else unchanged.
+func longDate(_ iso: String) -> String {
+    let p = iso.split(separator: "-").compactMap { Int($0) }
+    guard p.count == 3, let d = Calendar(identifier: .gregorian).date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { return iso }
+    return d.formatted(date: .long, time: .omitted)
 }
 
 extension Collection where Element == Holding {
-    func owns(card: String) -> Bool { contains { $0.cardID == card } }
     func quantity(card: String, variant: String?) -> Int {
         filter { $0.cardID == card && $0.variantID == variant }.reduce(0) { $0 + $1.quantity }
     }
+    /// Copies owned, by card id. A card that is not a key is not owned.
+    var countByCard: [String: Int] { reduce(into: [:]) { $0[$1.cardID, default: 0] += $1.quantity } }
 }

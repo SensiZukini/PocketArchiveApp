@@ -67,6 +67,28 @@ final class AppModel {
         if !AppTab.visible(gates).contains(selectedTab) { selectedTab = .explore }
     }
 
+    /// Opens a page on the tab the user is looking at.
+    func open(_ route: Route) {
+        switch selectedTab {
+        case .explore, .scan: explorePath.append(route)
+        case .collection: collectionPath.append(route)
+        case .binders: bindersPath.append(route)
+        case .lists: listsPath.append(route)
+        case .profile: profilePath.append(route)
+        }
+    }
+
+    func popToRoot(_ tab: AppTab) {
+        switch tab {
+        case .explore: explorePath = NavigationPath()
+        case .collection: collectionPath = NavigationPath()
+        case .binders: bindersPath = NavigationPath()
+        case .lists: listsPath = NavigationPath()
+        case .profile: profilePath = NavigationPath()
+        case .scan: break
+        }
+    }
+
     /// Applies -openCard / -openSet / -openRoute after launch. Closed sections are ignored (no dead ends).
     func applyLaunchRoutes() {
         if let c = launch.openCard, gates.isOpen(.catalog) { selectedTab = .explore; explorePath.append(Route.card(c)) }

@@ -7,6 +7,7 @@ struct PocketArchiveApp: App {
     private let container: ModelContainer
 
     init() {
+        NavigationLook.apply()
         let launch = LaunchOptions.parse()
         let schema = Schema(UserSchema.models)
         // UI tests use an in-memory store so every run starts empty; real users start empty too (no samples).

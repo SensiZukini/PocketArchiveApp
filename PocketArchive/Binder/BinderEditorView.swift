@@ -61,22 +61,35 @@ struct BinderEditorContent: View {
     @State private var newName = ""
     @State private var modeSheet = false
     @State private var printSheet = false
-    @State private var picker = false
+    /// Where a card chosen in the picker goes: one pocket, or the first free one.
+    @State private var picking: PickTarget?
+
+    struct PickTarget: Identifiable { let slot: SlotAddress?; var id: String { slot.map { "\($0.page):\($0.slot)" } ?? "any" } }
 
     var body: some View {
         let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: app.catalog)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 18) {
+                header(status)
                 PageStrip(m: m)
-                if m.layout.pages.indices.contains(m.pageIndex) {
-                    PocketGrid(m: m, page: m.layout.pages[m.pageIndex], pageIndex: m.pageIndex, status: status)
+                if let page = m.layout.pages[safe: m.pageIndex] {
+                    BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
+                        .id(page.id).transition(.opacity)
+                    pager(page, status)
                 }
-                PlaceModeBar(m: m)
                 TrayView(m: m)
                 LegendView()
             }
-            .padding(16)
+            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if m.selected != nil || m.selectedTray != nil { PocketActionBar(m: m).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.snappy(duration: 0.25), value: m.selected)
+        .animation(.snappy(duration: 0.25), value: m.selectedTray)
+        .animation(.snappy(duration: 0.25), value: m.pageIndex)
+        .sensoryFeedback(.selection, trigger: m.selected)
+        .sensoryFeedback(.impact(weight: .light), trigger: m.layout.placedRefs)
         .navigationTitle(m.binder.name).navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .alert("Rename page", isPresented: $renaming) {
@@ -86,19 +99,57 @@ struct BinderEditorContent: View {
         }
         .sheet(isPresented: $modeSheet) { ModeChangeSheet(m: m) }
         .sheet(isPresented: $printSheet) { PrintSetupView(binder: m.binder, layout: m.layout) }
-        .sheet(isPresented: $picker) { CardPickerSheet { ref in m.edit { BinderEngine.fill(&$0, refs: [ref]) } } }
+        .sheet(item: $picking) { target in
+            CardPickerSheet { ref in
+                m.edit { l in
+                    if let a = target.slot { BinderEngine.place(&l, ref: ref, at: a, mode: .swap) } else { BinderEngine.fill(&l, refs: [ref]) }
+                }
+            }
+        }
         .accessibilityIdentifier("binder-editor")
     }
 
+    private func header(_ status: PocketStatusResolver) -> some View {
+        let refs = m.layout.placedRefs
+        let have = refs.filter(status.isOwned).count
+        return HStack(spacing: 13) {
+            ProgressRing(value: refs.isEmpty ? 0 : Double(have) / Double(refs.count), size: 46, line: 6)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(refs.isEmpty ? "No cards yet" : "\(have) of \(refs.count) collected").font(.headline)
+                Text(m.binder.mode == .custom ? "Arranged by you" : m.binder.mode == .artwork ? "One pocket per artwork" : "One pocket per printing").font(.footnote).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").hitTarget() }.disabled(!m.history.canUndo).accessibilityLabel("Undo")
+                Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").hitTarget() }.disabled(!m.history.canRedo).accessibilityLabel("Redo")
+            }
+            .font(.body.weight(.semibold))
+        }
+    }
+
+    private func pager(_ page: BinderPage, _ status: PocketStatusResolver) -> some View {
+        let refs = page.slots.compactMap(\.ref)
+        return HStack {
+            Button { m.pageIndex -= 1 } label: { Image(systemName: "chevron.left").hitTarget() }.disabled(m.pageIndex == 0).accessibilityLabel("Previous page")
+            Spacer()
+            VStack(spacing: 1) {
+                Text("Page \(m.pageIndex + 1) of \(m.layout.pages.count)").font(.subheadline.weight(.semibold).monospacedDigit())
+                Text(refs.isEmpty ? "Tap a pocket to fill it" : "\(refs.filter(status.isOwned).count) of \(refs.count) collected here").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button { m.pageIndex += 1 } label: { Image(systemName: "chevron.right").hitTarget() }.disabled(m.pageIndex >= m.layout.pages.count - 1).accessibilityLabel("Next page")
+        }
+        .font(.body.weight(.semibold))
+    }
+
     @ToolbarContentBuilder var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!m.history.canUndo).accessibilityLabel("Undo")
-            Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!m.history.canRedo).accessibilityLabel("Redo")
+        ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button("Add card…", systemImage: "plus.rectangle.on.rectangle") { picker = true }
-                Button("Change mode…", systemImage: "square.grid.3x3") { modeSheet = true }
-                Menu("Page") {
-                    Button("Add page") { m.edit { BinderEngine.addPage(&$0) } }
+                Button("Add card…", systemImage: "plus.rectangle.on.rectangle") { picking = PickTarget(slot: nil) }
+                Button("Print / PDF…", systemImage: "printer") { printSheet = true }
+                Menu("Page", systemImage: "doc") {
+                    Button("Add page") { m.edit { BinderEngine.addPage(&$0) }; m.pageIndex = m.layout.pages.count - 1 }
                     Button("Insert page here") { m.edit { BinderEngine.addPage(&$0, at: m.pageIndex) } }
                     Button("Duplicate page") { m.edit { BinderEngine.duplicatePage(&$0, m.pageIndex) } }
                     Button("Rename page") { newName = m.layout.pages[safe: m.pageIndex]?.name ?? ""; renaming = true }
@@ -106,17 +157,18 @@ struct BinderEditorContent: View {
                     Button("Move page right") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex + 1) }; m.pageIndex = min(m.layout.pages.count - 1, m.pageIndex + 1) }
                     Button("Delete page (cards go to tray)", role: .destructive) { m.edit { BinderEngine.deletePage(&$0, m.pageIndex) } }
                 }
-                Menu("Layout") {
+                Menu("Pockets on this page", systemImage: "square.grid.3x3") {
                     ForEach(1...4, id: \.self) { c in
-                        Menu("\(c) columns") {
+                        Menu("\(c) across") {
                             ForEach(1...4, id: \.self) { r in
                                 Button("\(c) × \(r)") { m.edit { BinderEngine.setLayout(&$0, page: m.pageIndex, columns: c, rows: r) } }
                             }
                         }
                     }
                 }
+                Button("Change mode…", systemImage: "rectangle.2.swap") { modeSheet = true }
                 Button("Sort by number", systemImage: "arrow.up.arrow.down") { m.edit { BinderEngine.sort(&$0) { $0.cardID } } }
-                Button("Print / PDF…", systemImage: "printer") { printSheet = true }
+                Picker("When a pocket is taken", selection: $m.placeMode) { ForEach(PlaceMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu)
             } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("Binder actions").accessibilityIdentifier("binder-menu")
         }
@@ -125,25 +177,29 @@ struct BinderEditorContent: View {
 
 extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
 
+/// Page tabs. Drop a card on one to move it to that page.
 struct PageStrip: View {
     @Bindable var m: BinderEditorModel
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(m.layout.pages.enumerated()), id: \.element.id) { i, p in
-                    Button { m.pageIndex = i } label: {
-                        Text("\(p.name) · \(p.columns)×\(p.rows)").font(.caption)
-                            .padding(.horizontal, 10).frame(minHeight: 36)
-                            .background(i == m.pageIndex ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05), in: Capsule())
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(m.layout.pages.enumerated()), id: \.element.id) { i, p in
+                        Button { m.pageIndex = i } label: { Chip(title: p.name, selected: i == m.pageIndex) }
+                            .buttonStyle(.pressable).id(p.id)
+                            .accessibilityLabel("\(p.name), \(p.columns) by \(p.rows)")
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let a = DragPayload.address(items.first) else { return false }
+                                m.edit { BinderEngine.move(&$0, from: a, toPage: i) }; return true
+                            }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(i == m.pageIndex ? .isSelected : [])
-                    .dropDestination(for: String.self) { items, _ in
-                        guard let a = DragPayload.address(items.first) else { return false }
-                        m.edit { BinderEngine.move(&$0, from: a, toPage: i) }; return true
-                    }
+                    Button { m.edit { BinderEngine.addPage(&$0) }; m.pageIndex = m.layout.pages.count - 1 } label: { Chip(title: "Add", symbol: "plus") }
+                        .buttonStyle(.pressable).accessibilityLabel("Add page")
                 }
+                .padding(.horizontal, Metrics.margin)
             }
+            .padding(.horizontal, -Metrics.margin)
+            .onChange(of: m.pageIndex) { if let p = m.layout.pages[safe: m.pageIndex] { withAnimation(.snappy) { proxy.scrollTo(p.id, anchor: .center) } } }
         }
     }
 }
@@ -184,27 +240,42 @@ struct PocketStatusResolver {
     }
 }
 
-struct PocketGrid: View {
+/// One page of the binder: a sheet with punched holes and a pocket for every card.
+struct BinderSheetView: View {
     @Bindable var m: BinderEditorModel
     let page: BinderPage
     let pageIndex: Int
     let status: PocketStatusResolver
+    let onFill: (SlotAddress) -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
 
     var body: some View {
-        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: page.columns)
-        LazyVGrid(columns: cols, spacing: 8) {
-            ForEach(Array(page.slots.enumerated()), id: \.element.id) { i, slot in
-                PocketCell(slot: slot, status: status.status(slot), selected: m.selected == SlotAddress(page: pageIndex, slot: i))
-                    .onTapGesture { m.tap(SlotAddress(page: pageIndex, slot: i)) }
-                    .draggable(DragPayload.encode(SlotAddress(page: pageIndex, slot: i)))
-                    .dropDestination(for: String.self) { items, _ in drop(items.first, at: SlotAddress(page: pageIndex, slot: i)) }
-                    .contextMenu { menu(SlotAddress(page: pageIndex, slot: i), slot) }
-                    .accessibilityAction(named: "Select or place") { m.tap(SlotAddress(page: pageIndex, slot: i)) }
+        let gap: CGFloat = page.columns > 3 ? 7 : 9
+        HStack(spacing: 0) {
+            VStack { ForEach(0..<3, id: \.self) { i in if i > 0 { Spacer() }; Circle().fill(theme.paper).overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)).frame(width: 13, height: 13) } }
+                .padding(.vertical, 34).frame(width: 27).accessibilityHidden(true)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: page.columns), spacing: gap) {
+                ForEach(Array(page.slots.enumerated()), id: \.element.id) { i, slot in
+                    let a = SlotAddress(page: pageIndex, slot: i)
+                    PocketCell(slot: slot, status: status.status(slot), selected: m.selected == a, targeted: (m.selected != nil && m.selected != a || m.selectedTray != nil) && !slot.locked)
+                        .onTapGesture { tap(a, slot) }
+                        .draggable(DragPayload.encode(a))
+                        .dropDestination(for: String.self) { items, _ in drop(items.first, at: a) }
+                        .contextMenu { menu(a, slot) }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { tap(a, slot) }
+                }
             }
+            .padding(.vertical, 11).padding(.trailing, 11)
         }
-        .padding(10)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .background(theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .continuous))
+        .shadow(color: theme.shadow, radius: 10, y: 5)
+    }
+
+    /// With nothing picked up, an empty pocket asks for a card; otherwise the picked-up card goes there.
+    private func tap(_ a: SlotAddress, _ slot: PocketSlot) {
+        if m.selected == nil && m.selectedTray == nil && slot.ref == nil && !slot.locked { onFill(a) } else { m.tap(a) }
     }
 
     func drop(_ s: String?, at a: SlotAddress) -> Bool {
@@ -216,6 +287,7 @@ struct PocketGrid: View {
     }
 
     @ViewBuilder func menu(_ a: SlotAddress, _ slot: PocketSlot) -> some View {
+        if let r = slot.ref { Button("Open card", systemImage: "rectangle.portrait") { app.open(.card(r.cardID)) } }
         Button(slot.locked ? "Unlock pocket" : "Lock pocket", systemImage: slot.locked ? "lock.open" : "lock") { m.edit { BinderEngine.toggleLock(&$0, a) } }
         if slot.ref != nil && !slot.locked {
             Menu("Move to…") {
@@ -225,71 +297,124 @@ struct PocketGrid: View {
             }
             Button("Remove from binder (collection unchanged)", systemImage: "minus.circle", role: .destructive) { m.edit { BinderEngine.remove(&$0, a) } }
         }
-        if let r = slot.ref { Button("Open card", systemImage: "rectangle.portrait") { app.bindersPath.append(Route.card(r.cardID)) } }
     }
 }
 
+/// A pocket. Cards you have sit in it in full colour; the ones you still need are ghosts.
 struct PocketCell: View {
     let slot: PocketSlot
     let status: PocketStatus
     let selected: Bool
+    var targeted = false
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
 
     var body: some View {
         let card = slot.ref.flatMap { app.catalog?.card($0.cardID) }
-        VStack(spacing: 3) {
-            ZStack(alignment: .topTrailing) {
-                if let card, let c = app.catalog {
-                    CatalogImage(url: card.imageExact ? c.imageURL(card.imageID) : nil, absence: c.isFixture ? .fixture : .notPublished, maxPixel: 240)
-                        .opacity(status == .owned ? 1 : 0.55)
-                } else {
-                    RoundedRectangle(cornerRadius: 6).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(.secondary)
-                        .aspectRatio(63.0 / 88.0, contentMode: .fit)
-                }
-                Image(systemName: status.symbol).font(.caption2).padding(3).background(.thinMaterial, in: Circle())
-                if slot.locked { Image(systemName: "lock.fill").font(.caption2).padding(3).offset(y: 22) }
+        ZStack {
+            if let card {
+                CardPicture(card: card, maxPixel: 300)
+                    .saturation(status == .owned ? 1 : 0).opacity(status == .owned ? 1 : 0.34)
+            } else {
+                CardShape().fill(theme.well).aspectRatio(63.0 / 88.0, contentMode: .fit)
+                    .overlay { Image(systemName: slot.locked ? "lock.fill" : slot.ref != nil ? "questionmark" : "plus").font(.body.weight(.semibold)).foregroundStyle(.tertiary) }
             }
-            Text(card?.title ?? status.rawValue).font(.system(size: 10)).lineLimit(1)
         }
-        .padding(3)
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
-        .frame(minHeight: 44)
+        .overlay(alignment: .bottomTrailing) {
+            Group {
+                switch status {
+                case .owned: OwnedSeal(count: 1, size: 17)
+                case .wanted: Image(systemName: "star.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.onInk).frame(width: 17, height: 17).background(theme.ink, in: Circle())
+                case .need, .empty, .locked: EmptyView()
+                }
+            }
+            .padding(3)
+        }
+        .overlay(alignment: .topTrailing) {
+            if slot.locked && slot.ref != nil { Image(systemName: "lock.fill").font(.system(size: 9, weight: .bold)).frame(width: 17, height: 17).background(theme.surface, in: Circle()).padding(3) }
+        }
+        .overlay {
+            if selected { CardShape(inset: -2.5).strokeBorder(theme.accent, lineWidth: 3) }
+            else if targeted { CardShape().strokeBorder(theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) }
+        }
+        .scaleEffect(selected ? 1.05 : 1)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(card?.title ?? "Empty pocket"), \(status.rawValue)\(slot.locked ? ", locked" : "")\(selected ? ", selected" : "")")
     }
 }
 
-struct PlaceModeBar: View {
+/// Shown while a card is picked up: what it is, what to do with it, and what happens if the pocket is taken.
+struct PocketActionBar: View {
     @Bindable var m: BinderEditorModel
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("When placing", selection: $m.placeMode) { ForEach(PlaceMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
-            Text(m.selected != nil || m.selectedTray != nil ? "Tap a pocket to place the selected card." : "Tap a card to select it, then tap where it goes. Drag also works. Long-press for lock, move and remove.")
-                .font(.caption2).foregroundStyle(.secondary)
+        let slot = m.selected.flatMap { BinderEngine.slot(m.layout, $0) }
+        let ref = slot?.ref ?? m.selectedTray.flatMap { m.layout.tray[safe: $0] }
+        let card = ref.flatMap { app.catalog?.card($0.cardID) }
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                if let card { CardPicture(card: card, maxPixel: 140).frame(width: 34) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Lettering(card?.title ?? "Card", .row).lineLimit(1)
+                    Text(slot?.locked == true ? "Unlock it to move it" : "Tap a pocket to put it there").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button { m.selected = nil; m.selectedTray = nil } label: { Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(theme.well, in: Circle()).hitTarget() }
+                    .accessibilityLabel("Put it back")
+            }
+            SegmentBar(selection: $m.placeMode, segments: PlaceMode.allCases.map { Segment(value: $0, title: $0.title) })
+            HStack(spacing: 8) {
+                if let ref { action("Open", "rectangle.portrait") { app.open(.card(ref.cardID)) } }
+                if let a = m.selected, let slot {
+                    action(slot.locked ? "Unlock" : "Lock", slot.locked ? "lock.open" : "lock") { m.edit { BinderEngine.toggleLock(&$0, a) } }
+                    if !slot.locked { action("Remove", "minus.circle") { m.edit { BinderEngine.remove(&$0, a) }; m.selected = nil } }
+                }
+            }
         }
+        .foregroundStyle(.primary)
+        .padding(14)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        .shadow(color: theme.shadow, radius: 16, y: 4)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+    private func action(_ title: String, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
+        Button(action: perform) { Label(title, systemImage: symbol) }.buttonStyle(.softPill)
     }
 }
 
 struct TrayView: View {
     @Bindable var m: BinderEditorModel
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "Unplaced tray (\(m.layout.tray.count))", subtitle: "Cards that no longer fit. Nothing is deleted.")
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: m.layout.tray.isEmpty ? "Tray" : "Tray (\(m.layout.tray.count))",
+                          subtitle: m.layout.tray.isEmpty ? "Drop a card here to take it off its page. Cards that no longer fit land here too." : "Off the page, still in this binder. Tap one, then a pocket.")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    if m.layout.tray.isEmpty {
+                        CardShape().strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).frame(width: 58, height: 58 * 88 / 63).accessibilityHidden(true)
+                    }
                     ForEach(Array(m.layout.tray.enumerated()), id: \.offset) { i, r in
                         let card = app.catalog?.card(r.cardID)
                         Button { m.selectedTray = (m.selectedTray == i ? nil : i); m.selected = nil } label: {
-                            Text(card?.title ?? r.cardID).font(.caption).lineLimit(2).frame(width: 90, height: 56)
-                                .background(Color.primary.opacity(m.selectedTray == i ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 6))
+                            Group {
+                                if let card { CardPicture(card: card, maxPixel: 200) }
+                                else { CardShape().fill(theme.well).aspectRatio(63.0 / 88.0, contentMode: .fit).overlay { Text(r.cardID).font(.system(size: 8)).padding(3) } }
+                            }
+                            .frame(width: 58)
+                            .overlay { if m.selectedTray == i { CardShape(inset: -2.5).strokeBorder(theme.accent, lineWidth: 3) } }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .draggable("tray:\(i)")
                         .accessibilityLabel("Unplaced: \(card?.title ?? r.cardID)\(m.selectedTray == i ? ", selected" : "")")
                     }
                 }
+                .padding(4)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .dropDestination(for: String.self) { items, _ in
                 guard let a = DragPayload.address(items.first), let ref = BinderEngine.slot(m.layout, a)?.ref else { return false }
                 m.edit { l in BinderEngine.remove(&l, a); l.tray.append(ref) }; return true
@@ -300,7 +425,7 @@ struct TrayView: View {
 
 struct LegendView: View {
     var body: some View {
-        HStack(spacing: 10) { ForEach(PocketStatus.allCases, id: \.self) { StatusLabel(status: $0, compact: true) } }
+        FlowLayout(spacing: 12) { ForEach(PocketStatus.allCases, id: \.self) { StatusLabel(status: $0) } }
             .foregroundStyle(.secondary).accessibilityElement(children: .contain).accessibilityLabel("Legend")
     }
 }
@@ -308,6 +433,7 @@ struct LegendView: View {
 struct ModeChangeSheet: View {
     @Bindable var m: BinderEditorModel
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Query private var holdings: [Holding]
     @State private var mode: BinderMode = .artwork
@@ -320,26 +446,31 @@ struct ModeChangeSheet: View {
         let preview = computed()
         PaperNavigationStack {
             Form {
-                Picker("Mode", selection: $mode) { ForEach(BinderMode.allCases) { Text($0.title).tag($0) } }
-                if mode == .artwork { Picker("Representative", selection: $rep) { ForEach(RepresentativePreference.allCases) { Text($0.title).tag($0) } } }
-                if mode == .printing {
-                    Toggle("Include World Championship decks", isOn: $wcd)
-                    Toggle("Include jumbo cards", isOn: $jumbo)
-                    Toggle("Include error cards", isOn: $errors)
+                Section("One pocket for each") {
+                    Picker("Mode", selection: $mode) { Text("Artwork").tag(BinderMode.artwork); Text("Printing").tag(BinderMode.printing); Text("Card I pick").tag(BinderMode.custom) }
+                        .pickerStyle(.segmented).labelsHidden()
+                    if mode == .artwork { Picker("Show the", selection: $rep) { ForEach(RepresentativePreference.allCases) { Text($0.title).tag($0) } } }
+                    if mode == .printing {
+                        Toggle("World Championship decks", isOn: $wcd)
+                        Toggle("Jumbo cards", isOn: $jumbo)
+                        Toggle("Error cards", isOn: $errors)
+                    }
                 }
-                Section("Preview") {
+                .listRowBackground(theme.surface)
+                Section("What changes") {
                     if let p = preview?.1 {
                         LabeledContent("Cards now", value: "\(p.beforePockets)")
                         LabeledContent("Cards after", value: "\(p.afterPockets)")
                         LabeledContent("Added", value: "\(p.added)")
-                        LabeledContent("Moved to tray", value: "\(p.toTray)")
+                        LabeledContent("Moved to the tray", value: "\(p.toTray)")
                         LabeledContent("Locked, kept in place", value: "\(p.lockedKept)")
                     } else {
-                        Text("This binder has no saved source, so only the mode label changes; pockets stay as they are.").font(.caption)
+                        Text("This binder has no saved source, so only the mode changes. Its pockets stay as they are.").font(.callout).foregroundStyle(.secondary)
                     }
                 }
+                .listRowBackground(theme.surface)
             }
-            .navigationTitle("Change mode")
+            .navigationTitle("Change mode").navigationBarTitleDisplayMode(.inline)
             .onAppear { mode = m.binder.mode; rep = m.binder.representative; wcd = m.binder.includeWorldChampionship; jumbo = m.binder.includeJumbo; errors = m.binder.includeErrors }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -385,19 +516,36 @@ struct CardPickerSheet: View {
     enum PickSource: String, CaseIterable, Identifiable { case catalog = "Catalog", owned = "Owned", wishlist = "Wishlist"; var id: String { rawValue } }
 
     var body: some View {
+        let list = results
         PaperNavigationStack {
-            List {
-                Picker("Source", selection: $source) { ForEach(PickSource.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                ScopePicker()
-                Toggle("Not owned only", isOn: $notOwned)
-                ForEach(results) { c in
-                    Button { chosen = c } label: { HStack { CardTitle(card: c); Spacer(); LanguageBadge(language: c.language) } }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SegmentBar(selection: $source, segments: PickSource.allCases.map { Segment(value: $0, title: $0.rawValue) })
+                    HStack {
+                        ScopePicker()
+                        Spacer()
+                        Button { notOwned.toggle() } label: { Chip(title: "Only ones I need", selected: notOwned) }.buttonStyle(.pressable)
+                    }
+                    if list.isEmpty {
+                        EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
+                                       message: source == .catalog ? "Type a name or the number printed on the card." : "No card matches. Try another source or language.")
+                    } else {
+                        RowPanel {
+                            LazyVStack(spacing: 0) {
+                                ForEach(list) { c in
+                                    Button { choose(c) } label: { CardRow(card: c) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.tint) } }.buttonStyle(.plain)
+                                    if c != list.last { RowDivider(inset: 74) }
+                                }
+                            }
+                        }
+                    }
                 }
+                .padding(.horizontal, Metrics.margin).padding(.vertical, 8)
             }
-            .searchable(text: $query)
-            .navigationTitle("Add card")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
+            .navigationTitle("Add card").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .confirmationDialog("Which variant?", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } })) {
+            .confirmationDialog("Which version?", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }), titleVisibility: .visible) {
                 if let c = chosen {
                     ForEach(app.catalog?.variants(card: c.id) ?? []) { v in
                         Button(v.name) { onPick(PocketRef(kind: .printing, cardID: c.id, variantID: v.variantID)); dismiss() }
@@ -405,6 +553,12 @@ struct CardPickerSheet: View {
                 }
             }
         }
+    }
+
+    /// Asks which version only when there is more than one.
+    private func choose(_ c: Card) {
+        let variants = app.catalog?.variants(card: c.id) ?? []
+        if variants.count > 1 { chosen = c } else { onPick(PocketRef(kind: .printing, cardID: c.id, variantID: variants.first?.variantID ?? c.defaultVariant)); dismiss() }
     }
 
     var results: [Card] {

@@ -1,71 +1,93 @@
 import SwiftUI
 import SwiftData
-import Charts
 
 /// Collection statistics from the user's own holdings plus catalog facts. Market value uses live
 /// prices only for copies whose exact variant has a price; the rest are counted as unpriced.
 struct StatsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
     @Query private var holdings: [Holding]
     @State private var value: CollectionValue?
 
-    struct Slice: Identifiable { let id: String; let count: Int }
+    struct Slice: Identifiable, Equatable { let id: String; let count: Int }
 
     var body: some View {
         let catalog = model.catalog
         let cards = catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
         let byID = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let copies = holdings.reduce(0) { $0 + $1.quantity }
-        ScrollView {
+        PageColumn(light: catalog.flatMap { c in cards.first(where: \.imageExact).map { .card($0, c, height: 360) } }) {
+            if model.gates.isOpen(.prices) { ValuePanel(value: value) }
             VStack(alignment: .leading, spacing: 18) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    StatTile(value: "\(copies)", label: "copies", symbol: "square.stack.3d.up")
-                    StatTile(value: "\(Set(holdings.map(\.cardID)).count)", label: "different cards", symbol: "rectangle.portrait.on.rectangle.portrait")
-                    StatTile(value: "\(Set(cards.compactMap(\.paintingID)).count)", label: "unique artworks", symbol: "photo.on.rectangle")
-                    StatTile(value: "\(Set(cards.map(\.setID)).count)", label: "sets started", symbol: "books.vertical")
-                }
-                if model.gates.isOpen(.prices) { ValuePanel(value: value) }
-                if holdings.isEmpty {
-                    EmptyStateView(symbol: "chart.pie", title: "Nothing to chart yet", message: "Add cards to your collection to see statistics.")
-                } else {
-                    chart("By language", slices(holdings, byID) { $0.language.label })
-                    chart("By rarity", slices(holdings, byID) { $0.rarity ?? "Unknown" }, limit: 8)
-                    chart("By illustrator", slices(holdings, byID) { $0.credit ?? "Unknown" }, limit: 8)
-                    chart("By condition", Dictionary(grouping: holdings, by: \.condition.rawValue).map { Slice(id: $0.key, count: $0.value.reduce(0) { $0 + $1.quantity }) }.sorted { $0.count > $1.count })
-                    SectionHeader(title: "Set completion", subtitle: "Different cards owned out of the set's catalog cards")
-                    let bySet = Dictionary(grouping: cards, by: \.setID)
-                    ForEach(bySet.keys.sorted { (bySet[$0]?.count ?? 0) > (bySet[$1]?.count ?? 0) }.prefix(12), id: \.self) { sid in
-                        NavigationLink(value: Route.set(sid)) {
-                            ProgressRow(title: catalog?.set(sid)?.englishName ?? sid, have: bySet[sid]?.count ?? 0, total: catalog?.cardCount(set: sid) ?? 0)
+                StatRow([("\(holdings.reduce(0) { $0 + $1.quantity })", "copies"), ("\(Set(holdings.map(\.cardID)).count)", "different cards")])
+                StatRow([("\(Set(cards.compactMap(\.paintingID)).count)", "artworks"), ("\(Set(cards.map(\.setID)).count)", "sets started")])
+            }
+            .surface()
+            if holdings.isEmpty {
+                EmptyStateView(symbol: "chart.bar.fill", title: "Nothing to count yet", message: "Add cards to your collection to see what it's made of.")
+            } else {
+                BarList(title: "Rarity", slices: slices(holdings, byID) { $0.rarity ?? "Not recorded" })
+                BarList(title: "Illustrator", slices: slices(holdings, byID) { $0.credit ?? "Not recorded" })
+                BarList(title: "Condition", slices: CardCondition.allCases.map { c in Slice(id: c.title, count: holdings.filter { $0.condition == c }.reduce(0) { $0 + $1.quantity }) }.filter { $0.count > 0 })
+                BarList(title: "Language", slices: slices(holdings, byID) { $0.language.label })
+                let sets = catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+                if !sets.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SectionHeader(title: "Set completion", subtitle: "Different cards you own, out of each set's catalog cards")
+                        VStack(spacing: 18) {
+                            ForEach(sets.prefix(12)) { p in
+                                NavigationLink(value: Route.set(p.id)) { ProgressRow(title: p.set.englishName, have: p.have, total: p.total).contentShape(Rectangle()) }.buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
+                        .surface()
                     }
                 }
             }
-            .padding(16)
         }
-        .navigationTitle("Statistics")
+        .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)
         .task(id: holdings.count) { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
     }
 
     func slices(_ hs: [Holding], _ byID: [String: Card], key: (Card) -> String) -> [Slice] {
         var d: [String: Int] = [:]
         for h in hs { if let c = byID[h.cardID] { d[key(c), default: 0] += h.quantity } }
-        return d.map { Slice(id: $0.key, count: $0.value) }.sorted { $0.count > $1.count }
+        return d.map { Slice(id: $0.key, count: $0.value) }.sorted { ($0.count, $1.id) > ($1.count, $0.id) }
     }
+}
 
-    @ViewBuilder func chart(_ title: String, _ data: [Slice], limit: Int = 12) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+/// Copies per category, longest bar first. Every bar carries its number, so there is no axis to read.
+struct BarList: View {
+    let title: String
+    let slices: [StatsView.Slice]
+    var limit = 8
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let top = Double(slices.map(\.count).max() ?? 1)
+        let rest = slices.dropFirst(limit)
+        VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: title)
-            Chart(data.prefix(limit)) { s in
-                BarMark(x: .value("Copies", s.count), y: .value(title, s.id)).foregroundStyle(theme.accent.gradient)
-                    .annotation(position: .trailing) { Text("\(s.count)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary) }
+            if slices.count == 1, let only = slices.first {
+                Text("All \(plural(only.count, "copy", "copies")): \(only.id)").font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading).surface()
+            } else {
+                VStack(alignment: .leading, spacing: 13) {
+                    ForEach(slices.prefix(limit)) { s in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(s.id).font(.subheadline).lineLimit(1)
+                            GeometryReader { g in
+                                HStack(spacing: 8) {
+                                    UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4).fill(theme.chart)
+                                        .frame(width: max(3, (g.size.width - 48) * Double(s.count) / top))
+                                    Text(s.count.formatted()).font(.system(.footnote, design: .rounded).weight(.bold))
+                                }
+                            }
+                            .frame(height: 14)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(s.id): \(plural(s.count, "copy", "copies"))")
+                    }
+                    if !rest.isEmpty { Note("\(plural(rest.reduce(0) { $0 + $1.count }, "more copy", "more copies")) in \(rest.count) others") }
+                }
+                .surface()
             }
-            .chartXAxis(.hidden)
-            .frame(height: CGFloat(min(data.count, limit)) * 30 + 10)
         }
-        .surface(padding: 14)
     }
 }
 
@@ -92,22 +114,23 @@ struct CollectionValue: Equatable {
 struct ValuePanel: View {
     let value: CollectionValue?
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Market value").font(.eyebrow).foregroundStyle(.secondary).textCase(.uppercase)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Market value").font(.eyebrow).foregroundStyle(.secondary)
             if let value {
-                if value.totals.isEmpty { Text("No priced copies").font(.title2.weight(.bold)) }
-                ForEach(value.totals.keys.sorted(), id: \.self) { cur in
-                    Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.title.weight(.bold)).monospacedDigit()
+                if value.totals.isEmpty { Text("No priced copies").font(.bigNumber) }
+                ForEach(value.totals.keys.sorted().reversed(), id: \.self) { cur in
+                    Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.system(size: 44, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
                 }
-                Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact variant" : "")\(value.day.isEmpty ? "" : " · prices of \(value.day)")")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text("TCGplayer market price (USD), or Cardmarket (EUR) where TCGplayer has none. Condition and grading are not priced.").font(.caption2).foregroundStyle(.secondary)
+                Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". Prices of \(longDate(value.day))").")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Note("TCGplayer market price (USD), or Cardmarket (EUR) where TCGplayer has none. Condition and grading are not priced.").padding(.top, 8)
             } else {
-                ProgressView().frame(maxWidth: .infinity, alignment: .leading)
+                ProgressView().frame(maxWidth: .infinity, minHeight: 60)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface()
+        .surface(padding: 18)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("collection-value")
     }
 }

@@ -34,11 +34,39 @@ enum ImageAbsence: String {
     case notInstalled = "Image not in installed pack"
 }
 
+/// A real card's outline: its corner radius is 3 mm on a 63 mm wide card.
+struct CardShape: InsettableShape {
+    var inset: CGFloat = 0
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        return Path(roundedRect: r, cornerRadius: max(0, rect.width * 0.048 - inset), style: .continuous)
+    }
+    func inset(by amount: CGFloat) -> CardShape { CardShape(inset: inset + amount) }
+}
+
+/// A catalog card's picture. When the source publishes none, a coloured slip with the card's number stands in and says so:
+/// it can't be mistaken for the card, and no other printing's picture is ever substituted.
+struct CardPicture: View {
+    let card: Card
+    var maxPixel: CGFloat = 360
+    /// Spells out why there is no picture; for sizes where a sentence fits.
+    var explains = false
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let c = model.catalog
+        CatalogImage(url: card.imageExact ? c?.imageURL(card.imageID) : nil, absence: c?.isFixture == true ? .fixture : .notPublished,
+                     maxPixel: maxPixel, energy: c?.energy(of: card) ?? .normal, number: card.number, explains: explains)
+    }
+}
+
 struct CatalogImage: View {
     let url: URL?
     var absence: ImageAbsence = .notPublished
     var maxPixel: CGFloat = 480
-    var cornerRadius: CGFloat = 6
+    var energy: Energy = .normal
+    var number: String? = nil
+    var explains = false
     @State private var image: UIImage?
     @State private var failed = false
     @Environment(\.theme) private var theme
@@ -46,36 +74,73 @@ struct CatalogImage: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit()
+                Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
+            } else if url != nil && !failed {
+                CardShape().fill(theme.well)
             } else {
-                // A quiet card-shaped blank: soft wash, inset border like a card's frame, one line of why.
-                let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                shape.fill(LinearGradient(colors: [theme.accent.opacity(0.10), theme.accent.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                    .overlay(shape.inset(by: 4).strokeBorder(theme.accent.opacity(0.14), lineWidth: 1))
-                    .overlay {
-                        if url != nil && !failed {
-                            ProgressView()
-                        } else {
-                            VStack(spacing: 6) {
-                                Image(systemName: failed ? "exclamationmark.triangle" : "photo")
-                                    .font(.title3.weight(.light)).foregroundStyle(theme.accent.opacity(0.55))
-                                Text(failed ? ImageAbsence.notInstalled.rawValue : absence.rawValue)
-                                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                                    .lineLimit(3).minimumScaleFactor(0.8)
-                            }
-                            .padding(10)
-                        }
-                    }
+                CardSlip(energy: energy, number: number, reason: failed ? .notInstalled : absence, explains: explains)
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .clipShape(CardShape())
+        .overlay(CardShape().strokeBorder(theme.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5))
         .task(id: url) {
             image = nil; failed = false
             guard let url else { return }
-            image = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
-            failed = image == nil
+            let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.18)) { image = loaded; failed = loaded == nil }
         }
         .accessibilityHidden(image == nil)
+    }
+}
+
+/// Stand-in for a card without a picture: the type's colour, its sign and the collector number.
+struct CardSlip: View {
+    let energy: Energy
+    let number: String?
+    let reason: ImageAbsence
+    var explains = false
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack(alignment: .topLeading) {
+                energy.field
+                Image(systemName: energy.symbol).font(.system(size: w * 0.78, weight: .bold)).foregroundStyle(.white.opacity(0.13))
+                    .frame(width: w, height: g.size.height).offset(x: w * 0.2, y: g.size.height * 0.10)
+                CardShape(inset: w * 0.045).strokeBorder(.white.opacity(0.22), lineWidth: max(0.5, w * 0.007))
+                VStack(alignment: .leading, spacing: w * 0.02) {
+                    Text(number?.split(separator: "/").first.map(String.init) ?? "–")
+                        .font(.system(size: w * 0.23, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Spacer(minLength: 0)
+                    if w > 70 {
+                        Text(explains ? reason.rawValue : "No picture").font(.system(size: explains ? 13 : max(8, w * 0.078), weight: .semibold))
+                            .opacity(0.85).lineLimit(2).minimumScaleFactor(0.8)
+                    }
+                }
+                .foregroundStyle(.white).padding(w * 0.105)
+            }
+        }
+        .background(energy.base)
+    }
+}
+
+/// Artwork without a card frame (Pokémon art, set logos), or nothing until it is there.
+struct FreeImage: View {
+    let url: URL?
+    var maxPixel: CGFloat = 400
+    @State private var image: UIImage?
+    var body: some View {
+        ZStack {
+            Color.clear
+            if let image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
+        }
+        .task(id: url) {
+            guard let url else { image = nil; return }
+            let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
+            withAnimation(.easeOut(duration: 0.18)) { image = loaded }
+        }
+        .accessibilityHidden(true)
     }
 }

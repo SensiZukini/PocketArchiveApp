@@ -6,7 +6,7 @@ import UIKit
 /// Nothing is selected for them, and below the pack's similarity floor it shows no candidates at all.
 struct ScanTab: View {
     var body: some View {
-        PaperNavigationStack { ScanView().routeDestinations() }
+        NavigationStack { ScanView().routeDestinations() }
     }
 }
 
@@ -32,28 +32,23 @@ struct ScanView: View {
     enum Outcome { case noCard, noMatch(Float), matches([ScanCandidate]), failed(String) }
 
     var body: some View {
-        List {
-            Section {
-                if !CardScanner.isInstalled {
-                    EmptyStateView(symbol: "viewfinder", title: "Scanner not installed",
-                                   message: "This catalog pack has no scanner files. Build the pack with --scanner and install it again.")
-                } else {
+        PageColumn(spacing: 24) {
+            if !CardScanner.isInstalled {
+                EmptyStateView(symbol: "viewfinder", title: "Scanner not installed",
+                               message: "This catalog pack has no scanner files. Build the pack with --scanner and install it again.")
+            } else {
+                Viewfinder(working: working).frame(maxWidth: .infinity).padding(.top, 12)
+                VStack(spacing: 10) {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button { camera = true } label: { Label("Take a photo", systemImage: "camera").frame(minHeight: 44) }
-                            .accessibilityIdentifier("scan-camera")
+                        Button { camera = true } label: { Label("Take a photo", systemImage: "camera.fill") }.buttonStyle(.pill).accessibilityIdentifier("scan-camera")
                     }
-                    PhotosPicker(selection: $item, matching: .images) { Label("Choose a photo", systemImage: "photo").frame(minHeight: 44) }
-                        .accessibilityIdentifier("scan-library")
-                    Text("One card, flat, filling much of the frame, on a plain background.").font(.caption).foregroundStyle(.secondary)
+                    PhotosPicker(selection: $item, matching: .images) { Label("Choose a photo", systemImage: "photo") }.buttonStyle(.softPill).accessibilityIdentifier("scan-library")
                 }
-            }
-            if working {
-                Section { HStack { ProgressView(); Text("Reading the card…") } }
-            } else if let outcome {
-                results(outcome)
+                .disabled(working)
+                if !working, let outcome { results(outcome) }
             }
         }
-        .navigationTitle("Scan")
+        .navigationTitle("Scan").navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $camera) {
             CameraPicker { run($0) }.ignoresSafeArea()
         }
@@ -68,35 +63,24 @@ struct ScanView: View {
 
     @ViewBuilder private func results(_ o: Outcome) -> some View {
         switch o {
-        case .noCard:
-            Section { Text("No card found in the photo. Try again with the whole card in view.") }
-        case .noMatch(let s):
-            Section { Text("No reliable match (best similarity \(percent(s))). The card may not be in the scanner's index, or the photo is unclear.") }
-        case .failed(let m):
-            Section { Text(m).foregroundStyle(.red) }
+        case .noCard: Text("No card found in the photo. Try again with the whole card in view.").font(.callout).surface()
+        case .noMatch(let s): Text("No reliable match (best similarity \(percent(s))). The card may not be in the scanner's index, or the photo is unclear.").font(.callout).surface()
+        case .failed(let m): Text(m).font(.callout).foregroundStyle(.red).surface()
         case .matches(let cands):
-            Section {
-                ForEach(cands) { c in
-                    if let card = model.catalog?.card(c.cardID) {
-                        NavigationLink(value: Route.card(card.id)) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(card.name).font(.body.weight(.semibold))
-                                    Text("\(model.catalog?.set(card.setID)?.name ?? card.setID) · \(card.number ?? "")")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(percent(c.similarity)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Closest cards", subtitle: "Pick the card you have.")
+                RowPanel {
+                    ForEach(cands) { c in
+                        if let card = model.catalog?.card(c.cardID) {
+                            NavigationLink(value: Route.card(card.id)) {
+                                CardRow(card: card) { Text(percent(c.similarity)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary) }
                             }
-                            .frame(minHeight: 44)
+                            .buttonStyle(.plain).accessibilityIdentifier("scan-candidate-\(card.id)")
+                            if c.id != cands.last?.id { RowDivider(inset: 74) }
                         }
-                        .accessibilityIdentifier("scan-candidate-\(card.id)")
                     }
                 }
-            } header: {
-                Text("Closest cards")
-            } footer: {
-                Text("Pick the card you have. Similarity is how close the photo is to each catalog picture, not a probability. Reprints with the same picture score the same: check the set and number.")
+                Note("Similarity is how close the photo is to each catalog picture, not a probability. Reprints with the same picture score the same: check the set and number.")
             }
         }
     }
@@ -124,6 +108,25 @@ struct ScanView: View {
         let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
         return UIGraphicsImageRenderer(size: size, format: fmt).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }.cgImage
+    }
+}
+
+/// The frame to line a card up in.
+private struct Viewfinder: View {
+    let working: Bool
+    @Environment(\.theme) private var theme
+    var body: some View {
+        CardShape().fill(theme.well)
+            .overlay { CardShape().strokeBorder(theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [26, 18])) }
+            .overlay {
+                VStack(spacing: 10) {
+                    if working { ProgressView(); Text("Reading the card…") }
+                    else { Image(systemName: "viewfinder").font(.system(size: 34, weight: .semibold)); Text("One card, flat, filling much of the frame, on a plain background.").multilineTextAlignment(.center) }
+                }
+                .font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(20)
+            }
+            .frame(width: 210, height: 210 * 88 / 63)
+            .accessibilityElement(children: .combine)
     }
 }
 

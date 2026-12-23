@@ -20,92 +20,137 @@ struct ProfileHome: View {
     @Query private var holdings: [Holding]
 
     var body: some View {
-        let profile = profiles.first
-        let level = CollectorLevel.level(for: CollectorLevel.uniqueTargets(holdings))
-        List {
-            Section {
-                HStack(spacing: 14) {
-                    Avatar(data: profile?.avatarData).frame(width: 64, height: 64)
-                    VStack(alignment: .leading) {
-                        Text(profile?.name.isEmpty == false ? profile!.name : "Guest collector").font(.sectionTitle)
-                        Text("Collector level \(level)").font(.caption).foregroundStyle(.secondary)
+        PageColumn {
+            TrainerCard(profile: profiles.first, holdings: holdings)
+            if app.gates.isOpen(.catalog) || app.catalog != nil {
+                panel {
+                    if app.gates.isOpen(.catalog) {
+                        NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Collection statistics", symbol: "chart.bar.fill", energy: .water) }.buttonStyle(.plain)
+                        if app.catalog != nil { RowDivider() }
+                    }
+                    if app.catalog != nil {
+                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill", energy: .grass) }.buttonStyle(.plain)
+                        RowDivider()
+                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill", energy: .fighting) }.buttonStyle(.plain)
                     }
                 }
-                if let profile { NavigationLink("Edit profile") { ProfileEditor(profile: profile).screenBackground() } }
             }
-            Section("Collector card") {
-                let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
-                HStack {
-                    mini("\(holdings.reduce(0) { $0 + $1.quantity })", "copies")
-                    mini("\(Set(cards.compactMap(\.paintingID)).count)", "artworks")
-                    mini("\(Set(cards.map(\.setID)).count)", "sets")
-                    mini("\(Set(cards.compactMap(\.credit)).count)", "artists")
-                }
-                if app.gates.isOpen(.catalog) {
-                    NavigationLink(value: Route.page(.stats)) { Label("Collection statistics", systemImage: "chart.bar.xaxis") }
-                }
+            panel {
+                NavigationLink(value: Screen.settings) { RowLabel(title: "Settings", detail: "Starter, appearance, defaults, backup", symbol: "gearshape.fill", energy: .steel) }.buttonStyle(.plain).accessibilityIdentifier("open-settings")
+                RowDivider()
+                NavigationLink(value: Route.dataStatus) { RowLabel(title: "Data status", detail: app.catalog == nil ? "Install your catalog pack" : "Catalog pack and what it includes", symbol: "externaldrive.fill", energy: .electric) }
+                    .buttonStyle(.plain).accessibilityIdentifier("open-data-status")
+                RowDivider()
+                NavigationLink(value: Route.about) { RowLabel(title: "About and sources", symbol: "info", energy: .normal) }.buttonStyle(.plain)
             }
-            Section("Account") {
-                Label("Guest mode: everything stays on this iPhone.", systemImage: "iphone")
-                Text("Accounts and cloud sync: setup required (no backend is configured in this build).").font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Settings") {
-                NavigationLink { SettingsView().screenBackground() } label: { Label("Settings", systemImage: "gearshape") }.accessibilityIdentifier("open-settings")
-                NavigationLink(value: Route.dataStatus) { Label("Data status & catalog pack", systemImage: "externaldrive") }.accessibilityIdentifier("open-data-status")
-                if app.catalog != nil {
-                    NavigationLink(value: Route.imageHealth) { Label("Image health", systemImage: "photo.on.rectangle") }
-                    NavigationLink { ImageReviewView().screenBackground() } label: { Label("Image review", systemImage: "checkmark.rectangle.stack") }
-                }
-                NavigationLink(value: Route.about) { Label("About the catalog & sources", systemImage: "info.circle") }
-            }
+            Note("Guest mode: everything stays on this iPhone. Accounts and cloud sync need a server, and this build has none configured.")
         }
-        .navigationTitle("Profile")
+        .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
+        .toolbar { if let p = profiles.first { NavigationLink("Edit", value: Screen.editProfile(p)).accessibilityLabel("Edit profile") } }
         .task { if profiles.isEmpty { context.insert(UserProfile()) } }   // an empty profile record, not sample data
     }
+
+    private func panel<C: View>(@ViewBuilder _ content: @escaping () -> C) -> some View { RowPanel(content: content) }
 }
 
-extension ProfileHome {
-    func mini(_ v: String, _ l: String) -> some View {
-        VStack(spacing: 2) { Text(v).font(.headline.monospacedDigit()); Text(l).font(.caption2).foregroundStyle(.secondary) }
-            .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+/// Who you are as a collector, laid out like a card: banner, portrait, name, level, figures.
+struct TrainerCard: View {
+    let profile: UserProfile?
+    let holdings: [Holding]
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
+        let targets = CollectorLevel.uniqueTargets(holdings)
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let d = profile?.bannerData, let img = UIImage(data: d) { Color.clear.overlay { Image(uiImage: img).resizable().scaledToFill() }.clipped() }
+                else {
+                    theme.palette.energy.field.overlay(alignment: .trailing) {
+                        Image(systemName: theme.palette.energy.symbol).font(.system(size: 170, weight: .bold)).foregroundStyle(.white.opacity(0.14)).offset(x: 30, y: 10)
+                    }
+                    .clipped()
+                }
+            }
+            .frame(height: 118).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .bottom, spacing: 14) {
+                    Avatar(data: profile?.avatarData).frame(width: 84, height: 84)
+                        .overlay(Circle().strokeBorder(theme.surface, lineWidth: 4).padding(-4))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Lettering(profile?.name.isEmpty == false ? profile!.name : "Guest collector", .title).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .padding(.bottom, 2)
+                }
+                .padding(.top, -38)
+                if let bio = profile?.bio, !bio.isEmpty { Text(bio).font(.callout).foregroundStyle(.secondary) }
+                LevelBar(targets: targets)
+                HStack(spacing: 0) {
+                    figure(holdings.reduce(0) { $0 + $1.quantity }, "copies")
+                    figure(Set(cards.compactMap(\.paintingID)).count, "artworks")
+                    figure(Set(cards.map(\.setID)).count, "sets")
+                    figure(Set(cards.compactMap(\.credit)).count, "artists")
+                }
+            }
+            .padding(18)
+        }
+        .background(theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        .shadow(color: theme.shadow, radius: 12, y: 5)
+    }
+    private func figure(_ n: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(n.formatted()).font(.number).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 }
 
 struct Avatar: View {
     let data: Data?
+    @Environment(\.theme) private var theme
     var body: some View {
-        Group {
-            if let data, let img = UIImage(data: data) { Image(uiImage: img).resizable().scaledToFill() }
-            else { Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary) }
+        ZStack {
+            theme.palette.energy.field
+            if let data, let img = UIImage(data: data) { Color.clear.overlay { Image(uiImage: img).resizable().scaledToFill() } }
+            else { Image(systemName: "person.fill").resizable().scaledToFit().foregroundStyle(.white.opacity(0.92)).padding(20) }
         }
-        .clipShape(Circle()).accessibilityLabel("Avatar")
+        .clipShape(Circle()).accessibilityElement(children: .ignore).accessibilityLabel("Avatar")
     }
 }
 
 struct ProfileEditor: View {
     @Bindable var profile: UserProfile
+    @Environment(\.theme) private var theme
     @State private var avatarItem: PhotosPickerItem?
     @State private var bannerItem: PhotosPickerItem?
     var body: some View {
         Form {
-            Section("Profile") {
+            Section {
                 TextField("Name", text: $profile.name)
-                TextField("Bio", text: $profile.bio, axis: .vertical)
+                TextField("A line about your collection", text: $profile.bio, axis: .vertical)
                 Picker("Preferred language", selection: $profile.preferredLanguage) { ForEach(LanguageScope.allCases) { Text($0.label).tag($0.rawValue) } }
             }
-            Section("Avatar") {
-                Avatar(data: profile.avatarData).frame(width: 80, height: 80)
-                PhotosPicker("Choose avatar", selection: $avatarItem, matching: .images)
-                if profile.avatarData != nil { Button("Remove avatar", role: .destructive) { profile.avatarData = nil } }
+            .listRowBackground(theme.surface)
+            Section("Portrait") {
+                HStack(spacing: 16) {
+                    Avatar(data: profile.avatarData).frame(width: 72, height: 72)
+                    PhotosPicker("Choose a photo", selection: $avatarItem, matching: .images)
+                }
+                if profile.avatarData != nil { Button("Remove portrait", role: .destructive) { profile.avatarData = nil } }
             }
-            Section("Banner") {
-                if let d = profile.bannerData, let img = UIImage(data: d) { Image(uiImage: img).resizable().scaledToFill().frame(height: 90).clipped() }
-                PhotosPicker("Choose banner", selection: $bannerItem, matching: .images)
+            .listRowBackground(theme.surface)
+            Section {
+                if let d = profile.bannerData, let img = UIImage(data: d) {
+                    Color.clear.frame(height: 100).overlay { Image(uiImage: img).resizable().scaledToFill() }.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                PhotosPicker("Choose a banner", selection: $bannerItem, matching: .images)
                 if profile.bannerData != nil { Button("Remove banner", role: .destructive) { profile.bannerData = nil } }
-            }
-            Section { Text("Photos are center-cropped and re-encoded on device, which strips location and other metadata.").font(.caption) }
+            } header: { Text("Banner") } footer: { Text("Photos are centre-cropped and re-encoded on this iPhone, which strips location and other metadata.") }
+            .listRowBackground(theme.surface)
         }
-        .navigationTitle("Edit profile")
+        .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
         .onChange(of: avatarItem) { Task { profile.avatarData = await ImageSanitizer.load(avatarItem, aspect: 1, maxSide: 512) } }
         .onChange(of: bannerItem) { Task { profile.bannerData = await ImageSanitizer.load(bannerItem, aspect: 3, maxSide: 1500) } }
     }
@@ -131,36 +176,85 @@ enum ImageSanitizer {
 struct SettingsView: View {
     @AppStorage("appearance") private var appearance = AppearanceMode.system.rawValue
     @AppStorage("palette") private var palette = Palette.gallery.rawValue
-    @AppStorage("style") private var style = ThemeStyle.subtle.rawValue
+    @AppStorage("style") private var style = ThemeStyle.colorful.rawValue
     @AppStorage("density") private var density = Density.regular.rawValue
+    @AppStorage("ghostMissing") private var ghostMissing = true
     @AppStorage("defaultCondition") private var defaultCondition = CardCondition.nm.rawValue
     @AppStorage("currency") private var currency = "USD"
     @AppStorage("printPaper") private var paper = Paper.a4.rawValue
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
 
     var body: some View {
-        Form {
-            Section("Appearance") {
-                Picker("Mode", selection: $appearance) { ForEach(AppearanceMode.allCases) { Text($0.rawValue.capitalized).tag($0.rawValue) } }
-                Picker("Palette", selection: $palette) { ForEach(Palette.allCases) { Text($0.title).tag($0.rawValue) } }
-                Picker("Style", selection: $style) { ForEach(ThemeStyle.allCases) { Text($0.rawValue.capitalized).tag($0.rawValue) } }
-                Picker("Density", selection: $density) { ForEach(Density.allCases) { Text($0.rawValue.capitalized).tag($0.rawValue) } }
-                Text("Reduce Motion and text size follow your iPhone's Accessibility settings.").font(.caption).foregroundStyle(.secondary)
+        @Bindable var app = app
+        PageColumn(light: PageLight(colors: theme.palette.energy.glow, height: 360)) {
+            group("Choose your starter") {
+                HStack(spacing: 12) { ForEach(Palette.allCases) { starter($0) } }
             }
-            Section("Language") { ScopePicker() }
-            Section("Collection defaults") {
-                Picker("Default condition", selection: $defaultCondition) { ForEach(CardCondition.allCases) { Text($0.rawValue).tag($0.rawValue) } }
-                Picker("Pricing currency", selection: $currency) { ForEach(["USD", "EUR", "GBP", "JPY", "CAD", "AUD"], id: \.self) { Text($0) } }
+            group("Appearance") {
+                SegmentBar(selection: $appearance, segments: AppearanceMode.allCases.map { Segment(value: $0.rawValue, title: $0.rawValue.capitalized) })
+                RowPanel {
+                    toggle("Light from the artwork", "Card pictures colour the top of each page. Off keeps a hint of it.",
+                           Binding(get: { style == ThemeStyle.colorful.rawValue }, set: { style = ($0 ? ThemeStyle.colorful : .subtle).rawValue }))
+                }
+                Note("Text size and Reduce Motion follow your iPhone's Accessibility settings.")
             }
-            Section("Binder & printing") {
-                Picker("Default paper", selection: $paper) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }
+            group("Card size") {
+                SegmentBar(selection: $density, segments: Density.allCases.map { Segment(value: $0.rawValue, title: $0.title) })
+                RowPanel { toggle("Ghost missing cards", "On pages you've started, cards you don't have fade back.", $ghostMissing) }
             }
-            if !app.gates.isOpen(.scanner) {
-                Section("Scanner") { Text("The scanner is not part of this build: it hasn't passed validation on iPhone.").font(.caption) }
+            group("Defaults") {
+                RowPanel {
+                    choice("Card language", $app.scope) { Text("English").tag(LanguageScope.en); Text("Japanese").tag(LanguageScope.ja); Text("Both").tag(LanguageScope.both) }
+                    RowDivider(inset: 16)
+                    choice("Condition of new copies", $defaultCondition) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
+                    RowDivider(inset: 16)
+                    choice("Currency", $currency) { ForEach(["USD", "EUR", "GBP", "JPY", "CAD", "AUD"], id: \.self) { Text($0) } }
+                    RowDivider(inset: 16)
+                    choice("Paper for binder inserts", $paper) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }
+                }
             }
-            Section("Data") { NavigationLink("Backup & restore") { BackupView().screenBackground() } }
+            group("Your data") {
+                RowPanel {
+                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }.buttonStyle(.plain)
+                }
+                if !app.gates.isOpen(.scanner) { Note("The scanner is not part of this build: it hasn't passed validation on iPhone.") }
+            }
         }
-        .navigationTitle("Settings")
+        .sensoryFeedback(.selection, trigger: palette)
+        .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func starter(_ p: Palette) -> some View {
+        let on = palette == p.rawValue
+        return Button { withAnimation(.snappy) { palette = p.rawValue } } label: {
+            VStack(spacing: 9) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(p.energy.field).frame(height: 86)
+                    .overlay { Image(systemName: p.energy.symbol).font(.system(size: 34, weight: .bold)).foregroundStyle(.white) }
+                    .overlay { RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(on ? theme.ink : .clear, lineWidth: 2.5).padding(-5) }
+                Text(p.title).font(.subheadline.weight(on ? .bold : .medium)).foregroundStyle(.primary)
+            }
+            .padding(.top, 5)
+        }
+        .buttonStyle(.pressable).accessibilityIdentifier("starter-\(p.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 12) { SectionHeader(title: title); content() }
+    }
+    private func toggle(_ title: String, _ detail: String, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: value) {
+            VStack(alignment: .leading, spacing: 2) { Text(title).font(.body.weight(.medium)); Text(detail).font(.footnote).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11)
+    }
+    private func choice<V: Hashable, C: View>(_ title: String, _ value: Binding<V>, @ViewBuilder _ options: () -> C) -> some View {
+        HStack {
+            Text(title).font(.body)
+            Spacer(minLength: 8)
+            Picker(title, selection: value, content: options).pickerStyle(.menu).labelsHidden()
+        }
+        .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 50)
     }
 }
 
@@ -171,6 +265,7 @@ struct DataStatusView: View {
     @State private var message: String?
     @State private var task: Task<Void, Never>?
     @State private var localPacks: [URL] = []
+    @Environment(\.theme) private var theme
 
     /// "2.0.0 (57)": the build number is the CI run that made the IPA, so it matches the release name.
     static var appVersion: String {
@@ -179,48 +274,71 @@ struct DataStatusView: View {
     }
 
     var body: some View {
-        List {
-            Section("Catalog") {
-                if let c = app.catalog {
-                    LabeledContent("Source", value: "\(c.meta["source"] ?? "") \(c.meta["source_version"] ?? "")")
-                    LabeledContent("Built", value: c.meta["built_at"] ?? "–")
-                    LabeledContent("Snapshot", value: String((c.meta["source_snapshot_sha256"] ?? "").prefix(12)))
-                    if c.isFixture { Text("Test fixture: not a production catalog.").foregroundStyle(.orange) }
-                } else {
-                    Text("No catalog installed.").foregroundStyle(.secondary)
-                }
-                LabeledContent("Prices", value: app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
-                LabeledContent("App version", value: Self.appVersion)
-            }
-            Section("Install catalog pack") {
-                Text("Copy your .papack file to the iPhone (Files app, e.g. via OneDrive or iCloud Drive, or Finder/Apple Devices file sharing), then choose it here. The import checks free space, verifies every file's checksum, can resume if interrupted, and only switches catalogs after everything verifies.")
-                    .font(.caption)
-                Button("Choose pack file…") { importing = true }.disabled(task != nil).accessibilityIdentifier("choose-pack")
-                // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
-                ForEach(localPacks, id: \.self) { url in
-                    Button("Install \(url.lastPathComponent)") { start(url) }
-                        .disabled(task != nil).accessibilityIdentifier("install-local-pack")
-                }
-                if let p = progress {
-                    ProgressView(value: Double(p.bytes), total: Double(max(p.totalBytes, 1))) {
-                        Text("\(p.done) / \(p.total) files")
-                    }
-                    Button("Cancel import", role: .destructive) { task?.cancel() }
-                }
-                if let message { Text(message).font(.caption).accessibilityIdentifier("import-message") }
-            }
+        PageColumn {
             if let c = app.catalog {
-                Section("Release gates") {
-                    ForEach(c.gates()) { g in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label(g.section, systemImage: app.gates.isOpen(Feature(rawValue: g.section) ?? .historyMuseum) ? "checkmark.circle" : "xmark.circle")
-                            Text(g.reason).font(.caption2).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Installed catalog")
+                    VStack(alignment: .leading, spacing: 10) {
+                        fact("Source", "\(c.meta["source"] ?? "") \(c.meta["source_version"] ?? "")")
+                        fact("Built", c.meta["built_at"] ?? "–")
+                        fact("Snapshot", String((c.meta["source_snapshot_sha256"] ?? "").prefix(12)))
+                        fact("Prices", app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
+                        fact("App version", Self.appVersion)
+                    }
+                    .surface()
+                    if c.isFixture { Note("Test fixture: not a production catalog.") }
+                }
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: app.catalog == nil ? "Install your catalog pack" : "Install a newer pack",
+                              subtitle: "Copy the .papack file to this iPhone with Files, OneDrive, iCloud Drive, Finder or Apple Devices, then choose it here.")
+                // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
+                if !localPacks.isEmpty {
+                    RowPanel {
+                        ForEach(localPacks, id: \.self) { url in
+                            Button { start(url) } label: { RowLabel(title: "Install \(url.lastPathComponent)", detail: "Found on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false) }
+                                .buttonStyle(.plain).disabled(task != nil).accessibilityIdentifier("install-local-pack")
+                            if url != localPacks.last { RowDivider() }
                         }
                     }
                 }
+                if let p = progress {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Checking and copying \(p.done.formatted()) of \(p.total.formatted()) files").font(.subheadline.weight(.medium))
+                        ProgressTrack(value: Double(p.bytes) / Double(max(p.totalBytes, 1)))
+                        Button("Cancel import", role: .destructive) { task?.cancel() }.font(.subheadline.weight(.semibold))
+                    }
+                    .surface()
+                } else {
+                    Button("Choose pack file") { importing = true }.buttonStyle(.pill).disabled(task != nil).accessibilityIdentifier("choose-pack")
+                }
+                if let message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("import-message") }
+                Note("The import checks free space and every file's checksum. It can resume if interrupted, and only switches catalogs once everything is verified.")
             }
+            if let c = app.catalog {
+                let gates = c.gates()
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "What this catalog includes", subtitle: "Sections open only when their data passed its checks.")
+                    RowPanel {
+                        ForEach(gates) { g in
+                            let open = app.gates.isOpen(Feature(rawValue: g.section) ?? .historyMuseum)
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Image(systemName: open ? "checkmark.circle.fill" : "minus.circle").foregroundStyle(open ? theme.gold : Color.primary.opacity(0.3))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(g.section.replacingOccurrences(of: "_", with: " ").capitalized).font(.body.weight(.medium))
+                                    Text(g.reason).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 10)
+                            .accessibilityElement(children: .combine).accessibilityValue(open ? "Open" : "Closed")
+                            if g != gates.last { RowDivider(inset: 46) }
+                        }
+                    }
+                }
+            } else { fact("App version", Self.appVersion).padding(.horizontal, 4) }
         }
-        .navigationTitle("Data status")
+        .navigationTitle("Data status").navigationBarTitleDisplayMode(.inline)
         // Any file: providers like OneDrive don't always tag .papack with our type, which greys it out.
         // The importer checks the PAPACK01 header itself and rejects anything else.
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
@@ -233,6 +351,11 @@ struct DataStatusView: View {
             start(url)
         }
         .accessibilityIdentifier("data-status")
+    }
+
+    private func fact(_ k: String, _ v: String) -> some View {
+        HStack(alignment: .firstTextBaseline) { Text(k).foregroundStyle(.secondary); Spacer(minLength: 12); Text(v).fontWeight(.medium).multilineTextAlignment(.trailing).textSelection(.enabled) }
+            .font(.subheadline).accessibilityElement(children: .combine)
     }
 
     func findLocalPacks() {
@@ -261,43 +384,57 @@ struct DataStatusView: View {
 struct ImageHealthView: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        List {
+        PageColumn {
             if let c = app.catalog {
                 let h = c.imageHealth()
-                Section("Cards") {
-                    LabeledContent("With an exact image", value: "\(h.cardsExact) of \(h.cards)")
-                    LabeledContent("No image published by source", value: "\(h.cards - h.cardsExact)")
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Cards")
+                    VStack(alignment: .leading, spacing: 14) {
+                        ProgressRow(title: "With a picture of that exact card", have: h.cardsExact, total: h.cards)
+                        Note("\(plural(h.cards - h.cardsExact, "card has", "cards have")) no picture published by the source.")
+                    }
+                    .surface()
                 }
-                Section("Documented variants") {
-                    LabeledContent("With their own exact image", value: "\(h.variantsExact) of \(h.variants)")
-                    LabeledContent("Source has no picture", value: "\(h.variantsNoSource)")
-                    LabeledContent("Source only reuses a sibling's picture", value: "\(h.variantsBorrowed)")
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Versions")
+                    VStack(alignment: .leading, spacing: 14) {
+                        ProgressRow(title: "With their own picture", have: h.variantsExact, total: h.variants)
+                        Note("\(h.variantsNoSource.formatted()) have no picture at the source. For \(h.variantsBorrowed.formatted()) the source only reuses another version's picture.")
+                    }
+                    .surface()
                 }
-                Section { Text("Borrowed pictures are never shown as a different variant. Where no exact image exists the app says so instead of substituting.").font(.caption) }
-                if c.isFixture { Section { Text("Fixture: images are intentionally absent.").font(.caption) } }
-            }
+                Note("Borrowed pictures are never shown as a different version. Where no exact picture exists the app says so instead of substituting.")
+                if c.isFixture { Note("Fixture: images are intentionally absent.") }
+            } else { EmptyStateView(symbol: "photo.fill", title: "No catalog installed", message: "Install a catalog pack to check its pictures.") }
         }
-        .navigationTitle("Image health")
+        .navigationTitle("Image health").navigationBarTitleDisplayMode(.inline)
     }
 }
 
 struct ImageReviewView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
     @Query(sort: \ImageReport.date, order: .reverse) private var reports: [ImageReport]
     var body: some View {
-        List {
-            Section { Text("Your reports of wrong images, stored on this device. Approving or rejecting records your decision; candidate replacement images are not fetched automatically.").font(.caption) }
-            ForEach(reports) { r in
-                VStack(alignment: .leading) {
-                    Text(r.cardID).font(.caption.monospaced())
-                    Text(r.reason).font(.callout)
-                    Text(r.date.formatted()).font(.caption2).foregroundStyle(.secondary)
+        PageColumn(spacing: 18) {
+            if reports.isEmpty {
+                EmptyStateView(symbol: "exclamationmark.bubble.fill", title: "No reports", message: "If a card shows the wrong picture, report it from the menu on its page. Reports are kept here, on this iPhone.")
+            } else {
+                Note("Your reports of wrong pictures, stored on this iPhone. Replacement pictures are not fetched automatically.")
+                RowPanel {
+                    ForEach(reports) { r in
+                        HStack(spacing: 0) {
+                            if let card = app.catalog?.card(r.cardID) {
+                                NavigationLink(value: Route.card(card.id)) { CardRow(card: card, detail: "\(r.reason). \(r.date.formatted(date: .abbreviated, time: .omitted))") { EmptyView() } }.buttonStyle(.plain)
+                            } else { RowLabel(title: r.cardID, detail: r.reason, chevron: false) }
+                            Button { withAnimation { context.delete(r) } } label: { Image(systemName: "trash").foregroundStyle(.secondary).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
+                        }
+                        if r != reports.last { RowDivider(inset: 74) }
+                    }
                 }
             }
-            .onDelete { $0.map { reports[$0] }.forEach { context.delete($0) } }
         }
-        .overlay { if reports.isEmpty { EmptyStateView(symbol: "checkmark.rectangle.stack", title: "No reports", message: "") } }
-        .navigationTitle("Image review")
+        .navigationTitle("Image review").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -307,20 +444,25 @@ struct BackupView: View {
     @State private var importing = false
     @State private var message: String?
     var body: some View {
-        Form {
-            Section("Export") {
-                Button("Create backup file") {
-                    do { exportURL = try BackupService.export(context: context); message = nil } catch { message = error.localizedDescription }
+        PageColumn {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Save a backup", subtitle: "One file with your collection, binders, lists, wishlist and profile.")
+                if let exportURL {
+                    ShareLink(item: exportURL) { Label("Save or share backup", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
+                } else {
+                    Button("Create backup file") {
+                        do { exportURL = try BackupService.export(context: context); message = nil } catch { message = error.localizedDescription }
+                    }
+                    .buttonStyle(.pill)
                 }
-                if let exportURL { ShareLink(item: exportURL) { Label("Save or share backup", systemImage: "square.and.arrow.up") } }
             }
-            Section("Restore") {
-                Text("Restoring first saves an automatic backup of what's on this device now, then adds the backup's items.").font(.caption)
-                Button("Restore from backup…") { importing = true }
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Restore", subtitle: "First saves what's on this iPhone now, then adds the backup's items.")
+                Button("Choose a backup file") { importing = true }.buttonStyle(.softPill)
             }
-            if let message { Text(message).font(.caption) }
+            if let message { Text(message).font(.callout.weight(.medium)) }
         }
-        .navigationTitle("Backup & restore")
+        .navigationTitle("Backup and restore").navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
             guard case .success(let url) = r else { return }
             do { let n = try BackupService.restore(from: url, context: context); message = "Restored \(plural(n, "item")). A pre-restore backup was saved." }
