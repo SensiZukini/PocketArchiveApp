@@ -81,7 +81,11 @@ extension CatalogStore {
     }
 
     // MARK: Set marks and info
-    func setLogoURL(_ setID: String) -> URL? { markURL(setID, column: "logo_file") }
+    func setLogoURL(_ setID: String) -> URL? {
+        guard let url = markURL(setID, column: "logo_file") else { return nil }
+        let holder = EraBook.logoHolder(of: setID, file: url.deletingPathExtension().lastPathComponent)
+        return holder == setID ? url : markURL(holder, column: "logo_file")
+    }
     func setSymbolURL(_ setID: String) -> URL? { markURL(setID, column: "symbol_file") }
     private func markURL(_ setID: String, column: String) -> URL? {
         guard !isFixture, let rel = (try? db.query("SELECT \(column) FROM set_info WHERE set_id=?", [.text(setID)]) { $0.string(0) })?.first ?? nil else { return nil }

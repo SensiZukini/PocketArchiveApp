@@ -12,9 +12,16 @@ struct LogoPicture<Fallback: View>: View {
     @ViewBuilder let fallback: () -> Fallback
     @State private var image: UIImage?
     @State private var looked = false
+    @Environment(\.theme) private var theme
     var body: some View {
         ZStack {
-            if let image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
+            // Many official logos are solid black: on a dark surface a thin light edge keeps them readable.
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .shadow(color: .white.opacity(theme.isDark ? 0.9 : 0), radius: 0.9)
+                    .shadow(color: .white.opacity(theme.isDark ? 0.6 : 0), radius: 0.9)
+                    .transition(.opacity)
+            }
             else if looked || url == nil { fallback() }
             else { Color.clear }
         }
@@ -54,8 +61,14 @@ struct EraLogo: View {
     var maxPixel: CGFloat = 480
     @Environment(AppModel.self) private var model
     var body: some View {
-        LogoPicture(url: model.gates.isOpen(.setLogos) ? model.catalog?.eraLogoURL(era.id) : nil, maxPixel: maxPixel) {
-            Lettering(era.title, .title).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+        let urls = model.gates.isOpen(.setLogos) ? model.catalog?.eraLogoURLs(era.id) ?? [] : []
+        VStack(spacing: height * 0.09) {
+            if urls.count > 1 { ForEach(urls, id: \.self) { LogoPicture(url: $0, maxPixel: maxPixel) { EmptyView() } } }
+            else {
+                LogoPicture(url: urls.first, maxPixel: maxPixel) {
+                    Lettering(era.title, .title).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+                }
+            }
         }
         .frame(maxWidth: .infinity).frame(height: height)
     }

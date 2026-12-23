@@ -171,12 +171,24 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertEqual(sv.title, "Scarlet & Violet")
         XCTAssertEqual(sv.subtitle, "スカーレット＆バイオレット")
         XCTAssertEqual(sv.years, "2023")
-        XCTAssertNil(store.eraLogoURL(sv.id), "fixture never points at image files")
+        XCTAssertNil(store.eraLogoURLs(sv.id).first, "fixture never points at image files")
         XCTAssertNotNil(store.eraCard(sv.id))
         // A logo is only ever borrowed from a set of the same language.
-        for (era, set) in EraBook.logoSets { XCTAssertEqual(era.split(separator: "/").first, set.split(separator: "/").first, era) }
+        for (era, sets) in EraBook.logoSets {
+            XCTAssertTrue((1...2).contains(sets.count), era)
+            for s in sets { XCTAssertEqual(era.split(separator: "/").first, s.split(separator: "/").first, era) }
+        }
         XCTAssertEqual(EraBook.logoSets.count, 31, "15 English and 16 Japanese eras")
         for lang in CatalogLanguage.allCases { for e in store.eras(lang) { XCTAssertNotNil(EraBook.logoSets[e.id], e.id) } }
+    }
+
+    /// The source has these two pictures the wrong way round; a corrected source must not be swapped again.
+    func testMisfiledLogosGoToTheRightSet() {
+        let brave = "japanese/mega-brave", symphonia = "japanese/mega-symphonia"
+        XCTAssertEqual(EraBook.logoHolder(of: brave, file: "2a60f1bfdc8eee93b42109f3c700bb52"), symphonia)
+        XCTAssertEqual(EraBook.logoHolder(of: symphonia, file: "c1daa5c9a8f0d211a8cc78d2546042b4"), brave)
+        XCTAssertEqual(EraBook.logoHolder(of: brave, file: "another"), brave)
+        XCTAssertEqual(EraBook.logoHolder(of: "english/base-set", file: "2a60f1bfdc8eee93b42109f3c700bb52"), "english/base-set")
     }
 
     @MainActor func testEraRowsShowEveryEra() {

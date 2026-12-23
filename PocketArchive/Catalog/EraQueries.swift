@@ -60,12 +60,14 @@ extension CatalogStore {
         return (try? db.query("SELECT \(Self.setCols) FROM sets WHERE era_id=? ORDER BY sort", [.text(id)], map: mapSet)) ?? []
     }
 
-    /// The official logo that stands for an era: the one chosen in EraBook, or, for an era this build doesn't know yet,
-    /// the logo of its first expansion. Always a picture from the installed pack.
-    func eraLogoURL(_ id: String) -> URL? {
-        if let set = EraBook.logoSets[id], let url = setLogoURL(set) { return url }
+    /// The official logo that stands for an era, or the two of its twin opening sets: chosen in EraBook, or, for an era
+    /// this build doesn't know yet, the logo of its first expansion. Always pictures from the installed pack.
+    func eraLogoURLs(_ id: String) -> [URL] {
+        let chosen = (EraBook.logoSets[id] ?? []).compactMap { setLogoURL($0) }
+        if !chosen.isEmpty { return chosen }
         let all = sets(era: id)
-        return (all.filter { SetGroup(type: $0.type) == .expansions } + all).lazy.compactMap { self.setLogoURL($0.id) }.first
+        for s in all.filter({ SetGroup(type: $0.type) == .expansions }) + all { if let url = setLogoURL(s.id) { return [url] } }
+        return []
     }
 
     /// The card whose colours light an era's tile and page: the best one of its newest expansion that has pictures.
