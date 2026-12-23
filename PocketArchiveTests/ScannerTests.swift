@@ -84,6 +84,7 @@ final class ScannerParityTests: XCTestCase {
         var diffs: [Float] = []
         var pos = 0, refTop1 = 0, swiftTop1 = 0, visionFound = 0, visionTop1 = 0, visionTop3 = 0
         var neg = 0, visionNegAccepted = 0, quadErr: [Double] = []
+        var scanMs: [Double] = []   // one known-quad scan (both turns), to track the matcher's speed between builds
         for r in results {
             let file = try XCTUnwrap(r["file"] as? String)
             guard let cg = RGBImage.cgImage(contentsOf: root.appendingPathComponent(file)), let img = RGBImage(cgImage: cg) else {
@@ -94,7 +95,9 @@ final class ScannerParityTests: XCTestCase {
             let ref = top.map { ($0[0] as? String ?? "", ($0[1] as? NSNumber)?.floatValue ?? 0) }
             let truth = r["truth"] as? String
 
+            let started = Date()
             let res = scanner.scan(img, quad: quad)
+            scanMs.append(Date().timeIntervalSince(started) * 1000)
             n += 1
             if res.candidates.first?.cardID == ref[0].0 { sameTop1 += 1 }
             if res.candidates.prefix(5).map(\.cardID) == ref.prefix(5).map(\.0) { sameTop5 += 1 }
@@ -124,6 +127,7 @@ final class ScannerParityTests: XCTestCase {
         }
         diffs.sort()
         quadErr.sort()
+        scanMs.sort()
         let summary: [String: Any] = [
             "samples": n, "same_top1_as_reference": sameTop1, "same_top5_as_reference": sameTop5, "same_turn": sameTurn,
             "top1_sim_abs_diff_median": diffs[diffs.count / 2], "top1_sim_abs_diff_max": diffs.last ?? 0,
@@ -131,6 +135,7 @@ final class ScannerParityTests: XCTestCase {
             "vision_found_card": visionFound, "vision_top1": visionTop1, "vision_top3": visionTop3,
             "vision_quad_corner_err_px_median": quadErr.isEmpty ? -1 : quadErr[quadErr.count / 2],
             "negatives": neg, "vision_negatives_above_floor": visionNegAccepted,
+            "scan_ms_median": Int(scanMs[scanMs.count / 2]), "scan_ms_max": Int(scanMs.last ?? 0),
         ]
         let line = String(data: try JSONSerialization.data(withJSONObject: summary, options: [.sortedKeys]), encoding: .utf8)!
         print("SCANNER_PARITY " + line)

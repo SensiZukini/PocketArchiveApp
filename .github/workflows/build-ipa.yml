@@ -2,12 +2,15 @@ name: Build unsigned IPA
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: build-ipa
-  cancel-in-progress: false
+  # main builds queue (each publishes a release); a newer push to a pull request cancels its older build.
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: macos-15
@@ -16,16 +19,19 @@ jobs:
       - uses: actions/checkout@v7
       - name: Repository hygiene (secrets, oversized files)
         run: python3 scripts/check_repo.py
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - name: Python lint (pyflakes)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install -q pyflakes==4.1.0
+          "$RUNNER_TEMP/lint/bin/pyflakes" pipeline scripts
+      - uses: ./.github/actions/setup-toolchain
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -project PocketArchive.xcodeproj -scheme PocketArchive -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log
       - name: Package IPA
         run: |
           mkdir -p Payload
@@ -34,6 +40,7 @@ jobs:
           codesign --force --sign - --timestamp=none Payload/PocketArchive.app
           codesign --verify --verbose Payload/PocketArchive.app
           plutil -lint Payload/PocketArchive.app/Info.plist
+          echo "Build number: $(plutil -extract CFBundleVersion raw Payload/PocketArchive.app/Info.plist)"
           lipo -info Payload/PocketArchive.app/PocketArchive
           zip -qry PocketArchive-unsigned.ipa Payload
           unzip -l PocketArchive-unsigned.ipa | head -20
@@ -53,5 +60,5 @@ jobs:
           TAG="pocket-archive-build-${{ github.run_number }}"
           gh release create "$TAG" PocketArchive-unsigned.ipa build.log \
             --title "Pocket Archive build ${{ github.run_number }}" \
-            --notes "IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
+            --notes "Build ${{ github.run_number }} (Profile → Data status → App version shows ${{ github.run_number }}). IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
             --prerelease

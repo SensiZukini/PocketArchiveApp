@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Opens a pull request when an action in .github/workflows gets a new version,
+  # so runtime deprecations (like Node 20) are caught before runners drop them.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

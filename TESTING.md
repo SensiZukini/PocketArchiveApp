@@ -8,8 +8,9 @@
 | Scanner reference and evaluation set | `pipeline/scanner_ref.py`, `pipeline/scanner_eval.py`, `pipeline/scanner_baseline.json` | Windows locally and CI (macOS) |
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
+| Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
-Tests fail the workflow. Logs and screenshots are uploaded even on failure.
+Tests fail the workflow. Logs and screenshots are uploaded even on failure. The scanner-parity summary line (`SCANNER_PARITY`) also reports the median and maximum time of one scan (`scan_ms_*`, optimised build, simulator); compare it between builds before and after matcher changes.
 
 ## What is NOT tested
 

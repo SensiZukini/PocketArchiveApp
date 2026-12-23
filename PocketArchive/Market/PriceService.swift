@@ -70,9 +70,29 @@ actor PriceService {
         return URL(string: encoded, relativeTo: base)
     }
 
+    /// Requests under way, so a grid of cards from one set shares one download instead of starting one each.
+    private var inFlight: [URL: Task<(Data?, Int?), Never>] = [:]
+    /// URLs that failed, and when they may be asked for again.
+    private var retryAt: [URL: Date] = [:]
+
+    /// How long to wait before asking for a URL that failed. 404 means the server has no prices for it (it will not
+    /// appear within minutes); anything else (offline, timeout, 5xx) is worth a retry soon.
+    static func retryDelay(status: Int?) -> TimeInterval { status == 404 ? 3600 : 60 }
+
     private func fetch(_ url: URL) async -> Data? {
-        guard let r = try? await session.data(from: url), (r.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return r.0
+        if let running = inFlight[url] { return await running.value.0 }
+        if let at = retryAt[url], at > Date() { return nil }
+        let session = self.session
+        let task = Task<(Data?, Int?), Never> {
+            guard let r = try? await session.data(from: url) else { return (nil, nil) }
+            let status = (r.1 as? HTTPURLResponse)?.statusCode
+            return (status == 200 ? r.0 : nil, status)
+        }
+        inFlight[url] = task
+        let (data, status) = await task.value
+        inFlight[url] = nil
+        retryAt[url] = data == nil ? Date().addingTimeInterval(Self.retryDelay(status: status)) : nil
+        return data
     }
 
     // MARK: Parsing (static so tests can feed recorded responses)

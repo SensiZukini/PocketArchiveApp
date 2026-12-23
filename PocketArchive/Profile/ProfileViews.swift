@@ -172,6 +172,12 @@ struct DataStatusView: View {
     @State private var task: Task<Void, Never>?
     @State private var localPacks: [URL] = []
 
+    /// "2.0.0 (57)": the build number is the CI run that made the IPA, so it matches the release name.
+    static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+    }
+
     var body: some View {
         List {
             Section("Catalog") {
@@ -184,6 +190,7 @@ struct DataStatusView: View {
                     Text("No catalog installed.").foregroundStyle(.secondary)
                 }
                 LabeledContent("Prices", value: app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
+                LabeledContent("App version", value: Self.appVersion)
             }
             Section("Install catalog pack") {
                 Text("Copy your .papack file to the iPhone (Files app, e.g. via OneDrive or iCloud Drive, or Finder/Apple Devices file sharing), then choose it here. The import checks free space, verifies every file's checksum, can resume if interrupted, and only switches catalogs after everything verifies.")

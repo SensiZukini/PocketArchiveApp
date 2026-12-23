@@ -42,8 +42,11 @@ switches catalogs only after everything verifies. No server or account is needed
 ## Develop
 
 `project.yml` (XcodeGen) generates the Xcode project in CI. Workflows: **Build unsigned IPA** and
-**Simulator screenshots** (unit + UI tests on a synthetic fixture). Run `sh scripts/install_hooks.sh` once for the
-pre-push hygiene check.
+**Simulator screenshots** (unit + UI tests on a synthetic fixture). Both run on pushes to `main` and on pull requests
+to `main`; only `main` publishes releases. The slow scanner-parity job runs on a pull request only when it has the
+`scanner` label. Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`; Dependabot
+proposes action updates monthly. The IPA's build number is the CI run number (Profile → Data status → App version).
+Run `sh scripts/install_hooks.sh` once for the pre-push hygiene check.
 
 Docs: [DATA_AUDIT](DATA_AUDIT.md) · [DATA_PROVENANCE](DATA_PROVENANCE.md) · [FEATURE_VERIFICATION](FEATURE_VERIFICATION.md) ·
 [ARCHITECTURE](ARCHITECTURE.md) · [TESTING](TESTING.md) · [LICENSES](LICENSES.md) · [PROGRESS](PROGRESS.md)

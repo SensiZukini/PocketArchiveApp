@@ -2,12 +2,14 @@ name: Simulator screenshots
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: screenshots
-  cancel-in-progress: false
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: macos-15
@@ -16,10 +18,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
         run: python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - uses: ./.github/actions/setup-toolchain
       - name: Pick simulator
         id: sim
         run: |
@@ -74,10 +73,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - uses: ./.github/actions/setup-toolchain
       - name: Pick simulator
         id: sim
         run: |
@@ -130,6 +126,8 @@ jobs:
             install-shots.zip
 
   scanner-parity:
+    # Slow (about an hour of macOS time), so on pull requests it runs only when the PR has the "scanner" label.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')
     # The Swift scanner against the numpy reference (pipeline/scanner_ref.py) on the committed synthetic sample list.
     # The scanner files are built on the runner from the pinned Hugging Face release, the photos from the public
     # CardCorpus mirror (both checked by SHA-256). Neither is uploaded: only the log is kept.
@@ -152,10 +150,7 @@ jobs:
           python -I pipeline/scanner_eval.py run --baseline pipeline/scanner_baseline.json --scanner "$RUNNER_TEMP/scanner" \
             --cache "$RUNNER_TEMP/scanner-cache/pictures" --out "$RUNNER_TEMP/scanfix" --compare \
             --device "GitHub macos-15 runner, numpy" 2>&1 | tee -a scanner-parity.log
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - uses: ./.github/actions/setup-toolchain
       - name: Pick simulator
         id: sim
         run: |

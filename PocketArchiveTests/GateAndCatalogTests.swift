@@ -249,4 +249,10 @@ final class PriceParsingTests: XCTestCase {
         let odd = try XCTUnwrap(PriceService.url("history/english/promo/unown ?.json"), "spaces and ? must not drop the request")
         XCTAssertEqual(odd.absoluteString, "https://prices.cardcorpus.com/history/english/promo/unown%20%3F.json")
     }
+
+    func testFailedPriceRequestsBackOff() {
+        XCTAssertEqual(PriceService.retryDelay(status: 404), 3600, "no prices published: don't ask again for an hour")
+        XCTAssertEqual(PriceService.retryDelay(status: nil), 60, "offline or timed out: retry soon")
+        XCTAssertEqual(PriceService.retryDelay(status: 503), 60)
+    }
 }
