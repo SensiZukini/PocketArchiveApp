@@ -70,7 +70,7 @@ struct DataStatusView: View {
 
     private var install: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: app.catalog == nil ? "Install your catalog pack" : "Install a newer pack",
+            SectionHeader(title: installer.unfinished != nil ? "Add the missing parts" : app.catalog == nil ? "Install your catalog pack" : "Install a newer pack",
                           subtitle: "Copy the .papack file, or its numbered parts, to this iPhone with Files, OneDrive, iCloud Drive, Finder or Apple Devices, then choose them here.")
             // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
             if !installer.localPacks.isEmpty {

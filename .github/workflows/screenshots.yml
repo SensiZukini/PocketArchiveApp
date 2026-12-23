@@ -77,9 +77,13 @@ jobs:
         if: matrix.part == 'checks'
         run: |
           set -o pipefail
-          # The parts test asks for the missing part by writing this file.
-          DOCS="$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)/Documents"
-          ( for _ in $(seq 1200); do [ -e /tmp/cipack/want-part-2 ] && cp /tmp/cipack/ci-parts-02-of-03.papack "$DOCS/" && break; sleep 1; done ) >/dev/null 2>&1 &
+          # The parts test asks for the missing part by writing this file. The app's folder is looked up then, not now:
+          # xcodebuild installs the app again, which can move it.
+          ( for _ in $(seq 1200); do
+              [ -e /tmp/cipack/want-part-2 ] && cp /tmp/cipack/ci-parts-02-of-03.papack \
+                "$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)/Documents/" && break
+              sleep 1
+            done ) > part-2.log 2>&1 &
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
           TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
@@ -115,7 +119,7 @@ jobs:
           [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path screenshots/install || true
           [ -d TestResults.xcresult ] && xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
           [ -d Demo.xcresult ] && xcrun xcresulttool export attachments --path Demo.xcresult --output-path demo-shots || true
-          cat pipeline-test.log install-test.log >> test.log || true
+          cat pipeline-test.log install-test.log part-2.log >> test.log || true
           touch demo.log
           grep -E "Executed [0-9]+ tests?" test.log demo.log | tail -6 || true
           (cd screenshots && zip -qr ../screenshots.zip .) || true

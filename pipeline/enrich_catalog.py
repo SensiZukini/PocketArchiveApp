@@ -327,7 +327,8 @@ def main():
         art_of = {cid: r[1] or r[2] for cid, r in cards.items() if r[3] and r[2]}
         by_art = defaultdict(list)
         for cid in sorted(art_of, key=lambda c: (cards[c][5] or '', c)): by_art[art_of[cid]].append(cid)
-        rows = [(k, art) for k, i in enumerate(ids) for art in sorted({art_of[c] for c in img_cards.get(i, ())})]   # a picture can show two paintings
+        pos = {i: k for k, i in enumerate(ids)}
+        rows = [(pos[p], art) for art, p in sorted((art, min(cards[c][2] for c in cl)) for art, cl in by_art.items()) if p in pos]   # the picture compute_artwork.py took for it
         lang = lambda c: c.split('/')[0]
         first = {(art, l): next((c for c in cl if lang(c) == l), cl[0]) for art, cl in by_art.items() for l in ('english', 'japanese')}
         pics = [ids[k] for k, _ in rows]; arts = [art for _, art in rows]; E = E[[k for k, _ in rows]]
