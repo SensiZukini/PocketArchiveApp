@@ -62,3 +62,15 @@ jobs:
             --title "Pocket Archive build ${{ github.run_number }}" \
             --notes "Build ${{ github.run_number }} (Profile → Data status → App version shows ${{ github.run_number }}). IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
             --prerelease
+      - name: Publish preview release
+        # A pull request with the "preview" label also gets an installable build. A PR from a fork can't: its token is read-only.
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preview')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          TAG="pocket-archive-preview-${{ github.run_number }}"
+          gh release create "$TAG" PocketArchive-unsigned.ipa build.log --target "$HEAD" --prerelease \
+            --title "Pocket Archive preview ${{ github.run_number }} (PR #$PR)" \
+            --notes "Preview of pull request #$PR, not merged yet. Build ${{ github.run_number }} (Profile → Data status → App version shows ${{ github.run_number }}). IPA from $HEAD, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README). It installs over the current app, so make a backup first (Profile → Settings → Backup)."
