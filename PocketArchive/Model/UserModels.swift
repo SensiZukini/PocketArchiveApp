@@ -95,8 +95,12 @@ enum WishState: String, Codable, CaseIterable { case wanted, fulfilled }
         get { RepresentativePreference(rawValue: representativeRaw) ?? .ownedFirst } set { representativeRaw = newValue.rawValue }
     }
     var layout: BinderLayout {
-        get { (try? JSONDecoder().decode(BinderLayout.self, from: layoutData)) ?? BinderLayout() }
-        set { layoutData = (try? JSONEncoder().encode(newValue)) ?? Data(); updatedAt = Date() }
+        get { LayoutMemory.layout(layoutData, of: id) }
+        set {
+            let data = (try? JSONEncoder().encode(newValue)) ?? Data()
+            LayoutMemory.keep(newValue, data, of: id)
+            layoutData = data; updatedAt = Date()
+        }
     }
     var source: BinderSource? {
         get { try? JSONDecoder().decode(BinderSource.self, from: Data(sourceJSON.utf8)) }

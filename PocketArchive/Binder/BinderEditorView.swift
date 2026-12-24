@@ -224,7 +224,7 @@ struct PageStrip: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                LazyHStack(spacing: 8) {
                     ForEach(Array(m.layout.pages.enumerated()), id: \.element.id) { i, p in
                         Button { m.pageIndex = i } label: { Chip(title: p.name, selected: i == m.pageIndex) }
                             .buttonStyle(.pressable).id(p.id)

@@ -254,3 +254,26 @@ struct History<State> {
 typealias UndoHistory = History<BinderLayout>
 
 extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
+
+/// Reading a binder of 100 pages takes several milliseconds, and screens ask for the pages each time they redraw.
+/// This remembers what was last read of each binder. It counts only as long as the stored data is the same.
+enum LayoutMemory {
+    private static let lock = NSLock()
+    private static var last: [UUID: (data: Data, layout: BinderLayout)] = [:]
+
+    static func layout(_ data: Data, of id: UUID) -> BinderLayout {
+        lock.lock(); defer { lock.unlock() }
+        if let l = last[id], l.data == data { return l.layout }
+        guard let read = try? JSONDecoder().decode(BinderLayout.self, from: data) else { return BinderLayout() }
+        put(read, data, id)
+        return read
+    }
+    static func keep(_ layout: BinderLayout, _ data: Data, of id: UUID) {
+        lock.lock(); defer { lock.unlock() }
+        put(layout, data, id)
+    }
+    private static func put(_ layout: BinderLayout, _ data: Data, _ id: UUID) {
+        if last.count >= 40 && last[id] == nil { last.removeAll() }
+        last[id] = (data, layout)
+    }
+}

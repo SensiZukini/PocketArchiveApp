@@ -85,4 +85,19 @@ final class BinderEngineTests: XCTestCase {
         BinderEngine.move(&l, from: SlotAddress(page: 0, slot: 0), toPage: 1)
         XCTAssertEqual(l.tray, [ref(0)], "target page full, so the card goes to the tray")
     }
+
+    /// The pages last read are remembered. What is stored always counts more.
+    func testRememberedPagesAreTheStoredOnes() throws {
+        let id = UUID(), other = UUID(), e = JSONEncoder()
+        let first = BinderEngine.build(refs: (1...30).map { PocketRef(kind: .printing, cardID: "c\($0)") })
+        var second = first; BinderEngine.addPage(&second); second.tray = [PocketRef(kind: .artwork, cardID: "x")]
+        let a = try e.encode(first), b = try e.encode(second)
+        XCTAssertEqual(LayoutMemory.layout(a, of: id), first); XCTAssertEqual(LayoutMemory.layout(a, of: id), first)
+        XCTAssertEqual(LayoutMemory.layout(b, of: id), second, "changed from outside, as when a backup is restored")
+        XCTAssertEqual(LayoutMemory.layout(b, of: other), second); XCTAssertEqual(LayoutMemory.layout(a, of: id), first)
+        LayoutMemory.keep(second, b, of: id); XCTAssertEqual(LayoutMemory.layout(b, of: id), second)
+        XCTAssertEqual(LayoutMemory.layout(Data(), of: id), BinderLayout(), "a new binder has no pages"); XCTAssertEqual(LayoutMemory.layout(b, of: id), second)
+        for _ in 0..<100 { _ = LayoutMemory.layout(a, of: UUID()) }   // more binders than it remembers
+        XCTAssertEqual(LayoutMemory.layout(b, of: id), second)
+    }
 }

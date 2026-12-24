@@ -26,7 +26,6 @@ jobs:
           - {part: photos, shots: demo-shots, log: demo.log}
           - {part: binders, shots: binder-shots, log: binders.log}
           - {part: artwork, shots: artwork-shots, log: artwork.log}
-          - {part: update, shots: update-shots, log: update.log}   # TEMPORARY: from build 47 to this version, with a collection
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
@@ -86,7 +85,7 @@ jobs:
       - name: Draw the home page once before the tests
         # The first time a brand-new Intel simulator draws a full home page it can stand still for a minute, and a UI test
         # gives up on an app that doesn't answer for 30 seconds. What the app was doing meanwhile is kept with the pictures.
-        if: ${{ !cancelled() && matrix.part != 'update' }}
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 6   # it only warms up; a simulator that hangs here must not hold up the tests
         run: |
@@ -125,7 +124,7 @@ jobs:
       # 3. The same app on the demo catalog: every page photographed, or whole tasks from the first tap to the result.
       - name: Tests on the demo catalog
         id: demo
-        if: ${{ !cancelled() && matrix.part != 'checks' && matrix.part != 'update' }}
+        if: ${{ !cancelled() && matrix.part != 'checks' }}
         env:
           TEST_RUNNER_DEMO_CATALOG: /tmp/demo
         run: |
@@ -136,14 +135,6 @@ jobs:
           esac
           scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ matrix.log }} \
             $(for t in $TESTS; do echo "-only-testing:PocketArchiveUITests/$t"; done)
-
-      - name: Update from build 47
-        id: update
-        if: ${{ !cancelled() && matrix.part == 'update' }}
-        run: |
-          set -o pipefail
-          "$RUNNER_TEMP/venv/bin/python" -u tools/update-check/check.py "${{ steps.sim.outputs.udid }}" \
-            build/Build/Products/Debug-iphonesimulator/PocketArchive.app "$RUNNER_TEMP/sets" update-shots 2>&1 | tee update.log
 
       - name: Collect screenshots
         if: always()
@@ -195,7 +186,6 @@ jobs:
         run: |
           case "${{ matrix.part }}" in
             photos|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
-            update) [ "${{ steps.update.outcome }}" = success ] ;;
             *)
               echo "Install and launch: ${{ steps.install.outcome }}"
               echo "Pack through the app: ${{ steps.pack.outcome }}"

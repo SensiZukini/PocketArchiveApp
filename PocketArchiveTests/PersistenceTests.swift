@@ -83,6 +83,26 @@ final class PersistenceTests: XCTestCase {
         withExtendedLifetime(container) {}
     }
 
+    /// The store that build 47 itself wrote on a simulator, with a made-up collection. Only its two pictures were taken out.
+    func testARealStoreOfBuild47Opens() throws {
+        let kept = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "build47", withExtension: "store"))
+        try FileManager.default.copyItem(at: kept, to: folder.appendingPathComponent("PocketArchive.store"))
+        for _ in 0..<2 {   // opened, and opened again
+            let container = try open(UserSchema.models), c = ModelContext(container)
+            let holdings = try c.fetch(FetchDescriptor<Holding>())
+            XCTAssertEqual(holdings.count, 204); XCTAssertEqual(holdings.reduce(0) { $0 + $1.quantity }, 270); XCTAssertEqual(holdings.filter { $0.purchasePrice != nil }.count, 96)
+            let binders = try c.fetch(FetchDescriptor<Binder>(sortBy: [SortDescriptor(\.name)]))
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: binders.map { ($0.name, $0.layout.placedRefs.count) }), ["151 illustration rares": 42, "Base Set holos": 16, "Charizard": 9, "Eevee and friends": 9])
+            XCTAssertEqual(binders.reduce(0) { $0 + $1.layout.pages.count }, 11); XCTAssertFalse(binders.contains { $0.firstPageLeft })
+            let wishes = try c.fetch(FetchDescriptor<WishlistEntry>())
+            XCTAssertEqual(wishes.count, 9); XCTAssertEqual(wishes.filter { $0.kindRaw == "artwork" && $0.stateRaw == "fulfilled" }.count, 1)
+            XCTAssertEqual(try c.fetch(FetchDescriptor<UserList>()).first { $0.kind == .manual }?.cardIDs.count, 13)
+            XCTAssertEqual(try c.fetch(FetchDescriptor<UserProfile>()).map(\.name), ["Robin"])
+            XCTAssertEqual(try c.fetchCount(FetchDescriptor<ActivityEvent>()), 4); XCTAssertEqual(try c.fetchCount(FetchDescriptor<ImageReport>()), 1); XCTAssertEqual(try c.fetchCount(FetchDescriptor<ArtPick>()), 0)
+            withExtendedLifetime(container) {}
+        }
+    }
+
     /// The update once more, then a session with the new things, then the app is opened again.
     func testWhatIsNewIsKeptBesideWhatIsOld() throws {
         try writeAsBuild47(layout)
