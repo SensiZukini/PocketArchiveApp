@@ -82,6 +82,7 @@ jobs:
         # gives up on an app that doesn't answer for 30 seconds. What the app was doing meanwhile is kept with the pictures.
         if: ${{ !cancelled() }}
         continue-on-error: true
+        timeout-minutes: 6   # it only warms up; a simulator that hangs here must not hold up the tests
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           mkdir -p screenshots demo-shots
