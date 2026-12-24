@@ -69,7 +69,7 @@ struct SpreadStart: View {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "A new binder")
                     VStack(alignment: .leading, spacing: 16) {
-                        TextField("Name", text: $name).font(.body.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 46).background(theme.well, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityIdentifier("spread-name")
+                        NameField(prompt: "Name", text: $name, onPanel: true).accessibilityIdentifier("spread-name")
                         PocketLayoutPicker(columns: $columns, rows: $rows)
                         Toggle(isOn: $firstLeft) {
                             VStack(alignment: .leading, spacing: 1) {

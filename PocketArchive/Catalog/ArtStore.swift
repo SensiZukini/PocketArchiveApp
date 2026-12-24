@@ -256,6 +256,14 @@ extension CatalogStore {
         }
     }
 
+    /// The Pokémon artworks that stand on the most cards.
+    func mostPrinted(_ scope: LanguageScope, limit: Int = 24) -> [Art] {
+        guard knowsArtwork else { return [] }
+        return once("most printed \(scope.rawValue) \(limit)") {
+            (try? db.query("SELECT \(Self.artCols) \(artRows(scope)) WHERE c.image_exact=1 AND a.kind='pokemon' ORDER BY a.printings DESC, a.id LIMIT ?", [.int(limit)], map: mapArt)) ?? []
+        }
+    }
+
     /// Every printing of some artworks, in the languages asked for, each artwork's together.
     func printings(of arts: [Art], scope: LanguageScope) -> [Card] {
         var out: [Card] = []

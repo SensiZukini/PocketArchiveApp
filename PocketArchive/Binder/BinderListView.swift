@@ -139,43 +139,28 @@ struct NewBinderSheet: View {
 
     var body: some View {
         PaperNavigationStack {
-            Form {
-                Section("Name") { TextField("Name", text: $name) }.listRowBackground(theme.surface)
-                Section("Fill it with") {
-                    ForEach(BinderTemplate.visible(model.gates)) { t in
-                        Button { template = t } label: {
-                            HStack(spacing: 13) {
-                                EnergyOrb(energy: t.energy, symbol: t.symbol, size: 34)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(t.title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Text(t.detail).font(.footnote).foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 4)
-                                Image(systemName: template == t ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(template == t ? theme.accent : Color.primary.opacity(0.22))
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).accessibilityAddTraits(template == t ? .isSelected : [])
+            PageColumn(spacing: 26) {
+                VStack(alignment: .leading, spacing: 14) {
+                    NameField(prompt: "Name", text: $name, onPanel: true)
+                    PocketLayoutPicker(columns: $columns, rows: $rows)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).surface()
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "Fill it with", subtitle: template.detail)
+                    TilePairs(items: BinderTemplate.visible(model.gates)) { t in
+                        Button { withAnimation(.snappy(duration: 0.22)) { template = t } } label: { SymbolTile(title: t.title, symbol: t.symbol, energy: t.energy, chosen: template == t) }
+                            .buttonStyle(.pressable).accessibilityHint(t.detail).accessibilityAddTraits(template == t ? .isSelected : []).accessibilityIdentifier("template-\(t.rawValue)")
+                    }
+                    if template != .blank && template != .wishlist {
+                        RowPanel { subject }
+                        Note(needsSubject ? "Choose one to fill the binder. Without it, the binder starts empty." : "\(plural(previewCount, "pocket")) will be filled.")
                     }
                 }
-                .listRowBackground(theme.surface)
-                if template != .blank && template != .wishlist {
-                    Section { subject } footer: {
-                        if needsSubject { Text("Choose one to fill the binder. Without it, the binder starts empty.") }
-                        else { Text("\(plural(previewCount, "pocket")) will be filled.") }
-                    }
-                    .listRowBackground(theme.surface)
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "One pocket for each", subtitle: mode == .artwork ? "Any printing of an artwork you own fills its pocket." : mode == .printing ? "Only that exact version fills its pocket." : "You choose every card yourself.")
+                    SegmentBar(selection: $mode, segments: [Segment(value: .artwork, title: "Artwork"), Segment(value: .printing, title: "Printing"), Segment(value: .custom, title: "Card I pick")])
                 }
-                Section("One pocket for each") {
-                    Picker("One pocket for each", selection: $mode) {
-                        Text("Artwork").tag(BinderMode.artwork); Text("Printing").tag(BinderMode.printing); Text("Card I pick").tag(BinderMode.custom)
-                    }
-                    .pickerStyle(.segmented).labelsHidden()
-                }
-                .listRowBackground(theme.surface)
-                Section("Pockets on a page") { PocketLayoutPicker(columns: $columns, rows: $rows) }.listRowBackground(theme.surface)
             }
-            .tint(theme.accent)
             .navigationTitle("New binder").navigationBarTitleDisplayMode(.inline)
             .onChange(of: template) {
                 param = ""
@@ -199,18 +184,12 @@ struct NewBinderSheet: View {
     @ViewBuilder private var subject: some View {
         switch template {
         case .pokemonArtwork, .masterSet, .cameo:
-            NavigationLink { SpeciesChooser(dex: $dex) } label: {
-                LabeledContent("Pokémon", value: Int(dex).flatMap { model.catalog?.species($0)?.nameEN } ?? "Choose")
-            }
+            NavigationLink { SpeciesChooser(dex: $dex) } label: { RowLabel(title: "Pokémon", value: Int(dex).flatMap { model.catalog?.species($0)?.nameEN } ?? "Choose") }.buttonStyle(.plain)
         case .artist:
-            NavigationLink { ArtistChooser(artistID: $param) } label: {
-                LabeledContent("Artist", value: param.isEmpty ? "Choose" : model.catalog?.artist(param)?.name ?? param)
-            }
+            NavigationLink { ArtistChooser(artistID: $param) } label: { RowLabel(title: "Artist", value: param.isEmpty ? "Choose" : model.catalog?.artist(param)?.name ?? param) }.buttonStyle(.plain)
         case .connecting:
-            Picker("Picture", selection: $param) {
-                Text("All connecting cards").tag("")
-                ForEach(model.catalog?.pieceGroups(scope: model.scope) ?? []) { g in Text(model.catalog?.card(g.cardIDs.first ?? "")?.title ?? g.id).tag(g.id) }
-            }
+            let groups = model.catalog?.pieceGroups(scope: model.scope) ?? []
+            NavigationLink { PieceChooser(groups: groups, key: $param) } label: { RowLabel(title: "Picture", value: param.isEmpty ? "All \(groups.count)" : groups.first { $0.id == param }.flatMap { model.catalog?.card($0.cardIDs.first ?? "")?.title } ?? param) }.buttonStyle(.plain)
         case .blank, .wishlist: EmptyView()
         }
     }
@@ -356,6 +335,34 @@ struct ArtistChooser: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Illustrator name")
         .navigationTitle("Choose an artist").navigationBarTitleDisplayMode(.inline)
         .screenBackground()
+    }
+}
+
+/// One of the pictures that are printed in pieces, or all of them.
+struct PieceChooser: View {
+    let groups: [PieceGroup]
+    @Binding var key: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        List {
+            row("All connecting cards", plural(groups.count, "picture"), "")
+            ForEach(groups) { g in row(model.catalog?.card(g.cardIDs.first ?? "")?.title ?? g.id, "\(g.label), \(plural(g.cardIDs.count, "piece"))", g.id) }
+        }
+        .navigationTitle("Choose a picture").navigationBarTitleDisplayMode(.inline)
+        .screenBackground()
+    }
+    private func row(_ title: String, _ detail: String, _ id: String) -> some View {
+        Button { key = id; dismiss() } label: {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                if key == id { Image(systemName: "checkmark").fontWeight(.semibold) }
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .listRowBackground(theme.surface)
     }
 }
 

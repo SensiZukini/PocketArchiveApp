@@ -19,9 +19,13 @@ struct CompareView: View {
         let family = (left.paintingID.flatMap { app.catalog?.cards(painting: $0) } ?? []).filter { $0.id != left.id }
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack(alignment: .top, spacing: 12) {
-                    pane(left)
-                    if let right { pane(right) } else { vacant(family.isEmpty) }
+                VStack(spacing: 10) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ZoomPane(card: left, link: link, close: $close)
+                        if let right { ZoomPane(card: right, link: link, close: $close) } else { vacant(family.isEmpty) }
+                    }
+                    both(caption)
+                    both(actions)
                 }
                 HStack {
                     Note("Pinch and drag either card. Both move together.")
@@ -61,25 +65,36 @@ struct CompareView: View {
             .frame(maxWidth: .infinity)
     }
 
-    private func pane(_ c: Card) -> some View {
-        let wish = wanted.first { $0.kind == .printing && $0.cardID == c.id }
-        return VStack(alignment: .leading, spacing: 10) {
-            ZoomPane(card: c, link: link, close: $close)
+    /// The same part of each card side by side, so that it starts at one height however long the part above it is.
+    private func both<Part: View>(_ part: (Card) -> Part) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            part(left).frame(maxWidth: .infinity, alignment: .topLeading)
+            Group { if let right { part(right) } else { Color.clear.frame(height: 0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+    private func place(_ c: Card) -> String { [app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ") }
+
+    private func caption(_ c: Card) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             CardTitle(card: c)
-            Text([app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
-            HStack(spacing: 2) {
+            Text(place(c)).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func actions(_ c: Card) -> some View {
+        let wish = wanted.first { $0.kind == .printing && $0.cardID == c.id }
+        return HStack(spacing: 2) {
                 Button { if let wish { context.delete(wish) } else { context.insert(WishlistEntry(printing: c.id, variantID: nil, name: c.title)) } } label: {
                     Image(systemName: wish == nil ? "star" : "star.fill").foregroundStyle(wish == nil ? Color.primary : theme.goldText)
                 }
-                .hitTarget().accessibilityLabel(wish == nil ? "Wishlist this exact printing" : "Remove from wishlist")
+                .hitTarget().accessibilityLabel("\(wish == nil ? "Wishlist this exact printing" : "Remove from wishlist"), \(place(c))")
                 Button { binderSheet = PocketRef(kind: .printing, cardID: c.id, variantID: c.defaultVariant) } label: { Image(systemName: "book.closed") }
-                    .hitTarget().accessibilityLabel("Add to binder")
-                NavigationLink(value: Route.card(c.id)) { Image(systemName: "plus.circle") }.hitTarget().accessibilityLabel("Open to add to collection")
+                    .hitTarget().accessibilityLabel("Add to binder, \(place(c))")
+                NavigationLink(value: Route.card(c.id)) { Image(systemName: "plus.circle") }.hitTarget().accessibilityLabel("Open to add to collection, \(place(c))")
                 Spacer(minLength: 0)
             }
             .font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary).padding(.leading, -12)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

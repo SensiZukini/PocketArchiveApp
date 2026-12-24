@@ -234,8 +234,14 @@ struct PrintingExplorerView: View {
     @State private var query = ""
     var body: some View {
         let results = model.catalog?.search(query, scope: model.scope, limit: 60) ?? []
+        let often = query.isEmpty ? model.catalog?.mostPrinted(model.scope) ?? [] : []
         PageColumn(spacing: 18) {
-            if results.isEmpty {
+            if !often.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "One artwork, many cards", subtitle: "These Pokémon artworks came back most often. Search for any other card to see its printings.")
+                    ArtWall(arts: often) { a in NavigationLink(value: Screen.printings(a.card)) { ArtTile(art: a) }.buttonStyle(.pressable) }
+                }
+            } else if results.isEmpty {
                 EmptyStateView(symbol: query.isEmpty ? "square.on.square.fill" : "magnifyingglass", title: query.isEmpty ? "One artwork, many cards" : "No matches",
                                message: query.isEmpty ? "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese."
                                                       : "Try the English or Japanese name, or the number printed on the card.")

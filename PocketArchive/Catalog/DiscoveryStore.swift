@@ -23,6 +23,8 @@ struct PieceGroup: Identifiable, Hashable {
     let id: String          // group key
     let format: String
     let cardIDs: [String]   // in position order
+    /// The format as it is printed on the cards.
+    var label: String { switch format { case "legend": "LEGEND"; case "v_union": "V-UNION"; default: format.asLabel } }
 }
 
 struct CardLink: Hashable { let kind: String; let otherID: String; let differs: [String] }

@@ -92,9 +92,8 @@ struct BinderEditorContent: View {
     var body: some View {
         let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: app.catalog)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {   // close together, so that a page of nine and its arrows stand above the tab bar
-                header(status)
-                PageStrip(m: m)
+            VStack(alignment: .leading, spacing: 14) {   // close together, so that a whole page and what can be done with it stand above the tab bar
+                HStack(spacing: 2) { PageStrip(m: m); steps }
                 if let page = m.layout.pages[safe: m.pageIndex] {
                     VStack(spacing: 6) {
                         BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, isLeft: m.spread.left == m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
@@ -102,15 +101,16 @@ struct BinderEditorContent: View {
                         pager(page, status)
                     }
                     SideBySide(spacing: 10) {
-                        Button { compose() } label: { Label(m.spread.pages.count == 2 ? "Design pages \(m.spread.pages[0] + 1) and \(m.spread.pages[1] + 1)" : "Design this page", systemImage: "book.pages").lineLimit(1).minimumScaleFactor(0.8) }
-                            .buttonStyle(.softPill).accessibilityIdentifier("compose-spread")
+                        let two = m.spread.pages.count == 2 ? m.spread.pages.map { $0 + 1 } : nil
+                        Button { compose() } label: { Label(two.map { "Design pages \($0[0])–\($0[1])" } ?? "Design this page", systemImage: "book.pages") }
+                            .buttonStyle(PillStyle(kind: .soft, inset: 10)).accessibilityLabel(two.map { "Design pages \($0[0]) and \($0[1])" } ?? "Design this page").accessibilityIdentifier("compose-spread")
                         if app.gates.isOpen(.scanner) {
-                            Button { app.scan(into: m.binder, page: m.pageIndex) } label: { Label("Scan cards in", systemImage: "viewfinder").lineLimit(1).minimumScaleFactor(0.8) }.buttonStyle(.softPill).accessibilityIdentifier("binder-scan")
+                            Button { app.scan(into: m.binder, page: m.pageIndex) } label: { Label("Scan cards in", systemImage: "viewfinder") }.buttonStyle(PillStyle(kind: .soft, inset: 10)).accessibilityIdentifier("binder-scan")
                         }
                     }
                 }
-                TrayView(m: m)
-                LegendView()
+                TrayView(m: m).padding(.top, 10)
+                whole(status).padding(.top, 10)
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
             .tint(theme.accent)
@@ -159,33 +159,42 @@ struct BinderEditorContent: View {
         }
     }
 
-    private func header(_ status: PocketStatusResolver) -> some View {
+    private var steps: some View {
+        HStack(spacing: 0) {
+            Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").hitTarget() }.disabled(!m.history.canUndo).accessibilityLabel("Undo")
+            Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").hitTarget() }.disabled(!m.history.canRedo).accessibilityLabel("Redo")
+        }
+        .font(.body.weight(.semibold)).padding(.trailing, -8)
+    }
+
+    /// The binder as a whole, and what the marks on its cards mean.
+    private func whole(_ status: PocketStatusResolver) -> some View {
         let refs = m.layout.placedRefs
         let have = refs.filter(status.isOwned).count
-        return HStack(spacing: 13) {
-            ProgressRing(value: refs.isEmpty ? 0 : Double(have) / Double(refs.count), size: 38, line: 5)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(refs.isEmpty ? "No cards yet" : "\(have) of \(refs.count) collected").font(.headline)
-                Text(m.binder.mode == .custom ? "Arranged by you" : m.binder.mode == .artwork ? "One pocket per artwork" : "One pocket per printing").font(.footnote).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 13) {
+                ProgressRing(value: refs.isEmpty ? 0 : Double(have) / Double(refs.count), size: 38, line: 5)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(refs.isEmpty ? "No cards yet" : "\(have) of \(refs.count) collected").font(.headline)
+                    Text(m.binder.mode == .custom ? "Arranged by you" : m.binder.mode == .artwork ? "One pocket per artwork" : "One pocket per printing").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").hitTarget() }.disabled(!m.history.canUndo).accessibilityLabel("Undo")
-                Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").hitTarget() }.disabled(!m.history.canRedo).accessibilityLabel("Redo")
-            }
-            .font(.body.weight(.semibold))
+            LegendView()
         }
+        .frame(maxWidth: .infinity, alignment: .leading).surface()
     }
 
     private func pager(_ page: BinderPage, _ status: PocketStatusResolver) -> some View {
-        let refs = page.slots.compactMap(\.ref)
+        let refs = page.slots.compactMap(\.ref), all = m.layout.placedRefs
+        let here = refs.filter(status.isOwned).count
         return HStack {
             Button { m.pageIndex -= 1 } label: { Image(systemName: "chevron.left").hitTarget() }.disabled(m.pageIndex == 0).accessibilityLabel("Previous page")
             Spacer()
             VStack(spacing: 1) {
                 Text("Page \(m.pageIndex + 1) of \(m.layout.pages.count), \(m.spread.left == m.pageIndex ? "left" : "right")").font(.subheadline.weight(.semibold).monospacedDigit())
-                Text(refs.isEmpty ? "Tap a pocket to fill it" : "\(refs.filter(status.isOwned).count) of \(refs.count) collected here").font(.caption).foregroundStyle(.secondary)
+                Text(refs.isEmpty ? "Tap a pocket to fill it" : "\(here) of \(refs.count) collected" + (all.count == refs.count ? "" : " here, \(all.filter(status.isOwned).count) of \(all.count) in all"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer()
             Button { m.pageIndex += 1 } label: { Image(systemName: "chevron.right").hitTarget() }.disabled(m.pageIndex >= m.layout.pages.count - 1).accessibilityLabel("Next page")
@@ -247,9 +256,10 @@ struct PageStrip: View {
                     Button { m.edit { BinderEngine.addPage(&$0) }; m.pageIndex = m.layout.pages.count - 1 } label: { Chip(title: "Add", symbol: "plus") }
                         .buttonStyle(.pressable).accessibilityLabel("Add page")
                 }
-                .padding(.horizontal, Metrics.margin)
+                .padding(.leading, Metrics.margin).padding(.trailing, 16)
             }
-            .padding(.horizontal, -Metrics.margin)
+            .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 16) } }
+            .padding(.leading, -Metrics.margin)
             .onChange(of: m.pageIndex) { if let p = m.layout.pages[safe: m.pageIndex] { withAnimation(.snappy) { proxy.scrollTo(p.id, anchor: .center) } } }
         }
     }
@@ -436,7 +446,7 @@ struct PocketActionBar: View {
         .padding(.horizontal, 14).padding(.vertical, 8)
     }
     private func action(_ title: String, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) { Label(title, systemImage: symbol) }.buttonStyle(.softPill)
+        Button(action: perform) { Label(title, systemImage: symbol) }.buttonStyle(PillStyle(kind: .soft, inset: 8))
     }
 }
 

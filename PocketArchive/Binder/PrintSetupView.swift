@@ -183,11 +183,11 @@ struct PrintSetupView: View {
             Text("Which cards").font(.headline)
             SegmentBar(selection: $selection, segments: PrintSelection.allCases.map { Segment(value: $0, title: "\($0.title) \(plan.count($0))") })
         }
-        if style != .checklist && (packed || plan.packing < plan.sheets.count) {
+        if style != .checklist && (packed || plan.packing < plan.filled.count) {
             Toggle(isOn: $packed) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Pack the cards together")
-                    Text(packed ? "Each card says which page and pocket it belongs in." : "\(plural(plan.packing, "sheet")) instead of \(plan.sheets.count). Each card then says which pocket it belongs in.").font(.footnote).foregroundStyle(.secondary)
+                    Text(packed ? "Each card says which page and pocket it belongs in." : "\(plural(plan.packing, "sheet")) instead of \(plan.filled.count). Each card then says which pocket it belongs in.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .surface().accessibilityIdentifier("print-packed")
@@ -321,7 +321,7 @@ struct PrintSetupView: View {
                         ProgressView(value: Double(n), total: Double(max(plan.sheets.count, 1))).tint(theme.accent)
                         Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
                     }
-                    Text("Sheet \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text("Writing page \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 case .no, .failed:
                     Button { make(plan) } label: { Text("Create PDF") }.buttonStyle(.pill).disabled(plan.sheets.isEmpty).opacity(plan.sheets.isEmpty ? 0.45 : 1).accessibilityIdentifier("create-pdf")
                     Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -360,6 +360,8 @@ struct PrintSetup: Equatable {
     let sheets: [PrintSheet]
     /// How many sheets it would be with the cards packed together.
     let packing: Int
+    /// The sheets with cards on them. The calibration page isn't one.
+    var filled: [PrintSheet] { sheets.filter { !$0.isCalibration } }
     let trouble: Trouble?
 
     struct Trouble: Equatable { let title: String; let reason: String; let ways: [Way] }
@@ -377,7 +379,7 @@ struct PrintSetup: Equatable {
         let pages = layout.pages
         if job.style == .checklist { sheets = planner.checklist(pages, chosen: chosen, calibration: calibration, wanted: wanted) }
         else { sheets = planner.sheets(pages, chosen: chosen, choice: choice, packed: packed, calibration: calibration, wanted: wanted) }
-        packing = planner.sheets(pages, chosen: chosen, choice: choice, packed: true, calibration: calibration, wanted: wanted).count
+        packing = planner.sheets(pages, chosen: chosen, choice: choice, packed: true, wanted: wanted).count
         let large = job.style == .checklist || packed ? [] : chosen.filter { p in !planner.fits(columns: pages[p].columns, rows: pages[p].rows) && pages[p].slots.indices.contains { wanted(SlotAddress(page: p, slot: $0)) } }
         trouble = large.isEmpty ? nil : Self.trouble(pages, large, planner, wanted)
     }
@@ -417,16 +419,17 @@ struct PrintSetup: Equatable {
     }
     var summary: String {
         guard !sheets.isEmpty else { return emptiness }
+        guard !filled.isEmpty else { return "Only the calibration page. \(emptiness)" }
         var papers: [(Paper, Int)] = []
-        for s in sheets { if let i = papers.firstIndex(where: { $0.0 == s.paper }) { papers[i].1 += 1 } else { papers.append((s.paper, 1)) } }
-        let on = papers.count == 1 ? "\(plural(sheets.count, "sheet")) of \(papers[0].0.title)" : papers.map { "\($0.1) × \($0.0.title)" }.joined(separator: " and ")
+        for s in filled { if let i = papers.firstIndex(where: { $0.0 == s.paper }) { papers[i].1 += 1 } else { papers.append((s.paper, 1)) } }
+        let on = (papers.count == 1 ? "\(plural(filled.count, "sheet")) of \(papers[0].0.title)" : papers.map { "\($0.1) × \($0.0.title)" }.joined(separator: " and ")) + (filled.count < sheets.count ? " and the calibration page" : "")
         let n = count(selection)
         if style == .checklist { return "\(on), \(cardCount(n)) to tick off" }
         let small = sheets.filter { $0.scale < 1 }.reduce(0) { $0 + $1.cells.count }
         return small == 0 ? "\(on), \(cardCount(n)) at actual size" : small == n ? "\(on), an overview, not actual size" : "\(on), \(cardCount(n - small)) at actual size, \(small) in an overview"
     }
 
-    func title(_ s: PrintSheet) -> String { "Sheet \(s.id) of \(sheets.count)" }
+    func title(_ s: PrintSheet) -> String { s.isCalibration ? "Calibration page" : "Sheet \(s.id) of \(filled.count)" }
     /// What is on a sheet, in a few words.
     func detail(_ s: PrintSheet) -> String {
         let paper = s.paper.title + (s.lie.landscape ? ", turned" : "")

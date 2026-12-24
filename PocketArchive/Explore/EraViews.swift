@@ -299,7 +299,7 @@ struct SetProgressTile: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Lettering(progress.set.englishName, .card).lineLimit(1).minimumScaleFactor(0.8)
                     ProgressTrack(value: progress.fraction, height: 6)
-                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

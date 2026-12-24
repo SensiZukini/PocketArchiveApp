@@ -51,6 +51,7 @@ final class BinderFlowTests: DemoCase {
         let app = launch()
         openBinder(app, "Charizard")
         tap(app, "Next page"); settle(); shot(app, "l20-binder-page", wait: 0.8)
+        XCTAssertLessThan(app.buttons["compose-spread"].frame.maxY, app.buttons["tab-explore"].frame.minY, "what can be done with a page isn't covered by the bottom bar")
         reach(app, app.buttons["compose-spread"]).tap()
         let a = any(app, "pocket-0-0"), b = any(app, "pocket-0-1")
         XCTAssertTrue(a.waitForExistence(timeout: 10)); XCTAssertTrue(wait { !a.label.contains("card,") }, a.label); shot(app, "l21-full-pages", wait: 1.5)

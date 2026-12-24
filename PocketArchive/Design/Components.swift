@@ -109,12 +109,14 @@ struct PillStyle: ButtonStyle {
     enum Kind { case solid, soft }
     var kind: Kind = .solid
     var fills = true
+    /// Less at the sides where several share a row.
+    var inset: CGFloat = 18
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, inset)
             .frame(maxWidth: fills ? .infinity : nil, minHeight: 48)
             .foregroundStyle(kind == .solid ? theme.onInk : Color.primary)
             .background(kind == .solid ? AnyShapeStyle(theme.ink) : AnyShapeStyle(theme.well), in: Capsule())
@@ -455,6 +457,55 @@ struct RowDivider: View {
     var body: some View { Rectangle().fill(theme.hairline).frame(height: 0.5).padding(.leading, inset) }
 }
 
+/// A symbol and a name: a place to go to, or one of a few choices.
+struct SymbolTile: View {
+    let title: String
+    let symbol: String
+    let energy: Energy
+    /// The one that is chosen.
+    var chosen = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 10) {
+            EnergyOrb(energy: energy, symbol: symbol, size: 32)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity).surface(padding: 11)
+        .overlay { if chosen { RoundedRectangle(cornerRadius: theme.radius, style: .continuous).strokeBorder(theme.accent, lineWidth: 2.5) } }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Tiles two by two, those of a row equally tall. An odd one at the end takes the whole width, and with very large text each one does.
+struct TilePairs<Item: Identifiable, Tile: View>: View {
+    let items: [Item]
+    @ViewBuilder let tile: (Item) -> Tile
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        let across = typeSize.isAccessibilitySize ? 1 : 2
+        VStack(spacing: 10) {
+            ForEach(Array(stride(from: 0, to: items.count, by: across)), id: \.self) { i in
+                HStack(spacing: 10) { ForEach(items[i..<min(i + across, items.count)]) { tile($0).frame(maxHeight: .infinity) } }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// Where something gets its name.
+struct NameField: View {
+    let prompt: String
+    @Binding var text: String
+    /// On a panel, where its usual color would not stand out.
+    var onPanel = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        TextField(prompt, text: $text).font(.body.weight(.medium)).submitLabel(.done)
+            .padding(.horizontal, 14).frame(minHeight: 46).background(onPanel ? theme.well : theme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    }
+}
+
 /// Two or three figures side by side.
 struct StatRow: View {
     struct Item: Identifiable { let value: String; let label: String; var id: String { label } }
@@ -601,6 +652,7 @@ struct SegmentBar<T: Hashable>: View {
             }
         }
         .padding(3).background(theme.well, in: Capsule())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // up to four share the width; past this their names would be cut
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

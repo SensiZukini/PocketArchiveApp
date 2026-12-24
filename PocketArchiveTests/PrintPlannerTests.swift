@@ -82,6 +82,9 @@ final class PrintPlannerTests: XCTestCase {
         XCTAssertEqual(s[1].part, 1); XCTAssertEqual(s[1].parts, 1, "one sheet of a split page is the only one with a card on it")
         XCTAssertEqual(p.sheets(three, chosen: [1, 9], choice: .split) { $0.page == 1 }.map(\.page), [1], "a page that isn't there is passed over")
         XCTAssertEqual(p.sheets(three, chosen: [0], choice: .split, calibration: true) { _ in true }.map(\.isCalibration), [true, false])
+        // The calibration page is printed first, and the sheets with cards are still counted from 1.
+        XCTAssertEqual(p.sheets(three, chosen: [0, 1], choice: .split, calibration: true) { _ in true }.map(\.id), [0, 1, 2])
+        XCTAssertEqual(p.checklist(three, chosen: [0, 1], calibration: true) { _ in true }.map(\.id), [0, 1])
     }
 
     func testPackingUsesTheFewestSheets() {

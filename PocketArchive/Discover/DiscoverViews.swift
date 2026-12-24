@@ -277,7 +277,7 @@ struct CameoIndexView: View {
         }
         .tint(theme.accent)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pokémon or number")
-        .navigationTitle("Cameos").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Hidden Pokémon").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { rows = model.catalog?.cameoSpecies(scope: model.scope) ?? []; loaded = true }
     }
 }
@@ -361,7 +361,7 @@ struct PieceGroupRow: View {
             PieceGrid(cards: cards, maxPixel: 420).frame(maxHeight: 230).frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(cards.first?.title ?? group.id, .row)
-                Text("\(group.format.asLabel) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.secondary)
+                Text("\(group.label) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

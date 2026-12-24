@@ -104,43 +104,41 @@ extension UserList {
 struct NewListSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var app
     @State private var name = ""
     @State private var kind = ListKind.manual
     @State private var parameter = ""
+
+    private struct Choice: Identifiable { let kind: ListKind, title: String, detail: String, symbol: String, energy: Energy; var id: String { kind.rawValue } }
+    private var choices: [Choice] {
+        var out = [Choice(kind: .manual, title: "Cards I pick", detail: "You add each card from its page.", symbol: "hand.tap.fill", energy: .fire)]
+        if app.gates.isOpen(.pokedex) { out.append(Choice(kind: .species, title: "One Pokémon", detail: "Every card of it, new ones included.", symbol: "pawprint.fill", energy: .grass)) }
+        if app.gates.isOpen(.catalog) {
+            out.append(Choice(kind: .illustrator, title: "One illustrator", detail: "Everything by them, new cards included.", symbol: "paintbrush.pointed.fill", energy: .psychic))
+            out.append(Choice(kind: .language, title: "One language", detail: "The cards of your collection in that language.", symbol: "character.book.closed.fill", energy: .water))
+        }
+        return out
+    }
     var body: some View {
         PaperNavigationStack {
-            Form {
-                Section("Name") { TextField("Trades, favorites, …", text: $name) }.listRowBackground(theme.surface)
-                Section {
-                    Picker("Holds", selection: $kind) {
-                        Text("Cards I pick").tag(ListKind.manual)
-                        if app.gates.isOpen(.pokedex) { Text("Every card of one Pokémon").tag(ListKind.species) }
-                        if app.gates.isOpen(.catalog) {
-                            Text("Everything by one illustrator").tag(ListKind.illustrator)
-                            Text("My cards in one language").tag(ListKind.language)
-                        }
+            PageColumn(spacing: 26) {
+                NameField(prompt: "Trades, favorites, …", text: $name)
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "What it holds", subtitle: choices.first { $0.kind == kind }?.detail)
+                    TilePairs(items: choices) { c in
+                        Button { withAnimation(.snappy(duration: 0.22)) { kind = c.kind } } label: { SymbolTile(title: c.title, symbol: c.symbol, energy: c.energy, chosen: kind == c.kind) }
+                            .buttonStyle(.pressable).accessibilityHint(c.detail).accessibilityAddTraits(kind == c.kind ? .isSelected : []).accessibilityIdentifier("list-\(c.kind.rawValue)")
                     }
-                    .pickerStyle(.inline).labelsHidden()
-                } header: { Text("What it holds") }
-                .listRowBackground(theme.surface)
-                if kind != .manual {
-                    Section {
-                        switch kind {
-                        case .species:
-                            NavigationLink { SpeciesChooser(dex: $parameter) } label: { LabeledContent("Pokémon", value: Int(parameter).flatMap { app.catalog?.species($0)?.nameEN } ?? "Choose") }
-                        case .illustrator:
-                            NavigationLink { ArtistChooser(artistID: $parameter) } label: { LabeledContent("Illustrator", value: parameter.isEmpty ? "Choose" : app.catalog?.artist(parameter)?.name ?? parameter) }
-                        case .language:
-                            Picker("Language", selection: $parameter) { Text("English").tag("en"); Text("Japanese").tag("ja") }.pickerStyle(.segmented)
-                        default: EmptyView()
-                        }
+                    switch kind {
+                    case .species:
+                        RowPanel { NavigationLink { SpeciesChooser(dex: $parameter) } label: { RowLabel(title: "Pokémon", value: Int(parameter).flatMap { app.catalog?.species($0)?.nameEN } ?? "Choose") }.buttonStyle(.plain) }
+                    case .illustrator:
+                        RowPanel { NavigationLink { ArtistChooser(artistID: $parameter) } label: { RowLabel(title: "Illustrator", value: parameter.isEmpty ? "Choose" : app.catalog?.artist(parameter)?.name ?? parameter) }.buttonStyle(.plain) }
+                    case .language: SegmentBar(selection: $parameter, segments: [Segment(value: "en", title: "English"), Segment(value: "ja", title: "Japanese")])
+                    default: EmptyView()
                     }
-                    .listRowBackground(theme.surface)
                 }
             }
-            .tint(theme.accent)
             .onChange(of: kind) { parameter = kind == .language ? "en" : "" }
             .navigationTitle("New list").navigationBarTitleDisplayMode(.inline)
             .toolbar {

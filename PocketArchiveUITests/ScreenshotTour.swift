@@ -249,7 +249,7 @@ final class ScreenshotTour: TourCase {
     }
 
     func testDiscoverySections() {
-        for (route, name, title) in [("page:artists", "71-artists", "Artists"), ("page:cameos", "72-cameos", "Cameos"),
+        for (route, name, title) in [("page:artists", "71-artists", "Artists"), ("page:cameos", "72-cameos", "Hidden Pokémon"),
                                      ("page:connecting", "73-connecting", "Connecting cards"), ("page:museum", "74-museum", "History museum"),
                                      ("page:palette", "75-palette", "By color"), ("page:artwork", "76-artwork", "By scene"),
                                      ("page:stats", "77-stats", "Statistics"), ("cameos:16", "78-cameo-pidgey", "Pidgey cameos"),

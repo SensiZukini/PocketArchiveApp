@@ -109,6 +109,10 @@ struct CollectionHome: View {
             if let value, let total = value.text {
                 Button { withAnimation(.snappy) { tab = .insights } } label: { figure(total, "market value") }.buttonStyle(.pressable).accessibilityIdentifier("collection-worth")
             } else if model.gates.isOpen(.prices) && value == nil { figure("…", "market value").accessibilityLabel("Market value, loading") }
+            else if model.gates.isOpen(.catalog) {
+                let sets = Set(owned.map(\.card.setID)).count
+                Button { withAnimation(.snappy) { tab = .sets } } label: { figure(sets.formatted(), sets == 1 ? "set" : "sets") }.buttonStyle(.pressable).accessibilityIdentifier("collection-sets")
+            }
         }
         .padding(.top, 2)
     }

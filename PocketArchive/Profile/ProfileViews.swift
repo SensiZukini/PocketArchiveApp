@@ -108,7 +108,7 @@ struct ProfileHome: View {
                     Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 }
             }
-            .surface(padding: 14).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, alignment: .leading).surface(padding: 14).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine).accessibilityIdentifier("open-\(title.lowercased())")

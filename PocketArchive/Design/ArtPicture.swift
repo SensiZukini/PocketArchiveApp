@@ -61,9 +61,9 @@ struct ArtFill: View {
 
 /// White words on a picture: a shade under them keeps them readable on any artwork.
 struct PictureShade: View {
-    var strength = 0.72
+    var strength = 0.74
     var body: some View {
-        LinearGradient(stops: [.init(color: .black.opacity(0), location: 0.25), .init(color: .black.opacity(strength * 0.55), location: 0.62), .init(color: .black.opacity(strength), location: 1)],
+        LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(strength * 0.25), location: 0.2), .init(color: .black.opacity(strength * 0.65), location: 0.45), .init(color: .black.opacity(strength), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
 }
@@ -88,7 +88,7 @@ struct PictureTile: View {
                 Text(title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 if let detail { Text(detail).font(.caption2.weight(.medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8) }
             }
-            .foregroundStyle(.white).shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+            .foregroundStyle(.white).shadow(color: .black.opacity(0.55), radius: 3.5, y: 1)
             .padding(10)
         }
         .frame(maxWidth: .infinity).frame(height: typeSize.isAccessibilitySize ? height * 1.35 : height)

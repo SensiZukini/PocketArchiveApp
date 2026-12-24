@@ -50,7 +50,7 @@ private struct TimelineSection: View {
                     .chartXSelection(value: $picked)
                     .chartXScale(domain: first...last)
                     .chartXAxis {
-                        AxisMarks(values: (first...last).filter { $0 % 5 == 0 }) { v in AxisValueLabel { if let y = v.as(Int.self) { Text(verbatim: String(y)) } } }
+                        AxisMarks(values: (first...last).filter { $0 % 5 == 0 }) { v in AxisValueLabel { if let y = v.as(Int.self) { Text(verbatim: String(y)).fixedSize() } } }
                     }
                     .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(theme.hairline); AxisValueLabel() } }
                     .frame(height: 170)

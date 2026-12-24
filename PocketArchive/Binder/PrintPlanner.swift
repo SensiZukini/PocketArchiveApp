@@ -47,7 +47,7 @@ struct PrintSheet: Identifiable, Hashable {
         let line: Line; let column: Int; let row: Int
         var address: SlotAddress? { if case .card(let a) = line { a } else { nil } }
     }
-    /// Sheets are counted from 1, the calibration sheet included.
+    /// Sheets are counted from 1. The calibration page, printed before them, is 0.
     let id: Int
     let paper: Paper
     var lie = PrintPlanner.Lie()
@@ -181,8 +181,8 @@ struct PrintPlanner: Hashable {
     /// Every sheet to print. `wanted` says which pockets have something on them; sheets without any are left out.
     func sheets(_ pages: [BinderPage], chosen: [Int], choice: OversizeChoice, packed: Bool = false, calibration: Bool = false, wanted: (SlotAddress) -> Bool) -> [PrintSheet] {
         var out: [PrintSheet] = []
-        func add(_ make: (Int) -> PrintSheet) { out.append(make(out.count + 1)) }
-        if calibration { add { PrintSheet(id: $0, paper: paper, isCalibration: true) } }
+        if calibration { out.append(PrintSheet(id: 0, paper: paper, isCalibration: true)) }
+        func add(_ make: (Int) -> PrintSheet) { out.append(make(out.count + (calibration ? 0 : 1))) }
         let all = chosen.filter(pages.indices.contains)
 
         if packed {
@@ -228,13 +228,14 @@ struct PrintPlanner: Hashable {
 
     /// The cards as lines in two columns, page by page, a tick in front of the ones you have.
     func checklist(_ pages: [BinderPage], chosen: [Int], calibration: Bool = false, wanted: (SlotAddress) -> Bool) -> [PrintSheet] {
-        var out: [PrintSheet] = calibration ? [PrintSheet(id: 1, paper: paper, isCalibration: true)] : []
+        var out: [PrintSheet] = calibration ? [PrintSheet(id: 0, paper: paper, isCalibration: true)] : []
+        func next() -> PrintSheet { PrintSheet(id: out.count + (calibration ? 0 : 1), paper: paper, list: list) }
         let rows = Int((paper.sizeMM.h - 2 * marginMM - Self.headerMM) / Self.lineMM)
         guard rows > 1 else { return out }
         var list: [PrintSheet.Entry] = [], column = 0, row = 0
         func turn() {
             row = 0; column += 1
-            if column == 2 { out.append(PrintSheet(id: out.count + 1, paper: paper, list: list)); list = []; column = 0 }
+            if column == 2 { out.append(next()); list = []; column = 0 }
         }
         for p in chosen where pages.indices.contains(p) {
             let on = pages[p].slots.indices.map { SlotAddress(page: p, slot: $0) }.filter(wanted)
@@ -246,7 +247,7 @@ struct PrintPlanner: Hashable {
                 list.append(.init(line: .card(a), column: column, row: row)); row += 1
             }
         }
-        if !list.isEmpty { out.append(PrintSheet(id: out.count + 1, paper: paper, list: list)) }
+        if !list.isEmpty { out.append(next()) }
         return out
     }
 }

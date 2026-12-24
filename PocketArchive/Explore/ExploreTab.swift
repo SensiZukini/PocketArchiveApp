@@ -29,6 +29,7 @@ struct ExploreTab: View {
 /// Home answers three questions in order: which card (search, scan), what's worth looking at today, and where to browse.
 struct ExploreHome: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var model
     @Query private var holdings: [Holding]
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
@@ -37,7 +38,7 @@ struct ExploreHome: View {
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
 
     var body: some View {
-        let entries = ExploreEntry.visible(model.gates).filter { $0 != .blind || model.catalog?.knowsArtwork == true }
+        let entries = ExploreEntry.visible(model.gates).filter { $0 != .blind || model.catalog?.knowsArtwork == true }, large = typeSize.isAccessibilitySize
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 if model.gates.isOpen(.catalog), let catalog = model.catalog {
@@ -52,7 +53,7 @@ struct ExploreHome: View {
                     if !started.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader(title: "Sets in progress")
-                            Carousel(spacing: 12) { ForEach(started.prefix(12)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * 0.66 } } }
+                            Carousel(spacing: 12) { ForEach(started.prefix(12)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * (large ? 0.88 : 0.66) } } }
                         }
                     }
                     BrowseSets(language: Binding(get: { language }, set: { browse = $0.rawValue }))
@@ -82,6 +83,9 @@ struct ExploreHome: View {
 private struct BrowseSets: View {
     @Binding var language: CatalogLanguage
     @Environment(AppModel.self) private var model
+    @ScaledMetric(relativeTo: .caption) private var scaled: CGFloat = 156
+    /// As wide as the names of eras and sets need, and never so wide that the next one is out of sight.
+    private var wide: CGFloat { min(scaled, 280) }
     var body: some View {
         let eras = Array((model.catalog?.eras(language) ?? []).reversed())   // newest first
         let latest = model.catalog?.latestSets(scope: language == .en ? .en : .ja) ?? []
@@ -91,10 +95,10 @@ private struct BrowseSets: View {
             }
             SegmentBar(selection: $language, segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
             shelf("Eras", "All \(eras.count)", Route.page(.eras), "all-eras")
-            Carousel(spacing: 12) { ForEach(eras) { EraTile(era: $0).frame(width: 156) } }.id("eras \(language.rawValue)")
+            Carousel(spacing: 12) { ForEach(eras) { EraTile(era: $0).frame(width: wide) } }.id("eras \(language.rawValue)")
             if !latest.isEmpty {
                 Text("New sets").font(.eyebrow).foregroundStyle(.secondary).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                Carousel(spacing: 12) { ForEach(latest) { SetTile(set: $0, logoHeight: 58).frame(width: 156) } }.id("new \(language.rawValue)")
+                Carousel(spacing: 12) { ForEach(latest) { SetTile(set: $0, logoHeight: 58).frame(width: wide) } }.id("new \(language.rawValue)")
             }
         }
     }
@@ -178,6 +182,7 @@ struct ScanCardsButton: View {
 private struct Showcase: View {
     let cards: [Card]
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: String?
 
@@ -211,7 +216,7 @@ private struct Showcase: View {
             VStack(spacing: 2) {
                 Lettering(card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
                 Text([model.catalog?.set(card.setID)?.englishName, card.credit.map { "Art by \($0)" }].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .animation(.snappy(duration: 0.25), value: card.id)
@@ -269,22 +274,12 @@ private struct ArtDoors: View {
 /// Reference pages and tools, small and side by side.
 private struct CollectorTools: View {
     let entries: [ExploreEntry]
-    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "For collectors")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                ForEach(entries) { e in
-                    e.link {
-                        HStack(spacing: 10) {
-                            EnergyOrb(energy: e.energy, symbol: e.symbol, size: 32)
-                            Text(e.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
-                        }
-                        .surface(padding: 11).contentShape(Rectangle())
-                    }
+            TilePairs(items: entries) { e in
+                e.link { SymbolTile(title: e.title, symbol: e.symbol, energy: e.energy) }
                     .buttonStyle(.pressable).accessibilityHint(e.detail).accessibilityIdentifier("explore-\(e.rawValue)")
-                }
             }
         }
     }
