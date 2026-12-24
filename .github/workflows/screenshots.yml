@@ -209,7 +209,11 @@ jobs:
         include:
           # Its simulator takes half a minute a card, so the tests are shared out.
           - mac: macos-15-intel
-            tests: testEachModelAnswersAsPyTorchDoes testLivePages
+            tests: testEachModelAnswersAsPyTorchDoes
+            conda: osx-64
+            sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
+          - mac: macos-15-intel
+            tests: testLivePages
             conda: osx-64
             sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
           - mac: macos-15-intel

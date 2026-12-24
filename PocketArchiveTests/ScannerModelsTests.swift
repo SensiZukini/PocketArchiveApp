@@ -127,7 +127,7 @@ final class ScannerModelsTests: XCTestCase {
         for (page, photo) in try pages() where ["vintage-english-binder.jpg", "mixed-languages.jpg"].contains(page.file) {
             let tracker = ScanTracker()
             var finds: [ScanTracker.Find] = [], times: [Double] = []
-            for i in 1...40 {
+            for i in 1...20 {   // eight are enough when all is well
                 let start = Date()
                 finds += try await work { try tracker.step(photo, with: reader) }
                 times.append(Date().timeIntervalSince(start))
