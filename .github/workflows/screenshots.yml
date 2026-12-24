@@ -244,6 +244,89 @@ jobs:
             --finish resnet10t "$RUNNER_TEMP/finish/weights.pt" 2>&1 | tee -a scanner.log
           "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py answers "$RUNNER_TEMP/finish" "$RUNNER_TEMP/scanner-download" "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
           python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
+      - name: The models chip by chip (temporary)
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          mkdir -p "$RUNNER_TEMP/variants"
+          cat > "$RUNNER_TEMP/variants.py" <<'PY'
+          import math, pathlib, subprocess, sys, time, warnings
+          tmp = pathlib.Path(sys.argv[1])
+          FORMS = {'matcher': ['shipped', 'zero', 'limit16000'], 'picker': ['shipped'], 'language': ['shipped', 'written', 'float32'], 'detector': ['shipped']}
+          if len(sys.argv) == 2:
+              import platform
+              units = ['CPU_ONLY', 'CPU_AND_GPU', 'CPU_AND_NE', 'ALL'] if platform.machine() == 'arm64' else ['CPU_ONLY']
+              jobs = [(n, f, u) for n in FORMS if n != 'detector' for f in FORMS[n] for u in units]
+              for j in jobs:
+                  try:
+                      r = subprocess.run([sys.executable, __file__, str(tmp), *j], capture_output=True, text=True, timeout=150)
+                      said = [l for l in r.stdout.splitlines() if l.startswith('SCANNER_VARIANT')]
+                      print(said[0] if said else f'SCANNER_VARIANT {" ".join(j)}: exit {r.returncode} {(r.stderr.strip().splitlines() or [""])[-1][:300]}', flush=True)
+                  except subprocess.TimeoutExpired:
+                      print(f'SCANNER_VARIANT {" ".join(j)}: over 150 s', flush=True)
+              sys.exit()
+          warnings.filterwarnings('ignore')
+          name, form, unit = sys.argv[2:5]
+          import coremltools as ct, numpy as np
+          unit_ = getattr(ct.ComputeUnit, unit)
+          shape = {'matcher': (4, 3, 224, 224), 'picker': (1, 3, 448, 320), 'language': (1, 3, 336, 448)}[name]
+          x = (np.arange(math.prod(shape)) % 251 / 250).astype(np.float32).reshape(shape)
+          kept = tmp / 'variants' / f'{name}-{form}.mlpackage'
+          want_ = tmp / 'variants' / f'{name}.npy'
+          if form != 'shipped' and not kept.exists():
+              import torch
+              sys.path[:0] = [str(tmp / 'code'), 'pipeline']
+              import build_scanner
+              from cardcorpus_scanner import tower
+              import torch.nn.functional as F
+              if name == 'matcher':
+                  import contextlib
+                  def attention(limit=64000.0):
+                      def f(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
+                          s = scale if scale is not None else 1 / math.sqrt(q.shape[-1])
+                          y = (q * (s / 16)) @ (k / 16).transpose(-2, -1)
+                          if form == 'zero':
+                              y = y.clamp(-250, 250)
+                              return ((y - y.amax(-1, keepdim=True)).clamp(min=-1.0) * 256).softmax(dim=-1) @ v
+                          return (y.clamp(-62.5, 62.5) * 256).softmax(dim=-1) @ v
+                      @contextlib.contextmanager
+                      def use():
+                          old, F.scaled_dot_product_attention = F.scaled_dot_product_attention, f
+                          try: yield
+                          finally: F.scaled_dot_product_attention = old
+                      return use()
+                  tower.clamped_attention = attention
+              elif form == 'written':
+                  F.hardswish = lambda t: t * ((t + 3).clamp(0, 6) / 6)
+                  F.hardsigmoid = lambda t: (t + 3).clamp(0, 6) / 6
+              convert = ct.convert
+              def only(*a, **k):
+                  if form == 'float32': k['compute_precision'] = ct.precision.FLOAT32
+                  return convert(*a, **k)
+              ct.convert = only
+              out = tmp / 'variants' / f'{name}-{form}-all'; out.mkdir(parents=True, exist_ok=True)
+              # build_scanner writes every model: the others are not needed here.
+              real = torch.jit.trace
+              class Skip(Exception): pass
+              wanted = {'matcher': (4, 3, 224, 224), 'language': (1, 3, 336, 448)}[name]
+              class Nothing:
+                  author = ''
+                  def save(self, p):
+                      f = pathlib.Path(p) / 'weight.bin'; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'0')
+              def trace(model, example, **k): return real(model, example, **k) if tuple(example.shape) == wanted else None
+              torch.jit.trace = trace
+              ct.convert = lambda traced, **k: Nothing() if traced is None else only(traced, **k)
+              build_scanner.convert_models(lambda f: tmp / 'scanner-download' / f, out, tmp / 'code', None)
+              (out / f'{name}.mlpackage').rename(kept)
+          path = tmp / 'scanner' / f'{name}.mlpackage' if form == 'shipped' else kept
+          m = ct.models.MLModel(str(path), compute_units=unit_)
+          given, gives = m.get_spec().description.input[0].name, m.get_spec().description.output[0].name
+          m.predict({given: x}); t = time.time(); got = np.asarray(m.predict({given: x})[gives], dtype=np.float64).reshape(-1); t = time.time() - t
+          import json
+          e = json.loads((tmp / 'finish/answers.json').read_text())[name]; want = np.array(e['values']); got = got[::e['every']]
+          print(f'SCANNER_VARIANT {name} {form} {unit}: alike {np.corrcoef(got, want)[0, 1]:.6f}, not a number {int(np.isnan(got).sum())} of {got.size}, {t:.2f} s')
+          PY
+          "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/variants.py" "$RUNNER_TEMP" 2>&1 | tee -a scanner.log
       - name: Compare the models and scan the photos
         timeout-minutes: 50
         env:
