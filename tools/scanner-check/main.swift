@@ -32,7 +32,12 @@ final class PipedModels: ScanModels {
     func cells(_ c: RGBImage) -> [Float] { ask("cells \(c.width) \(c.height)", c.pixels) }
     func fingerprints(_ x: [Float]) -> [Float] { ask("fingerprints \(x.count)", x) }
     func printFingerprint(_ x: [Float]) -> [Float] { ask("print \(x.count)", x) }
-    func characters(_ x: [Float]) -> [Float] { ask("characters \(x.count)", x) }
+    /// The number reader's second half is the app's own code when the scanner folder has it.
+    let layers = try? NumberLayers(folder: URL(fileURLWithPath: CommandLine.arguments[1]))
+    func characters(_ x: [Float]) -> [Float] {
+        guard let layers else { return ask("characters \(x.count)", x) }
+        return layers.scores(ask("strips \(x.count)", x))
+    }
     func languages(_ x: [Float]) -> [Float] { ask("languages \(x.count)", x) }
     func finish(_ x: [Float]) -> [Float]? { let a = ask("finish \(x.count)", x); return a.isEmpty ? nil : a }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The app's own scanner code against labelled photos, on Linux or macOS, with the release's original weights.
 
-    swiftc -O -o scanner-check tools/scanner-check/main.swift PocketArchive/Scanner/{ScanGeometry,CardDetector,NumberReader,ScanIndex,ScanFusion,CardFinish,CardScanner}.swift
+    swiftc -O -o scanner-check tools/scanner-check/main.swift PocketArchive/Scanner/{ScanGeometry,CardDetector,NumberReader,ScanIndex,ScanFusion,CardFinish,NumberLayers,CardScanner}.swift
     python tools/scanner-check/check.py --runner ./scanner-check --pack <build_scanner.py folder> --code <pokemon-card-scanner checkout> \\
         --weights <hf snapshot> --photos photos.json --out results.jsonl [--shard 0/4]
 
@@ -36,6 +36,16 @@ class Models:
         self.reader = go(crnn.eval(), 'number-reader', torch.rand(64, 1, 48, 384), {0: 'batch'})
         o = onnxruntime.SessionOptions(); o.intra_op_num_threads = threads
         self.language = onnxruntime.InferenceSession(str(m / 'language-classifier.onnx'), o, providers=['CPUExecutionProvider'])
+
+        class Half(torch.nn.Module):   # the number reader up to its LSTM layers, as pipeline/build_scanner.py splits it
+            def __init__(self):
+                super().__init__()
+                self.crnn = crnn
+
+            def forward(self, x):
+                return self.crnn.proj(self.crnn.conv(x).permute(0, 3, 1, 2).flatten(2)).permute(0, 2, 1)
+
+        self.strips = go(Half().eval(), 'number-strips', torch.rand(60, 1, 48, 384), {0: 'batch'})
         self.finish = None
         if finish:
             import timm
@@ -58,6 +68,8 @@ class Models:
             return self.picker((x.view(1, 3, 448, 320) - self.pick_norm[0]) / self.pick_norm[1]).numpy()
         if op == 'finish':
             return np.zeros(0) if self.finish is None else self.finish((x.view(1, 3, 320, 224) - self.norm[0]) / self.norm[1]).numpy()
+        if op == 'strips':
+            return np.concatenate([self.strips(b).numpy() for b in x.view(-1, 1, 48, 384).split(60)])
         if op == 'characters':
             return np.concatenate([self.reader(b).numpy() for b in x.view(-1, 1, 48, 384).split(60)])
         return self.language.run(None, {'image': ((x.view(1, 3, 336, 448) - self.norm[0]) / self.norm[1]).numpy()})[0]

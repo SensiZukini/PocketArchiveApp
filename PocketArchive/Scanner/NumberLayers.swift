@@ -16,6 +16,16 @@ struct NumberLayers {
     private let head: [Float], headBias: [Float]
     let classes: Int
 
+    /// From a scanner folder of a pack.
+    init(folder: URL) throws {
+        struct Reader: Decodable { let charset: String }
+        guard let d = try? Data(contentsOf: folder.appendingPathComponent(Self.file)) else { throw ScannerError.missingFile(Self.file) }
+        guard let r = try? JSONDecoder().decode(Reader.self, from: Data(contentsOf: folder.appendingPathComponent("config.json"))) else { throw ScannerError.badFile("config.json") }
+        var w = [Float](repeating: 0, count: d.count / 4)
+        _ = w.withUnsafeMutableBytes { d.copyBytes(to: $0) }
+        try self.init(w, classes: r.charset.count + 1)
+    }
+
     /// The weights in the order pipeline/build_scanner.py writes them.
     init(_ w: [Float], classes: Int) throws {
         var at = 0
