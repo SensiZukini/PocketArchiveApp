@@ -73,10 +73,12 @@ final class ScanWorker: @unchecked Sendable {
     /// Every card in a photo from the library.
     func read(photo: RGBImage) throws -> (seen: [Seen], missed: Int) {
         try queue.sync {
-            guard let reader = reader as? PhotoReader else { return ([], 0) }
-            let all = try reader.readAll(in: photo)
-            let known = all.filter(\.isKnown)
-            return (known.map { Seen(place: -1, reading: $0, check: !$0.isSettled, another: true, photo: Self.photo($0)) }, all.count - known.count)
+            try autoreleasepool {
+                guard let reader = reader as? PhotoReader else { return ([], 0) }
+                let all = try reader.readAll(in: photo)
+                let known = all.filter(\.isKnown)
+                return (known.map { Seen(place: -1, reading: $0, check: !$0.isSettled, another: true, photo: Self.photo($0)) }, all.count - known.count)
+            }
         }
     }
 

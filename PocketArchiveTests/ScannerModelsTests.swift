@@ -15,6 +15,13 @@ final class ScannerModelsTests: XCTestCase {
         var known: [Card] { cards.filter { $0.id.hasPrefix("english/") || $0.id.hasPrefix("japanese/") } }
     }
 
+    private let queue = DispatchQueue(label: "scan", qos: .userInitiated)
+    /// On a queue of its own and with the memory given back after every step, as the app does it (`ScanWorker`).
+    private func work<T>(_ body: @escaping () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { c in queue.async { c.resume(with: Result { try autoreleasepool(invoking: body) }) } }
+    }
+    private func seconds(since start: Date) -> String { String(format: "%.2f", Date().timeIntervalSince(start)) }
+
     private func setting(_ name: String) throws -> URL {
         guard let v = ProcessInfo.processInfo.environment[name], !v.isEmpty else { throw XCTSkip("\(name) is not set") }
         return URL(fileURLWithPath: v, isDirectory: true)
@@ -41,13 +48,34 @@ final class ScannerModelsTests: XCTestCase {
         return found.filter { ScanGeometry.overlap($0.quad, q) > 0.5 }.max { ScanGeometry.overlap($0.quad, q) < ScanGeometry.overlap($1.quad, q) }
     }
 
+    /// Each model alone: it answers with real numbers, and how long that takes.
+    func testEachModel() async throws {
+        let m = try await scanner().models
+        func gray(_ n: Int) -> [Float] { [Float](repeating: 0.5, count: n) }
+        let runs: [(name: String, run: () throws -> [Float])] = [
+            ("detector", { try m.cells(RGBImage(width: 960, height: 1280, pixels: [UInt8](repeating: 128, count: 960 * 1280 * 3))) }),
+            ("matcher", { try m.fingerprints(gray(4 * 3 * 224 * 224)) }),
+            ("picker", { try m.printFingerprint(gray(3 * 448 * 320)) }),
+            ("number-reader", { try m.characters(gray(180 * 48 * 384)) }),
+            ("language", { try m.languages(gray(3 * 336 * 448)) }),
+        ]
+        for (name, run) in runs {
+            for i in 1...3 {
+                let start = Date(), out = try await work(run)
+                print("SCANNER_SPEED \(name) \(i): \(seconds(since: start)) s")
+                XCTAssertFalse(out.isEmpty, name)
+                XCTAssertTrue(out.allSatisfy(\.isFinite), name)
+            }
+        }
+    }
+
     /// As from the photo library: whole pages at once.
     func testPhotosOfPages() async throws {
         let reader = ScannerReader(try await scanner(), languages: ["en", "ja"])
         var right = 0, all = 0, wrong: [String] = []
         for (page, photo) in try pages() {
-            let start = Date(), found = try reader.readAll(in: photo)
-            print("SCANNER \(page.file): \(found.count) cards in \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
+            let start = Date(), found = try await work { try reader.readAll(in: photo) }
+            print("SCANNER \(page.file): \(found.count) cards in \(seconds(since: start)) s")
             for c in page.known {
                 all += 1
                 let r = match(found, c, page, photo)
@@ -65,10 +93,11 @@ final class ScannerModelsTests: XCTestCase {
         for (page, photo) in try pages() where ["vintage-english-binder.jpg", "mixed-languages.jpg"].contains(page.file) {
             let tracker = ScanTracker()
             var finds: [ScanTracker.Find] = [], times: [Double] = []
-            for _ in 0..<40 {
+            for i in 1...40 {
                 let start = Date()
-                finds += try tracker.step(photo, with: reader)
+                finds += try await work { try tracker.step(photo, with: reader) }
                 times.append(Date().timeIntervalSince(start))
+                print("SCANNER_FRAME \(page.file) \(i): \(seconds(since: start)) s, \(finds.count) taken")
                 if !tracker.places.isEmpty && tracker.places.allSatisfy({ if case .found = $0.state { true } else { false } }) { break }
             }
             times.sort()
