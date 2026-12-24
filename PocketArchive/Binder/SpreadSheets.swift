@@ -456,7 +456,7 @@ struct SpreadSourceSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 if !query.isEmpty {
-                    let n = app.catalog?.arts(query, scope: app.scope).count ?? 0
+                    let n = app.catalog?.count(query, scope: app.scope) ?? 0
                     ActionBar {
                         Button { pick(.art(query)); dismiss() } label: { Text(n == 0 ? "No artwork has all of that" : "Use \(plural(n, "artwork"))") }
                             .buttonStyle(.pill).disabled(n == 0).opacity(n == 0 ? 0.5 : 1).accessibilityIdentifier("source-use")

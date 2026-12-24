@@ -205,6 +205,11 @@ struct GalleryWall: View {
     @State private var owned = OwnershipFilter.all
     @State private var found: [Art]?
     @State private var foundFor: ArtQuery?
+    /// Counted along with what was found: weaker matches, and Energy cards with the same colors or scenes.
+    @State private var beyond = (maybe: 0, energy: 0)
+    /// Every printing of what was found, by artwork, once it is asked for.
+    @State private var printings: [String: [Card]]?
+    @State private var looked = 0
     @State private var wider = false
     @State private var listing: Card?
     @State private var pocketing: Card?
@@ -217,6 +222,7 @@ struct GalleryWall: View {
         var title: String { switch self { case .artwork: "Artwork only"; case .cards: "Whole cards"; case .printings: "Every printing" } }
     }
     private struct Ask: Hashable { let query: ArtQuery, scope: LanguageScope, order: String, wider: Bool }
+    private struct Each: Hashable { let asked: Bool, looked: Int }
 
     var body: some View {
         let copies = holdings.countByCard
@@ -230,23 +236,24 @@ struct GalleryWall: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 220)
             } else if arts.isEmpty {
                 EmptyStateView(symbol: "photo.artframe", title: "Nothing with all of that", message: "Take something out of the filter, or choose another language.", action: canReset ? "Clear filters" : nil) { reset() }
-            } else if shows == .printings {
-                CardGrid(cards: model.catalog?.printings(of: arts, scope: model.scope) ?? [])
+            } else if shows == .printings, let printings {
+                CardGrid(cards: arts.flatMap { printings[$0.key] ?? [$0.card] })
             } else {
-                ArtWall(arts: arts, wholeCards: shows == .cards) { a in
+                ArtWall(arts: arts, wholeCards: shows != .artwork) { a in
                     NavigationLink(value: Route.card(a.card.id)) {
-                        ArtTile(art: a, owned: copies[a.card.id] ?? 0, picked: saved.contains(a.key), wholeCards: shows == .cards, named: theme.density != .compact)
+                        ArtTile(art: a, owned: copies[a.card.id] ?? 0, picked: saved.contains(a.key), wholeCards: shows != .artwork, named: theme.density != .compact)
                     }
                     .buttonStyle(.pressable)
                     .contextMenu { ArtMenu(card: a.card, picked: saved.contains(a.key), listing: $listing, pocketing: $pocketing) }
                 }
                 .id(Trial.n == 2 || Trial.n == 4 ? showsRaw : "")
             }
-            if found != nil { ending(all) }
+            if found != nil { ending }
         }
         .onChange(of: showsRaw) { restore() }
         .onChange(of: found?.count) { restore() }
         .task(id: Ask(query: query, scope: model.scope, order: orderRaw, wider: wider)) { await look() }
+        .task(id: Each(asked: shows == .printings, looked: looked)) { await lookAtEach(shows == .printings) }
         .artSheets(listing: $listing, pocketing: $pocketing)
         .spreadComposer($composing)
         .toolbar {
@@ -343,27 +350,20 @@ struct GalleryWall: View {
 
     // MARK: After the last picture
 
-    @ViewBuilder private func ending(_ all: [Art]) -> some View {
+    @ViewBuilder private var ending: some View {
         if let catalog = model.catalog {
             let info = catalog.artScenes(.both).filter { query.scenes.contains($0.id) }
             VStack(alignment: .leading, spacing: 12) {
-                if !query.scenes.isEmpty && !wider {
-                    let more = catalog.arts(query, scope: model.scope, wider: true).count - all.count
-                    if more > 0 {
-                        Button { withAnimation { wider = true } } label: {
-                            RowLabel(title: "\(more.formatted()) more that may fit", detail: "Arguable, or the image model was less sure",
-                                     symbol: "questionmark", energy: .normal).surface(padding: 0)
-                        }
-                        .buttonStyle(.pressable).accessibilityIdentifier("gallery-wider")
+                if beyond.maybe > 0 {
+                    Button { withAnimation { wider = true } } label: {
+                        RowLabel(title: "\(beyond.maybe.formatted()) more that may fit", detail: "Arguable, or the image model was less sure",
+                                 symbol: "questionmark", energy: .normal).surface(padding: 0)
                     }
+                    .buttonStyle(.pressable).accessibilityIdentifier("gallery-wider")
                 }
-                if query.kind != .energy {
-                    var energy = query; let _ = energy.kind = .energy
-                    let n = catalog.arts(energy, scope: model.scope).count
-                    if n > 0 {
-                        NavigationLink(value: Route.gallery(energy)) { RowLabel(title: "Energy cards", detail: "\(plural(n, "artwork")), kept apart so they don't crowd out the rest", symbol: "bolt.fill", energy: .electric).surface(padding: 0) }
-                            .buttonStyle(.pressable).accessibilityIdentifier("gallery-energy")
-                    }
+                if beyond.energy > 0 {
+                    NavigationLink(value: Route.gallery(energy(query))) { RowLabel(title: "Energy cards", detail: "\(plural(beyond.energy, "artwork")), kept apart so they don't crowd out the rest", symbol: "bolt.fill", energy: .electric).surface(padding: 0) }
+                        .buttonStyle(.pressable).accessibilityIdentifier("gallery-energy")
                 }
                 if info.count == 1, let p = info[0].precision {
                     Note("Found by an image model, not named by the publisher. " + (p > 0.995 ? "Each one was checked." : "Going by checked samples, about \(Int((p * 100).rounded()))% clearly show it."))
@@ -376,13 +376,26 @@ struct GalleryWall: View {
 
     // MARK: Looking
 
+    private func energy(_ q: ArtQuery) -> ArtQuery { var e = q; e.kind = .energy; return e }
+
+    /// Everything is looked up and counted off the main thread: a broad question takes a tenth of a second.
     private func look() async {
         guard let catalog = model.catalog else { found = []; return }
         let q = query, scope = model.scope, order = ArtOrder(rawValue: orderRaw) ?? .varied, wide = wider && foundFor?.scenes == query.scenes
         if foundFor?.scenes != nil && !wide { wider = false }
-        let arts = await Task.detached(priority: .userInitiated) { catalog.gallery(q, scope: scope, order: order, wider: wide) }.value
+        let e = q.kind == .energy ? nil : energy(q)
+        let (arts, maybe, others) = await Task.detached(priority: .userInitiated) {
+            let arts = catalog.gallery(q, scope: scope, order: order, wider: wide)
+            return (arts, q.scenes.isEmpty || wide ? 0 : catalog.count(q, scope: scope, wider: true) - arts.count, e.map { catalog.count($0, scope: scope) } ?? 0)
+        }.value
         guard !Task.isCancelled else { return }
-        found = arts; foundFor = q
+        found = arts; foundFor = q; beyond = (maybe, others); looked += 1
+    }
+    private func lookAtEach(_ asked: Bool) async {
+        guard asked, let catalog = model.catalog, let found else { printings = nil; return }
+        let scope = model.scope
+        let all = await Task.detached(priority: .userInitiated) { Dictionary(grouping: catalog.printings(of: found, scope: scope), by: CatalogStore.artKey) }.value
+        if !Task.isCancelled { printings = all }
     }
 
     private func keep(_ arts: [Art]) {

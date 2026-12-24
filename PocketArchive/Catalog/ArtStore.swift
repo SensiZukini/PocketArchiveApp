@@ -222,9 +222,8 @@ extension CatalogStore {
         }
     }
 
-    /// All artworks that have everything asked for, strongest match first. `wider` adds the ones the image model was less sure about.
-    func arts(_ q: ArtQuery, scope: LanguageScope, wider: Bool = false) -> [Art] {
-        guard knowsArtwork else { return [] }
+    /// The rows that have everything asked for, how strongly each does, and whether for sure.
+    private func asked(_ q: ArtQuery, _ scope: LanguageScope, _ wider: Bool) -> (rows: String, strength: String, certain: String, params: [SQLiteDB.Value]) {
         var joins = "", match: [String] = [], sure: [String] = [], params: [SQLiteDB.Value] = []
         for (i, s) in q.scenes.enumerated() {
             joins += " JOIN art_tags t\(i) ON t\(i).art=a.id AND t\(i).tag=?\(wider ? "" : " AND t\(i).sure=1")"
@@ -242,10 +241,22 @@ extension CatalogStore {
         case .dark?: kind += " AND a.light<50"
         case nil: break
         }
-        let m = match.isEmpty ? "1.0" : match.joined(separator: "*"), s = sure.isEmpty ? "1" : sure.joined(separator: "*")
-        return (try? db.query("SELECT \(Self.artCols), \(m) strength, \(s) certain \(artRows(scope, joins)) WHERE c.image_exact=1 \(kind) ORDER BY certain DESC, strength DESC, a.id", params) { r in
+        return ("\(artRows(scope, joins)) WHERE c.image_exact=1 \(kind)", match.isEmpty ? "1.0" : match.joined(separator: "*"), sure.isEmpty ? "1" : sure.joined(separator: "*"), params)
+    }
+
+    /// All artworks that have everything asked for, strongest match first. `wider` adds the ones the image model was less sure about.
+    func arts(_ q: ArtQuery, scope: LanguageScope, wider: Bool = false) -> [Art] {
+        guard knowsArtwork else { return [] }
+        let ask = asked(q, scope, wider)
+        return (try? db.query("SELECT \(Self.artCols), \(ask.strength) strength, \(ask.certain) certain \(ask.rows) ORDER BY certain DESC, strength DESC, a.id", ask.params) { r in
             var a = mapArt(r); a.match = r.double(26) ?? 1; a.sure = r.int(27) != 0; return a
         }) ?? []
+    }
+    /// How many of them there are.
+    func count(_ q: ArtQuery, scope: LanguageScope, wider: Bool = false) -> Int {
+        guard knowsArtwork else { return 0 }
+        let ask = asked(q, scope, wider)
+        return (try? db.query("SELECT COUNT(*) \(ask.rows)", ask.params) { $0.int(0) ?? 0 })?.first ?? 0
     }
 
     /// How many artworks a language has, and how many of them can be shown without any of the card's words.

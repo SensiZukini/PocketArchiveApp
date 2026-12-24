@@ -160,6 +160,9 @@ final class ArtStoreTests: XCTestCase {
         for scope in LanguageScope.allCases {
             for x in s.artScenes(scope) { XCTAssertEqual(x.count, s.arts(ArtQuery(scenes: [x.id]), scope: scope).count, "\(x.id), \(scope)") }
             for x in s.artColors(scope) { XCTAssertEqual(x.count, s.arts(ArtQuery(colors: [x.color.rawValue]), scope: scope).count, "\(x.color), \(scope)") }
+            for q in [ArtQuery(), ArtQuery(names: ["beach"]), ArtQuery(names: ["blue", "black"]), ArtQuery(scenes: ["sea"], tone: .dark), ArtQuery(colors: ["blue"], kind: .energy)] {
+                for wider in [false, true] { XCTAssertEqual(s.count(q, scope: scope, wider: wider), s.arts(q, scope: scope, wider: wider).count, "\(q), \(scope), \(wider)") }
+            }
             let covers = s.artCovers(scope), there = Set(s.artScenes(scope).compactMap(\.cover))
             XCTAssertTrue(there.isSubset(of: covers.scenes.map(\.card)), "Home shows the same covers")
         }
