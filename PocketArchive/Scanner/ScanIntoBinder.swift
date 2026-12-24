@@ -74,7 +74,7 @@ struct ScanDestinationPill: View {
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).opacity(0.7)
             }
             .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 44)
-            .background(.black.opacity(0.55), in: Capsule()).contentShape(Capsule())
+            .background(.black.opacity(0.78), in: Capsule()).contentShape(Capsule())     // readable over a bright card too
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine).accessibilityHint("Choose where scanned cards go").accessibilityIdentifier("scan-destination")
@@ -87,41 +87,33 @@ struct ScanDestinationSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var creating = false
     @State private var moving: Move?
+    /// The binder that was chosen when this opened. It stands first; nothing changes places while one chooses.
+    @State private var first: UUID?
 
     private struct Move { let target: ScanTarget?; let name: String }
+
+    init(session: ScanSession) { self.session = session; _first = State(initialValue: session.basket.target?.binder) }
 
     var body: some View {
         let basket = session.basket, now = basket.target, binder = binders.first { $0.id == now?.binder }
         PaperNavigationStack {
             PageColumn(spacing: 24) {
-                if let binder { settings(binder) } else {
-                    HStack(spacing: 14) {
-                        EnergyOrb(energy: .grass, symbol: "square.stack.fill", size: 40)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("My collection").font(.headline)
-                            Text("After a look at them, scanned cards count as copies you own.").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(theme.accent)
-                    }
-                    .surface().accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
+                RowPanel {
+                    row("My collection", "After a look at them, scanned cards count as copies you own.", "square.stack.fill", .grass, basket.count(for: nil), binder == nil) { go(nil, "my collection") }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(title: binder == nil ? "Or put them in a binder" : "Somewhere else",
-                                  subtitle: binder == nil ? "Each card gets a pocket. Your collection stays as it is unless you say so." : nil)
+                    SectionHeader(title: "Or put them in a binder", subtitle: "Each card gets a pocket. Your collection stays as it is unless you say so.")
                     RowPanel {
-                        if binder != nil {
-                            row("My collection", "Scanned cards count as copies you own", "square.stack.fill", .grass, basket.count(for: nil)) { go(nil, "my collection") }
+                        ForEach(binders.filter { $0.id == first } + binders.filter { $0.id != first }) { b in
+                            row(b.name, detail(b), "book.closed.fill", Energy.types[abs(b.name.count + b.layout.pages.count) % Energy.types.count], basket.count(for: b.id), b.id == binder?.id) { go(ScanTarget(binder: b.id), b.name) }
+                            if b.id == binder?.id { settings(b).transition(.opacity) }
                             RowDivider()
                         }
-                        ForEach(binders.filter { $0.id != binder?.id }) { b in
-                            row(b.name, detail(b), "book.closed.fill", Energy.types[abs(b.name.count + b.layout.pages.count) % Energy.types.count], basket.count(for: b.id)) { go(ScanTarget(binder: b.id), b.name) }
-                            RowDivider()
-                        }
-                        row("New binder", "Name it, choose its pockets, start scanning", "plus", .normal, 0) { creating = true }.accessibilityIdentifier("scan-new-binder")
+                        row("New binder", "Name it, choose its pockets, start scanning", "plus", .normal, 0, false) { creating = true }.accessibilityIdentifier("scan-new-binder")
                     }
                 }
             }
@@ -139,8 +131,9 @@ struct ScanDestinationSheet: View {
 
     private var one: Bool { session.basket.currentCount == 1 }
 
-    private func row(_ title: String, _ detail: String, _ symbol: String, _ energy: Energy, _ waiting: Int, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { RowLabel(title: title, detail: waiting > 0 ? "\(detail) · \(waiting) waiting" : detail, symbol: symbol, energy: energy, chevron: false) }.buttonStyle(.plain).accessibilityIdentifier("scan-into")
+    private func row(_ title: String, _ detail: String, _ symbol: String, _ energy: Energy, _ waiting: Int, _ chosen: Bool, _ act: @escaping () -> Void) -> some View {
+        Button { if !chosen { act() } } label: { RowLabel(title: title, detail: waiting > 0 && !chosen ? "\(detail) · \(waiting) waiting" : detail, symbol: symbol, energy: energy, chevron: false, chosen: chosen) }
+            .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("scan-into")
     }
     private func detail(_ b: Binder) -> String {
         let l = b.layout, free = ScanPlacing.freePockets(l)
@@ -151,20 +144,18 @@ struct ScanDestinationSheet: View {
         let m = Move(target: t, name: name)
         if session.basket.current.isEmpty { aim(m, taking: false) } else { moving = m }
     }
-    private func aim(_ m: Move, taking: Bool) { session.basket.aim(at: m.target, taking: taking); if m.target == nil { dismiss() } }
+    private func aim(_ m: Move, taking: Bool) {
+        withAnimation(.snappy(duration: 0.28)) { session.basket.aim(at: m.target, taking: taking) }
+        if m.target == nil { dismiss() }
+    }
+
+    /// Settings start where the name of their binder does, unless the text is so large that they need the room.
+    private var inset: CGFloat { type.isAccessibilitySize ? 16 : 63 }
 
     /// How the chosen binder is filled.
     private func settings(_ b: Binder) -> some View {
         let l = b.layout, first = l.pages.first { $0.id == session.basket.target?.page } ?? l.pages.first
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 14) {
-                EnergyOrb(energy: Energy.types[abs(b.name.count + l.pages.count) % Energy.types.count], symbol: "book.closed.fill", size: 40)
-                VStack(alignment: .leading, spacing: 1) { Text(b.name).font(.headline).lineLimit(2); Text(detail(b)).font(.footnote).foregroundStyle(.secondary) }
-                Spacer(minLength: 0)
-                Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(theme.accent)
-            }
-            .padding(16).accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
-            RowDivider(inset: 16)
             line("Begin on") {
                 Menu {
                     Picker("Begin on", selection: bind(\.page)) {
@@ -176,25 +167,22 @@ struct ScanDestinationSheet: View {
                 } label: { MenuPill(title: first?.name ?? "Page 1") }
                 .accessibilityIdentifier("scan-first-page")
             }
-            RowDivider(inset: 16)
             line("When it's full") {
                 Menu {
                     Picker("When it's full", selection: bind(\.overflow)) { Text("Add a page").tag(ScanTarget.Overflow.pages); Text("Use the binder's tray").tag(ScanTarget.Overflow.tray) }
                 } label: { MenuPill(title: session.basket.target?.overflow == .tray ? "Use the tray" : "Add a page") }
             }
-            RowDivider(inset: 16)
             Toggle(isOn: bind(\.asTheyLie)) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Copy whole pages")
                     Text("Cards scanned with Page keep the pockets they were in.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 11)
+            .padding(.leading, inset).padding(.trailing, 16).padding(.top, 6).padding(.bottom, 16)
         }
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
     }
     private func line(_ title: String, @ViewBuilder _ control: () -> some View) -> some View {
-        HStack { Text(title); Spacer(minLength: 8); control() }.padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 6)
+        HStack { Text(title); Spacer(minLength: 8); control() }.padding(.leading, inset).padding(.trailing, 10).padding(.vertical, 4)
     }
     private func bind<T>(_ key: WritableKeyPath<ScanTarget, T>) -> Binding<T> {
         Binding(get: { (session.basket.target ?? ScanTarget(binder: UUID()))[keyPath: key] }, set: { session.basket.target?[keyPath: key] = $0 })

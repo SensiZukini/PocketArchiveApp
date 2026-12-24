@@ -87,3 +87,23 @@ Next:
 1. The owner tries both on their iPhone: reverse holos in different light, and how long a scan takes now.
 2. Ball and symbol patterns have no real test photos yet; their accuracy is not known.
 3. The open items of checkpoint 5.
+
+## 2026-12-24 checkpoint 7
+
+The owner likes the look but found the pages jumbled and long, the close-up viewer unstable, and wanted better ways to find artwork
+and to design binder pages.
+
+Done:
+- One job per page, and what one came for on the first screen: Home, Profile, card page, Collection, Lists, artwork explorer, set, illustrator
+  and Pokémon pages, binder page, print. Nothing was taken away; what is needed less often is one tap further, under its own name.
+- A new close-up viewer that draws one finished picture instead of several layers at six times the size (`docs/VIEWER.md`).
+- What the app knows about illustrations is measured on the picture alone and ships inside the app (`Resources/artwork.sqlite`, ids and numbers
+  only): crops, 16 colors, 48 scenes, look-alikes, which cards share a drawing. No new pack is needed. The pipeline: `find_artwork.py`,
+  `compute_artwork.py`, `scenes.py`, `build_artwork.py`.
+- Blind gallery, two-page composer, scanning into a binder, and a print page that shows the real sheet before anything is made.
+- Tests for old saved data, backups, the finished PDF, and every new flow; the CI runs the parts side by side (`scripts/ui_tests.sh`).
+
+Next:
+1. The owner tries it on their iPhone. First the viewer: closest zoom, also while the screen is recorded.
+2. Print one calibration page and one binder page and measure them.
+3. The open items of checkpoint 6 (reverse holos in different light, ball patterns).

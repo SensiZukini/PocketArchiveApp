@@ -4,7 +4,8 @@
 A card's frame is the same on every card of its kind in a set, and its illustration is not. So for each kind the edges
 that most of its cards share are the frame, the inset and the printed lines, and the widest rectangle between them is the
 illustration. A small text finder then looks at each crop itself: printed words (a stamp, a name across a full-art card)
-cut the rectangle down, and a card left with too little of its picture is marked as having no clean crop.
+cut the rectangle down, and a card left with too little of its picture is marked as having no clean crop. Strips of frame
+or empty paper that are still there along a side are cut off last.
 
 Writes <out>/windows.npz: ids (picture ids), box (N x 4: x, y, w, h as fractions of the card), clean (N, 0 or 1).
 
@@ -155,15 +156,47 @@ def without(box, words):
     return out
 
 
+def strips(crop):
+    """How much of each side (left, top, right, bottom) is still frame, 0...1: even along the side, and ending in one straight
+    line. The empty paper of a Trainer card can follow below a picture, so there the look goes further in, if it is very even."""
+    k = 360 / max(crop.shape[:2])
+    img = cv2.GaussianBlur(cv2.resize(crop, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), (3, 3), 0).astype(np.float32)
+    out = []
+    for side in range(4):
+        a = img if side % 2 else img.transpose(1, 0, 2)          # rows that run along the side, counted from it inwards
+        if side > 1: a = a[::-1]
+        size, near, m = len(a), int(len(a) * .16), int(a.shape[1] * .04)
+        far = max(3, int(size * .36) if side == 3 else near)
+        a = a[:far + 3, m:a.shape[1] - m]
+        line = cv2.dilate((np.abs(a[2:] - a[:-2]).max(2) > 26).astype(np.uint8), np.ones((3, 1), np.uint8)).mean(1)    # how much of the side changes at once
+        rough = np.cumsum([np.percentile(row, 85) for row in np.abs(a[:, 3:] - a[:, :-3]).max(2)])
+        cuts = [r + 2 for r in range(1, far) if line[r] >= .72 and rough[r - 1] / r < (9 if r <= near else 4.5)]
+        out.append(max(cuts, default=0) / size)
+    return out
+
+
+def trimmed(img, box):
+    """A rectangle without the strips along its sides."""
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = box
+    l, t, r, b = strips(img[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)])
+    return x0 + l * (x1 - x0), y0 + t * (y1 - y0), x1 - r * (x1 - x0), y1 - b * (y1 - y0)
+
+
+def partial(name, typ, stage):
+    """A symbol, a part of a picture, or a picture on its side: never shown as an illustration of its own."""
+    return typ == 'energy' or any(what == stage or name.endswith(what) for what in ('LEGEND', 'V-UNION', 'BREAK'))
+
+
 def kinds(db):
     """Cards that share a layout, from the closest sense of 'the same kind' to the widest."""
     sets = {i: (e, l) for i, e, l in db.execute('SELECT id, era_id, language FROM sets')}
-    rows = db.execute("""SELECT c.id, c.set_id, c.card_type, c.rarity, c.image_id, COALESCE(c.painting_id, c.id), t.body
+    rows = db.execute("""SELECT c.id, c.name, c.set_id, c.card_type, c.rarity, c.image_id, COALESCE(c.painting_id, c.id), t.body
                          FROM cards c LEFT JOIN card_text t ON t.card_id=c.id WHERE c.image_exact=1 ORDER BY c.id""")
-    for cid, s, typ, rarity, image, art, body in rows:
+    for cid, name, s, typ, rarity, image, art, body in rows:
         b = json.loads(body) if body else {}
         what = (typ, b.get('subtype') if typ != 'pokemon' else b.get('stage'), bool(b.get('evolvesFrom')))
-        yield cid, image, art, typ, b, [(s, rarity, *what), (*sets[s], rarity, *what), (*sets[s], *what), (sets[s][1], rarity, *what)]
+        yield cid, image, art, partial(name, typ, b.get('stage')), [(s, rarity, *what), (*sets[s], rarity, *what), (*sets[s], *what), (sets[s][1], rarity, *what)]
 
 
 def start(folder, model):
@@ -201,7 +234,7 @@ def one_card(job):
     words = [(x0 + a * (x1 - x0), y0 + b * (y1 - y0), x0 + c * (x1 - x0), y0 + d * (y1 - y0)) for a, b, c, d in words]
     left = without(box, words)
     clean = bool(left) and (left[2] - left[0]) * (left[3] - left[1]) >= SMALLEST
-    out = left if clean else box       # without a clean crop, the whole window: words and all, it still has the picture's colours
+    out = trimmed(img, left if clean else box)     # without a clean crop, the whole window: words and all, it still has the picture's colours
     return image, (out[0], out[1], out[2] - out[0], out[3] - out[1]), float(clean), scores[k], len(words)
 
 
@@ -216,9 +249,9 @@ def main():
     db = sqlite3.connect(a.catalog)
     cards = list(kinds(db))
     groups = collections.defaultdict(dict)
-    for cid, image, art, typ, body, keys in cards:
+    for cid, image, art, part, keys in cards:
         for k in keys: groups[k].setdefault(art, image)       # one picture per painting: reprints would look like a shared frame
-    wanted = {k for c in cards if not a.only or c[0].startswith(a.only) for k in c[5]}
+    wanted = {k for c in cards if not a.only or c[0].startswith(a.only) for k in c[4]}
     rng = random.Random(1)
     jobs = [(k, rng.sample(sorted(v.values()), min(len(v), 36))) for k, v in sorted(groups.items(), key=str) if len(v) >= 10 and k in wanted]
     with Pool(4, start, (a.pictures, a.detector)) as pool:
@@ -236,20 +269,20 @@ def main():
         for *_, keys in cards:
             for k in keys:
                 if k in boxes: era[keys[2][:2]][tuple(round(v, 2) for v in boxes[k])] = tuple(round(v, 4) for v in boxes[k])
-        todo, half = {}, {}
-        for cid, image, art, typ, body, keys in cards:
+        todo, parts = {}, set()
+        for cid, image, art, part, keys in cards:
             if a.only and not cid.startswith(a.only): continue
             known = boxes if any(k in boxes for k in keys) else lines
             options = list(dict.fromkeys(tuple(round(v, 4) for v in known[k]) for k in keys if k in known))
             todo.setdefault(image, options or [*sorted(era[keys[2][:2]].values()), WHOLE])
-            if typ == 'energy' or body.get('stage') in ('LEGEND', 'V-UNION', 'BREAK'): half[image] = 1     # a symbol, a part of a picture, a picture on its side
+            if part: parts.add(image)
         out = []
         for n, r in enumerate(pool.imap_unordered(one_card, todo.items(), chunksize=16)):
             out.append(r)
             if n % 8000 == 0: print(n, len(todo), flush=True)
     out.sort()
     a.out.mkdir(parents=True, exist_ok=True)
-    clean = np.array([r[2] and not half.get(r[0]) for r in out], np.uint8)
+    clean = np.array([r[2] and r[0] not in parts for r in out], np.uint8)
     np.savez(a.out / 'windows.npz', ids=np.array([r[0] for r in out]), box=np.array([r[1] for r in out], np.float32), clean=clean,
              framed=np.array([r[3] for r in out], np.float32), words=np.array([r[4] for r in out], np.int16))
     print(f'{len(out)} pictures, {int(clean.sum())} with a clean crop')

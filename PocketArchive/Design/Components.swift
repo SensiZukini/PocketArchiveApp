@@ -433,6 +433,9 @@ struct RowLabel: View {
     var energy: Energy? = nil
     var value: String? = nil
     var chevron = true
+    /// Of several to choose from, the one that counts.
+    var chosen = false
+    @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 13) {
             if let symbol {
@@ -445,7 +448,8 @@ struct RowLabel: View {
             }
             Spacer(minLength: 8)
             if let value { Text(value).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
-            if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+            if chosen { Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(theme.accent) }
+            else if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
         }
         .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 56)
         .contentShape(Rectangle())

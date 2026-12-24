@@ -186,7 +186,7 @@ struct NewBinderSheet: View {
         case .pokemonArtwork, .masterSet, .cameo:
             NavigationLink { SpeciesChooser(dex: $dex) } label: { RowLabel(title: "Pokémon", value: Int(dex).flatMap { model.catalog?.species($0)?.nameEN } ?? "Choose") }.buttonStyle(.plain)
         case .artist:
-            NavigationLink { ArtistChooser(artistID: $param) } label: { RowLabel(title: "Artist", value: param.isEmpty ? "Choose" : model.catalog?.artist(param)?.name ?? param) }.buttonStyle(.plain)
+            NavigationLink { ArtistChooser(artistID: $param) } label: { RowLabel(title: "Illustrator", value: param.isEmpty ? "Choose" : model.catalog?.artist(param)?.name ?? param) }.buttonStyle(.plain)
         case .connecting:
             let groups = model.catalog?.pieceGroups(scope: model.scope) ?? []
             NavigationLink { PieceChooser(groups: groups, key: $param) } label: { RowLabel(title: "Picture", value: param.isEmpty ? "All \(groups.count)" : groups.first { $0.id == param }.flatMap { model.catalog?.card($0.cardIDs.first ?? "")?.title } ?? param) }.buttonStyle(.plain)

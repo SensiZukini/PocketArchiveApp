@@ -189,7 +189,7 @@ private struct ScanHint: View {
                 Text(session.photoNote ?? session.hint).contentTransition(.opacity)
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-            .padding(.horizontal, 16).frame(minHeight: 38).background(.black.opacity(0.55), in: Capsule())
+            .padding(.horizontal, 16).frame(minHeight: 38).background(.black.opacity(0.75), in: Capsule())
             .animation(.snappy(duration: 0.2), value: session.hint)
             .accessibilityElement(children: .combine).accessibilityIdentifier("scan-hint")
         }
@@ -232,7 +232,7 @@ private struct ScanOverlay: View {
                     .frame(width: few ? 54 : 36, height: few ? 54 : 36).background(tint, in: Circle())
                 if few, let card = model.catalog?.card(id) {
                     Text(card.title).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
-                        .padding(.horizontal, 12).frame(minHeight: 30).background(.black.opacity(0.65), in: Capsule())
+                        .padding(.horizontal, 12).frame(minHeight: 30).background(.black.opacity(0.75), in: Capsule())
                 }
             }
             .position(center).transition(.scale(scale: 0.5).combined(with: .opacity))

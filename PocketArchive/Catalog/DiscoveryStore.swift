@@ -283,17 +283,6 @@ extension CatalogStore {
     func palette(card id: String) -> [PaletteSwatch] {
         (try? db.query("SELECT rgb, weight FROM palettes WHERE card_id=? ORDER BY rank", [.text(id)]) { PaletteSwatch(hex: $0.text(0), weight: $0.double(1) ?? 0) }) ?? []
     }
-    func cards(color: String, scope: LanguageScope, limit: Int = 120) -> [Card] {
-        cardsWhere("JOIN card_colors k ON k.card_id=c.id WHERE k.color=? AND s.language IN (\(langsSQL(scope))) ORDER BY k.weight DESC LIMIT ?", [.text(color), .int(limit)])
-    }
-    func tags() -> [Tag] {
-        (try? db.query("SELECT t.tag, t.grp, t.label, t.precision, (SELECT COUNT(*) FROM card_tags x WHERE x.tag=t.tag) FROM tag_info t WHERE t.reviewed=1 ORDER BY t.grp, t.label") {
-            Tag(id: $0.text(0), group: $0.text(1), label: $0.text(2), precision: $0.double(3), cardCount: $0.int(4) ?? 0)
-        }) ?? []
-    }
-    func cards(tag: String, scope: LanguageScope, limit: Int = 150) -> [Card] {
-        cardsWhere("JOIN card_tags t ON t.card_id=c.id WHERE t.tag=? AND s.language IN (\(langsSQL(scope))) ORDER BY t.score DESC LIMIT ?", [.text(tag), .int(limit)])
-    }
     func tags(card id: String) -> [Tag] {
         (try? db.query("SELECT t.tag, i.grp, i.label, i.precision FROM card_tags t JOIN tag_info i ON i.tag=t.tag WHERE t.card_id=? AND i.reviewed=1 ORDER BY t.score DESC", [.text(id)]) {
             Tag(id: $0.text(0), group: $0.text(1), label: $0.text(2), precision: $0.double(3), cardCount: 0)

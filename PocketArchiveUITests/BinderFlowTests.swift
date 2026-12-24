@@ -157,7 +157,7 @@ final class BinderFlowTests: DemoCase {
         app.buttons.matching(NSPredicate(format: "identifier == 'scan-into' AND label CONTAINS '151 illustration rares'")).firstMatch.tap()
         let take = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Yes, put '")).firstMatch
         XCTAssertTrue(take.waitForExistence(timeout: 5), "what is scanned already can come along"); shot(app, "n21-take-along"); take.tap(); settle()
-        shot(app, "n22-binder-chosen", wait: 0.8)
+        XCTAssertTrue(app.buttons["scan-first-page"].waitForExistence(timeout: 5), "how the chosen binder is filled opens under it"); shot(app, "n22-binder-chosen", wait: 1.5)
         tap(app, "scan-destination-done"); XCTAssertTrue(wait { app.buttons["scan-destination"].label.contains("151 illustration rares") }); shot(app, "n23-scanning-on", wait: 0.8)
     }
 }
