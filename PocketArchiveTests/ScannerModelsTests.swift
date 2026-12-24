@@ -48,37 +48,58 @@ final class ScannerModelsTests: XCTestCase {
         return found.filter { ScanGeometry.overlap($0.quad, q) > 0.5 }.max { ScanGeometry.overlap($0.quad, q) < ScanGeometry.overlap($1.quad, q) }
     }
 
-    /// Each model alone: it answers with real numbers, and how long that takes.
-    func testEachModel() async throws {
+    /// Each model alone, on its way through Core ML and this app: the same answers as PyTorch's (tools/scanner-check/expected.py),
+    /// and how long that takes.
+    func testEachModelAnswersAsPyTorchDoes() async throws {
+        struct Answer: Decodable { let count: Int, every: Int, values: [Float] }
+        let expected = try JSONDecoder().decode([String: Answer].self, from: Data(contentsOf: setting("SCANNER_EXPECTED").appendingPathComponent("answers.json")))
         let m = try await scanner().models
-        func gray(_ n: Int) -> [Float] { [Float](repeating: 0.5, count: n) }
+        func numbers(_ n: Int) -> [Float] { (0..<n).map { Float($0 % 251) / 250 } }
+        let photo = RGBImage(width: 960, height: 1280, pixels: (0..<960 * 1280 * 3).map { UInt8($0 % 251) })
         let runs: [(name: String, run: () throws -> [Float])] = [
-            ("detector", { try m.cells(RGBImage(width: 960, height: 1280, pixels: [UInt8](repeating: 128, count: 960 * 1280 * 3))) }),
-            ("matcher", { try m.fingerprints(gray(4 * 3 * 224 * 224)) }),
-            ("picker", { try m.printFingerprint(gray(3 * 448 * 320)) }),
-            ("number-reader", { try m.characters(gray(180 * 48 * 384)) }),
-            ("finish", { try XCTUnwrap(m.finish(gray(3 * 320 * 224))) }),
-            ("language", { try m.languages(gray(3 * 336 * 448)) }),
+            ("detector", { try m.cells(photo) }),
+            ("matcher", { try m.fingerprints(numbers(4 * 3 * 224 * 224)) }),
+            ("picker", { try m.printFingerprint(numbers(3 * 448 * 320)) }),
+            ("number-reader", { try m.characters(numbers(180 * 48 * 384)) }),
+            ("finish", { try XCTUnwrap(m.finish(numbers(3 * 320 * 224))) }),
+            ("language", { try m.languages(numbers(3 * 336 * 448)) }),
         ]
         for (name, run) in runs {
-            for i in 1...3 {
-                let start = Date(), out = try await work(run)
-                print("SCANNER_SPEED \(name) \(i): \(seconds(since: start)) s")
-                XCTAssertFalse(out.isEmpty, name)
+            let want = try XCTUnwrap(expected[name], name)
+            for i in 1...2 {
+                let start = Date(), out = try await work(run), took = seconds(since: start)
+                XCTAssertEqual(out.count, want.count, name)
                 XCTAssertTrue(out.allSatisfy(\.isFinite), name)
+                let got = stride(from: 0, to: out.count, by: want.every).map { out[$0] }
+                let agree = Self.alike(got, want.values)
+                print("SCANNER_MODEL \(name) \(i): \(took) s, alike \(agree), says \(got.prefix(4)) for \(want.values.prefix(4))")
+                XCTAssertGreaterThan(agree, 0.99, name)
             }
         }
     }
+    /// How far two rows of numbers rise and fall together, 1 when they are the same.
+    private static func alike(_ a: [Float], _ b: [Float]) -> Double {
+        guard a.count == b.count, !a.isEmpty else { return 0 }
+        let n = Double(a.count), ma = a.reduce(0.0) { $0 + Double($1) } / n, mb = b.reduce(0.0) { $0 + Double($1) } / n
+        var ab = 0.0, aa = 0.0, bb = 0.0
+        for (x, y) in zip(a, b) { let u = Double(x) - ma, v = Double(y) - mb; ab += u * v; aa += u * u; bb += v * v }
+        return ab / max((aa * bb).squareRoot(), 1e-12)
+    }
 
-    /// The finish model on its way through Core ML: the same answers as PyTorch's (tools/scanner-check/stand_in_finish.py).
-    func testTheFinishModelAnswersAsPyTorchDoes() async throws {
-        let want = try JSONDecoder().decode([Float].self, from: Data(contentsOf: setting("SCANNER_FINISH").appendingPathComponent("finish-check.json")))
-        let m = try await scanner().models, picture = (0..<3 * 320 * 224).map { Float($0 % 251) / 250 }
-        let got = try await work { try XCTUnwrap(m.finish(picture)) }
-        print("SCANNER_FINISH got \(got)")
-        XCTAssertEqual(got.count, want.count)
-        let range = want.max()! - want.min()!
-        for (g, w) in zip(got, want) { XCTAssertEqual(g, w, accuracy: range * 0.02) }
+    /// Says what every reading came to, for the log.
+    private final class Told: CardReader {
+        let reader: ScannerReader
+        init(_ r: ScannerReader) { reader = r }
+        func places(in picture: RGBImage) throws -> [Quad] { try reader.places(in: picture) }
+        func look(_ upright: [Quad], finishes: [Bool], in picture: RGBImage) throws -> [CardLook] { try reader.look(upright, finishes: finishes, in: picture) }
+        func read(_ quad: Quad, in picture: RGBImage, beside: [String]) throws -> CardReading {
+            let r = try reader.read(quad, in: picture, beside: beside)
+            print("SCANNER_READ \(ScannerModelsTests.told(r))")
+            return r
+        }
+    }
+    private static func told(_ r: CardReading) -> String {
+        "\(r.matches.prefix(2).map { "\($0.cardID) \(String(format: "%.3f", $0.similarity))" }) \(r.quality) settled=\(r.isSettled) number=\(r.numberAgrees) finish=\(r.finish?.scores.map { String(format: "%.2f", $0) } ?? [])"
     }
 
     /// As from the photo library: whole pages at once.
@@ -88,6 +109,7 @@ final class ScannerModelsTests: XCTestCase {
         for (page, photo) in try pages() {
             let start = Date(), found = try await work { try reader.readAll(in: photo) }
             print("SCANNER \(page.file): \(found.count) cards in \(seconds(since: start)) s")
+            for r in found { print("SCANNER_READ \(Self.told(r))") }
             for c in page.known {
                 all += 1
                 let r = match(found, c, page, photo)
@@ -101,7 +123,7 @@ final class ScannerModelsTests: XCTestCase {
 
     /// As from the camera: the same page frame after frame, two cards read in each.
     func testLivePages() async throws {
-        let reader = ScannerReader(try await scanner(), languages: ["en", "ja"])
+        let reader = Told(ScannerReader(try await scanner(), languages: ["en", "ja"]))
         for (page, photo) in try pages() where ["vintage-english-binder.jpg", "mixed-languages.jpg"].contains(page.file) {
             let tracker = ScanTracker()
             var finds: [ScanTracker.Find] = [], times: [Double] = []

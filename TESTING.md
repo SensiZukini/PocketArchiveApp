@@ -8,7 +8,7 @@
 | Scanner: the cards waiting to be added; outlines on screen | `PocketArchiveTests/ScanBasketTests.swift` | iOS Simulator (CI) |
 | Scanner: which of a card's versions its finish points to, and when to ask | `PocketArchiveTests/ScanVersionTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: the real Core ML models on 48 labelled cards, as photos and live | `PocketArchiveTests/ScannerModelsTests.swift` | iOS Simulator (CI job `scanner`, label `scanner`) |
-| Scanner: the finish model answers in the app as it does in PyTorch (stand-in weights; the real ones are only in the pack) | `testTheFinishModelAnswersAsPyTorchDoes`, `tools/scanner-check/stand_in_finish.py` | the same job |
+| Scanner: each model answers in the app as it does in PyTorch (the finish model with stand-in weights; the real ones are only in the pack) | `testEachModelAnswersAsPyTorchDoes`, `tools/scanner-check/expected.py` | the same job |
 | Scanner: accuracy on labelled photos of real cards with the app's own code | `tools/scanner-check/` | Linux or macOS, by hand; results in `docs/SCANNER_RESEARCH.md` |
 | Prices: once a day, many sets to a request, offline | `PocketArchiveTests/PriceRenewalTests.swift` | iOS Simulator (CI) |
 | Installing a pack through the app: a whole one, then a newer one in parts with one part missing at first | `PocketArchiveUITests/PackInstallTests.swift`, `scripts/make_ci_packs.py` | iOS Simulator (CI `checks` job) |

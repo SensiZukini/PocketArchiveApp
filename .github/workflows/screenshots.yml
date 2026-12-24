@@ -207,10 +207,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Its simulator takes half a minute a card, so the tests are shared out.
           - mac: macos-15-intel
+            tests: testEachModelAnswersAsPyTorchDoes testLivePages
+            conda: osx-64
+            sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
+          - mac: macos-15-intel
+            tests: testPhotosOfPages
             conda: osx-64
             sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
           - mac: macos-15
+            tests: testEachModelAnswersAsPyTorchDoes testLivePages testPhotosOfPages
             conda: osx-arm64
             sha256: 9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f
     env:
@@ -239,9 +246,10 @@ jobs:
           git fetch -q --depth 1 https://github.com/cardcorpus/pokemon-card-scanner "$CODE" && git checkout -q FETCH_HEAD
           cd "$GITHUB_WORKSPACE"
           # The finish model's own weights are only in the owner's pack: the same network with made-up answers shows that it arrives whole.
-          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/stand_in_finish.py "$RUNNER_TEMP/finish" 2>&1 | tee -a scanner.log
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py finish "$RUNNER_TEMP/finish" 2>&1 | tee -a scanner.log
           "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" \
             --finish resnet10t "$RUNNER_TEMP/finish/weights.pt" 2>&1 | tee -a scanner.log
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py answers "$RUNNER_TEMP/finish" "$RUNNER_TEMP/scanner-download" "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
           python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
       - name: Scan the photos in the app
         timeout-minutes: 50
@@ -253,16 +261,16 @@ jobs:
             { date; ps -o pid,rss,%cpu,etime -p "$P"; sample "$P" 2 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Total number/p' | cut -c1-200 | head -150; } >> busy.log; done ) > /dev/null 2>&1 &
           WATCH=$!; trap 'kill $WATCH' EXIT
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
-          TEST_RUNNER_SCANNER_FILES="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_EXAMPLES="$RUNNER_TEMP/code/examples" TEST_RUNNER_SCANNER_FINISH="$RUNNER_TEMP/finish" \
+          TEST_RUNNER_SCANNER_FILES="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_EXAMPLES="$RUNNER_TEMP/code/examples" TEST_RUNNER_SCANNER_EXPECTED="$RUNNER_TEMP/finish" \
             xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive -destination "id=$UDID" -derivedDataPath build \
-            -only-testing:PocketArchiveTests/ScannerModelsTests 2>&1 | tee -a scanner.log
+            $(for t in ${{ matrix.tests }}; do echo "-only-testing:PocketArchiveTests/ScannerModelsTests/$t"; done) 2>&1 | tee -a scanner.log
           grep "SCANNER" scanner.log
-          grep -q "Executed 4 tests, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
+          grep -Eq "Executed $(echo ${{ matrix.tests }} | wc -w | tr -d ' ') tests?, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
       - name: What it was busy with
         if: failure()
         run: tail -400 busy.log || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: scanner-log-${{ matrix.conda }}
+          name: scanner-log-${{ strategy.job-index }}
           path: scanner.log
