@@ -174,7 +174,6 @@ struct SpreadComposer: View {
             Button("Discard it", role: .destructive) { m.forget(); close() }
         } message: { Text("Your binder is unchanged so far.") }
         .alert("Every pocket is taken", isPresented: $full) { Button("OK", role: .cancel) {} } message: { Text("Tap the card you want to replace first, then choose the new one.") }
-        .accessibilityIdentifier("spread-composer")
     }
 
     // MARK: Top

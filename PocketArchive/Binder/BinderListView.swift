@@ -90,6 +90,7 @@ struct BinderCover: View {
     var seed = 0
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let energy = first.flatMap { model.catalog?.energy(of: $0) } ?? Energy.types[abs(seed) % Energy.types.count]
         VStack(spacing: 12) {
@@ -99,7 +100,7 @@ struct BinderCover: View {
             }
             .shadow(color: .black.opacity(0.3), radius: 8, y: 5)
             .padding(.horizontal, 22)
-            Lettering(name, .row).foregroundStyle(.white).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+            Lettering(name, .row).foregroundStyle(.white).lineLimit(typeSize.isAccessibilitySize ? 3 : 2, reservesSpace: true).multilineTextAlignment(.center).minimumScaleFactor(0.7)
         }
         .padding(.top, 20).padding(.bottom, 12).padding(.leading, 26).padding(.trailing, 10)
         .frame(maxWidth: .infinity)

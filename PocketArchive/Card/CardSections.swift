@@ -341,12 +341,12 @@ struct CardArtwork: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if !cameos.isEmpty {
                         kind("Also in it, documented by TCGdex") {
-                            ForEach(cameos) { s in NavigationLink(value: Route.cameos(s.dex)) { Chip(title: s.nameEN, energy: s.energy) }.buttonStyle(.pressable) }
+                            ForEach(cameos) { s in NavigationLink(value: Route.cameos(s.dex)) { Chip(title: s.nameEN, energy: s.energy, onPanel: true) }.buttonStyle(.pressable) }
                         }
                     }
                     if !scenes.isEmpty {
                         kind("Scene, recognized by an image model") {
-                            ForEach(scenes, id: \.0) { s in NavigationLink(value: Route.gallery(ArtQuery(scenes: [s.0]))) { Chip(title: s.1) }.buttonStyle(.pressable) }
+                            ForEach(scenes, id: \.0) { s in NavigationLink(value: Route.gallery(ArtQuery(scenes: [s.0]))) { Chip(title: s.1, onPanel: true) }.buttonStyle(.pressable) }
                         }
                     }
                     if !colors.isEmpty {

@@ -30,7 +30,6 @@ struct BlindGallery: View {
         .toolbar { mix }
         .task(id: "\(query) \(model.scope.rawValue)") { await start() }
         .sensoryFeedback(.selection, trigger: bump)
-        .accessibilityIdentifier("blind-gallery")
     }
 
     // MARK: Choosing

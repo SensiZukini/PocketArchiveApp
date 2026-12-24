@@ -1,6 +1,11 @@
 import SwiftData
 import SwiftUI
 
+extension ScanBasket {
+    /// Before cards are taken over that the scanner wasn't certain about.
+    var stillToCheck: String { "\(cardCount(unchecked.count)) still \(unchecked.count == 1 ? "needs" : "need") a look" }
+}
+
 /// The scanned cards before they join the collection: the doubtful ones first, each with its version, condition and count.
 struct ScanReview: View {
     let session: ScanSession
@@ -63,8 +68,8 @@ struct ScanReview: View {
                 .accessibilityLabel("More")
             }
         }
-        .confirmationDialog("\(cardCount(basket.unchecked.count)) still need a look", isPresented: $asking, titleVisibility: .visible) {
-            Button("Look at them first") { editing = basket.unchecked.first }
+        .confirmationDialog(basket.stillToCheck, isPresented: $asking, titleVisibility: .visible) {
+            Button(basket.unchecked.count == 1 ? "Look at it first" : "Look at them first") { editing = basket.unchecked.first }
             Button("Add all anyway") { add() }
         }
         .confirmationDialog("Remove all scans?", isPresented: $clearing, titleVisibility: .visible) {
@@ -124,8 +129,7 @@ struct ScanReview: View {
             context.insert(ActivityEvent(kind: "add", summary: "Added \(item.quantity)× \(card.title)\(version.map { " (\($0))" } ?? "")", cardID: card.id))
         }
         do { try context.save() } catch { return }   // the scans stay where they are
-        basket.takeCurrent()
-        withAnimation(.snappy) { added = n }
+        withAnimation(.snappy) { basket.takeCurrent(); added = n }   // in one step, or the page says "Nothing scanned" in between
     }
 }
 

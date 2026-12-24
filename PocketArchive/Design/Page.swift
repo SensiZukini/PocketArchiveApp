@@ -66,7 +66,7 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                             .opacity(pinned ? 0 : 1).accessibilityHidden(pinned)
                             .onGeometryChange(for: Bool.self) { [edge] in $0.frame(in: .global).minY <= edge } action: { pinned = $0 }
                             .id(Self.mark)
-                            .padding(.vertical, 18)
+                            .padding(.top, Top.self == EmptyView.self ? 0 : 18).padding(.bottom, 18)
                     }
                     VStack(alignment: .leading, spacing: 28) { content(tab) }
                         .frame(maxWidth: .infinity, minHeight: max(0, height - barInset - 92), alignment: .topLeading)   // a short tab can be scrolled up to the bar too

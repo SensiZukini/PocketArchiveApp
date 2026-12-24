@@ -10,9 +10,9 @@ final class ViewerTests: XCTestCase {
         folder = f
     }
 
-    private func open(_ card: String, _ extra: [String] = []) -> XCUIApplication {
+    private func open(_ card: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demoCatalog", folder, "-demoCollection", "-openCard", card] + extra
+        app.launchArguments = ["-demoCatalog", folder, "-demoCollection", "-openCard", card]
         app.launch()
         XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 30))
         look(app)
@@ -72,29 +72,6 @@ final class ViewerTests: XCTestCase {
         for card in ["english/scarlet-violet-151/199", "english/base-set/4", "japanese/pokemon-card-151/006", "english/scarlet-violet-151/200"] {
             let app = open(card); closest(app)
             XCTAssertEqual(percent(app), 600, card); shot("v10-\(card.replacingOccurrences(of: "/", with: "-"))")
-        }
-    }
-
-    // TEMPORARY: both viewers under the watch of tools/viewer-check/watch.py
-    private func phase(_ name: String, _ seconds: Double) {
-        try? Data(name.utf8).write(to: URL(fileURLWithPath: "/tmp/viewer/phase")); Thread.sleep(forTimeInterval: seconds)
-        print("VIEWER \(name) light \(String(format: "%.2f", light()))"); shot("m-\(name)")
-    }
-    func testMeasure() throws {
-        guard ProcessInfo.processInfo.environment["VIEWER_MEASURE"] == "1" else { throw XCTSkip("only when measuring") }
-        for old in [false, true] {
-            let n = old ? "old" : "new"
-            let app = open("english/scarlet-violet-151/199", old ? ["-oldViewer"] : [])
-            phase("\(n)-1-rest", 4)
-            app.doubleTap(); phase("\(n)-2-two-taps", 4)
-            for _ in 0..<4 { app.pinch(withScale: 5, velocity: 6) }
-            phase("\(n)-3-closest", 6)
-            app.swipeLeft(); app.swipeUp(); app.swipeRight(); app.swipeDown(); phase("\(n)-4-moving", 1)
-            phase("\(n)-5-rec-closest", 4)
-            app.swipeLeft(); app.swipeUp(); app.swipeRight(); app.swipeDown(); phase("\(n)-6-rec-moving", 1)
-            phase("\(n)-7-end", 1)
-            XCTAssertEqual(app.state, .runningForeground)
-            app.terminate(); phase("\(n)-8-closed", 3)
         }
     }
 }

@@ -130,11 +130,13 @@ struct ScanDestinationSheet: View {
         }
         .presentationDetents([.large])
         .sheet(isPresented: $creating) { NewBinderSheet { b in go(ScanTarget(binder: b.id), b.name) } }
-        .confirmationDialog("Take the \(cardCount(session.basket.currentCount)) you've scanned along?", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible, presenting: moving) { m in
-            Button("Yes, put them into \(m.name)") { aim(m, taking: true) }
-            Button("No, they wait where they are") { aim(m, taking: false) }
+        .confirmationDialog(one ? "Take the card you've scanned along?" : "Take the \(cardCount(session.basket.currentCount)) you've scanned along?", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible, presenting: moving) { m in
+            Button("Yes, put \(one ? "it" : "them") into \(m.name)") { aim(m, taking: true) }
+            Button(one ? "No, it waits where it is" : "No, they wait where they are") { aim(m, taking: false) }
         }
     }
+
+    private var one: Bool { session.basket.currentCount == 1 }
 
     private func row(_ title: String, _ detail: String, _ symbol: String, _ energy: Energy, _ waiting: Int, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { RowLabel(title: title, detail: waiting > 0 ? "\(detail) · \(waiting) waiting" : detail, symbol: symbol, energy: energy, chevron: false) }.buttonStyle(.plain).accessibilityIdentifier("scan-into")
@@ -377,8 +379,8 @@ struct ScanBinderReview: View {
                 .accessibilityLabel("More")
             }
         }
-        .confirmationDialog("\(cardCount(basket.unchecked.count)) still need a look", isPresented: $asking, titleVisibility: .visible) {
-            Button("Look at them first") { editing = basket.unchecked.first }
+        .confirmationDialog(basket.stillToCheck, isPresented: $asking, titleVisibility: .visible) {
+            Button(basket.unchecked.count == 1 ? "Look at it first" : "Look at them first") { editing = basket.unchecked.first }
             Button("Place all anyway") { place() }
         }
         .confirmationDialog("Remove all scans?", isPresented: $clearing, titleVisibility: .visible) {
@@ -456,8 +458,10 @@ struct ScanBinderReview: View {
         if p.plan.layout != p.before { p.binder.layout = p.plan.layout }
         if recording { record(&d) }
         do { try context.save() } catch { p.binder.layout = p.before; d.recorded.forEach(context.delete); d.noted.forEach(context.delete); return }   // the scans stay where they are
-        let taken = session.basket.takeCurrent()
-        withAnimation(.snappy) { done = Done(binder: d.binder, before: d.before, plan: d.plan, taken: taken, missing: d.missing, recorded: d.recorded, noted: d.noted) }
+        withAnimation(.snappy) {   // in one step, or the page says "Nothing scanned" in between
+            let taken = session.basket.takeCurrent()
+            done = Done(binder: d.binder, before: d.before, plan: d.plan, taken: taken, missing: d.missing, recorded: d.recorded, noted: d.noted)
+        }
     }
     /// The copies the collection doesn't have, kept in this binder.
     private func record(_ d: inout Done) {
@@ -477,9 +481,8 @@ struct ScanBinderReview: View {
     private func undo(_ d: Done) {
         if d.binder.layout == d.plan.layout { d.binder.layout = d.before }
         d.recorded.forEach(context.delete); d.noted.forEach(context.delete)
-        session.basket.putBack(d.taken)
         try? context.save()
-        withAnimation(.snappy) { done = nil; recording = false }
+        withAnimation(.snappy) { session.basket.putBack(d.taken); done = nil; recording = false }
     }
 
     // MARK: After

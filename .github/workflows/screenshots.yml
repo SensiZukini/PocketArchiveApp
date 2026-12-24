@@ -12,19 +12,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    # Three machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo
-    # catalog, "flows" goes through whole tasks there. A failing step doesn't stop the next one, and the last one reports them all.
+    # Four machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog,
+    # "binders" and "artwork" go through whole tasks there. A failing step doesn't stop the next one, and the last one reports them all.
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
     name: test (${{ matrix.part }})
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
           - {part: checks, shots: screenshots, log: test.log}
           - {part: photos, shots: demo-shots, log: demo.log}
-          - {part: flows, shots: flow-shots, log: flow.log}
+          - {part: binders, shots: binder-shots, log: binders.log}
+          - {part: artwork, shots: artwork-shots, log: artwork.log}
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
@@ -110,49 +111,36 @@ jobs:
               sleep 1
             done ) > part-2.log 2>&1 &
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
-          TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
-            -only-testing:PocketArchiveUITests/PackInstallTests 2>&1 | tee install-test.log
+          TEST_RUNNER_PACK_INSTALL_TEST=1 KEEP_APP=1 scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Install.xcresult install-test.log \
+            -only-testing:PocketArchiveUITests/PackInstallTests
           grep -q "Executed 2 tests, with 0 failures" install-test.log || { echo "pack install tests did not run and pass"; exit 1; }
 
       # 2. Unit and UI tests on the bundled fixture catalog.
       - name: Unit + UI tests
         id: tests
         if: ${{ !cancelled() && matrix.part == 'checks' }}
-        run: |
-          set -o pipefail
-          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
-          xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
-            -resultBundlePath TestResults.xcresult 2>&1 | tee -a test.log
+        run: scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" TestResults.xcresult test.log
 
-      # 3. The same app on the demo catalog, photographed screen by screen.
-      - name: Demo tour
+      # 3. The same app on the demo catalog: every page photographed, or whole tasks from the first tap to the result.
+      - name: Tests on the demo catalog
         id: demo
-        if: ${{ !cancelled() && matrix.part == 'photos' }}
+        if: ${{ !cancelled() && matrix.part != 'checks' }}
+        env:
+          TEST_RUNNER_DEMO_CATALOG: /tmp/demo
         run: |
-          set -o pipefail
-          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
-          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Demo.xcresult \
-            -only-testing:PocketArchiveUITests/DemoTour 2>&1 | tee demo.log
-
-      # 4. Whole tasks on the demo catalog, from the first tap to the result, and the close-up viewer.
-      - name: Flows and close-up viewer
-        id: flows
-        if: ${{ !cancelled() && matrix.part == 'flows' }}
-        run: |
-          set -o pipefail
-          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
-          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Flows.xcresult \
-            -only-testing:PocketArchiveUITests/FlowTests -only-testing:PocketArchiveUITests/ViewerTests 2>&1 | tee flow.log
+          case "${{ matrix.part }}" in
+            photos) TESTS="DemoTour" ;;
+            binders) TESTS="BinderFlowTests" ;;
+            artwork) TESTS="ArtworkFlowTests ViewerTests" ;;
+          esac
+          scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ matrix.log }} \
+            $(for t in $TESTS; do echo "-only-testing:PocketArchiveUITests/$t"; done)
 
       - name: Collect screenshots
         if: always()
         run: |
           mkdir -p ${{ matrix.shots }}
-          for r in Install:install TestResults: Demo: Flows:; do
+          for r in Install:install TestResults: Demo:; do
             [ -d "${r%%:*}.xcresult" ] && xcrun xcresulttool export attachments --path "${r%%:*}.xcresult" --output-path "${{ matrix.shots }}/${r#*:}" || true
           done
           touch ${{ matrix.log }}
@@ -182,24 +170,6 @@ jobs:
           for f in ${{ matrix.shots }}.zip ${{ matrix.log }}; do
             if [ -s "$f" ]; then gh release upload "pr-$PR-screens" "$f" --clobber; fi
           done
-      # TEMPORARY: what the zoom viewer of build 47 and the new one cost the processes that draw the screen, on the same machine.
-      - name: Old and new zoom viewer side by side
-        if: ${{ !cancelled() && matrix.part == 'flows' && github.event_name == 'pull_request' }}
-        continue-on-error: true
-        timeout-minutes: 15
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          mkdir -p /tmp/viewer && rm -f /tmp/viewer/phase
-          python3 tools/viewer-check/watch.py "${{ steps.sim.outputs.udid }}" /tmp/viewer/watch.log & WATCH=$!
-          TEST_RUNNER_VIEWER_MEASURE=1 TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Measure.xcresult \
-            -only-testing:PocketArchiveUITests/ViewerTests/testMeasure 2>&1 | grep -E "VIEWER|error|Executed|crash" || true
-          kill $WATCH; wait $WATCH || true; cat /tmp/viewer/watch.log
-          find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer /tmp/demo/catalog.sqlite | sed 's/^/REPORT /'
-          xcrun xcresulttool export attachments --path Measure.xcresult --output-path viewer-shots
-          zip -qr viewer-shots.zip viewer-shots && gh release upload "pr-$PR-screens" viewer-shots.zip --clobber
       - name: Publish release
         if: always() && github.ref == 'refs/heads/main' && matrix.part == 'checks'
         env:
@@ -215,8 +185,7 @@ jobs:
         if: always()
         run: |
           case "${{ matrix.part }}" in
-            photos) echo "Demo tour: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
-            flows) echo "Flows: ${{ steps.flows.outcome }}"; [ "${{ steps.flows.outcome }}" = success ] ;;
+            photos|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
             *)
               echo "Install and launch: ${{ steps.install.outcome }}"
               echo "Pack through the app: ${{ steps.pack.outcome }}"

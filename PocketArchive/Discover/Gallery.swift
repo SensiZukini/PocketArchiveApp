@@ -22,7 +22,9 @@ struct ArtExplorer: View {
                 TabbedPage(tab: $way, segments: ways.map { Segment(value: $0, title: $0 == .scenes ? "Scenes" : "Colors") }, showsTabs: ways.count > 1) {
                 } content: { way in
                     switch way {
-                    case .scenes: SceneIndex(words: words)
+                    case .scenes:
+                        SearchField(text: $words, prompt: "Beach, night, sleeping…")
+                        SceneIndex(words: words)
                     case .colors:
                         PalettePicker(chosen: Binding(get: { lastColors.split(separator: ",").map(String.init) }, set: { lastColors = $0.joined(separator: ",") }))
                         ColorWall(names: lastColors)
@@ -30,17 +32,8 @@ struct ArtExplorer: View {
                 }
             }
         }
-        .modifier(SearchedScenes(on: way == .scenes, words: $words))
         .navigationTitle(way == .scenes ? "By scene" : "By color").navigationBarTitleDisplayMode(.inline)
         .toolbar { ScopeButton() }
-    }
-}
-
-private struct SearchedScenes: ViewModifier {
-    let on: Bool
-    @Binding var words: String
-    func body(content: Content) -> some View {
-        if on { content.searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: "Beach, night, sleeping…") } else { content }
     }
 }
 
@@ -105,20 +98,21 @@ enum SceneWords {
 
 // MARK: Colors
 
-/// The sixteen colors as a paintbox. One alone, or up to three that have to appear together.
+/// The sixteen colors as a paintbox. A tap takes one color; "Combine" keeps it and adds up to two that have to appear with it.
 struct PalettePicker: View {
     @Binding var chosen: [String]
     /// None chosen is an answer too.
     var optional = false
+    @State private var combining = false
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     static let most = 3
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: typeSize.isAccessibilitySize ? 4 : 8), spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: typeSize.isAccessibilitySize ? 4 : 8), spacing: 2) {
                 ForEach(NamedColor.allCases) { c in
                     let on = chosen.contains(c.rawValue)
-                    Button { withAnimation(.snappy(duration: 0.2)) { toggle(c) } } label: {
+                    Button { withAnimation(.snappy(duration: 0.2)) { take(c) } } label: {
                         Circle().fill(c.color).frame(width: 34, height: 34)
                             .overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
                             .overlay { if on { Image(systemName: "checkmark").font(.footnote.weight(.heavy)).foregroundStyle(c.ink) } }
@@ -129,14 +123,40 @@ struct PalettePicker: View {
                     .accessibilityLabel(c.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("color-\(c.rawValue)")
                 }
             }
-            .padding(.vertical, 6).padding(.horizontal, 6)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
-            .sensoryFeedback(.selection, trigger: chosen)
+            .padding(.horizontal, 6)
+            HStack(spacing: 8) {
+                Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(chosen.isEmpty ? .secondary : .primary).lineLimit(2).minimumScaleFactor(0.85)
+                Spacer(minLength: 8)
+                Button { withAnimation(.snappy(duration: 0.2)) { combine() } } label: {
+                    HStack(spacing: 5) { Image(systemName: combining ? "checkmark" : "plus").imageScale(.small); Text("Combine") }
+                        .font(.footnote.weight(.semibold)).foregroundStyle(combining ? theme.onInk : Color.primary).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 12).frame(minHeight: 32).background(combining ? theme.ink : theme.well, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable).disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.4 : 1)
+                .accessibilityLabel("Combine colors").accessibilityHint("Adds a second and a third color that have to appear together").accessibilityAddTraits(combining ? .isSelected : []).accessibilityIdentifier("color-combine")
+            }
+            .padding(.leading, 14).padding(.trailing, 10)
         }
+        .padding(.top, 6).padding(.bottom, 2)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        .sensoryFeedback(.selection, trigger: chosen)
+        .onAppear { if chosen.count > 1 { combining = true } }
     }
-    private func toggle(_ c: NamedColor) {
+    /// "Pink", "Pink with sky blue and white".
+    private var name: String {
+        let all = chosen.compactMap { NamedColor(rawValue: $0)?.title }
+        guard let first = all.first else { return "Any color" }
+        if all.count == 1 { return combining ? "\(first) with …" : first }
+        return "\(first) with \(all.dropFirst().map { $0.lowercased() }.formatted(.list(type: .and)))"
+    }
+    private func take(_ c: NamedColor) {
         if let i = chosen.firstIndex(of: c.rawValue) { if optional || chosen.count > 1 { chosen.remove(at: i) } }
-        else { chosen = Array((chosen + [c.rawValue]).suffix(Self.most)) }
+        else if combining { chosen = Array((chosen + [c.rawValue]).suffix(Self.most)) }
+        else { chosen = [c.rawValue] }
+    }
+    private func combine() {
+        combining.toggle()
+        if !combining { chosen = Array(chosen.prefix(1)) }
     }
 }
 

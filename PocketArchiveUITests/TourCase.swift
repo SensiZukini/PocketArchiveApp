@@ -35,8 +35,10 @@ class TourCase: XCTestCase {
     }
 
     func tap(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 10) {
-        let b = app.buttons[id].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: timeout), "\(id) is on screen"); b.tap()
+        let all = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, id))
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: timeout), "\(id) is on screen")
+        // The pages of the other tabs stay in the tree, and some places can be reached from more than one of them.
+        (all.count > 1 ? all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch : all.firstMatch).tap()
     }
     /// By position: XCTest can't bring a menu in the navigation bar "into view".
     func press(_ e: XCUIElement, timeout: TimeInterval = 8) {
@@ -62,7 +64,7 @@ class TourCase: XCTestCase {
 
     func openCollection(_ app: XCUIApplication) {
         tab(app, "profile")
-        tap(app, "open-collection")
+        if !app.navigationBars["Collection"].exists { tap(app, "open-collection") }   // a tab keeps the page it was left on
         XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5)); settle()
     }
 }
@@ -84,6 +86,13 @@ class DemoCase: TourCase {
         app.launch()
         XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 20))
         return app
+    }
+
+    func openBinder(_ app: XCUIApplication, _ name: String) {
+        tab(app, "binders")
+        let b = app.buttons.matching(NSPredicate(format: "identifier == 'open-binder' AND label CONTAINS %@", name)).firstMatch
+        seek(app, b).tap()
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10), "\(name) opens"); settle()
     }
 
     /// The page, then the same page scrolled `more` times.

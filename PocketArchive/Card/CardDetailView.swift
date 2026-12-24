@@ -74,13 +74,7 @@ struct CardDetailView: View {
                 history = await PriceService.shared.history(card: cardID)
             }
             .fullScreenCover(isPresented: $viewing) {
-                #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-oldViewer") {
-                    OldCardViewer(card: card, foil: Foil(finish: pictured?.finish))
-                } else { CardViewer(card: card, versions: PicturedVersion.all(of: card, variants), shown: PicturedVersion.shown(for: version, of: card, variants)) }
-                #else
                 CardViewer(card: card, versions: PicturedVersion.all(of: card, variants), shown: PicturedVersion.shown(for: version, of: card, variants))
-                #endif
             }
             .sheet(item: $adding) { v in
                 AddHoldingSheet(card: card, variant: v, variants: variants) { holding in
@@ -150,7 +144,7 @@ private struct CardLabel: View {
                 NavigationLink(value: Route.set(set.id)) {
                     VStack(alignment: .leading, spacing: 6) {
                         if model.hasLogo(set) { SetLogo(set: set, height: 48, alignment: .leading).padding(.trailing, 6) }
-                        (Text(set.englishName) + Text(" ") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundColor(.secondary))
+                        (Text(set.englishName) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundColor(.secondary))
                             .font(.footnote.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                     }
                     .contentShape(Rectangle())

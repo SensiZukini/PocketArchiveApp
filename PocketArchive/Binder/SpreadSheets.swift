@@ -372,7 +372,6 @@ struct SpreadInspect: View {
             .animation(.snappy, value: shown)
         }
         .background(theme.paper.ignoresSafeArea())
-        .accessibilityIdentifier("spread-large")
     }
 }
 

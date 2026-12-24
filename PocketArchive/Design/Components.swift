@@ -593,6 +593,8 @@ struct Chip: View {
     var symbol: String? = nil
     var energy: Energy? = nil
     var selected = false
+    /// On a panel, where its usual color would not stand out.
+    var onPanel = false
     @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 6) {
@@ -602,10 +604,30 @@ struct Chip: View {
         }
         .font(.subheadline.weight(selected ? .semibold : .medium))
         .padding(.horizontal, 14).frame(minHeight: 38)
-        .background(selected ? theme.ink : theme.surface, in: Capsule())
+        .background(selected ? theme.ink : onPanel ? theme.well : theme.surface, in: Capsule())
         .foregroundStyle(selected ? theme.onInk : Color.primary)
         .contentShape(Capsule())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A search field inside a page, for what is on that page.
+struct SearchField: View {
+    @Binding var text: String
+    let prompt: String
+    @FocusState private var typing: Bool
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(prompt, text: $text).focused($typing).submitLabel(.search).autocorrectionDisabled().frame(minHeight: 44)
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).hitTarget() }.buttonStyle(.plain).accessibilityLabel("Clear")
+            }
+        }
+        .padding(.leading, 16).padding(.trailing, text.isEmpty ? 16 : 2)
+        .background(theme.surface, in: Capsule()).contentShape(Capsule())
+        .onTapGesture { typing = true }
     }
 }
 

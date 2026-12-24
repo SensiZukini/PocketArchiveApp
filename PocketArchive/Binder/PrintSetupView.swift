@@ -30,6 +30,8 @@ struct PrintSetupView: View {
     @State private var making = Making.no
     @State private var work: Task<Void, Never>?
     @State private var reading: URL?
+    @ScaledMetric(relativeTo: .caption) private var wayWidth = 160.0
+    @ScaledMetric(relativeTo: .caption) private var wayHeight = 176.0
 
     enum Part: Hashable { case pages, paper, look }
     enum Making: Equatable { case no, working(Int), ready(URL), failed }
@@ -127,6 +129,7 @@ struct PrintSetupView: View {
         }
         .frame(height: height).padding(.top, 4)
         .animation(.snappy(duration: 0.22), value: part)
+        .onAppear { if at == nil { at = plan.sheets.first { !$0.isCalibration }?.id } }   // the ruler is printed first, but the cards are what one wants to see
     }
 
     private var parts: some View {
@@ -136,7 +139,7 @@ struct PrintSetupView: View {
 
     @ViewBuilder private func panel(_ plan: PrintSetup) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            if let trouble = plan.trouble { fit(plan, trouble) }
+            if let trouble = plan.trouble { if part == .pages { fit(plan, trouble) } else { fitLine(trouble) } }
             switch part {
             case .pages: pages(plan)
             case .paper: papers(plan)
@@ -260,6 +263,21 @@ struct PrintSetupView: View {
 
     // MARK: Pages larger than the paper
 
+    /// The same in one line, where something else is being chosen.
+    private func fitLine(_ t: PrintSetup.Trouble) -> some View {
+        let now = t.ways.first { $0.choice == choice && $0.tighter == nil }?.title ?? ""
+        return Button { withAnimation(.snappy) { part = .pages } } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.footnote.weight(.bold))
+                (Text("\(t.title). ") + Text(now).fontWeight(.semibold)).font(.footnote).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                ChevronMark()
+            }
+            .padding(.horizontal, 14).frame(minHeight: 44).background(theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable).accessibilityHint("Shows the other ways to print it").accessibilityIdentifier("fit-line")
+    }
+
     private func fit(_ plan: PrintSetup, _ t: PrintSetup.Trouble) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
@@ -273,10 +291,10 @@ struct PrintSetupView: View {
                         VStack(alignment: .leading, spacing: 7) {
                             SheetSketch(sheets: w.sheets, planner: w.planner).frame(height: 62).frame(maxWidth: .infinity)
                             Text(w.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(w.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Text(w.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(4).minimumScaleFactor(0.85)
                             Spacer(minLength: 0)
                         }
-                        .padding(12).frame(width: 156, height: 166, alignment: .topLeading)
+                        .padding(12).frame(width: wayWidth, height: wayHeight, alignment: .topLeading)
                         .background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? theme.accent : theme.hairline, lineWidth: on ? 2.5 : 0.5) }
                     }
@@ -377,15 +395,15 @@ struct PrintSetup: Equatable {
         var ways: [Way] = []
         if let t = planner.tighter(columns: page.columns, rows: page.rows), large.allSatisfy({ t.fits(columns: pages[$0].columns, rows: pages[$0].rows) }) {
             let what = [t.marginMM != planner.marginMM ? "\(Int(t.marginMM)) mm margins" : nil, t.gapMM != planner.gapMM ? "\(Int(t.gapMM)) mm gap" : nil].compactMap { $0 }.joined(separator: ", ")
-            ways.append(Way(id: "tighter", title: "Less margin", detail: "Actual size, whole page on one sheet, with \(what).", tighter: t, sheets: sheets(t, .split), planner: t))
+            ways.append(Way(id: "tighter", title: "Less margin", detail: "Actual size, in one piece, with \(what).", tighter: t, sheets: sheets(t, .split), planner: t))
         }
         let split = sheets(planner, .split)
-        ways.append(Way(id: "split", title: "\(split.count) sheets", detail: "Actual size. \(one ? "The page is" : "Each page is") divided between pockets, never through a card.", choice: .split, sheets: split, planner: planner))
+        ways.append(Way(id: "split", title: "\(split.count) sheets", detail: "Actual size, divided between pockets, never through a card.", choice: .split, sheets: split, planner: planner))
         if let big = planner.largerPaper(columns: page.columns, rows: page.rows) {
-            ways.append(Way(id: "larger", title: "On \(big.title)", detail: "Actual size, whole page on one sheet of \(big.measure). Your printer has to take it.", choice: .largerPaper, sheets: sheets(planner, .largerPaper), planner: planner))
+            ways.append(Way(id: "larger", title: "On \(big.title)", detail: "Actual size, in one piece, if your printer takes \(big.measure).", choice: .largerPaper, sheets: sheets(planner, .largerPaper), planner: planner))
         }
         let o = planner.overview(columns: page.columns, rows: page.rows)
-        ways.append(Way(id: "overview", title: "Overview at \(Int((o.scale * 100).rounded(.down)))%", detail: "Smaller than real cards, only to look at. Every sheet says so.", choice: .scaledOverview, sheets: sheets(planner, .scaledOverview), planner: planner))
+        ways.append(Way(id: "overview", title: "Overview at \(Int((o.scale * 100).rounded(.down)))%", detail: "Smaller than real cards, only to look at. Each sheet says so.", choice: .scaledOverview, sheets: sheets(planner, .scaledOverview), planner: planner))
         return Trouble(title: title, reason: reason, ways: ways)
     }
 
