@@ -2,7 +2,7 @@ import SwiftUI
 import CoreMotion
 
 /// What a documented finish does to a card: which part shines, and the pattern in the foil. Read from the catalog's finish id.
-struct Foil: Equatable {
+struct Foil: Hashable {
     enum Region { case none, picture, frame, whole }
     enum Pattern { case plain, dots, shards, flecks, lines, grid, balls, stars, signs }
     let region: Region

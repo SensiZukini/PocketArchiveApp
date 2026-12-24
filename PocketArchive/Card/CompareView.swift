@@ -11,10 +11,8 @@ struct CompareView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
     @State private var right: Card?
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var baseOffset: CGSize = .zero
+    @State private var link = ZoomLink()
+    @State private var close = false
     @State private var binderSheet: PocketRef?
 
     var body: some View {
@@ -25,18 +23,10 @@ struct CompareView: View {
                     pane(left)
                     if let right { pane(right) } else { vacant(family.isEmpty) }
                 }
-                .contentShape(Rectangle())
-                .simultaneousGesture(MagnifyGesture()
-                    .onChanged { scale = max(1, min(baseScale * $0.magnification, 6)) }
-                    .onEnded { _ in baseScale = scale; if scale <= 1.02 { reset() } })
-                // Only while zoomed in: at normal size a drag scrolls the page.
-                .gesture(DragGesture()
-                    .onChanged { offset = CGSize(width: baseOffset.width + $0.translation.width, height: baseOffset.height + $0.translation.height) }
-                    .onEnded { _ in baseOffset = offset }, including: scale > 1.02 ? .all : .subviews)
                 HStack {
                     Note("Pinch and drag either card. Both move together.")
                     Spacer()
-                    if scale > 1.02 { Button("Reset") { reset() }.font(.footnote.weight(.semibold)) }
+                    if close { Button("Reset") { link.reset() }.font(.footnote.weight(.semibold)) }
                 }
                 if family.isEmpty {
                     Note("No other printing shares this verified artwork.")
@@ -64,8 +54,6 @@ struct CompareView: View {
         .sheet(item: Binding(get: { binderSheet.map { IdentifiedRef(ref: $0) } }, set: { binderSheet = $0?.ref })) { AddToBinderSheet(ref: $0.ref) }
     }
 
-    private func reset() { withAnimation(.snappy) { scale = 1; baseScale = 1; offset = .zero; baseOffset = .zero } }
-
     private func vacant(_ none: Bool) -> some View {
         CardShape().strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             .aspectRatio(63.0 / 88.0, contentMode: .fit)
@@ -76,8 +64,7 @@ struct CompareView: View {
     private func pane(_ c: Card) -> some View {
         let wish = wanted.first { $0.kind == .printing && $0.cardID == c.id }
         return VStack(alignment: .leading, spacing: 10) {
-            CardPicture(card: c, maxPixel: 1200).scaleEffect(scale).offset(offset)
-                .frame(maxWidth: .infinity).clipShape(CardShape())
+            ZoomPane(card: c, link: link, close: $close)
             CardTitle(card: c)
             Text([app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
             HStack(spacing: 2) {
@@ -93,6 +80,29 @@ struct CompareView: View {
             .font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary).padding(.leading, -12)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// A card's picture that zooms together with its neighbour.
+private struct ZoomPane: View {
+    let card: Card
+    let link: ZoomLink
+    @Binding var close: Bool
+    @Environment(AppModel.self) private var app
+    @State private var image: UIImage?
+    var body: some View {
+        GeometryReader { g in
+            if let image { ZoomPicture(image: image, rest: g.size, label: [card.title, card.number].compactMap { $0 }.joined(separator: ", "), link: link, onClose: { close = $0 }) }
+            else { CardPicture(card: card, maxPixel: 700) }
+        }
+        .aspectRatio(63.0 / 88.0, contentMode: .fit).frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .task(id: card.id) {
+            image = nil
+            guard card.imageExact, let url = app.catalog?.imageURL(card.imageID) else { return }
+            let loaded = await ImageLoader.shared.image(at: url, maxPixel: 2400, card: true)
+            if !Task.isCancelled { image = loaded }
+        }
     }
 }
 

@@ -22,7 +22,7 @@ struct CardDetailView: View {
             let set = catalog.set(card.setID)
             PageColumn(light: .card(card, catalog, height: 560), spacing: 32) {
                 VStack(alignment: .leading, spacing: 22) {
-                    HeldCard(card: card, foil: Foil(finish: (variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first)?.finish)) { viewing = true }
+                    HeldCard(card: card, foil: Foil(finish: (variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first)?.finish), still: viewing) { viewing = true }
                     CardHeading(card: card, set: set)
                     CardActions(card: card, variants: variants, owned: holdings.filter { $0.cardID == cardID }.reduce(0) { $0 + $1.quantity },
                                 onAdd: { addVariant = $0 }, onCompare: { compareOpen = true })
@@ -46,7 +46,15 @@ struct CardDetailView: View {
                 .accessibilityLabel("More")
             }
             .sensoryFeedback(.success, trigger: added)
-            .fullScreenCover(isPresented: $viewing) { CardViewer(card: card, foil: Foil(finish: (variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first)?.finish)) }
+            .fullScreenCover(isPresented: $viewing) {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-oldViewer") {
+                    OldCardViewer(card: card, foil: Foil(finish: (variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first)?.finish))
+                } else { CardViewer(card: card, versions: PicturedVersion.all(of: card, variants)) }
+                #else
+                CardViewer(card: card, versions: PicturedVersion.all(of: card, variants))
+                #endif
+            }
             .sheet(item: $addVariant) { v in
                 AddHoldingSheet(card: card, variant: v, variants: variants) { holding in
                     added += 1
@@ -73,6 +81,8 @@ struct CardDetailView: View {
 struct HeldCard: View {
     let card: Card
     let foil: Foil
+    /// Something covers it: nobody sees it lean.
+    var still = false
     let open: () -> Void
     @State private var tilt = CardTilt()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -91,66 +101,11 @@ struct HeldCard: View {
         }
         .buttonStyle(.pressable)
         .padding(.top, 10)
-        .accessibilityLabel("Look at the card closely")
+        .accessibilityLabel("Look at the card closely").accessibilityIdentifier("open-viewer")
         .onAppear { if !reduceMotion { tilt.start() } }
         .onDisappear { tilt.stop() }
-        .onChange(of: phase) { _, p in if p == .active && !reduceMotion { tilt.start() } else { tilt.stop() } }
+        .onChange(of: phase == .active && !still) { _, seen in if seen && !reduceMotion { tilt.start() } else { tilt.stop() } }
     }
-}
-
-/// The card alone in a dark room: drag to tilt it, pinch or double-tap to come closer, drag to move around when close.
-struct CardViewer: View {
-    let card: Card
-    let foil: Foil
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var tilt = CardTilt()
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var baseOffset: CGSize = .zero
-
-    var body: some View {
-        ZStack {
-            Color(hex: "0B0A12").ignoresSafeArea()
-            if let catalog = model.catalog {
-                LinearGradient(colors: catalog.glow(of: card), startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .blur(radius: 120, opaque: true).opacity(0.45).ignoresSafeArea()
-            }
-            CardPicture(card: card, maxPixel: 1800, explains: true)
-                .overlay { FoilSheen(foil: foil, fullArt: card.isFullArt, x: tilt.x, y: tilt.y).clipShape(CardShape()) }
-                .compositingGroup()
-                .rotation3DEffect(.degrees(tilt.x * 24), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-                .rotation3DEffect(.degrees(tilt.y * -20), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-                .shadow(color: .black.opacity(0.5), radius: 30, x: -tilt.x * 18, y: 20)
-                .padding(.horizontal, 26)
-                .scaleEffect(scale).offset(offset)
-        }
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 2)
-            .onChanged { d in
-                if scale > 1.02 { offset = CGSize(width: baseOffset.width + d.translation.width, height: baseOffset.height + d.translation.height) }
-                else { withAnimation(.interactiveSpring) { tilt.drag(d.translation, in: 320) } }
-            }
-            .onEnded { _ in
-                if scale > 1.02 { baseOffset = offset } else { withAnimation(.spring(duration: 0.6, bounce: 0.45)) { tilt.settle() } }
-            })
-        .simultaneousGesture(MagnifyGesture()
-            .onChanged { scale = max(1, min(baseScale * $0.magnification, 6)) }
-            .onEnded { _ in baseScale = scale; if scale <= 1.02 { reset() } })
-        .onTapGesture(count: 2) { if scale > 1.02 { reset() } else { withAnimation(.snappy) { scale = 2.4; baseScale = 2.4 } } }
-        .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44).background(.white.opacity(0.16), in: Circle()) }
-                .accessibilityLabel("Close").padding(16)
-        }
-        .overlay(alignment: .bottom) {
-            Text(scale > 1.02 ? "Drag to move around. Double-tap to step back." : "Drag to tilt. Pinch or double-tap to come closer.")
-                .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.65)).padding(.bottom, 12)
-        }
-        .environment(\.colorScheme, .dark)
-        .accessibilityAction(.escape) { dismiss() }
-    }
-    private func reset() { withAnimation(.snappy) { scale = 1; baseScale = 1; offset = .zero; baseOffset = .zero } }
 }
 
 // MARK: Name and actions

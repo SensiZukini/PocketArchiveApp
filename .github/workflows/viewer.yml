@@ -1,0 +1,61 @@
+# TEMPORARY: what the zoom viewer of build 47 and the new one cost the processes that draw the screen, on the same machine.
+name: Zoom viewer
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: viewer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-toolchain
+      - name: Simulator and demo catalog
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"; xcrun simctl boot "$UDID" || true
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
+          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo
+      - name: Build
+        run: |
+          set -o pipefail
+          for _ in $(seq 20); do
+            xcodebuild -showdestinations -project PocketArchive.xcodeproj -scheme PocketArchive 2>/dev/null | grep -q "${{ steps.sim.outputs.udid }}" && break
+            sleep 10
+          done
+          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*(CardViewer|ViewerTests)|BUILD" 
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
+      - name: Old and new side by side
+        run: |
+          mkdir -p /tmp/viewer && rm -f /tmp/viewer/phase
+          python3 tools/viewer-check/watch.py "${{ steps.sim.outputs.udid }}" /tmp/viewer/watch.log & WATCH=$!
+          TEST_RUNNER_VIEWER_MEASURE=1 TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Measure.xcresult \
+            -only-testing:PocketArchiveUITests/ViewerTests/testMeasure 2>&1 | grep -E "VIEWER|error|Executed|crash" || true
+          kill $WATCH; wait $WATCH || true; cat /tmp/viewer/watch.log
+          find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer /tmp/demo/catalog.sqlite | sed 's/^/REPORT /'
+      - name: Every other viewer test
+        run: |
+          set -o pipefail
+          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Viewer.xcresult \
+            -only-testing:PocketArchiveUITests/ViewerTests 2>&1 | grep -E "Test Case|error|Executed|crash"
+      - name: Pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          for r in Measure Viewer; do [ -d $r.xcresult ] && xcrun xcresulttool export attachments --path $r.xcresult --output-path viewer-shots/$r || true; done
+          zip -qr viewer-${{ matrix.mac }}.zip viewer-shots && gh release upload "pr-$PR-screens" viewer-${{ matrix.mac }}.zip --clobber

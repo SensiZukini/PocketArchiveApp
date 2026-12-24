@@ -1,0 +1,108 @@
+name: Scanner check
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  due:
+    # The scanner check takes four Macs for most of an hour, so it runs only for scanner files that have neither passed yet nor
+    # are being checked by an earlier run, and on a pull request only with the "scanner" label.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.due.outputs.files }}
+      macs: ${{ steps.due.outputs.macs }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          FILES: ${{ hashFiles('PocketArchive/Scanner/**', 'pipeline/build_scanner.py', 'tools/scanner-check/**', '.github/workflows/scanner.yml') }}
+        run: |
+          python3 - <<'E' | tee -a "$GITHUB_OUTPUT"
+          import json, os, subprocess
+          intel = {'units': 'cpu', 'conda': 'osx-64', 'sha256': '535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf'}
+          arm = {'units': 'all', 'conda': 'osx-arm64', 'sha256': '9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f'}
+          me, files = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions", os.environ['FILES'][:16]
+          def ask(path, jq): return subprocess.run(['gh', 'api', f'{me}/{path}', '--jq', jq], capture_output=True, text=True, check=True).stdout.split('\n')
+          passed = ask('caches?per_page=100&key=scanner-passed-', '.actions_caches[].key')
+          under_way = [name for run in ask(f"workflows/scanner.yml/runs?per_page=20&branch={os.environ['BRANCH']}", '.workflow_runs[]|select(.status!="completed")|.id') if run and run != os.environ['GITHUB_RUN_ID']
+                       for name in ask(f'runs/{run}/jobs', '.jobs[]|select(.status!="completed")|.name')]
+          due = [{'mac': mac, **kind} for mac, kind in (('macos-15-intel', intel), ('macos-15', arm), ('macos-26-intel', intel), ('macos-26', arm))
+                 if f'scanner-passed-{mac}-{files}' not in passed and f'scanner ({mac}, {files})' not in under_way]
+          print('files=' + files)
+          print('macs=' + json.dumps(due))
+          E
+
+  scanner:
+    needs: due
+    if: needs.due.outputs.macs != '[]'
+    name: scanner (${{ matrix.mac }}, ${{ needs.due.outputs.files }})   # "due" looks for this name
+    concurrency: { group: "scanner-${{ matrix.mac }}-${{ github.ref }}", cancel-in-progress: true }   # of other files, so outdated
+    # The app's scanner with its real models, on upstream's labelled photos of binder pages. The models come from the pinned
+    # Hugging Face release, code and photos from the pinned commit of its repository. None of it is uploaded.
+    # Straight on the Mac: the iOS simulator on Intel answers two of the models with nonsense (docs/SCANNER_RESEARCH.md).
+    # On Intel for the same reason as above, and on arm64 Macs, whose chips are like the iPhone's, whenever one is free.
+    # PyTorch has no Intel Mac wheels any more, so it comes from conda-forge.
+    runs-on: ${{ matrix.mac }}
+    continue-on-error: ${{ matrix.mac != 'macos-15-intel' }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.due.outputs.macs) }}
+    env:
+      CODE: e30a65f3f28e8b11aa3baff370ce0ef3fe1da4ef   # the same as in pipeline/build_scanner.py
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build for testing
+        # Optimised, as on the iPhone: the scanner's own arithmetic is many times slower without.
+        run: tools/scanner-check/mac-tests.sh build "$RUNNER_TEMP/package"
+      - name: Scanner files
+        run: |
+          set -o pipefail
+          grep -q "CODE = '$CODE'" pipeline/build_scanner.py || { echo "the workflow and build_scanner.py name different commits"; exit 1; }
+          mkdir "$RUNNER_TEMP/mamba" && cd "$RUNNER_TEMP/mamba"
+          curl -sSfL --retry 5 --retry-all-errors -o mamba.tar.bz2 https://conda.anaconda.org/conda-forge/${{ matrix.conda }}/micromamba-2.10.0-1.tar.bz2
+          echo "${{ matrix.sha256 }}  mamba.tar.bz2" | shasum -a 256 -c -
+          tar xjf mamba.tar.bz2 bin/micromamba
+          ./bin/micromamba create -q -y -r "$PWD" -p "$RUNNER_TEMP/venv" -c conda-forge --override-channels \
+            python=3.13 pytorch=2.7.0 torchvision=0.22.0 timm=1.0.32 numpy=2.5.5 safetensors=0.8.0 pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install -q coremltools==9.0 onnx==1.24.0 onnxruntime==1.23.2 opencv-python-headless==5.1.0.95
+          git init -q "$RUNNER_TEMP/code" && cd "$RUNNER_TEMP/code"
+          git fetch -q --depth 1 https://github.com/cardcorpus/pokemon-card-scanner "$CODE" && git checkout -q FETCH_HEAD
+          cd "$GITHUB_WORKSPACE"
+          # The finish model's own weights are only in the owner's pack: the same network with made-up answers shows that it arrives whole.
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py finish "$RUNNER_TEMP/finish" 2>&1 | tee -a scanner.log
+          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" \
+            --finish resnet10t "$RUNNER_TEMP/finish/weights.pt" 2>&1 | tee -a scanner.log
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py answers "$RUNNER_TEMP/finish" "$RUNNER_TEMP/scanner-download" "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
+          python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
+      - name: Compare the models and scan the photos
+        timeout-minutes: 50
+        env:
+          SCANNER_FILES: ${{ runner.temp }}/scanner
+          SCANNER_EXPECTED: ${{ runner.temp }}/finish
+          SCANNER_EXAMPLES: ${{ runner.temp }}/code/examples
+          SCANNER_UNITS: ${{ matrix.units }}
+        run: |
+          set -o pipefail
+          tools/scanner-check/mac-tests.sh test "$RUNNER_TEMP/package" 2>&1 | tee -a scanner.log
+          grep -q "Executed 3 tests, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: scanner-log-${{ matrix.mac }}
+          path: scanner.log
+      - run: date > "$RUNNER_TEMP/passed"
+      - name: Remember that these files passed on this Mac
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/passed
+          key: scanner-passed-${{ matrix.mac }}-${{ needs.due.outputs.files }}

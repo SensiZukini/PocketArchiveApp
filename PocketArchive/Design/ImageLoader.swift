@@ -1,5 +1,6 @@
 import SwiftUI
 import ImageIO
+import Accelerate
 
 /// Lazy, downsampled, bounded-cache image loading. AVIF decodes natively via ImageIO (iOS 16+).
 actor ImageLoader {
@@ -8,8 +9,9 @@ actor ImageLoader {
         let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 96 * 1024 * 1024; return c
     }()
 
-    func image(at url: URL, maxPixel: CGFloat) async -> UIImage? {
-        let key = "\(url.path)@\(Int(maxPixel))" as NSString
+    /// `card` gives the picture a card's round corners. They are part of the bitmap, so nothing has to mask it on screen.
+    func image(at url: URL, maxPixel: CGFloat, card: Bool = false) async -> UIImage? {
+        let key = "\(url.path)@\(Int(maxPixel))\(card ? "c" : "")" as NSString
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
         let opts: [CFString: Any] = [kCGImageSourceShouldCache: false]
@@ -20,10 +22,34 @@ actor ImageLoader {
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
         ]
-        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) else { return nil }
+        guard let raw = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) else { return nil }
+        let cg = card ? Self.cut(raw) ?? raw : raw
         let img = UIImage(cgImage: cg)
         cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
+    }
+
+    private static let bitmap = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+
+    private static func cut(_ cg: CGImage) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: bitmap) else { return nil }
+        let r = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+        c.addPath(CardShape().path(in: r).cgPath); c.clip()
+        c.draw(cg, in: r)
+        return c.makeImage()
+    }
+
+    /// The same picture with twice the pixels, worked out with a Lanczos filter.
+    func enlarged(_ image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let format = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32, colorSpace: space, bitmapInfo: CGBitmapInfo(rawValue: Self.bitmap)),
+              var from = try? vImage_Buffer(cgImage: cg, format: format) else { return nil }
+        defer { from.free() }
+        guard var to = try? vImage_Buffer(width: cg.width * 2, height: cg.height * 2, bitsPerPixel: 32) else { return nil }
+        defer { to.free() }
+        guard vImageScale_ARGB8888(&from, &to, nil, vImage_Flags(kvImageHighQualityResampling)) == kvImageNoError, let big = try? to.createCGImage(format: format) else { return nil }
+        return UIImage(cgImage: big)
     }
 }
 
@@ -78,16 +104,15 @@ struct CatalogImage: View {
             } else if url != nil && !failed {
                 CardShape().fill(theme.well)
             } else {
-                CardSlip(energy: energy, number: number, reason: failed ? .notInstalled : absence, explains: explains)
+                CardSlip(energy: energy, number: number, reason: failed ? .notInstalled : absence, explains: explains).clipShape(CardShape())
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
-        .clipShape(CardShape())
         .overlay(CardShape().strokeBorder(theme.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5))
         .task(id: url) {
             image = nil; failed = false
             guard let url else { return }
-            let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
+            let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel, card: true)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.18)) { image = loaded; failed = loaded == nil }
         }
