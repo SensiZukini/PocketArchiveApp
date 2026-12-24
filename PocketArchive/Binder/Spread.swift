@@ -287,7 +287,8 @@ enum SpreadPlanner {
         case .families:
             let used = board.place(lines: lines(cards), kept: kept)
             guard !used.isEmpty else { return nil }
-            board.solve(own: { a, c in board.near(a).map { c.difference($0) }.min() ?? 0.3 }, beside: 0.2, mirrored: 0)
+            let lined = board   // the other pockets go by the lines beside them
+            board.solve(own: { a, c in lined.near(a).map { c.difference($0) }.min() ?? 0.3 }, beside: 0.2, mirrored: 0)
             let named = used.prefix(3).map { $0.map(\.card.title).joined(separator: ", ") }
             return SpreadPlan(idea: idea, placed: board.placed, reasons: named.map { "\($0): in the order they evolve." } + (used.count > 3 ? ["\(used.count - 3) more \(used.count == 4 ? "line" : "lines") the same way."] : []) + (board.placed.count > used.joined().count ? ["The other pockets go by colour."] : []))
         case .dusk:
