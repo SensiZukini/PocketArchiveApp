@@ -273,7 +273,10 @@ private struct ScanTray: View {
         VStack(alignment: .leading, spacing: 14) {
             if let latest = items.first(where: { $0.id == session.news?.item }) ?? items.first, let card = model.catalog?.card(latest.cardID) {
                 row(latest, card)
-                if let c = model.catalog, ScanVersions.choices(latest, c).count > 1 { ScanVersions(item: latest, basket: session.basket).padding(.vertical, -6) }
+                // On a page the cards need the room: only when the user has to say.
+                if let c = model.catalog, !session.page || latest.askVersion == true, ScanVersions.choices(latest, c).count > 1 {
+                    ScanVersions(item: latest, basket: session.basket).padding(.vertical, -6)
+                }
                 if items.count > 1 { strip(items) }
             } else {
                 HStack(spacing: 14) {
