@@ -29,6 +29,26 @@ actor ImageLoader {
         return img
     }
 
+    /// Only the illustration of a card's picture, as its own small bitmap.
+    func artwork(at url: URL, crop: Crop, maxPixel: CGFloat) async -> UIImage? {
+        let key = "\(url.path)@\(Int(maxPixel))a" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        if Task.isCancelled { return nil }
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let share = max(crop.w * 63 / 88, crop.h)   // the illustration's longer side as a part of the card's height
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel / max(share, 0.1),
+                                     kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
+        guard let whole = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let w = CGFloat(whole.width), h = CGFloat(whole.height)
+        let r = CGRect(x: crop.x * w, y: crop.y * h, width: crop.w * w, height: crop.h * h).integral.intersection(CGRect(x: 0, y: 0, width: w, height: h))
+        guard let part = whole.cropping(to: r), let c = CGContext(data: nil, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: Self.bitmap) else { return nil }
+        c.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))   // copied, so the rest of the card isn't kept in memory
+        guard let cg = c.makeImage() else { return nil }
+        let img = UIImage(cgImage: cg)
+        cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
+        return img
+    }
+
     private static let bitmap = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
 
     private static func cut(_ cg: CGImage) -> CGImage? {
@@ -93,6 +113,8 @@ struct CatalogImage: View {
     var energy: Energy = .normal
     var number: String? = nil
     var explains = false
+    /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
+    var keeps = false
     @State private var image: UIImage?
     @State private var failed = false
     @Environment(\.theme) private var theme
@@ -110,7 +132,8 @@ struct CatalogImage: View {
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
         .overlay(CardShape().strokeBorder(theme.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5))
         .task(id: url) {
-            image = nil; failed = false
+            if !keeps || url == nil { image = nil }
+            failed = false
             guard let url else { return }
             let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel, card: true)
             guard !Task.isCancelled else { return }

@@ -65,14 +65,14 @@ enum AppTab: String, CaseIterable, Identifiable {
 }
 
 enum ExploreEntry: String, CaseIterable, Identifiable {
-    case search, eras, cameos, connectingArt, museum, palette, artwork, discover
+    case search, eras, blind, cameos, connectingArt, museum, palette, artwork, discover
     case printingExplorer, finishGuide, cardShow, about
     var id: String { rawValue }
 
     static func visible(_ g: FeatureGates) -> [ExploreEntry] {
         allCases.filter { e in
             switch e {
-            case .search, .eras, .printingExplorer, .cardShow: g.isOpen(.catalog)
+            case .search, .eras, .blind, .printingExplorer, .cardShow: g.isOpen(.catalog)
             case .cameos: g.isOpen(.cameos)
             case .connectingArt: g.isOpen(.connectingArt)
             case .museum: g.isOpen(.historyMuseum)
@@ -87,11 +87,11 @@ enum ExploreEntry: String, CaseIterable, Identifiable {
 
 /// Index pages of catalog sections, reachable from Home and by `-openRoute page:<name>`.
 enum Page: String, CaseIterable, Hashable {
-    case artists, cameos, connecting, museum, palette, artwork, discover, stats
+    case artists, cameos, connecting, museum, palette, artwork, discover, stats, eras
     var feature: Feature? {
         switch self {
         case .artists: .artists; case .cameos: .cameos; case .connecting: .connectingArt; case .museum: .historyMuseum
-        case .palette: .paletteSearch; case .artwork: .artworkExplorer; case .discover: .visualSimilarity; case .stats: nil
+        case .palette: .paletteSearch; case .artwork: .artworkExplorer; case .discover: .visualSimilarity; case .stats: nil; case .eras: .catalog
         }
     }
 }
@@ -124,6 +124,7 @@ enum Route: Hashable {
     case card(String), set(String), species(Int), artist(String), cameos(Int), connecting(String)
     case era(String), search, collection, lists
     case binders, wishlist, about, imageHealth, dataStatus, page(Page), distribution(String), curated(String), familyTree(String)
+    case gallery(ArtQuery), lookalikes(String), blind(ArtQuery), picks
 
     static func parse(_ s: String) -> Route? {
         let parts = s.split(separator: ":", maxSplits: 1).map(String.init)
@@ -146,6 +147,10 @@ enum Route: Hashable {
         case ("set", let v): return .set(v)
         case ("distribution", let v): return .distribution(v)
         case ("familyTree", let v): return .familyTree(v)
+        case ("gallery", let v): return .gallery(ArtQuery(names: v.split(separator: ",").map(String.init)))
+        case ("lookalikes", let v): return .lookalikes(v)
+        case ("blind", let v): return .blind(ArtQuery(names: v.split(separator: ",").map(String.init)))
+        case ("picks", _): return .picks
         default: return nil
         }
     }
@@ -161,6 +166,10 @@ enum Route: Hashable {
         case .page(let p): p.feature.map(g.isOpen) ?? true
         case .distribution, .curated: g.isOpen(.historyMuseum)
         case .familyTree: g.isOpen(.familyTree)
+        case .gallery: g.isOpen(.artworkExplorer) || g.isOpen(.paletteSearch)
+        case .lookalikes: g.isOpen(.visualSimilarity)
+        case .blind: g.isOpen(.catalog)
+        case .picks: true
         }
     }
 }

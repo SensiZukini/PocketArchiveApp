@@ -17,7 +17,10 @@ final class SQLiteDB: @unchecked Sendable {
 
     deinit { sqlite3_close(handle) }
 
-    enum Value { case text(String), int(Int), null }
+    /// Lets the tables of a second file answer in the same queries. A name that both files have means the first one's.
+    func attach(_ url: URL, as name: String) throws { _ = try query("ATTACH DATABASE ? AS \(name)", [.text(url.path)]) { _ in 0 } }
+
+    enum Value { case text(String), int(Int), real(Double), null }
 
     /// Runs a query and maps each row. Parameters bind in order.
     func query<T>(_ sql: String, _ params: [Value] = [], map: (Row) -> T) throws -> [T] {
@@ -33,6 +36,7 @@ final class SQLiteDB: @unchecked Sendable {
             switch p {
             case .text(let s): sqlite3_bind_text(stmt, idx, s, -1, transient)
             case .int(let n): sqlite3_bind_int64(stmt, idx, Int64(n))
+            case .real(let d): sqlite3_bind_double(stmt, idx, d)
             case .null: sqlite3_bind_null(stmt, idx)
             }
         }

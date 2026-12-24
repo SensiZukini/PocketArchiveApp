@@ -123,17 +123,19 @@ struct CollectionValue: Equatable {
 
 struct ValuePanel: View {
     let value: CollectionValue?
+    /// The figure and how much of the collection it covers; where the prices come from is on the statistics page.
+    var short = false
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Market value").font(.eyebrow).foregroundStyle(.secondary)
             if let value {
                 if value.totals.isEmpty { Text("No priced copies").font(.bigNumber) }
                 ForEach(value.totals.keys.sorted().reversed(), id: \.self) { cur in
-                    Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.system(size: 44, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.system(size: short ? 32 : 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". Prices of \(longDate(value.day))").")
                     .font(.subheadline).foregroundStyle(.secondary)
-                Note("TCGplayer's market price (USD), worked out from recent sales, or Cardmarket's (EUR) where it has none. Renewed every day by itself. Condition and grading are not priced.").padding(.top, 8)
+                if !short { Note("TCGplayer's market price (USD), worked out from recent sales, or Cardmarket's (EUR) where it has none. Renewed every day by itself. Condition and grading are not priced.").padding(.top, 8) }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 60)
             }

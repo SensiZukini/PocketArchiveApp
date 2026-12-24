@@ -194,7 +194,11 @@ struct RouteView: View {
             case .page(let p): PageView(page: p)
             case .distribution(let id): DistributionView(id: id)
             case .curated(let id): CuratedView(id: id)
-            case .familyTree(let id): FamilyTreeView(cardID: id)
+            case .familyTree(let id): SameArtworkView(cardID: id)
+            case .gallery(let q): GalleryView(query: q)
+            case .lookalikes(let id): LookalikesView(start: id)
+            case .blind(let q): BlindGallery(query: q)
+            case .picks: PicksView()
             }
         }
     }

@@ -13,6 +13,7 @@ struct ProfileTab: View {
     }
 }
 
+/// You, and the two places that are yours. Everything about the app itself is behind the gear.
 struct ProfileHome: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -21,43 +22,71 @@ struct ProfileHome: View {
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
     @Query private var lists: [UserList]
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wanted: [WishlistEntry]
+    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
 
     var body: some View {
-        PageColumn(spacing: 24) {
+        PageColumn(spacing: 16) {
             TrainerCard(profile: profiles.first, holdings: holdings)
-            VStack(spacing: 12) {
+            if let notice { notice }
+            SideBySide(spacing: 12) {
                 let copies = holdings.reduce(0) { $0 + $1.quantity }
-                shelf("Collection", copies == 0 ? "The cards you own" : "\(cardCount(copies)) you own", empty: "square.stack.fill",
-                      cards: newest(holdings.map(\.cardID)), route: .collection)
-                shelf("Lists", lists.isEmpty && wanted.isEmpty ? "Your wishlist, and lists of your own" : "\(cardCount(wanted.count)) wanted, \(plural(lists.count, "list"))", empty: "star.fill",
-                      cards: newest(wanted.compactMap(\.cardID)), route: .lists)
+                door("Collection", copies == 0 ? "The cards you own" : "\(cardCount(copies)) you own", empty: "square.stack.fill", cards: newest(holdings.map(\.cardID)), route: .collection)
+                door("Lists", lists.isEmpty && wanted.isEmpty ? "Your wishlist and your own lists" : "\(wanted.count) wanted, \(plural(lists.count, "list"))", empty: "star.fill",
+                     cards: newest(wanted.compactMap(\.cardID) + lists.flatMap { $0.cardIDs.prefix(1) }), route: .lists)
             }
-            if app.gates.isOpen(.catalog) || app.catalog != nil {
-                panel {
-                    if app.gates.isOpen(.catalog) {
-                        NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Collection statistics", symbol: "chart.bar.fill", energy: .water) }.buttonStyle(.plain)
-                        if app.catalog != nil { RowDivider() }
-                    }
-                    if app.catalog != nil {
-                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill", energy: .grass) }.buttonStyle(.plain)
-                        RowDivider()
-                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill", energy: .fighting) }.buttonStyle(.plain)
-                    }
+            if app.gates.isOpen(.catalog) {
+                RowPanel {
+                    NavigationLink(value: Route.picks) { picksRow }.buttonStyle(.plain).accessibilityIdentifier("open-picks")
+                    RowDivider()
+                    NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: figures, symbol: "chart.bar.fill", energy: .water) }.buttonStyle(.plain).accessibilityIdentifier("open-statistics")
                 }
             }
-            panel {
-                NavigationLink(value: Screen.settings) { RowLabel(title: "Settings", detail: "Starter, appearance, defaults, backup", symbol: "gearshape.fill", energy: .steel) }.buttonStyle(.plain).accessibilityIdentifier("open-settings")
-                RowDivider()
-                NavigationLink(value: Route.dataStatus) { RowLabel(title: "Data status", detail: app.catalog == nil ? "Install your catalog pack" : "Catalog pack and what it includes", symbol: "externaldrive.fill", energy: .electric) }
-                    .buttonStyle(.plain).accessibilityIdentifier("open-data-status")
-                RowDivider()
-                NavigationLink(value: Route.about) { RowLabel(title: "About and sources", symbol: "info", energy: .normal) }.buttonStyle(.plain)
-            }
-            Note("Guest mode: everything stays on this iPhone. Accounts and cloud sync need a server, and this build has none configured.")
         }
         .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
-        .toolbar { if let p = profiles.first { NavigationLink("Edit", value: Screen.editProfile(p)).accessibilityLabel("Edit profile") } }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let p = profiles.first { NavigationLink("Edit", value: Screen.editProfile(p)).accessibilityLabel("Edit profile") }
+                NavigationLink(value: Screen.settings) { Image(systemName: "gearshape") }.accessibilityLabel("Settings").accessibilityIdentifier("open-settings")
+            }
+        }
         .task { if profiles.isEmpty { context.insert(UserProfile()) } }   // an empty profile record, not sample data
+    }
+
+    /// Only while the catalog needs something from you.
+    private var notice: AnyView? {
+        let u = app.installer.unfinished
+        guard app.catalog == nil || u != nil else { return nil }
+        return AnyView(NavigationLink(value: Route.dataStatus) {
+            RowLabel(title: u != nil ? "A catalog pack isn't complete yet" : "No catalog installed", detail: u?.needed.map { "Still needed: \($0.count == 1 ? "part" : "parts") \(partList($0))" } ?? "Install your catalog pack",
+                     symbol: "externaldrive.fill", energy: .electric).surface(padding: 0)
+        }
+        .buttonStyle(.pressable).accessibilityIdentifier("catalog-notice"))
+    }
+
+    private var figures: String {
+        let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
+        return cards.isEmpty ? "What your collection is made of"
+            : "\(plural(Set(cards.compactMap(\.paintingID)).count, "artwork")), \(plural(Set(cards.map(\.setID)).count, "set")), \(plural(Set(cards.compactMap(\.credit)).count, "artist"))"
+    }
+
+    private var picksRow: some View {
+        let secret = picks.filter(\.isSecret).count
+        let shown = picks.lazy.filter { !$0.isSecret }.prefix(3).compactMap { app.catalog?.card($0.cardID) }
+        return HStack(spacing: 13) {
+            EnergyOrb(energy: .psychic, symbol: "heart.fill", size: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Art picks").font(.body.weight(.medium))
+                Text(picks.isEmpty ? "Artwork you save, or choose blind" : "\(picks.count) saved" + (secret > 0 ? ", \(secret) still secret" : "")).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: -10) {
+                    ForEach(Array(shown)) { c in ArtFill(card: c, maxPixel: 160).frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.background, lineWidth: 1.5)) }
+                }
+            }
+            ChevronMark()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 58).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 
     /// The first three different cards, in the order given.
@@ -67,80 +96,59 @@ struct ProfileHome: View {
         return app.catalog?.cards(ids: first) ?? []
     }
 
-    /// A door to a place of its own: its name, what is in it, and a hand of its cards.
-    private func shelf(_ title: String, _ detail: String, empty symbol: String, cards: [Card], route: Route) -> some View {
+    /// A door to a place of its own: a hand of its cards, its name, and what is in it.
+    private func door(_ title: String, _ detail: String, empty symbol: String, cards: [Card], route: Route) -> some View {
         NavigationLink(value: route) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Lettering(title, .title).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 12) {
                 if !typeSize.isAccessibilitySize {
-                    if cards.isEmpty { PocketFan(symbol: symbol, width: 46) } else { CardFan(cards: cards, width: 56) }
+                    Group { if cards.isEmpty { PocketFan(symbol: symbol, width: 48) } else { CardFan(cards: cards, width: 60) } }.frame(maxWidth: .infinity).frame(height: 96)
                 }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Lettering(title, .section).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                }
             }
-            .surface(padding: 16).contentShape(Rectangle())
+            .surface(padding: 14).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine).accessibilityIdentifier("open-\(title.lowercased())")
     }
-
-    private func panel<C: View>(@ViewBuilder _ content: @escaping () -> C) -> some View { RowPanel(content: content) }
 }
 
-/// Who you are as a collector, laid out like a card: banner, portrait, name, level, figures.
+/// Who you are as a collector: your banner, portrait, name and line, with your level along the bottom.
 struct TrainerCard: View {
     let profile: UserProfile?
     let holdings: [Holding]
-    @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     var body: some View {
-        let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
-        let targets = CollectorLevel.uniqueTargets(holdings)
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let d = profile?.bannerData, let img = UIImage(data: d) { Color.clear.overlay { Image(uiImage: img).resizable().scaledToFill() }.clipped() }
                 else {
                     theme.palette.energy.field.overlay(alignment: .trailing) {
-                        Image(systemName: theme.palette.energy.symbol).font(.system(size: 170, weight: .bold)).foregroundStyle(.white.opacity(0.14)).offset(x: 30, y: 10)
+                        Image(systemName: theme.palette.energy.symbol).font(.system(size: 130, weight: .bold)).foregroundStyle(.white.opacity(0.14)).offset(x: 24, y: 8)
                     }
                     .clipped()
                 }
             }
-            .frame(height: 118).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .bottom, spacing: 14) {
-                    Avatar(data: profile?.avatarData).frame(width: 84, height: 84)
-                        .overlay(Circle().strokeBorder(theme.surface, lineWidth: 4).padding(-4))
-                    VStack(alignment: .leading, spacing: 0) {
+            .frame(height: 84).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 13) {
+                    Avatar(data: profile?.avatarData).frame(width: 72, height: 72)
+                        .overlay(Circle().strokeBorder(theme.surface, lineWidth: 4).padding(-4)).padding(.top, -28)
+                    VStack(alignment: .leading, spacing: 2) {
                         Lettering(profile?.name.isEmpty == false ? profile!.name : "Guest collector", .title).lineLimit(1).minimumScaleFactor(0.6)
+                        if let bio = profile?.bio, !bio.isEmpty { Text(bio).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
                     }
-                    .padding(.bottom, 2)
+                    .padding(.top, 8)
                 }
-                .padding(.top, -38)
-                if let bio = profile?.bio, !bio.isEmpty { Text(bio).font(.callout).foregroundStyle(.secondary) }
-                LevelBar(targets: targets)
-                HStack(spacing: 0) {
-                    figure(holdings.reduce(0) { $0 + $1.quantity }, "copies")
-                    figure(Set(cards.compactMap(\.paintingID)).count, "artworks")
-                    figure(Set(cards.map(\.setID)).count, "sets")
-                    figure(Set(cards.compactMap(\.credit)).count, "artists")
-                }
+                LevelBar(targets: CollectorLevel.uniqueTargets(holdings))
             }
-            .padding(18)
+            .padding(.horizontal, 16).padding(.bottom, 14)
         }
         .background(theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
-        .shadow(color: theme.shadow, radius: 12, y: 5)
-    }
-    private func figure(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(n.formatted()).font(.number).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.footnote).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        .shadow(color: theme.shadow, radius: 10, y: 4)
     }
 }
 
@@ -225,8 +233,23 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var app = app
-        PageColumn(light: PageLight(colors: theme.palette.energy.glow, height: 360)) {
-            group("Choose your starter") {
+        PageColumn(light: PageLight(colors: theme.palette.energy.glow, height: 300)) {
+            group("Catalog and data") {
+                RowPanel {
+                    NavigationLink(value: Route.dataStatus) { RowLabel(title: "Catalog pack", detail: app.catalog == nil ? "Install your catalog pack" : "What's installed, and newer packs", symbol: "externaldrive.fill", energy: .electric) }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-data-status")
+                    RowDivider()
+                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }.buttonStyle(.plain)
+                    if app.catalog != nil {
+                        RowDivider()
+                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill", energy: .grass) }.buttonStyle(.plain)
+                        RowDivider()
+                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill", energy: .fighting) }.buttonStyle(.plain)
+                    }
+                }
+                if !app.gates.isOpen(.scanner) { Note("The card scanner comes with the catalog pack of 24 December 2026 or later.") }
+            }
+            group("Your starter") {
                 HStack(spacing: 12) { ForEach(Palette.allCases) { starter($0) } }
             }
             group("Appearance") {
@@ -252,12 +275,8 @@ struct SettingsView: View {
                     choice("Paper for binder inserts", $paper) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }
                 }
             }
-            group("Your data") {
-                RowPanel {
-                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }.buttonStyle(.plain)
-                }
-                if !app.gates.isOpen(.scanner) { Note("The card scanner comes with the catalog pack of 24 December 2026 or later.") }
-            }
+            RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info", energy: .normal) }.buttonStyle(.plain) }
+            Note("Everything you record stays on this iPhone. There are no accounts and no cloud sync.")
         }
         .sensoryFeedback(.selection, trigger: palette)
         .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
@@ -267,8 +286,8 @@ struct SettingsView: View {
         let on = palette == p.rawValue
         return Button { withAnimation(.snappy) { palette = p.rawValue } } label: {
             VStack(spacing: 9) {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(p.energy.field).frame(height: 86)
-                    .overlay { Image(systemName: p.energy.symbol).font(.system(size: 34, weight: .bold)).foregroundStyle(.white) }
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(p.energy.field).frame(height: 62)
+                    .overlay { Image(systemName: p.energy.symbol).font(.system(size: 26, weight: .bold)).foregroundStyle(.white) }
                     .overlay { RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(on ? theme.ink : .clear, lineWidth: 2.5).padding(-5) }
                 Text(p.title).font(.subheadline.weight(on ? .bold : .medium)).foregroundStyle(.primary)
             }

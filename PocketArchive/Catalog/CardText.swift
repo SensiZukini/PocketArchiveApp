@@ -88,9 +88,15 @@ struct PrintedText: Identifiable, Equatable {
 
 extension CatalogStore {
     /// The card's text, English first. A Japanese card adds the text of the same card's English print, where there is one.
+    /// Whether anything is known about what the card prints, without reading it.
+    func hasText(_ card: Card) -> Bool {
+        guard once("has-card-text", { hasTable("card_text") }) else { return false }
+        return !((try? db.query("SELECT 1 FROM card_text WHERE card_id=?1 UNION ALL SELECT 1 FROM card_links l JOIN card_text t ON t.card_id=l.other_id WHERE l.card_id=?1 AND l.kind='counterpart' LIMIT 1", [.text(card.id)]) { _ in 1 }) ?? []).isEmpty
+    }
+
     func printedText(_ card: Card) -> [PrintedText] {
         guard once("has-card-text", { hasTable("card_text") }) else { return [] }
-        var ids = [(card.id, card.language)]
+        var ids: [(String, CatalogLanguage)] = [(card.id, card.language)]
         if card.language == .ja {
             let english = (try? db.query("""
                 SELECT l.other_id FROM card_links l JOIN card_text t ON t.card_id=l.other_id JOIN cards c ON c.id=l.other_id

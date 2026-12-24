@@ -7,13 +7,17 @@ final class CatalogStore: @unchecked Sendable {
     let isFixture: Bool
     let meta: [String: String]
     let energyCache = NSCache<NSString, NSString>()   // card id -> type that colours it (Energy.swift)
+    /// What is known about the illustrations (ArtStore.swift): from the catalog itself, or else from the file that comes with the app.
+    private(set) var knowsArtwork = false
 
-    init(root: URL) throws {
+    init(root: URL, artwork: URL? = Bundle.main.url(forResource: "artwork", withExtension: "sqlite")) throws {
         rootURL = root
         db = try SQLiteDB(readOnly: root.appendingPathComponent("catalog.sqlite"))
         let pairs = try db.query("SELECT key, value FROM meta") { ($0.text(0), $0.text(1)) }
         meta = Dictionary(pairs, uniquingKeysWith: { a, _ in a })
         isFixture = meta["fixture"] == "1"
+        knowsArtwork = hasTable("arts")
+        if !knowsArtwork, let artwork { knowsArtwork = (try? db.attach(artwork, as: "artwork")) != nil }
     }
 
     // MARK: Kept answers

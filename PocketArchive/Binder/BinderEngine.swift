@@ -237,17 +237,20 @@ enum BinderEngine {
     }
 }
 
-/// Undo/redo over layout snapshots.
-struct UndoHistory {
-    private(set) var past: [BinderLayout] = []
-    private(set) var future: [BinderLayout] = []
-    mutating func record(_ l: BinderLayout) { past.append(l); if past.count > 100 { past.removeFirst() }; future.removeAll() }
-    mutating func undo(_ current: BinderLayout) -> BinderLayout? {
+/// Undo/redo over snapshots.
+struct History<State> {
+    private(set) var past: [State] = []
+    private(set) var future: [State] = []
+    mutating func record(_ l: State) { past.append(l); if past.count > 100 { past.removeFirst() }; future.removeAll() }
+    mutating func undo(_ current: State) -> State? {
         guard let prev = past.popLast() else { return nil }; future.append(current); return prev
     }
-    mutating func redo(_ current: BinderLayout) -> BinderLayout? {
+    mutating func redo(_ current: State) -> State? {
         guard let next = future.popLast() else { return nil }; past.append(current); return next
     }
     var canUndo: Bool { !past.isEmpty }
     var canRedo: Bool { !future.isEmpty }
 }
+typealias UndoHistory = History<BinderLayout>
+
+extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }

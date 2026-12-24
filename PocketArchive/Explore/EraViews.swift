@@ -34,7 +34,7 @@ struct LogoPicture<Fallback: View>: View {
     }
 }
 
-private extension AppModel {
+extension AppModel {
     func hasLogo(_ set: CardSet) -> Bool { gates.isOpen(.setLogos) && catalog?.setsWithLogo().contains(set.id) == true }
     func hasLogo(_ era: Era) -> Bool { gates.isOpen(.setLogos) && catalog?.eraLogoURLs(era.id).isEmpty == false }
 }
@@ -45,6 +45,7 @@ struct SetLogo: View {
     var height: CGFloat = 84
     var maxPixel: CGFloat = 480
     var name: LetteringStyle = .row
+    var alignment: Alignment = .center
     @Environment(AppModel.self) private var model
     var body: some View {
         let logos = model.gates.isOpen(.setLogos)
@@ -56,7 +57,7 @@ struct SetLogo: View {
                 Lettering(set.englishName, name).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
             }
         }
-        .frame(maxWidth: .infinity).frame(height: height)
+        .frame(maxWidth: .infinity, alignment: alignment).frame(height: height, alignment: alignment)
     }
 }
 
@@ -79,24 +80,23 @@ struct EraLogo: View {
     }
 }
 
-// MARK: Eras, on the home page
+// MARK: All eras
 
-/// Choose a language, then an era of that language.
-struct EraShelf: View {
+/// Every era of a language on one page, newest first.
+struct ErasView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("browseLanguage") private var browse = ""
     @Query private var holdings: [Holding]
-    @Binding var language: CatalogLanguage
+    private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
 
     var body: some View {
         let eras = Array((model.catalog?.eras(language) ?? []).reversed())   // newest first
         let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
         let have = Dictionary(grouping: started, by: { $0.set.eraID ?? Era.otherID($0.set.language) }).mapValues { $0.reduce(0) { $0 + $1.have } }
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Browse by era", subtitle: "\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))") {
-                NavigationLink("All sets", value: ExploreDest.catalog(language)).font(.subheadline.weight(.semibold)).accessibilityIdentifier("all-sets")
-            }
-            SegmentBar(selection: $language, segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
+        PageColumn(spacing: 16) {
+            SegmentBar(selection: Binding(get: { language }, set: { browse = $0.rawValue }), segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
+            Text("\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))").font(.subheadline).foregroundStyle(.secondary)
             VStack(spacing: 12) {
                 ForEach(Self.rows(eras, single: typeSize.isAccessibilitySize), id: \.first?.id) { row in
                     HStack(spacing: 12) { ForEach(row) { e in EraTile(era: e, wide: row.count == 1, have: have[e.id] ?? 0) } }
@@ -104,6 +104,9 @@ struct EraShelf: View {
             }
             .id(language).transition(.opacity)
         }
+        .navigationTitle("Eras").navigationBarTitleDisplayMode(.inline)
+        .toolbar { NavigationLink("All sets", value: ExploreDest.catalog(language)) }
+        .accessibilityIdentifier("eras")
     }
 
     /// The newest era across the page, the rest in pairs. An odd one out at the end gets the full width too.
@@ -241,9 +244,9 @@ struct SetTile: View {
     let set: CardSet
     var have = 0
     var total = 0
+    var logoHeight: CGFloat = 78
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    private let logoHeight: CGFloat = 78
 
     var body: some View {
         let hasLogo = model.hasLogo(set)
@@ -288,19 +291,19 @@ struct SetProgressTile: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         NavigationLink(value: Route.set(progress.id)) {
-            HStack(spacing: 16) {
-                if model.hasLogo(progress.set) { SetLogo(set: progress.set, height: 74).frame(width: 124) }
+            HStack(spacing: 14) {
+                if model.hasLogo(progress.set) { SetLogo(set: progress.set, height: 52).frame(width: 88) }
                 else if model.gates.isOpen(.setLogos), let symbol = model.catalog?.setSymbolURL(progress.id) {
-                    LogoPicture(url: symbol, maxPixel: 160) { EmptyView() }.frame(width: 48, height: 48)
+                    LogoPicture(url: symbol, maxPixel: 160) { EmptyView() }.frame(width: 36, height: 36)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Lettering(progress.set.englishName, .card).lineLimit(2).multilineTextAlignment(.leading)
-                    (Text("\(progress.have)").font(.number.monospacedDigit()) + Text(" of \(progress.total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)).lineLimit(1).minimumScaleFactor(0.6)
-                    ProgressTrack(value: progress.fraction)
+                VStack(alignment: .leading, spacing: 5) {
+                    Lettering(progress.set.englishName, .card).lineLimit(1).minimumScaleFactor(0.8)
+                    ProgressTrack(value: progress.fraction, height: 6)
+                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .surface(padding: 16)
+            .surface(padding: 13)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

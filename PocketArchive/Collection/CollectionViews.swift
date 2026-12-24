@@ -29,76 +29,62 @@ struct OwnedCard: Identifiable {
     var changed: Date { holdings.map(\.updatedAt).max() ?? .distantPast }
 }
 
+/// Your cards, straight away. The sets they belong to and what they add up to are each a tab beside them.
 struct CollectionHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
     @AppStorage("collectionAsList") private var asList = false
+    @State private var tab = Part.cards
     @State private var query = ""
     @State private var value: CollectionValue?
 
+    enum Part: String, CaseIterable { case cards, sets, insights }
     enum Sorting: String, CaseIterable, Identifiable {
         case recent, name, set, copies
         var id: String { rawValue }
         var title: String { switch self { case .recent: "Last added or changed"; case .name: "Name"; case .set: "Set and number"; case .copies: "Most copies" } }
+        var short: String { switch self { case .recent: "Latest"; case .name: "Name"; case .set: "Set"; case .copies: "Copies" } }
     }
 
     var body: some View {
         let owned = ownedCards()
         let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
-        let targets = CollectorLevel.uniqueTargets(holdings)
-        PageColumn(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 420) } }, spacing: 30) {
+        Group {
             if holdings.isEmpty {
-                empty
-            } else if searching {
-                cards(matches(owned))   // right under the search field, not below the totals and behind the keyboard
+                PageColumn { empty }
             } else {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack(alignment: .center, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(holdings.reduce(0) { $0 + $1.quantity }.formatted()).font(.system(size: 54, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
-                            Text(holdings.reduce(0) { $0 + $1.quantity } == 1 ? "card in your collection" : "cards in your collection").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                TabbedPage(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 380) } }, tab: $tab,
+                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching) {
+                    if !searching {
+                        figures(owned)
+                        attention
+                    }
+                } content: { tab in
+                    if searching { cards(matches(owned)) }
+                    else {
+                        switch tab {
+                        case .cards: cards(owned); strangers(owned)
+                        case .sets: sets
+                        case .insights: insights
                         }
-                        .accessibilityElement(children: .combine)
-                        Spacer(minLength: 0)
-                        CardFan(cards: owned.prefix(3).map(\.card), width: 74)
                     }
-                    LevelBar(targets: targets).surface()
-                    if let value, let total = value.text {
-                        NavigationLink(value: Route.page(.stats)) { RowLabel(title: total, detail: "Market value on \(longDate(value.day))", symbol: "dollarsign", energy: .grass) }
-                            .buttonStyle(.plain).surface(padding: 0).accessibilityIdentifier("collection-worth")
-                    }
-                    if model.gates.isOpen(.scanner) {
-                        Button { model.isScanning = true } label: { Label(model.basket.count > 0 ? "Scan cards · \(model.basket.count) waiting" : "Scan cards", systemImage: "camera.viewfinder") }
-                            .buttonStyle(.softPill).accessibilityIdentifier("collection-scan")
-                    }
-                }
-                attention
-                let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
-                if !started.isEmpty {
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: "Sets in progress")
-                        Carousel { ForEach(started.prefix(16)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * 0.82 } } }
-                    }
-                }
-                cards(owned)
-                let known = Set(owned.map(\.id))
-                let unknown = holdings.filter { !known.contains($0.cardID) }
-                if !unknown.isEmpty {
-                    Note(model.catalog == nil ? "Install the catalog pack to see your cards' names and pictures. Your records are safe."
-                                              : "\(plural(unknown.count, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
                 }
             }
-            if !searching { tools }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find in your collection")   // a page opened from Profile would hide the field until pulled
-        .navigationTitle("Collection").navigationBarTitleDisplayMode(.large)
+        .navigationTitle("Collection").navigationBarTitleDisplayMode(.inline)
         .task(id: "\(holdings.count) \(holdings.first?.updatedAt.timeIntervalSince1970 ?? 0) \(model.pricesRenewed)") {
             guard model.gates.isOpen(.prices) else { return }
             value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) })
         }
-        .toolbar { GridMenu() }
+        .toolbar {
+            if model.gates.isOpen(.scanner) {
+                Button { model.scanForCollection() } label: { Image(systemName: "camera.viewfinder") }.accessibilityLabel("Scan cards").accessibilityIdentifier("collection-scan")
+            }
+            GridMenu()
+        }
         .accessibilityIdentifier("collection-list")
     }
 
@@ -108,36 +94,62 @@ struct CollectionHome: View {
             EmptyStateView(symbol: "square.stack.fill", title: "Your collection starts here",
                            message: scans ? "Hold your cards in front of the camera and they take their place here." : open ? "Find a card you own, pick its version, and it takes its place here." : "Install the catalog pack to add cards.",
                            action: scans ? "Scan cards" : open ? "Find a card" : "Install catalog pack") {
-                if scans { model.isScanning = true } else { model.open(open ? .search : .dataStatus) }
+                if scans { model.scanForCollection() } else { model.open(open ? .search : .dataStatus) }
             }
             if scans { Button("Find a card by name") { model.open(.search) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
         }
     }
 
-    /// Only when something is waiting for the user.
+    /// How many, how many different, and what they are worth: one line.
+    private func figures(_ owned: [OwnedCard]) -> some View {
+        let copies = holdings.reduce(0) { $0 + $1.quantity }
+        return HStack(alignment: .top, spacing: 12) {
+            figure(copies.formatted(), copies == 1 ? "card" : "cards")
+            figure(owned.count.formatted(), "different")
+            if let value, let total = value.text {
+                Button { withAnimation(.snappy) { tab = .insights } } label: { figure(total, "market value") }.buttonStyle(.pressable).accessibilityIdentifier("collection-worth")
+            } else if model.gates.isOpen(.prices) && value == nil { figure("…", "market value").accessibilityLabel("Market value, loading") }
+        }
+        .padding(.top, 2)
+    }
+    private func figure(_ n: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(n).font(.number).lineLimit(1).minimumScaleFactor(0.5)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+
+    /// Only when something is waiting for you.
     @ViewBuilder private var attention: some View {
         let waiting = holdings.filter { $0.variantID == nil }.count
-        if waiting > 0 {
-            NavigationLink(value: Screen.quality) {
-                RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which version you own so it counts.", symbol: "questionmark", energy: .electric)
+        if model.gates.isOpen(.scanner) && model.basket.count(for: nil) > 0 {
+            Button { model.scanForCollection() } label: {
+                RowLabel(title: "\(cardCount(model.basket.count(for: nil))) scanned", detail: "Check them and add them to your collection", symbol: "camera.viewfinder", energy: .water).surface(padding: 0)
             }
             .buttonStyle(.pressable)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        }
+        if waiting > 0 {
+            NavigationLink(value: Screen.quality) {
+                RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which version you own so it counts.", symbol: "questionmark", energy: .electric).surface(padding: 0)
+            }
+            .buttonStyle(.pressable)
         }
     }
 
     private func cards(_ owned: [OwnedCard]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: query.isEmpty ? "Your cards" : "Matches", subtitle: plural(owned.count, "different card")) {
-                HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                if !query.isEmpty { Text("Matches: \(plural(owned.count, "different card"))").font(.subheadline.weight(.semibold)) }
+                else {
                     Menu {
                         Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
-                    } label: { Image(systemName: "arrow.up.arrow.down").hitTarget() }
-                    .accessibilityLabel("Order")
-                    Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").hitTarget() }
-                        .accessibilityLabel(asList ? "Show as pictures" : "Show as a list")
+                    } label: { MenuPill(title: (Sorting(rawValue: sortRaw) ?? .recent).short) }
+                    .accessibilityLabel("Order: \((Sorting(rawValue: sortRaw) ?? .recent).title)")
                 }
-                .font(.body.weight(.semibold))
+                Spacer(minLength: 0)
+                Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").font(.body.weight(.semibold)).hitTarget() }
+                    .accessibilityLabel(asList ? "Show as pictures" : "Show as a list")
             }
             if owned.isEmpty && !query.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass", title: "Not in your collection", message: "No card you own matches “\(query)”.")
@@ -156,27 +168,42 @@ struct CollectionHome: View {
         }
     }
 
-    private var tools: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Look closer")
-            RowPanel {
-                if model.gates.isOpen(.catalog) {
-                    NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Market value, rarities and set completion", symbol: "chart.bar.fill", energy: .water) }
-                        .buttonStyle(.plain).accessibilityIdentifier("open-stats")
-                    RowDivider()
-                }
-                if !holdings.isEmpty {
-                    NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis", energy: .grass) }.buttonStyle(.plain)
-                    RowDivider()
-                    if model.gates.isOpen(.catalog) {
-                        NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill", energy: .fighting) }.buttonStyle(.plain)
-                        RowDivider()
-                    }
-                    NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill", energy: .psychic) }.buttonStyle(.plain)
-                    RowDivider()
-                }
-                NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }.buttonStyle(.plain)
+    /// Copies the installed catalog can't name.
+    @ViewBuilder private func strangers(_ owned: [OwnedCard]) -> some View {
+        let known = Set(owned.map(\.id))
+        let unknown = holdings.filter { !known.contains($0.cardID) }
+        if !unknown.isEmpty {
+            Note(model.catalog == nil ? "Install the catalog pack to see your cards' names and pictures. Your records are safe."
+                                      : "\(plural(unknown.count, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
+        }
+    }
+
+    @ViewBuilder private var sets: some View {
+        let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+        if started.isEmpty { EmptyStateView(symbol: "books.vertical.fill", title: "No sets started", message: "The sets of the cards you own show up here.") }
+        else { StartedSets(sets: started) }
+    }
+
+    @ViewBuilder private var insights: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if model.gates.isOpen(.prices) { ValuePanel(value: value, short: true) }
+            LevelBar(targets: CollectorLevel.uniqueTargets(holdings)).surface()
+        }
+        RowPanel {
+            if model.gates.isOpen(.catalog) {
+                NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Rarities, artists, conditions and more", symbol: "chart.bar.fill", energy: .water) }
+                    .buttonStyle(.plain).accessibilityIdentifier("open-stats")
+                RowDivider()
             }
+            NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis", energy: .grass) }.buttonStyle(.plain)
+            RowDivider()
+            if model.gates.isOpen(.catalog) {
+                NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill", energy: .fighting) }.buttonStyle(.plain)
+                RowDivider()
+            }
+            NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill", energy: .psychic) }.buttonStyle(.plain)
+            RowDivider()
+            NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }.buttonStyle(.plain)
         }
     }
 
@@ -196,6 +223,33 @@ struct CollectionHome: View {
         case .set:
             return list.sorted { a, b in
                 a.card.setID == b.card.setID ? (a.card.number ?? "").localizedStandardCompare(b.card.number ?? "") == .orderedAscending : a.card.setID < b.card.setID
+            }
+        }
+    }
+}
+
+/// Every set you have a card of, closest to complete first.
+struct StartedSets: View {
+    let sets: [SetProgress]
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        RowPanel(long: true) {
+            ForEach(sets) { p in
+                NavigationLink(value: Route.set(p.id)) {
+                    HStack(spacing: 14) {
+                        ProgressRing(value: p.fraction, size: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Lettering(p.set.englishName, .row).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 6)
+                        if model.hasLogo(p.set) { SetLogo(set: p.set, height: 34, maxPixel: 240).frame(width: 64) }
+                        ChevronMark()
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if p != sets.last { RowDivider(inset: 70) }
             }
         }
     }
@@ -603,24 +657,7 @@ struct MissingPlannerView: View {
             if !started.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "Sets you've started", subtitle: "Closest to complete first")
-                    RowPanel(long: true) {
-                        ForEach(started) { p in
-                            NavigationLink(value: Route.set(p.id)) {
-                                HStack(spacing: 14) {
-                                    ProgressRing(value: p.fraction, size: 40)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Lettering(p.set.englishName, .row).multilineTextAlignment(.leading)
-                                        Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 6)
-                                    ChevronMark()
-                                }
-                                .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            if p != started.last { RowDivider(inset: 70) }
-                        }
-                    }
+                    StartedSets(sets: started)
                 }
             }
             VStack(alignment: .leading, spacing: 14) {

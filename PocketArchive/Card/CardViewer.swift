@@ -104,6 +104,12 @@ struct PicturedVersion: Identifiable, Hashable {
     let imageID: String
     let foil: Foil
 
+    /// Which of them shows a version: its own picture, else the card's main one.
+    static func shown(for version: CardVariant?, of card: Card, _ variants: [CardVariant]) -> String? {
+        guard let version, version.imageExact, let image = version.imageID else { return nil }
+        return all(of: card, variants).first { $0.imageID == image }?.id
+    }
+
     /// The versions with pictures of their own, the card's main picture first. Versions that share a picture are one entry.
     static func all(of card: Card, _ variants: [CardVariant]) -> [PicturedVersion] {
         var out: [PicturedVersion] = [], seen = Set<String>()

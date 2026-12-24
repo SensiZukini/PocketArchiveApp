@@ -1,43 +1,64 @@
 import SwiftUI
 import SwiftData
 
-/// One card. The picture comes first and lights the page; then what you can do with it, what it's worth, which versions
-/// exist, the facts, and where its artwork leads.
+/// One card. Its picture hangs beside a label that says what it is and what it goes for; below that everything follows the
+/// version you choose. The rest is sorted by the question it answers: what it's worth, where its artwork leads, what is
+/// printed on it, and its data.
 struct CardDetailView: View {
     let cardID: String
     @Environment(AppModel.self) private var model
     @Query private var holdings: [Holding]
     @Query private var wishes: [WishlistEntry]
+    @State private var chosen: String?
+    @State private var tab = CardTab.value
     @State private var viewing = false
-    @State private var addVariant: CardVariant?
+    @State private var adding: CardVariant?
     @State private var reportOpen = false
     @State private var compareOpen = false
     @State private var offerFulfil: WishlistEntry?
     @State private var prices: [String: [MarketPrice]]?
+    @State private var history: PriceHistory?
     @State private var added = 0
+
+    init(cardID: String) {
+        self.cardID = cardID
+        _holdings = Query(filter: #Predicate<Holding> { $0.cardID == cardID }, sort: \Holding.createdAt)
+    }
+
+    enum CardTab: String, CaseIterable {
+        case value, artwork, text, details
+        var title: String { switch self { case .value: "Value"; case .artwork: "Artwork"; case .text: "Card text"; case .details: "Details" } }
+    }
 
     var body: some View {
         if let catalog = model.catalog, let card = catalog.card(cardID) {
             let variants = catalog.variants(card: cardID)
+            let version = variants.first { $0.variantID == chosen ?? card.defaultVariant } ?? variants.first
+            let pictured = variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first
             let set = catalog.set(card.setID)
-            PageColumn(light: .card(card, catalog, height: 560), spacing: 32) {
-                VStack(alignment: .leading, spacing: 22) {
-                    HeldCard(card: card, foil: Foil(finish: (variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first)?.finish), still: viewing) { viewing = true }
-                    CardHeading(card: card, set: set)
-                    CardActions(card: card, variants: variants, owned: holdings.filter { $0.cardID == cardID }.reduce(0) { $0 + $1.quantity },
-                                onAdd: { addVariant = $0 }, onCompare: { compareOpen = true })
+            let tabs = CardTab.allCases.filter { $0 != .text || catalog.hasText(card) }
+            TabbedPage(light: .card(card, catalog, height: 500), tab: $tab, segments: tabs.map { Segment(value: $0, title: $0.title) }) {
+                CardPlate(card: card, set: set, version: version, pictured: pictured, versions: variants.count, prices: prices, still: viewing) { viewing = true }
+                CardHeading(card: card)
+                VersionPicker(card: card, variants: variants, holdings: holdings, chosen: version?.variantID) { chosen = $0 }
+                CardActions(card: card, version: version, variants: variants, owned: holdings.reduce(0) { $0 + $1.quantity }) { adding = version }
+            } content: { tab in
+                switch tab {
+                case .value:
+                    MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), prices: prices, history: history)
+                    CopiesPanel(variants: variants, holdings: holdings)
+                    if variants.count > 1 { VersionTable(variants: variants, holdings: holdings, prices: prices ?? [:], chosen: version?.variantID, choose: { chosen = $0 }, onAdd: { adding = $0 }) }
+                    MarketLinks(card: card, version: version, setName: set?.englishName ?? "")
+                case .artwork:
+                    CardArtwork(card: card) { compareOpen = true }
+                case .text:
+                    CardTextPanel(card: card)
+                case .details:
+                    CardFacts(card: card, set: set, version: version, catalog: catalog)
+                    ProvenanceCaption(card: card, variants: variants, isFixture: catalog.isFixture)
                 }
-                CopiesPanel(card: card, variants: variants)
-                if let d = catalog.cardDescription(card.id), !d.isEmpty { ExpandableText(text: d, lines: 4) }
-                CardTextPanel(card: card)
-                MarketPanel(card: card, variants: variants, pricesOpen: model.gates.isOpen(.prices), prices: $prices)
-                VariantTable(card: card, variants: variants, holdings: holdings, prices: prices ?? [:]) { addVariant = $0 }
-                CardFacts(card: card, set: set, catalog: catalog)
-                CardDiscovery(card: card)
-                MarketLinks(card: card, setName: set?.englishName ?? "")
-                ProvenanceCaption(card: card, variants: variants, isFixture: catalog.isFixture)
             }
-            .navigationTitle(card.title).navigationBarTitleDisplayMode(.inline)
+            .pageTitle(card.title)
             .toolbar {
                 Menu {
                     Button("Compare printings", systemImage: "rectangle.split.2x1") { compareOpen = true }
@@ -46,16 +67,22 @@ struct CardDetailView: View {
                 .accessibilityLabel("More")
             }
             .sensoryFeedback(.success, trigger: added)
+            .sensoryFeedback(.selection, trigger: chosen)
+            .task(id: cardID) {
+                guard model.gates.isOpen(.prices) else { return }
+                prices = await PriceService.shared.prices(card: cardID)
+                history = await PriceService.shared.history(card: cardID)
+            }
             .fullScreenCover(isPresented: $viewing) {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-oldViewer") {
-                    OldCardViewer(card: card, foil: Foil(finish: (variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first)?.finish))
-                } else { CardViewer(card: card, versions: PicturedVersion.all(of: card, variants)) }
+                    OldCardViewer(card: card, foil: Foil(finish: pictured?.finish))
+                } else { CardViewer(card: card, versions: PicturedVersion.all(of: card, variants), shown: PicturedVersion.shown(for: version, of: card, variants)) }
                 #else
-                CardViewer(card: card, versions: PicturedVersion.all(of: card, variants))
+                CardViewer(card: card, versions: PicturedVersion.all(of: card, variants), shown: PicturedVersion.shown(for: version, of: card, variants))
                 #endif
             }
-            .sheet(item: $addVariant) { v in
+            .sheet(item: $adding) { v in
                 AddHoldingSheet(card: card, variant: v, variants: variants) { holding in
                     added += 1
                     offerFulfil = WishMatcher.match(holding, in: wishes, catalog: catalog)
@@ -75,32 +102,134 @@ struct CardDetailView: View {
     }
 }
 
-// MARK: The picture
+// MARK: The picture and its label
+
+/// The card, and beside it what a gallery would put on the wall: where it's from, its number, who drew it, what it goes for.
+private struct CardPlate: View {
+    let card: Card
+    let set: CardSet?
+    let version: CardVariant?
+    let pictured: CardVariant?
+    let versions: Int
+    let prices: [String: [MarketPrice]]?
+    let still: Bool
+    let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // A version with a picture of its own shows it. Another version's picture is only ever shown under its own name.
+        let own = version.flatMap { $0.imageExact ? $0.imageID : nil }
+        let held = HeldCard(card: card, imageID: own, foil: Foil(finish: (own == nil ? pictured : version)?.finish), still: still, open: open)
+        let label = CardLabel(card: card, set: set, version: version, versions: versions, prices: prices,
+                              shows: own == nil && card.imageExact && version != pictured ? pictured?.name : nil)
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 18) { held.frame(maxWidth: 260).frame(maxWidth: .infinity); label }.padding(.top, 8)
+        } else {
+            HStack(alignment: .top, spacing: 18) {
+                held.containerRelativeFrame(.horizontal) { w, _ in min(260, w * 0.535) }
+                label.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+        }
+    }
+}
+
+private struct CardLabel: View {
+    let card: Card
+    let set: CardSet?
+    let version: CardVariant?
+    let versions: Int
+    let prices: [String: [MarketPrice]]?
+    /// The version in the picture, when it isn't the chosen one.
+    let shows: String?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let set {
+                NavigationLink(value: Route.set(set.id)) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if model.hasLogo(set) { SetLogo(set: set, height: 48, alignment: .leading).padding(.trailing, 6) }
+                        (Text(set.englishName) + Text(" ") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundColor(.secondary))
+                            .font(.footnote.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityElement(children: .ignore).accessibilityLabel("Set: \(set.englishName), \(card.language.label)").accessibilityAddTraits(.isButton)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    if let n = card.number { Text(n).font(.system(.subheadline, design: .rounded).weight(.bold)).monospacedDigit() }
+                    if card.language == .ja { LanguageBadge(language: .ja) }
+                }
+                if let r = card.rarity {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) { RarityMark(rarity: r).accessibilityHidden(true); Text(Self.plain(r)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                }
+            }
+            if let artist = card.credit {
+                let known = model.gates.isOpen(.artists) ? model.catalog?.artists(ofCard: card.id).first : nil
+                let line = (Text("Art by ").foregroundColor(.secondary) + Text(artist).fontWeight(.semibold)).font(.caption).lineLimit(2).multilineTextAlignment(.leading)
+                if let known { NavigationLink(value: Route.artist(known.id)) { line.contentShape(Rectangle()) }.buttonStyle(.pressable) } else { line }
+            }
+            if let shows { Label("Picture: \(shows)", systemImage: "photo").font(.caption2).foregroundStyle(.secondary).labelStyle(.titleAndIcon).lineLimit(2) }
+            Spacer(minLength: 0)
+            if model.gates.isOpen(.prices) { price }
+        }
+    }
+
+    @ViewBuilder private var price: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let prices {
+                if let v = version?.variantID, let p = MarketPrice.main(prices[v] ?? []) {
+                    Text(p.formatted(p.price)).font(.system(.title2, design: .rounded).weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(p.source + (versions > 1 ? ", this version" : "")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                } else {
+                    Text("No price").font(.system(.headline, design: .rounded))
+                    Text(versions > 1 ? "for this version" : "listed today").font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                ProgressView().controlSize(.small).frame(minHeight: 40)
+            }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("price-now")
+    }
+
+    /// "Art Rare (AR)" without the code, which the mark in front already shows.
+    static func plain(_ rarity: String) -> String {
+        guard rarity.hasSuffix(")"), let open = rarity.lastIndex(of: "(") else { return rarity }
+        return rarity[..<open].trimmingCharacters(in: .whitespaces)
+    }
+}
 
 /// The card at the top of its page. It leans as the phone leans, and foil finishes catch the light. Tap to pick it up.
 struct HeldCard: View {
     let card: Card
+    /// The chosen version's own picture; the card's main one without it.
+    var imageID: String? = nil
     let foil: Foil
     /// Something covers it: nobody sees it lean.
     var still = false
     let open: () -> Void
     @State private var tilt = CardTilt()
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Button(action: open) {
-            CardPicture(card: card, maxPixel: 1100, explains: true)
-                .overlay { FoilSheen(foil: foil, fullArt: card.isFullArt, x: tilt.x, y: tilt.y).clipShape(CardShape()) }
-                .compositingGroup()
-                .rotation3DEffect(.degrees(tilt.x * 11), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                .rotation3DEffect(.degrees(tilt.y * -9), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-                .shadow(color: .black.opacity(0.32), radius: 22, x: -tilt.x * 10, y: 14 + tilt.y * 6)
-                .containerRelativeFrame(.horizontal) { w, _ in min(320, w * 0.72) }
-                .frame(maxWidth: .infinity)
+            Group {
+                if let imageID { CatalogImage(url: model.catalog?.imageURL(imageID), maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
+                else { CatalogImage(url: card.imageExact ? model.catalog?.imageURL(card.imageID) : nil, absence: model.catalog?.isFixture == true ? .fixture : .notPublished,
+                                    maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
+            }
+            .overlay { FoilSheen(foil: foil, fullArt: card.isFullArt, x: tilt.x, y: tilt.y).clipShape(CardShape()) }
+            .compositingGroup()
+            .rotation3DEffect(.degrees(tilt.x * 11), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .rotation3DEffect(.degrees(tilt.y * -9), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+            .shadow(color: .black.opacity(0.32), radius: 18, x: -tilt.x * 10, y: 12 + tilt.y * 6)
         }
         .buttonStyle(.pressable)
-        .padding(.top, 10)
         .accessibilityLabel("Look at the card closely").accessibilityIdentifier("open-viewer")
         .onAppear { if !reduceMotion { tilt.start() } }
         .onDisappear { tilt.stop() }
@@ -108,42 +237,85 @@ struct HeldCard: View {
     }
 }
 
-// MARK: Name and actions
+// MARK: Name, version and actions
 
 private struct CardHeading: View {
     let card: Card
-    let set: CardSet?
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CardTitle(card: card, large: true)
-            HStack(spacing: 7) {
-                if let r = card.rarity { RarityMark(rarity: r) }
-                Text([card.number, card.rarity].compactMap { $0 }.joined(separator: "  ·  ")).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+        VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                Lettering(card.title, .hero).lineLimit(1)
+                Lettering(card.title, .title).lineLimit(1)
+                Lettering(card.title, .title).lineLimit(3).minimumScaleFactor(0.75)
             }
-            if let set {
-                NavigationLink(value: Route.set(set.id)) {
-                    HStack(spacing: 6) {
-                        Text(set.englishName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        if card.language == .ja { LanguageBadge(language: .ja) }
-                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
-                    }
-                    .frame(minHeight: 32).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Set: \(set.englishName), \(card.language.label)")
-            }
+            if let ja = card.subtitle { Text(ja).font(.title3.weight(.medium)).foregroundStyle(.secondary).lineLimit(2) }
         }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        .pageHeading()
     }
 }
 
-/// Add, then the four other things people do with a card.
-struct CardActions: View {
+/// The versions the catalog documents for this card. What you pick here decides the picture, the price, the links and what gets added.
+struct VersionPicker: View {
     let card: Card
     let variants: [CardVariant]
-    let owned: Int
-    let onAdd: (CardVariant) -> Void
-    let onCompare: () -> Void
-    @Environment(\.modelContext) private var context
+    let holdings: [Holding]
+    let chosen: String?
+    let choose: (String) -> Void
+    var body: some View {
+        if variants.count > 1 {
+            ScrollViewReader { proxy in
+                Carousel(spacing: 8) {
+                    ForEach(variants) { v in
+                        Button { choose(v.variantID) } label: { chip(v, on: v.variantID == chosen) }
+                            .buttonStyle(.pressable).accessibilityIdentifier("version-\(v.variantID)").id(v.variantID)
+                    }
+                }
+                .onChange(of: chosen) { _, now in withAnimation(.snappy) { proxy.scrollTo(now, anchor: .center) } }
+            }
+            .accessibilityElement(children: .contain).accessibilityLabel("Version")
+        } else if let v = variants.first {
+            HStack(spacing: 8) {
+                FoilSwatch(foil: Foil(finish: v.finish), width: 15)
+                Text(v.name).fontWeight(.semibold)
+                Text("The only version documented").foregroundStyle(.secondary)
+            }
+            .font(.footnote).lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
+        }
+    }
+
+    private func chip(_ v: CardVariant, on: Bool) -> some View { VersionChip(name: v.name, foil: Foil(finish: v.finish), copies: holdings.filter { $0.variantID == v.variantID }.reduce(0) { $0 + $1.quantity }, selected: on) }
+}
+
+struct VersionChip: View {
+    let name: String
+    let foil: Foil
+    let copies: Int
+    let selected: Bool
     @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 7) {
+            FoilSwatch(foil: foil, width: 14)
+            Text(name).lineLimit(1)
+            if copies > 0 { OwnedSeal(count: copies, size: 16).padding(.leading, 1) }
+        }
+        .font(.subheadline.weight(selected ? .semibold : .medium))
+        .padding(.horizontal, 13).frame(minHeight: 40)
+        .background(selected ? theme.ink : theme.surface, in: Capsule())
+        .foregroundStyle(selected ? theme.onInk : Color.primary)
+        .contentShape(Capsule())
+        .accessibilityElement(children: .combine).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Everything you can do with the card, in one row.
+struct CardActions: View {
+    let card: Card
+    let version: CardVariant?
+    let variants: [CardVariant]
+    let owned: Int
+    let onAdd: () -> Void
+    @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
     @State private var listPicker = false
     @State private var binderPicker = false
@@ -151,163 +323,85 @@ struct CardActions: View {
     var body: some View {
         let printingWish = wanted.first { $0.kind == .printing && $0.cardID == card.id }
         let artWish = card.paintingID.flatMap { p in wanted.first { $0.kind == .artwork && $0.paintingID == p } }
-        VStack(spacing: 18) {
-            if let v = variants.first(where: { $0.variantID == card.defaultVariant }) ?? variants.first {
-                Button { onAdd(v) } label: {
-                    HStack(spacing: 8) {
-                        Label(owned > 0 ? "Add another copy" : "Add to collection", systemImage: "plus")
-                        if owned > 0 { OwnedSeal(count: owned) }
+        let wishes = printingWish != nil || artWish != nil
+        HStack(alignment: .top) {
+            Button(action: onAdd) {
+                QuickActionLabel(title: owned > 0 ? "Add another" : "Collection", symbol: "plus", solid: true)
+                    .overlay(alignment: .top) { if owned > 0 { OwnedSeal(count: owned).offset(x: 20, y: -4) } }
+            }
+            .disabled(version == nil)
+            .accessibilityLabel(owned > 0 ? "Add another copy, \(owned) in your collection" : "Add to collection").accessibilityIdentifier("add-to-collection")
+            Menu {
+                if let w = printingWish { Button("Remove this card", systemImage: "star.slash", role: .destructive) { context.delete(w) } }
+                else {
+                    Button("This card", systemImage: "star") { context.insert(WishlistEntry(printing: card.id, variantID: nil, name: card.title)) }.accessibilityIdentifier("wishlist-printing")
+                    if variants.count > 1, let version {
+                        Button("Only as \(version.name)", systemImage: "star.square") { context.insert(WishlistEntry(printing: card.id, variantID: version.variantID, name: card.title)) }
                     }
                 }
-                .buttonStyle(.pill).accessibilityIdentifier("add-to-collection")
-            }
-            HStack(alignment: .top) {
-                Menu {
-                    if let w = printingWish { Button("Remove this printing", systemImage: "star.slash", role: .destructive) { context.delete(w) } }
+                if let p = card.paintingID {
+                    if let w = artWish { Button("Remove any printing of this artwork", systemImage: "star.slash", role: .destructive) { context.delete(w) } }
                     else {
-                        Button("This exact printing", systemImage: "star") { context.insert(WishlistEntry(printing: card.id, variantID: nil, name: card.title)) }
-                            .accessibilityIdentifier("wishlist-printing")
-                    }
-                    if let p = card.paintingID {
-                        if let w = artWish { Button("Remove any printing of this artwork", systemImage: "star.slash", role: .destructive) { context.delete(w) } }
-                        else {
-                            Button("Any printing of this artwork", systemImage: "paintpalette") {
-                                context.insert(WishlistEntry(artwork: p, language: nil, name: card.title + " (any printing)", sampleCardID: card.id))
-                            }
+                        Button("Any printing of this artwork", systemImage: "paintpalette") {
+                            context.insert(WishlistEntry(artwork: p, language: nil, name: card.title + " (any printing)", sampleCardID: card.id))
                         }
                     }
-                } label: { QuickActionLabel(title: printingWish != nil || artWish != nil ? "Wanted" : "Wishlist", symbol: "star", on: printingWish != nil || artWish != nil) }
-                .accessibilityIdentifier("wishlist-menu")
-                Button { binderPicker = true } label: { QuickActionLabel(title: "Binder", symbol: "book.closed") }.accessibilityLabel("Add to binder")
-                Button { listPicker = true } label: { QuickActionLabel(title: "List", symbol: "list.bullet.rectangle") }.accessibilityLabel("Add to list")
-                Button(action: onCompare) { QuickActionLabel(title: "Compare", symbol: "rectangle.split.2x1") }.accessibilityLabel("Compare printings")
-            }
-            .buttonStyle(.pressable)
+                }
+            } label: { QuickActionLabel(title: wishes ? "Wanted" : "Wishlist", symbol: "star", on: wishes) }
+            .accessibilityIdentifier("wishlist-menu")
+            Button { binderPicker = true } label: { QuickActionLabel(title: "Binder", symbol: "book.closed") }.accessibilityLabel("Add to binder")
+            Button { listPicker = true } label: { QuickActionLabel(title: "List", symbol: "list.bullet.rectangle") }.accessibilityLabel("Add to list")
         }
+        .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: wanted.count)
         .sheet(isPresented: $listPicker) { AddToListSheet(cardID: card.id) }
-        .sheet(isPresented: $binderPicker) { AddToBinderSheet(ref: PocketRef(kind: .printing, cardID: card.id, variantID: card.defaultVariant)) }
+        .sheet(isPresented: $binderPicker) { AddToBinderSheet(ref: PocketRef(kind: .printing, cardID: card.id, variantID: version?.variantID ?? card.defaultVariant)) }
     }
 }
 
-/// The copies you own. Nothing at all when you have none: the button above already says what to do.
-struct CopiesPanel: View {
-    let card: Card
-    let variants: [CardVariant]
-    @Query private var holdings: [Holding]
-    init(card: Card, variants: [CardVariant]) {
-        self.card = card; self.variants = variants
-        let id = card.id
-        _holdings = Query(filter: #Predicate<Holding> { $0.cardID == id }, sort: \Holding.createdAt)
-    }
-    var body: some View {
-        if !holdings.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Your copies")
-                RowPanel {
-                    ForEach(holdings) { h in
-                        NavigationLink(value: Screen.holding(h)) {
-                            HStack(spacing: 13) {
-                                OwnedSeal(count: h.quantity, size: 26).frame(width: 34)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(variants.first { $0.variantID == h.variantID }?.name ?? h.variantID ?? "Version not chosen").font(.body.weight(.medium))
-                                    Text([h.gradingCompany.isEmpty ? h.condition.title : "\(h.gradingCompany) \(h.grade)", h.storageLocation].filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 6)
-                                ChevronMark()
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        if h != holdings.last { RowDivider() }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// MARK: Versions and facts
-
-/// Every documented version of the card, with a diagram of its foil, today's price when there is one, and a button to add it.
-struct VariantTable: View {
-    let card: Card
-    let variants: [CardVariant]
-    let holdings: [Holding]
-    var prices: [String: [MarketPrice]] = [:]
-    let onAdd: (CardVariant) -> Void
-    @Environment(\.theme) private var theme
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Versions", subtitle: "The ones the catalog documents. The coloured part is where each shines.")
-            RowPanel {
-                ForEach(variants) { v in
-                    let q = holdings.quantity(card: card.id, variant: v.variantID)
-                    HStack(spacing: 13) {
-                        FoilSwatch(foil: Foil(finish: v.finish), width: 30).overlay(alignment: .bottomTrailing) { if q > 0 { OwnedSeal(count: q, size: 17).offset(x: 6, y: 4) } }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(v.name).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-                            Text([v.editionLabel, v.finishLabel, v.stamp, v.distribution].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 4)
-                        if let p = prices[v.variantID]?.first(where: { $0.price != nil }) { Text(p.formatted(p.price)).font(.subheadline.weight(.semibold).monospacedDigit()) }
-                        Button { onAdd(v) } label: {
-                            Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(theme.well, in: Circle())
-                        }
-                        .buttonStyle(.pressable).hitTarget()
-                        .accessibilityLabel("Add \(v.name) to collection").accessibilityIdentifier("add-\(v.variantID)")
-                    }
-                    .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 9)
-                    if v != variants.last { RowDivider(inset: 59) }
-                }
-            }
-        }
-    }
-}
+// MARK: The card's data
 
 struct CardFacts: View {
     let card: Card
     let set: CardSet?
+    let version: CardVariant?
     let catalog: CatalogStore
     @Environment(AppModel.self) private var model
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Details")
-            RowPanel {
-                ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
-                    if i > 0 { RowDivider(inset: 16) }
-                    HStack(alignment: .firstTextBaseline, spacing: 14) {
-                        Text(f.0).font(.subheadline).foregroundStyle(.secondary)
-                        Spacer(minLength: 8)
-                        Text(f.1).font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing).textSelection(.enabled)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
-                    .accessibilityElement(children: .combine)
+        RowPanel {
+            ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
+                if i > 0 { RowDivider(inset: 16) }
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Text(f.0).font(.subheadline).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(f.1).font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing).textSelection(.enabled)
                 }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
             }
-            if model.gates.isOpen(.pokedex) {
-                let species = catalog.species(ofCard: card.id)
-                if !species.isEmpty {
-                    FlowLayout(spacing: 8) {
-                        ForEach(species) { s in NavigationLink(value: Route.species(s.dex)) { Chip(title: "\(s.nameEN) in the Pokédex", energy: s.energy) }.buttonStyle(.pressable) }
-                    }
+        }
+        let species = model.gates.isOpen(.pokedex) ? catalog.species(ofCard: card.id) : []
+        let releases = model.gates.isOpen(.historyMuseum) ? catalog.distributions(ofCard: card.id) : []
+        if !species.isEmpty || !releases.isEmpty {
+            RowPanel {
+                ForEach(species) { s in
+                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "\(s.nameEN) in the Pokédex", detail: "Its evolutions and all its cards", symbol: s.energy.symbol, energy: s.energy) }.buttonStyle(.plain)
+                    if s != species.last || !releases.isEmpty { RowDivider() }
+                }
+                ForEach(releases.prefix(12)) { d in
+                    NavigationLink(value: Route.distribution(d.id)) { RowLabel(title: d.name, detail: "How it was released", symbol: "shippingbox.fill", energy: .ground) }.buttonStyle(.plain)
+                    if d != releases.prefix(12).last { RowDivider() }
                 }
             }
         }
-        if let p = card.paintingID {
-            let siblings = catalog.cards(painting: p).filter { $0.id != card.id }
-            if !siblings.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Same artwork", subtitle: "\(plural(siblings.count, "other printing"))")
-                    CardStrip(cards: Array(siblings.prefix(30)))
-                }
-            }
+        if let d = catalog.cardDescription(card.id), !d.isEmpty {
+            VStack(alignment: .leading, spacing: 10) { SectionHeader(title: "About this card"); ExpandableText(text: d, lines: 4) }
         }
     }
     private var facts: [(String, String)] {
-        [("Set", set?.englishName), ("Series", set?.eraName), ("Number", card.number), ("Rarity", card.rarity), ("Type", card.cardType == "pokemon" ? "Pokémon" : card.cardType?.asLabel),
+        let v = version.map { [$0.editionLabel, $0.finishLabel, $0.stamp, $0.distribution].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+        return [("Set", set?.englishName), ("Series", set?.eraName), ("Number", card.number), ("Rarity", card.rarity), ("Type", card.cardType == "pokemon" ? "Pokémon" : card.cardType?.asLabel),
+         ("Version", version?.name), ("Finish", v), ("Tell it by", version?.tell),
          ("Illustrator", card.credit), ("Released", set.map { longDate($0.released) }), ("Language", card.language.label), ("Catalog ID", card.id)]
             .compactMap { k, v in v.flatMap { $0.isEmpty ? nil : (k, $0) } }
     }
@@ -325,55 +419,6 @@ struct ProvenanceCaption: View {
             else { Note("No picture of this exact card is published by the source, and no substitute is shown.") }
             if card.language == .ja { Note("English name from the CardCorpus reviewed mapping. The Japanese name is the one printed on the card.") }
         }
-    }
-}
-
-// MARK: Marketplaces
-
-struct MarketLinks: View {
-    let card: Card
-    let setName: String
-    @Environment(AppModel.self) private var model
-
-    private struct Site: Identifiable { let name: String; let detail: String; let url: String; var id: String { url } }
-
-    var body: some View {
-        let enc = PriceService.queryValue("\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)")
-        let sites = sites(enc)
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Find one", subtitle: "Product pages are for this exact card. Searches may include other printings.")
-            RowPanel {
-                ForEach(sites) { s in
-                    Link(destination: URL(string: s.url) ?? URL(string: "https://example.invalid")!) {
-                        HStack {
-                            Text(s.name).font(.body.weight(.medium)).foregroundStyle(.primary)
-                            Spacer()
-                            Text(s.detail).font(.footnote).foregroundStyle(.secondary)
-                            Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
-                    }
-                    if s.id != sites.last?.id { RowDivider(inset: 16) }
-                }
-            }
-        }
-    }
-
-    private func sites(_ enc: String) -> [Site] {
-        var out: [Site] = []
-        let ids = model.catalog?.marketIDs(card: card.id, variant: card.defaultVariant)
-        if let t = ids?.tcgplayer { out.append(Site(name: "TCGplayer", detail: "Product page", url: "https://www.tcgplayer.com/product/\(t)")) }
-        if let m = ids?.cardmarket { out.append(Site(name: "Cardmarket", detail: "Product page", url: "https://www.cardmarket.com/en/Pokemon/Products?idProduct=\(m)")) }
-        out.append(Site(name: "TCGplayer", detail: "Search", url: "https://www.tcgplayer.com/search/pokemon/product?q=\(enc)"))
-        out.append(Site(name: "eBay", detail: "Recently sold", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)&LH_Sold=1&LH_Complete=1&_sop=13"))
-        out.append(Site(name: "eBay", detail: "For sale", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)"))
-        if card.language == .ja {
-            out.append(Site(name: "Mercari", detail: "Search", url: "https://jp.mercari.com/search?keyword=\(enc)"))
-            out.append(Site(name: "Yahoo Auctions", detail: "Search", url: "https://auctions.yahoo.co.jp/search/search?p=\(enc)"))
-            out.append(Site(name: "pokemon-card.com", detail: "Official database search",
-                            url: "https://www.pokemon-card.com/card-search/index.php?keyword=\(card.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"))
-        }
-        return out
     }
 }
 

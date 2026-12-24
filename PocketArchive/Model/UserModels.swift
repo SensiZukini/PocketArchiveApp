@@ -85,6 +85,7 @@ enum WishState: String, Codable, CaseIterable { case wanted, fulfilled }
     var includeErrors: Bool = false
     var sourceJSON: String = ""           // BinderSource, for "check for new cards"
     var layoutData: Data = Data()         // encoded BinderLayout (pages + tray)
+    var firstPageLeft: Bool = false       // false: page 1 faces the inside of the cover, pages 2 and 3 lie side by side
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
 
@@ -147,6 +148,26 @@ enum ListKind: String, Codable, CaseIterable { case manual, species, illustrator
     }
 }
 
+enum ArtPickState: String, Codable, CaseIterable { case saved, skipped }
+
+/// An artwork you decided about, blind or while browsing. One record per artwork, whichever of its printings was on screen.
+@Model final class ArtPick {
+    var id: UUID = UUID()
+    var artKey: String = ""               // CatalogStore.artKey
+    var cardID: String = ""               // the printing that stood for it
+    var stateRaw: String = ArtPickState.saved.rawValue
+    var blind: Bool = false               // chosen without knowing the card
+    var revealedAt: Date? = nil           // nil while the card behind a blind pick is still a secret
+    var decidedAt: Date = Date()
+
+    init(artKey: String, cardID: String, state: ArtPickState, blind: Bool) {
+        self.artKey = artKey; self.cardID = cardID; self.stateRaw = state.rawValue; self.blind = blind
+        self.revealedAt = blind ? nil : Date()
+    }
+    var state: ArtPickState { get { ArtPickState(rawValue: stateRaw) ?? .saved } set { stateRaw = newValue.rawValue; decidedAt = Date() } }
+    var isSecret: Bool { revealedAt == nil }
+}
+
 enum UserSchema {
-    static let models: [any PersistentModel.Type] = [Holding.self, WishlistEntry.self, Binder.self, UserList.self, ActivityEvent.self, UserProfile.self, ImageReport.self]
+    static let models: [any PersistentModel.Type] = [Holding.self, WishlistEntry.self, Binder.self, UserList.self, ActivityEvent.self, UserProfile.self, ImageReport.self, ArtPick.self]
 }

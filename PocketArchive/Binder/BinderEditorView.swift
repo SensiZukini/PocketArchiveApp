@@ -20,8 +20,18 @@ final class BinderEditorModel {
         binder.layout = layout     // autosave
         pageIndex = min(pageIndex, max(layout.pages.count - 1, 0))
     }
-    func undo() { if let l = history.undo(layout) { layout = l; binder.layout = l } }
-    func redo() { if let l = history.redo(layout) { layout = l; binder.layout = l } }
+    func undo() { if let l = history.undo(layout) { layout = l; binder.layout = l; settle() } }
+    func redo() { if let l = history.redo(layout) { layout = l; binder.layout = l; settle() } }
+
+    /// The binder was changed elsewhere, by the scanner or from a card's page. Taken over as a step that can be undone.
+    func adopt() {
+        let l = binder.layout
+        guard l != layout, !l.pages.isEmpty else { return }
+        history.record(layout); layout = l; settle()
+    }
+    private func settle() { selected = nil; selectedTray = nil; pageIndex = min(pageIndex, max(layout.pages.count - 1, 0)) }
+
+    var spread: Spread { BinderEngine.spread(of: pageIndex, count: layout.pages.count, firstLeft: binder.firstPageLeft) }
 
     /// Tap-to-select then place: the drag-free alternative for every move.
     func tap(_ a: SlotAddress) {
@@ -62,9 +72,11 @@ struct BinderEditorContent: View {
     @State private var newName = ""
     @State private var modeSheet = false
     @State private var printSheet = false
+    @State private var composing: Composing?
     /// Where a card chosen in the picker goes: one pocket, or the first free one.
     @State private var picking: PickTarget?
 
+    struct Composing: Identifiable { let id = UUID(); let model: SpreadComposerModel }
     struct PickTarget: Identifiable { let slot: SlotAddress?; var id: String { slot.map { "\($0.page):\($0.slot)" } ?? "any" } }
 
     var body: some View {
@@ -74,9 +86,16 @@ struct BinderEditorContent: View {
                 header(status)
                 PageStrip(m: m)
                 if let page = m.layout.pages[safe: m.pageIndex] {
-                    BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
+                    BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, isLeft: m.spread.left == m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
                         .id(page.id).transition(.opacity)
                     pager(page, status)
+                    SideBySide(spacing: 10) {
+                        Button { compose() } label: { Label(m.spread.pages.count == 2 ? "Design pages \(m.spread.pages[0] + 1) and \(m.spread.pages[1] + 1)" : "Design this page", systemImage: "book.pages").lineLimit(1).minimumScaleFactor(0.8) }
+                            .buttonStyle(.softPill).accessibilityIdentifier("compose-spread")
+                        if app.gates.isOpen(.scanner) {
+                            Button { app.scan(into: m.binder, page: m.pageIndex) } label: { Label("Scan cards in", systemImage: "viewfinder").lineLimit(1).minimumScaleFactor(0.8) }.buttonStyle(.softPill).accessibilityIdentifier("binder-scan")
+                        }
+                    }
                 }
                 TrayView(m: m)
                 LegendView()
@@ -101,6 +120,10 @@ struct BinderEditorContent: View {
         }
         .sheet(isPresented: $modeSheet) { ModeChangeSheet(m: m) }
         .sheet(isPresented: $printSheet) { PrintSetupView(binder: m.binder, layout: m.layout) }
+        .fullScreenCover(item: $composing) { c in
+            SpreadComposer(c.model, save: { d in m.edit { $0 = d.saved(into: $0) }; composing = nil }, close: { composing = nil })
+        }
+        .onChange(of: m.binder.layoutData) { m.adopt() }
         .sheet(item: $picking) { target in
             CardPickerSheet { ref in
                 m.edit { l in
@@ -109,6 +132,19 @@ struct BinderEditorContent: View {
             }
         }
         .accessibilityIdentifier("binder-editor")
+    }
+
+    /// The pages lying open now, as one picture. An unsaved design of the same two pages is taken up again.
+    private func compose() {
+        let (whole, spread, added) = SpreadDraft.of(m.layout, page: m.pageIndex, firstLeft: m.binder.firstPageLeft)
+        let pages = spread.pages.map { whole.pages[$0] }
+        if var d = SpreadDrafts.standard.resume(m.binder.id, spread: spread, pages: Array(pages.prefix(spread.pages.count - added))) {
+            d.whole = whole; d.name = m.binder.name
+            composing = Composing(model: SpreadComposerModel(d, added: added, resumed: true))
+        } else {
+            composing = Composing(model: SpreadComposerModel(SpreadDraft(id: m.binder.id, name: m.binder.name, isNew: false, mode: m.binder.mode, firstLeft: m.binder.firstPageLeft, whole: whole, left: spread.left, right: spread.right,
+                                                                         state: SpreadState(layout: BinderLayout(pages: pages)), source: .collection), added: added))
+        }
     }
 
     private func header(_ status: PocketStatusResolver) -> some View {
@@ -136,7 +172,7 @@ struct BinderEditorContent: View {
             Button { m.pageIndex -= 1 } label: { Image(systemName: "chevron.left").hitTarget() }.disabled(m.pageIndex == 0).accessibilityLabel("Previous page")
             Spacer()
             VStack(spacing: 1) {
-                Text("Page \(m.pageIndex + 1) of \(m.layout.pages.count)").font(.subheadline.weight(.semibold).monospacedDigit())
+                Text("Page \(m.pageIndex + 1) of \(m.layout.pages.count), \(m.spread.left == m.pageIndex ? "left" : "right")").font(.subheadline.weight(.semibold).monospacedDigit())
                 Text(refs.isEmpty ? "Tap a pocket to fill it" : "\(refs.filter(status.isOwned).count) of \(refs.count) collected here").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -149,6 +185,8 @@ struct BinderEditorContent: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Add card…", systemImage: "plus.rectangle.on.rectangle") { picking = PickTarget(slot: nil) }
+                Button("Design both pages…", systemImage: "book.pages") { compose() }
+                if app.gates.isOpen(.scanner) { Button("Scan cards into it…", systemImage: "viewfinder") { app.scan(into: m.binder, page: m.pageIndex) } }
                 Button("Print / PDF…", systemImage: "printer") { printSheet = true }
                 Menu("Page", systemImage: "doc") {
                     Button("Add page") { m.edit { BinderEngine.addPage(&$0) }; m.pageIndex = m.layout.pages.count - 1 }
@@ -170,14 +208,13 @@ struct BinderEditorContent: View {
                 }
                 Button("Change mode…", systemImage: "rectangle.2.swap") { modeSheet = true }
                 Button("Sort by number", systemImage: "arrow.up.arrow.down") { m.edit { BinderEngine.sort(&$0) { $0.cardID } } }
+                Picker("First page", selection: Binding(get: { m.binder.firstPageLeft }, set: { m.binder.firstPageLeft = $0 })) { Text("On the right, facing the cover").tag(false); Text("On the left, beside page 2").tag(true) }.pickerStyle(.menu)
                 Picker("When a pocket is taken", selection: $m.placeMode) { ForEach(PlaceMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu)
             } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("Binder actions").accessibilityIdentifier("binder-menu")
         }
     }
 }
-
-extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
 
 /// Page tabs. Drop a card on one to move it to that page.
 struct PageStrip: View {
@@ -216,6 +253,9 @@ enum DragPayload {
         guard let p = s?.split(separator: ":"), p.count == 2, p[0] == "tray" else { return nil }
         return Int(p[1])
     }
+    /// A card that isn't in a pocket yet, by its pocket key.
+    static func encode(_ r: PocketRef) -> String { "ref:" + r.key }
+    static func ref(_ s: String?) -> String? { s.flatMap { $0.hasPrefix("ref:") ? String($0.dropFirst(4)) : nil } }
 }
 
 struct PocketStatusResolver {
@@ -247,6 +287,8 @@ struct BinderSheetView: View {
     @Bindable var m: BinderEditorModel
     let page: BinderPage
     let pageIndex: Int
+    /// The rings are on the inner side: on the right of a left-hand page.
+    var isLeft = false
     let status: PocketStatusResolver
     let onFill: (SlotAddress) -> Void
     @Environment(AppModel.self) private var app
@@ -266,12 +308,12 @@ struct BinderSheetView: View {
                     .accessibilityAction { tap(a, slot) }
             }
         }
-        .padding(.vertical, 11).padding(.trailing, 11).padding(.leading, 27).frame(maxWidth: .infinity)
-        .overlay(alignment: .leading) {
+        .padding(.vertical, 11).padding(isLeft ? .leading : .trailing, 11).padding(isLeft ? .trailing : .leading, 27).frame(maxWidth: .infinity)
+        .overlay(alignment: isLeft ? .trailing : .leading) {
             VStack { ForEach(0..<3, id: \.self) { i in if i > 0 { Spacer() }; Circle().fill(theme.paper).overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)).frame(width: 13, height: 13) } }
                 .padding(.vertical, 34).frame(width: 27).accessibilityHidden(true)
         }
-        .background(theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .continuous))
+        .background(theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: isLeft ? 18 : 6, bottomLeadingRadius: isLeft ? 18 : 6, bottomTrailingRadius: isLeft ? 6 : 18, topTrailingRadius: isLeft ? 6 : 18, style: .continuous))
         .shadow(color: theme.shadow, radius: 10, y: 5)
     }
 

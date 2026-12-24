@@ -131,12 +131,14 @@ struct QuickActionLabel: View {
     let title: String
     let symbol: String
     var on = false
+    /// The main one of its row.
+    var solid = false
     @Environment(\.theme) private var theme
     var body: some View {
         VStack(spacing: 7) {
             Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).symbolVariant(on ? .fill : .none).accessibilityHidden(true)
-                .foregroundStyle(on ? theme.goldText : Color.primary)
-                .frame(width: 50, height: 50).background(theme.surface, in: Circle())
+                .foregroundStyle(solid ? theme.onInk : on ? theme.goldText : Color.primary)
+                .frame(width: 50, height: 50).background(solid ? theme.ink : theme.surface, in: Circle())
                 .overlay(Circle().strokeBorder(theme.hairline, lineWidth: 0.5))
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
         }

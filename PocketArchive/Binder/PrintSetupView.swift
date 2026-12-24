@@ -1,238 +1,558 @@
-import SwiftUI
+import QuickLook
 import SwiftData
-import ImageIO
-import CoreImage
+import SwiftUI
 
+/// Printing a binder's cards at their real size: the sheets as they will come out on top, what decides them below.
 struct PrintSetupView: View {
     let binder: Binder
     let layout: BinderLayout
+    /// Pages to begin with; none means all.
+    var preselected: [Int] = []
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     @Query private var holdings: [Holding]
-    @AppStorage("printPaper") private var paperRaw = Paper.a4.rawValue
-    @State private var gap = 2.0
-    @State private var margin = 8.0
+    @AppStorage("printPaper") private var paperKept = ""
+    @AppStorage("printMargin") private var marginKept = 0.0      // 0: whatever suits the paper
+    @AppStorage("printGap") private var gap = 2.0
+    @AppStorage("printCalibration") private var calibration = true
     @State private var style = PrintStyle.color
     @State private var selection = PrintSelection.all
     @State private var choice = OversizeChoice.split
-    @State private var pagesChosen: Set<Int> = []
+    @State private var chosen: Set<Int>
+    @State private var packed = false
     @State private var labels = true
     @State private var cutGuides = true
-    @State private var calibration = true
-    @State private var pdfURL: URL?
+    @State private var part = Part.pages
+    @State private var at: Int?
+    @State private var inspecting = false
+    @State private var making = Making.no
+    @State private var work: Task<Void, Never>?
+    @State private var reading: URL?
+
+    enum Part: Hashable { case pages, paper, look }
+    enum Making: Equatable { case no, working(Int), ready(URL), failed }
+
+    init(binder: Binder, layout: BinderLayout, preselected: [Int] = []) {
+        self.binder = binder; self.layout = layout; self.preselected = preselected
+        _chosen = State(initialValue: preselected.isEmpty ? Set(layout.pages.indices) : Set(preselected))
+    }
 
     var body: some View {
-        let paper = Paper(rawValue: paperRaw) ?? .a4
-        let planner = PrintPlanner(paper: paper, gapMM: gap, marginMM: margin)
-        let pages = chosenPages()
-        let oversize = pages.filter { !planner.fits(columns: layout.pages[$0].columns, rows: layout.pages[$0].rows) }
+        let status = PocketStatusResolver(holdings: holdings, wishes: [], catalog: app.catalog)
+        let plan = PrintSetup(layout: layout, chosen: chosen.sorted(), planner: planner, job: job(status), selection: selection, choice: choice, packed: packed, calibration: calibration)
         PaperNavigationStack {
-            Form {
-                Section {
-                    LabeledContent("Paper") { Picker("Paper", selection: $paperRaw) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden() }
-                    Stepper("Gap between cards: \(gap, specifier: "%.0f") mm", value: $gap, in: 0...6)
-                    Stepper("Margin: \(margin, specifier: "%.0f") mm", value: $margin, in: 4...20)
-                } footer: {
-                    Text("Prints this binder's pages at real card size, 63 × 88 mm. Print at 100% or Actual Size, never “Fit to page”.")
-                }
-                .listRowBackground(theme.surface)
-                Section("Pages") {
-                    ForEach(layout.pages.indices, id: \.self) { i in
-                        Toggle("\(layout.pages[i].name) (\(layout.pages[i].columns) × \(layout.pages[i].rows))", isOn: Binding(
-                            get: { pagesChosen.isEmpty || pagesChosen.contains(i) },
-                            set: { on in
-                                if pagesChosen.isEmpty { pagesChosen = Set(layout.pages.indices) }
-                                if on { pagesChosen.insert(i) } else { pagesChosen.remove(i) }
-                            }))
+            GeometryReader { g in
+                if type.isAccessibilitySize || g.size.height < 460 {
+                    ScrollView { VStack(spacing: 0) { preview(plan, height: 300); parts; panel(plan).padding(.bottom, 24) } }
+                } else {
+                    VStack(spacing: 0) {
+                        preview(plan, height: max(200, g.size.height * 0.43))
+                        parts
+                        ScrollView { panel(plan).padding(.bottom, 24) }
                     }
                 }
-                .listRowBackground(theme.surface)
-                if !oversize.isEmpty {
-                    Section {
-                        Picker("What to do", selection: $choice) { ForEach(OversizeChoice.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline).labelsHidden()
-                        if choice == .largerPaper {
-                            let worst = oversize.map { layout.pages[$0] }.max { $0.capacity < $1.capacity }!
-                            if let p = PrintPlanner.smallestPaper(columns: worst.columns, rows: worst.rows, gap: gap, margin: margin) {
-                                Button("Switch to \(p.title)") { paperRaw = p.rawValue }
-                            } else { Text("No standard paper holds this grid at actual size; split it instead.").font(.footnote) }
-                        }
-                    } header: {
-                        Text("Some pages don't fit \(paper.title)")
-                    } footer: {
-                        Text("\(plural(oversize.count, "page")) \(oversize.count == 1 ? "needs" : "need") more than \(paper.title) holds at real size (\(planner.capacity.columns) × \(planner.capacity.rows) cards a sheet).")
-                    }
-                    .listRowBackground(theme.surface)
-                }
-                Section("Look") {
-                    Picker("Style", selection: $style) { ForEach(PrintStyle.allCases) { Text($0.title).tag($0) } }
-                    Picker("Cards", selection: $selection) { ForEach(PrintSelection.allCases) { Text($0.title).tag($0) } }
-                    Toggle("Labels", isOn: $labels)
-                    Toggle("Cut guides", isOn: $cutGuides)
-                    Toggle("Calibration page (ruler and 50 mm square)", isOn: $calibration)
-                }
-                .listRowBackground(theme.surface)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { action(plan) }
             .tint(theme.accent)
-            .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 10) {
-                    Button(pdfURL == nil ? "Create PDF" : "Create again") {
-                        pdfURL = PDFInsertRenderer(app: app, binder: binder, layout: layout, pages: pages, planner: planner, style: style,
-                                                   selection: selection, oversize: choice, labels: labels, cutGuides: cutGuides,
-                                                   calibration: calibration, holdings: holdings).render()
-                    }
-                    .buttonStyle(PillStyle(kind: pdfURL == nil ? .solid : .soft)).accessibilityIdentifier("create-pdf")
-                    if let pdfURL { ShareLink(item: pdfURL) { Label("Share or print", systemImage: "square.and.arrow.up") }.buttonStyle(.pill) }
-                }
-                .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
-                .background(theme.paper.opacity(0.95).ignoresSafeArea())
-            }
             .navigationTitle("Print inserts").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .onChange(of: plan) { stop() }
+        .onDisappear { stop() }
+        .fullScreenCover(isPresented: $inspecting) { if let s = plan.sheets.first(where: { $0.id == at }) ?? plan.sheets.first { SheetCloseUp(sheet: s, job: plan.job.part(for: s), title: plan.title(s)) } }
+        .quickLookPreview($reading)
     }
 
-    func chosenPages() -> [Int] { layout.pages.indices.filter { pagesChosen.isEmpty || pagesChosen.contains($0) } }
+    // MARK: The settings, worked out
+
+    private var paper: Paper { Paper(rawValue: paperKept) ?? .usual }
+    private var planner: PrintPlanner {
+        var p = PrintPlanner(paper: paper, gapMM: gap, marginMM: marginKept > 0 ? marginKept : 8)
+        // Until a margin is chosen, a slightly narrower one is taken where that lets every page stay whole.
+        if marginKept == 0, let m = stride(from: 8.0, through: 5, by: -1).first(where: { m in
+            p.marginMM = m; return chosen.allSatisfy { p.fits(columns: layout.pages[$0].columns, rows: layout.pages[$0].rows) }
+        }) { p.marginMM = m } else if marginKept == 0 { p.marginMM = 8 }
+        return p
+    }
+    private func job(_ status: PocketStatusResolver) -> PrintJob {
+        var j = PrintJob(title: binder.name, layout: layout, chosen: chosen.sorted(), catalog: app.catalog, status: status, planner: planner)
+        j.style = style; j.labels = labels; j.cutGuides = cutGuides; j.packed = packed && style != .checklist
+        return j
+    }
+
+    // MARK: The sheets
+
+    private func preview(_ plan: PrintSetup, height: CGFloat) -> some View {
+        let now = plan.sheets.first { $0.id == at } ?? plan.sheets.first
+        let tallest = plan.sheets.map(\.size.height).max() ?? 297, widest = plan.sheets.map(\.size.width).max() ?? 210
+        return VStack(spacing: 8) {
+            if plan.sheets.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "printer").font(.title).foregroundStyle(.secondary)
+                    Text("Nothing to print").font(.headline)
+                    Text(plan.emptiness).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 30).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                GeometryReader { g in
+                    let k = min((g.size.height - 12) / tallest, g.size.width * 0.72 / widest), step = max(widest * k, 120) + 18
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 18) {
+                            ForEach(plan.sheets) { s in
+                                Button { at = s.id; inspecting = true } label: {
+                                    SheetPicture(sheet: s, job: plan.job.part(for: s))
+                                        .overlay { if part == .paper && !s.isCalibration && s.list.isEmpty { SheetMeasures(sheet: s, planner: plan.planner) } }
+                                        .frame(width: s.size.width * k, height: s.size.height * k)
+                                        .shadow(color: theme.shadow, radius: 9, y: 4)
+                                        .frame(width: step - 18, height: g.size.height)
+                                }
+                                .buttonStyle(.pressable).accessibilityLabel("\(plan.title(s)). \(plan.detail(s))").accessibilityHint("Opens it large").accessibilityIdentifier("print-sheet")
+                            }
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .contentMargins(.horizontal, max(0, (g.size.width - step + 18) / 2), for: .scrollContent)
+                    .scrollTargetBehavior(.viewAligned).scrollPosition(id: $at)
+                }
+            }
+            if let now {
+                VStack(spacing: 1) {
+                    Text(plan.title(now)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text(plan.detail(now)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                }
+                .padding(.horizontal, Metrics.margin)
+            }
+        }
+        .frame(height: height).padding(.top, 4)
+        .animation(.snappy(duration: 0.22), value: part)
+    }
+
+    private var parts: some View {
+        SegmentBar(selection: $part, segments: [Segment(value: .pages, title: "Pages"), Segment(value: .paper, title: "Paper"), Segment(value: .look, title: "Look")])
+            .padding(.horizontal, Metrics.margin).padding(.vertical, 12)
+    }
+
+    @ViewBuilder private func panel(_ plan: PrintSetup) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if let trouble = plan.trouble { fit(plan, trouble) }
+            switch part {
+            case .pages: pages(plan)
+            case .paper: papers(plan)
+            case .look: look(plan)
+            }
+        }
+        .padding(.horizontal, Metrics.margin).padding(.top, 4)
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder private func pages(_ plan: PrintSetup) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(chosen.count) of \(plural(layout.pages.count, "page"))").font(.headline).monospacedDigit()
+                Spacer()
+                Button(chosen.count == layout.pages.count ? "None" : "All") { withAnimation(.snappy) { chosen = chosen.count == layout.pages.count ? [] : Set(layout.pages.indices) } }.font(.subheadline.weight(.semibold)).hitTarget()
+            }
+            ScrollViewReader { proxy in
+                Carousel(spacing: 10) {
+                    ForEach(layout.pages.indices, id: \.self) { i in
+                        let on = chosen.contains(i), page = layout.pages[i]
+                        Button { withAnimation(.snappy) { if on { chosen.remove(i) } else { chosen.insert(i) } } } label: {
+                            VStack(spacing: 5) {
+                                MiniPage(page: page).frame(width: 66, height: 92).opacity(on ? 1 : 0.4)
+                                    .overlay(alignment: .topTrailing) {
+                                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 19, weight: .semibold)).symbolRenderingMode(.palette)
+                                            .foregroundStyle(on ? theme.onInk : Color.secondary, on ? theme.ink : Color.clear).background(theme.surface, in: Circle()).offset(x: 5, y: -5)
+                                    }
+                                Text(page.name).font(.caption).lineLimit(1).frame(width: 72)
+                            }
+                            .padding(.top, 6)
+                        }
+                        .buttonStyle(.pressable).id(i).accessibilityLabel("\(page.name), \(page.columns) by \(page.rows)").accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .onAppear { if let first = preselected.first { proxy.scrollTo(first, anchor: .center) } }
+            }
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Which cards").font(.headline)
+            SegmentBar(selection: $selection, segments: PrintSelection.allCases.map { Segment(value: $0, title: "\($0.title) \(plan.count($0))") })
+        }
+        if style != .checklist && (packed || plan.packing < plan.sheets.count) {
+            Toggle(isOn: $packed) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Pack the cards together")
+                    Text(packed ? "Each card says which page and pocket it belongs in." : "\(plural(plan.packing, "sheet")) instead of \(plan.sheets.count). Each card then says which pocket it belongs in.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .surface().accessibilityIdentifier("print-packed")
+        }
+    }
+
+    // MARK: Paper
+
+    @ViewBuilder private func papers(_ plan: PrintSetup) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(Paper.allCases) { p in
+                let on = p == paper
+                Button { withAnimation(.snappy) { paperKept = p.rawValue } } label: {
+                    HStack(spacing: 11) {
+                        RoundedRectangle(cornerRadius: 2).strokeBorder(on ? theme.onInk : Color.secondary, lineWidth: 1.4).frame(width: p.sizeMM.w / 13, height: p.sizeMM.h / 13).frame(width: 24, height: 34)
+                        VStack(alignment: .leading, spacing: 0) { Text(p.title).font(.subheadline.weight(.semibold)); Text(p.measure).font(.caption).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8) }
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(on ? theme.onInk : Color.primary)
+                    .padding(.horizontal, 13).frame(minHeight: 54).background(on ? theme.ink : theme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                }
+                .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("paper-\(p.rawValue)")
+            }
+        }
+        if style != .checklist {
+            VStack(spacing: 0) {
+                measure("Margin", "White at the paper's edge", planner.marginMM, PrintPlanner.margins) { marginKept = $0 }
+                RowDivider(inset: 16)
+                measure("Gap", "Between the cards, for scissors", gap, PrintPlanner.gaps) { gap = $0 }
+            }
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        }
+        Note("Cards are always 63 × 88 mm. Many printers leave about 4 mm blank at the edge of the paper, so a margin below that can lose a cut line.")
+    }
+    private func measure(_ title: String, _ detail: String, _ v: Double, _ r: ClosedRange<Double>, _ set: @escaping (Double) -> Void) -> some View {
+        Stepper(value: Binding(get: { v }, set: set), in: r) {
+            HStack {
+                VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                Spacer(minLength: 4)
+                Text("\(Int(v)) mm").font(.body.weight(.semibold)).monospacedDigit()
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 9)
+    }
+
+    // MARK: Look
+
+    @ViewBuilder private func look(_ plan: PrintSetup) -> some View {
+        Carousel(spacing: 12) {
+            ForEach(PrintStyle.allCases) { s in
+                let on = s == style
+                Button { withAnimation(.snappy) { style = s } } label: {
+                    VStack(spacing: 6) {
+                        StyleSample(style: s, card: plan.sample.flatMap { app.catalog?.card($0) }).frame(width: 62)
+                            .overlay { CardShape(inset: -3).strokeBorder(on ? theme.accent : .clear, lineWidth: 2.5) }
+                        Text(s.title).font(.caption.weight(on ? .semibold : .regular)).lineLimit(2).multilineTextAlignment(.center).frame(width: 74, height: 32, alignment: .top)
+                    }
+                    .padding(.top, 5)
+                }
+                .buttonStyle(.pressable).accessibilityElement(children: .ignore).accessibilityLabel(s.title).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("style-\(s.rawValue)")
+            }
+        }
+        VStack(spacing: 0) {
+            if style.hasPictures { option("Labels", "Name, set, number and version on each card", $labels); RowDivider(inset: 16) }
+            if style != .checklist { option("Cut guides", "Dashed lines at the exact edge of a card", $cutGuides); RowDivider(inset: 16) }
+            option("Calibration page", "A ruler and a 50 mm square to check your printer with", $calibration)
+        }
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+    }
+    private func option(_ title: String, _ detail: String, _ on: Binding<Bool>) -> some View {
+        Toggle(isOn: on) { VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.secondary) } }.padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    // MARK: Pages larger than the paper
+
+    private func fit(_ plan: PrintSetup, _ t: PrintSetup.Trouble) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Label(t.title, systemImage: "arrow.up.left.and.arrow.down.right").font(.subheadline.weight(.semibold))
+                Text(t.reason).font(.footnote).foregroundStyle(.secondary)
+            }
+            Carousel(spacing: 10) {
+                ForEach(t.ways) { w in
+                    let on = w.choice == choice && w.tighter == nil
+                    Button { withAnimation(.snappy) { if let p = w.tighter { marginKept = p.marginMM; gap = p.gapMM } else { choice = w.choice } } } label: {
+                        VStack(alignment: .leading, spacing: 7) {
+                            SheetSketch(sheets: w.sheets, planner: w.planner).frame(height: 62).frame(maxWidth: .infinity)
+                            Text(w.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(w.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12).frame(width: 156, height: 166, alignment: .topLeading)
+                        .background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? theme.accent : theme.hairline, lineWidth: on ? 2.5 : 0.5) }
+                    }
+                    .buttonStyle(.pressable).accessibilityElement(children: .ignore).accessibilityLabel("\(w.title). \(w.detail)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("fit-\(w.id)")
+                }
+            }
+        }
+    }
+
+    // MARK: Making the PDF
+
+    private func action(_ plan: PrintSetup) -> some View {
+        VStack(spacing: 7) {
+            switch making {
+            case .ready(let url):
+                HStack(spacing: 10) {
+                    Button { reading = url } label: { Text("Open").frame(minWidth: 56) }.buttonStyle(PillStyle(kind: .soft, fills: false)).accessibilityIdentifier("open-pdf")
+                    ShareLink(item: url) { Label("Share or print", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
+                }
+                Text(plan.sheets.contains { $0.scale < 1 } ? "The overview is not to size." : "Print at 100% or Actual size, never “Fit to page”.").font(.footnote).foregroundStyle(.secondary)
+            case .working(let n):
+                HStack(spacing: 12) {
+                    ProgressView(value: Double(n), total: Double(max(plan.sheets.count, 1))).tint(theme.accent)
+                    Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
+                }
+                Text("Sheet \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            case .no, .failed:
+                Button { make(plan) } label: { Text("Create PDF") }.buttonStyle(.pill).disabled(plan.sheets.isEmpty).opacity(plan.sheets.isEmpty ? 0.45 : 1).accessibilityIdentifier("create-pdf")
+                Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+        }
+        .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8).frame(maxWidth: .infinity)
+        .background(theme.paper.opacity(0.96).ignoresSafeArea())
+        .overlay(alignment: .top) { Rectangle().fill(theme.hairline).frame(height: 0.5) }
+        .animation(.snappy, value: making)
+        .sensoryFeedback(trigger: making) { _, m -> SensoryFeedback? in if case .ready = m { .success } else { nil } }
+    }
+
+    private func make(_ plan: PrintSetup) {
+        making = .working(0)
+        let sheets = plan.sheets, job = plan.job, url = InsertPDF.url(binder.name)
+        work = Task {
+            let writing = Task.detached(priority: .userInitiated) {
+                try InsertPDF.write(sheets, job, to: url) { n in Task { @MainActor in if case .working(let old) = making, n > old { making = .working(n) } } }
+            }
+            do {
+                try await withTaskCancellationHandler { try await writing.value } onCancel: { writing.cancel() }
+                if !Task.isCancelled { making = .ready(url) }
+            } catch { if !Task.isCancelled { making = .failed } }
+        }
+    }
+    /// Another choice makes the finished PDF out of date.
+    private func stop() { work?.cancel(); work = nil; making = .no }
 }
 
-@MainActor struct PDFInsertRenderer {
-    let app: AppModel
-    let binder: Binder
+/// The sheets that come of the settings, and how to say so.
+struct PrintSetup: Equatable {
     let layout: BinderLayout
-    let pages: [Int]
+    let chosen: [Int]
     let planner: PrintPlanner
-    let style: PrintStyle
+    let job: PrintJob
     let selection: PrintSelection
-    let oversize: OversizeChoice
-    let labels: Bool
-    let cutGuides: Bool
-    let calibration: Bool
-    let holdings: [Holding]
+    let style: PrintStyle
+    let sheets: [PrintSheet]
+    /// How many sheets it would be with the cards packed together.
+    let packing: Int
+    let trouble: Trouble?
 
-    func render() -> URL? {
-        let pt = PrintPlanner.mmToPt
-        let size = planner.paper.sizeMM
-        let bounds = CGRect(x: 0, y: 0, width: pt(size.w), height: pt(size.h))
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(binder.name.replacingOccurrences(of: "/", with: "-")) inserts.pdf")
-        let owned = PocketStatusResolver(holdings: holdings, wishes: [], catalog: app.catalog)
-        let renderer = UIGraphicsPDFRenderer(bounds: bounds)
-        var sheet = 0
-        do {
-            try renderer.writePDF(to: url) { ctx in
-                if calibration { ctx.beginPage(); sheet += 1; drawCalibration(bounds) }
-                for p in pages {
-                    let page = layout.pages[p]
-                    let fits = planner.fits(columns: page.columns, rows: page.rows)
-                    let bigger = fits || oversize != .largerPaper ? nil
-                        : PrintPlanner.smallestPaper(columns: page.columns, rows: page.rows, gap: planner.gapMM, margin: planner.marginMM)
-                    if fits || bigger != nil {
-                        // Larger paper: this sheet gets the smallest paper that holds the grid, so nothing is clipped.
-                        let s = (bigger ?? planner.paper).sizeMM
-                        ctx.beginPage(withBounds: CGRect(x: 0, y: 0, width: pt(s.w), height: pt(s.h)), pageInfo: [:]); sheet += 1
-                        drawGrid(page, pageNo: p, cols: 0..<page.columns, rows: 0..<page.rows, scale: 1, sheet: sheet, banner: nil, owned: owned)
-                    } else if oversize == .split || oversize == .largerPaper {   // no standard paper holds it: split
+    struct Trouble: Equatable { let title: String; let reason: String; let ways: [Way] }
+    struct Way: Identifiable, Equatable {
+        let id: String, title: String, detail: String
+        var choice = OversizeChoice.split
+        var tighter: PrintPlanner? = nil
+        let sheets: [PrintSheet]
+        let planner: PrintPlanner
+    }
 
-                        for t in planner.tiles(columns: page.columns, rows: page.rows) {
-                            ctx.beginPage(); sheet += 1
-                            drawGrid(page, pageNo: p, cols: t.cols, rows: t.rows, scale: 1, sheet: sheet, banner: nil, owned: owned)
-                        }
-                    } else {
-                        let n = planner.needed(columns: page.columns, rows: page.rows)
-                        let scale = min(size.w / n.w, size.h / n.h)
-                        ctx.beginPage(); sheet += 1
-                        drawGrid(page, pageNo: p, cols: 0..<page.columns, rows: 0..<page.rows, scale: scale, sheet: sheet,
-                                 banner: "SCALED OVERVIEW — NOT ACTUAL SIZE", owned: owned)
+    init(layout: BinderLayout, chosen: [Int], planner: PrintPlanner, job: PrintJob, selection: PrintSelection, choice: OversizeChoice, packed: Bool, calibration: Bool) {
+        self.layout = layout; self.chosen = chosen; self.planner = planner; self.job = job; self.selection = selection; style = job.style
+        let wanted: (SlotAddress) -> Bool = { PrintJob.wants(job.inserts[$0], selection) }
+        let pages = layout.pages
+        if job.style == .checklist { sheets = planner.checklist(pages, chosen: chosen, calibration: calibration, wanted: wanted) }
+        else { sheets = planner.sheets(pages, chosen: chosen, choice: choice, packed: packed, calibration: calibration, wanted: wanted) }
+        packing = planner.sheets(pages, chosen: chosen, choice: choice, packed: true, calibration: calibration, wanted: wanted).count
+        let large = job.style == .checklist || packed ? [] : chosen.filter { p in !planner.fits(columns: pages[p].columns, rows: pages[p].rows) && pages[p].slots.indices.contains { wanted(SlotAddress(page: p, slot: $0)) } }
+        trouble = large.isEmpty ? nil : Self.trouble(pages, large, planner, wanted)
+    }
+
+    private static func trouble(_ pages: [BinderPage], _ large: [Int], _ planner: PrintPlanner, _ wanted: @escaping (SlotAddress) -> Bool) -> Trouble {
+        // The widest and the tallest of them decide.
+        let worst = large.max { pages[$0].columns * 10 + pages[$0].rows < pages[$1].columns * 10 + pages[$1].rows }!, page = pages[worst]
+        let g = planner.grid(columns: page.columns, rows: page.rows), s = planner.paper.sizeMM
+        func mm(_ v: Double) -> String { "\(Int(v.rounded(.up)))" }
+        let one = large.count == 1
+        let title = one ? "\(pages[large[0]].name) is larger than \(planner.paper.title)" : "\(large.count) pages are larger than \(planner.paper.title)"
+        let reason = "\(page.columns) × \(page.rows) cards at actual size take \(mm(g.width)) × \(mm(g.height)) mm, and margins around that. \(planner.paper.title) is \(mm(s.w)) × \(mm(s.h)) mm."
+        func sheets(_ p: PrintPlanner, _ c: OversizeChoice) -> [PrintSheet] { p.sheets(pages, chosen: [worst], choice: c) { _ in true } }
+        var ways: [Way] = []
+        if let t = planner.tighter(columns: page.columns, rows: page.rows), large.allSatisfy({ t.fits(columns: pages[$0].columns, rows: pages[$0].rows) }) {
+            let what = [t.marginMM != planner.marginMM ? "\(Int(t.marginMM)) mm margins" : nil, t.gapMM != planner.gapMM ? "\(Int(t.gapMM)) mm gap" : nil].compactMap { $0 }.joined(separator: ", ")
+            ways.append(Way(id: "tighter", title: "Less margin", detail: "Actual size, whole page on one sheet, with \(what).", tighter: t, sheets: sheets(t, .split), planner: t))
+        }
+        let split = sheets(planner, .split)
+        ways.append(Way(id: "split", title: "\(split.count) sheets", detail: "Actual size. \(one ? "The page is" : "Each page is") divided between pockets, never through a card.", choice: .split, sheets: split, planner: planner))
+        if let big = planner.largerPaper(columns: page.columns, rows: page.rows) {
+            ways.append(Way(id: "larger", title: "On \(big.title)", detail: "Actual size, whole page on one sheet of \(big.measure). Your printer has to take it.", choice: .largerPaper, sheets: sheets(planner, .largerPaper), planner: planner))
+        }
+        let o = planner.overview(columns: page.columns, rows: page.rows)
+        ways.append(Way(id: "overview", title: "Overview at \(Int((o.scale * 100).rounded(.down)))%", detail: "Smaller than real cards, only to look at. Every sheet says so.", choice: .scaledOverview, sheets: sheets(planner, .scaledOverview), planner: planner))
+        return Trouble(title: title, reason: reason, ways: ways)
+    }
+
+    /// The cards that would be printed under a choice.
+    func count(_ s: PrintSelection) -> Int { job.inserts.values.lazy.filter { PrintJob.wants($0, s) }.count }
+    var sample: String? { job.inserts.min { ($0.key.page, $0.key.slot) < ($1.key.page, $1.key.slot) }?.value.cardID }
+
+    var emptiness: String {
+        if chosen.isEmpty { return "Choose at least one page." }
+        if job.inserts.isEmpty { return chosen.count == 1 ? "This page has no cards yet." : "These pages have no cards yet." }
+        return selection == .missing ? "You have every card on \(chosen.count == 1 ? "this page" : "these pages")." : "None of these cards is in your collection."
+    }
+    var summary: String {
+        guard !sheets.isEmpty else { return emptiness }
+        var papers: [(Paper, Int)] = []
+        for s in sheets { if let i = papers.firstIndex(where: { $0.0 == s.paper }) { papers[i].1 += 1 } else { papers.append((s.paper, 1)) } }
+        let on = papers.count == 1 ? "\(plural(sheets.count, "sheet")) of \(papers[0].0.title)" : papers.map { "\($0.1) × \($0.0.title)" }.joined(separator: " and ")
+        let n = count(selection)
+        if style == .checklist { return "\(on), \(cardCount(n)) to tick off" }
+        let small = sheets.filter { $0.scale < 1 }.reduce(0) { $0 + $1.cells.count }
+        return small == 0 ? "\(on), \(cardCount(n)) at actual size" : small == n ? "\(on), an overview, not actual size" : "\(on), \(cardCount(n - small)) at actual size, \(small) in an overview"
+    }
+
+    func title(_ s: PrintSheet) -> String { "Sheet \(s.id) of \(sheets.count)" }
+    /// What is on a sheet, in a few words.
+    func detail(_ s: PrintSheet) -> String {
+        let paper = s.paper.title + (s.lie.landscape ? ", turned" : "")
+        if s.isCalibration { return "Checks that your printer is true to size · \(paper)" }
+        if !s.list.isEmpty { return "\(cardCount(s.list.compactMap(\.address).count)) · \(paper)" }
+        guard let p = s.page else { return "\(cardCount(s.cells.count)) from \(plural(Set(s.cells.map(\.address.page)).count, "page")) · actual size · \(paper)" }
+        let name = layout.pages[p].name + (s.parts > 1 ? ", part \(s.part) of \(s.parts)" : "")
+        return "\(name) · \(s.scale < 1 ? "\(Int((s.scale * 100).rounded(.down)))%, not actual size" : "actual size") · \(paper)"
+    }
+}
+
+// MARK: Pieces
+
+/// A sheet as it will be printed.
+private struct SheetPicture: View {
+    let sheet: PrintSheet
+    let job: PrintJob
+    var longSide: CGFloat = 1000
+    @State private var image: UIImage?
+    private struct Key: Hashable { let sheet: PrintSheet; let job: PrintJob }
+    var body: some View {
+        ZStack { Color.white; if let image { Image(uiImage: image).resizable() } }
+            .task(id: Key(sheet: sheet, job: job)) {
+                let i = await SheetPainter.shared.image(sheet, job, longSide: longSide)
+                if !Task.isCancelled, let i { image = i }
+            }
+    }
+}
+
+/// Margin, gap and card size, drawn onto a sheet.
+private struct SheetMeasures: View {
+    let sheet: PrintSheet
+    let planner: PrintPlanner
+    @Environment(\.theme) private var theme
+    var body: some View {
+        GeometryReader { g in
+            let k = g.size.width / sheet.size.width, m = planner.marginMM * k
+            let cells = sheet.cells.map { c -> CGRect in let r = planner.rect(c, on: sheet); return CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k) }
+            ZStack(alignment: .topLeading) {
+                Path { p in p.addRect(CGRect(origin: .zero, size: g.size)); p.addRect(CGRect(origin: .zero, size: g.size).insetBy(dx: m, dy: m)) }.fill(theme.accent.opacity(0.20), style: FillStyle(eoFill: true))
+                if let c = cells.first {
+                    Rectangle().strokeBorder(theme.accent, lineWidth: 1.5).frame(width: c.width, height: c.height).offset(x: c.minX, y: c.minY)
+                    tag(sheet.scale < 1 ? "\(Int((sheet.scale * 100).rounded(.down)))%" : "63 × 88").position(x: c.midX, y: c.midY)
+                }
+                tag("margin \(Int(planner.marginMM))").position(x: g.size.width / 2, y: g.size.height - max(m / 2, 7))
+                if sheet.columns > 1, planner.gapMM > 0, let c = cells.first { tag("gap \(Int(planner.gapMM))").position(x: c.maxX + planner.gapMM * k / 2, y: c.maxY - 9) }
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func tag(_ s: String) -> some View {
+        Text(s).font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1.5).background(theme.accent, in: Capsule()).fixedSize()
+    }
+}
+
+/// Sheets as plain outlines with their cards, to compare ways of printing at a glance.
+private struct SheetSketch: View {
+    let sheets: [PrintSheet]
+    let planner: PrintPlanner
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Canvas { ctx, size in
+            let gap = 5.0, h = 431.8, w = sheets.reduce(0) { $0 + $1.size.width }
+            let k = min(size.height / max(sheets.map(\.size.height).max() ?? h, 300), (size.width - gap * Double(max(sheets.count - 1, 0))) / max(w, 1))
+            var x = (size.width - w * k - gap * Double(max(sheets.count - 1, 0))) / 2
+            for s in sheets {
+                let r = CGRect(x: x, y: (size.height - s.size.height * k), width: s.size.width * k, height: s.size.height * k)
+                ctx.fill(Path(r), with: .color(.white)); ctx.stroke(Path(r), with: .color(.secondary), lineWidth: 0.8)
+                for c in s.cells {
+                    let q = planner.rect(c, on: s)
+                    ctx.fill(Path(roundedRect: CGRect(x: r.minX + q.minX * k, y: r.minY + q.minY * k, width: q.width * k, height: q.height * k), cornerRadius: 1), with: .color(theme.accent.opacity(s.scale < 1 ? 0.4 : 0.85)))
+                }
+                x += r.width + gap
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A binder page in miniature.
+private struct MiniPage: View {
+    let page: BinderPage
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+            ForEach(0..<page.rows, id: \.self) { r in
+                GridRow {
+                    ForEach(0..<page.columns, id: \.self) { c in
+                        if let card = page.slots[safe: r * page.columns + c]?.ref.flatMap({ app.catalog?.card($0.cardID) }) { CardPicture(card: card, maxPixel: 80) }
+                        else { CardShape().fill(theme.well).aspectRatio(63.0 / 88.0, contentMode: .fit) }
                     }
                 }
             }
-            return url
-        } catch { return nil }
-    }
-
-    func text(_ s: String, at p: CGPoint, size: CGFloat, bold: Bool = false, width: CGFloat = 400) {
-        let attrs: [NSAttributedString.Key: Any] = [.font: bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size), .foregroundColor: UIColor.black]
-        (s as NSString).draw(in: CGRect(x: p.x, y: p.y, width: width, height: size * 2.6), withAttributes: attrs)
-    }
-
-    func drawCalibration(_ b: CGRect) {
-        let pt = PrintPlanner.mmToPt
-        text("Calibration — print at 100% / Actual Size", at: CGPoint(x: pt(15), y: pt(15)), size: 14, bold: true)
-        text("The square must measure exactly 50 mm and the ruler 100 mm. If not, turn off “Fit to page”.", at: CGPoint(x: pt(15), y: pt(24)), size: 9, width: b.width - pt(30))
-        let sq = UIBezierPath(rect: CGRect(x: pt(15), y: pt(40), width: pt(50), height: pt(50))); sq.lineWidth = 0.5; UIColor.black.setStroke(); sq.stroke()
-        text("50 mm", at: CGPoint(x: pt(30), y: pt(62)), size: 9)
-        let y = pt(110)
-        let ruler = UIBezierPath(); ruler.move(to: CGPoint(x: pt(15), y: y)); ruler.addLine(to: CGPoint(x: pt(115), y: y))
-        for mm in 0...100 { let x = pt(15 + Double(mm)); ruler.move(to: CGPoint(x: x, y: y)); ruler.addLine(to: CGPoint(x: x, y: y - (mm % 10 == 0 ? pt(5) : mm % 5 == 0 ? pt(3) : pt(1.5)))) }
-        ruler.lineWidth = 0.4; ruler.stroke()
-        for cm in 0...10 { text("\(cm)", at: CGPoint(x: pt(14 + Double(cm * 10)), y: y + 2), size: 7) }
-    }
-
-    func drawGrid(_ page: BinderPage, pageNo: Int, cols: Range<Int>, rows: Range<Int>, scale: Double, sheet: Int, banner: String?,
-                  owned: PocketStatusResolver) {
-        let pt = PrintPlanner.mmToPt
-        let m = planner.marginMM
-        text("\(binder.name) · \(page.name) · sheet \(sheet)\(cols.count < page.columns || rows.count < page.rows ? " (part)" : "")",
-             at: CGPoint(x: pt(m), y: pt(m) - 2), size: 8)
-        if let banner {
-            UIColor.black.setFill()
-            UIRectFill(CGRect(x: pt(m), y: pt(m + 4), width: pt(planner.paper.sizeMM.w - 2 * m), height: pt(7)))
-            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 10), .foregroundColor: UIColor.white]
-            (banner as NSString).draw(at: CGPoint(x: pt(m + 2), y: pt(m + 5)), withAttributes: attrs)
         }
-        let w = PrintPlanner.cardW * scale, h = PrintPlanner.cardH * scale, g = planner.gapMM * scale
-        let top = m + PrintPlanner.headerMM * (banner == nil ? 1 : 1.2)
-        for (ri, r) in rows.enumerated() {
-            for (ci, c) in cols.enumerated() {
-                let idx = r * page.columns + c
-                guard page.slots.indices.contains(idx) else { continue }
-                let rect = CGRect(x: pt(m + Double(ci) * (w + g)), y: pt(top + Double(ri) * (h + g)), width: pt(w), height: pt(h))
-                drawPocket(page.slots[idx], rect: rect, owned: owned)
+        .padding(4).frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.surface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+/// One card in each of the looks.
+private struct StyleSample: View {
+    let style: PrintStyle
+    let card: Card?
+    var body: some View {
+        ZStack {
+            Color.white
+            switch style {
+            case .color: picture
+            case .fadedMissing: picture.opacity(0.3)
+            case .grayscale: picture.grayscale(1)
+            case .textOnly:
+                VStack(alignment: .leading, spacing: 4) { ForEach([0.9, 0.6, 0.75, 0.5], id: \.self) { w in GeometryReader { g in Capsule().fill(.black.opacity(w == 0.9 ? 0.75 : 0.35)).frame(width: g.size.width * w) }.frame(height: w == 0.9 ? 4 : 3) }; Spacer() }.padding(8)
+            case .checklist:
+                VStack(spacing: 6) { ForEach(0..<5, id: \.self) { i in HStack(spacing: 5) { Image(systemName: i < 2 ? "checkmark.square" : "square").font(.system(size: 8, weight: .semibold)).foregroundStyle(.black.opacity(0.75)); Capsule().fill(.black.opacity(0.4)).frame(height: 3) } } }.padding(8)
             }
         }
+        .aspectRatio(63.0 / 88.0, contentMode: .fit).clipShape(CardShape()).overlay(CardShape().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
+        .accessibilityHidden(true)
     }
+    @ViewBuilder private var picture: some View { if let card { CardPicture(card: card, maxPixel: 200) } else { Color(white: 0.75) } }
+}
 
-    func drawPocket(_ slot: PocketSlot, rect: CGRect, owned: PocketStatusResolver) {
-        if cutGuides {
-            let p = UIBezierPath(rect: rect); p.lineWidth = 0.3; p.setLineDash([2, 2], count: 2, phase: 0); UIColor.gray.setStroke(); p.stroke()
-        }
-        guard let ref = slot.ref, let catalog = app.catalog, let card = catalog.card(ref.cardID) else { return }
-        let isOwned = owned.isOwned(ref)
-        if selection == .missing && isOwned { return }
-        if selection == .owned && !isOwned { return }
-        let imgRect = rect.insetBy(dx: 2, dy: 2)
-        if style != .textOnly && style != .checklist {
-            if card.imageExact, let url = catalog.imageURL(card.imageID), let img = loadImage(url) {
-                let ctx = UIGraphicsGetCurrentContext()
-                ctx?.saveGState()
-                let alpha: CGFloat = (style == .fadedMissing && !isOwned) ? 0.3 : 1
-                (style == .grayscale ? grayscale(img) : img).draw(in: imgRect, blendMode: .normal, alpha: alpha)
-                ctx?.restoreGState()
-            } else {
-                text("Image not available", at: CGPoint(x: imgRect.minX + 4, y: imgRect.midY - 20), size: 7, width: imgRect.width - 8)
+/// A sheet large, to read its small print before any paper is used.
+private struct SheetCloseUp: View {
+    let sheet: PrintSheet
+    let job: PrintJob
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var image: UIImage?
+    var body: some View {
+        GeometryReader { g in
+            let k = min((g.size.width - 24) / sheet.size.width, (g.size.height - 24) / sheet.size.height)
+            ZStack {
+                Color(hex: "0B0A12").ignoresSafeArea()
+                if let image { ZoomPicture(image: image, rest: CGSize(width: sheet.size.width * k, height: sheet.size.height * k), label: title, margins: UIEdgeInsets(top: 40, left: 20, bottom: 40, right: 20)).ignoresSafeArea() }
+                else { ProgressView().tint(.white) }
             }
+            .frame(width: g.size.width, height: g.size.height)
         }
-        if labels || style == .textOnly || style == .checklist {
-            let variant = ref.variantID.flatMap { v in catalog.variants(card: card.id).first { $0.variantID == v }?.name } ?? ""
-            let setName = catalog.set(card.setID)?.englishName ?? ""
-            let lines = [card.title, card.subtitle, "\(card.number ?? "") · \(setName) · \(card.language.short)", variant,
-                         isOwned ? "✓ in collection" : "○ not in collection"].compactMap { $0 }.filter { !$0.isEmpty }
-            let y = style == .textOnly || style == .checklist ? rect.minY + 6 : rect.maxY - CGFloat(lines.count) * 9 - 4
-            if style != .textOnly && style != .checklist {
-                UIColor.white.withAlphaComponent(0.85).setFill()
-                UIRectFill(CGRect(x: rect.minX + 2, y: y - 2, width: rect.width - 4, height: rect.maxY - y))
-            }
-            for (i, l) in lines.enumerated() { text(l, at: CGPoint(x: rect.minX + 4, y: y + CGFloat(i) * 9), size: 7, bold: i == 0, width: rect.width - 8) }
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44).background(Color(white: 0.22, opacity: 0.92), in: Circle()) }.accessibilityLabel("Close").padding(16)
         }
-    }
-
-    func loadImage(_ url: URL) -> UIImage? {
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
-        return UIImage(cgImage: cg)
-    }
-    func grayscale(_ img: UIImage) -> UIImage {
-        guard let ci = CIImage(image: img), let f = CIFilter(name: "CIPhotoEffectMono") else { return img }
-        f.setValue(ci, forKey: kCIInputImageKey)
-        guard let out = f.outputImage, let cg = CIContext().createCGImage(out, from: out.extent) else { return img }
-        return UIImage(cgImage: cg)
+        .environment(\.colorScheme, .dark)
+        .task { image = await SheetPainter.shared.image(sheet, job, longSide: 2400) }
     }
 }

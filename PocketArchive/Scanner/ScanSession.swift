@@ -117,7 +117,7 @@ final class ScanSession {
     private(set) var photoNote: String?
     var languages: LanguageScope { didSet { if languages != oldValue, let reader { let l = Self.codes(languages); worker.change { reader.languages = l } } } }
     var torch = false { didSet { camera.setTorch(torch) } }
-    var page = false { didSet { camera.setPage(page) } }
+    var page = false { didSet { camera.setPage(page); if !page { watch.turn() } } }
 
     @ObservationIgnored let camera = CameraFeed()
     @ObservationIgnored let worker = ScanWorker()
@@ -125,18 +125,21 @@ final class ScanSession {
     @ObservationIgnored private let catalog: CatalogStore
     @ObservationIgnored private var takes = 0
     @ObservationIgnored private var placed: [Int: UUID] = [:]   // the scans of the cards in view
+    @ObservationIgnored private var watch: PageWatch            // which binder page is in view, and each card's pocket on it
     #if DEBUG
     let demo: DemoScanFeed?
     #endif
 
     init(catalog: CatalogStore, basket: ScanBasket, languages: LanguageScope, demo: Bool = false) {
         self.catalog = catalog; self.basket = basket; self.languages = languages
+        watch = PageWatch(from: basket.nextShot)
         #if DEBUG
         self.demo = demo ? DemoScanFeed(catalog: catalog) : nil
         #endif
         worker.onPlaces = { [weak self] places, size in
             let marks = places.filter { $0.missed == 0 }.map { p in Mark(id: p.id, corners: p.quad.map { CGPoint(x: $0.x / size.width, y: $0.y / size.height) }, state: p.state) }
-            DispatchQueue.main.async { self?.show(marks, size) }
+            let upright = Self.upright(places)
+            DispatchQueue.main.async { self?.show(marks, size, upright) }
         }
         worker.onSeen = { [weak self] seen in DispatchQueue.main.async { self?.take(seen) } }
         worker.onLook = { [weak self] looks in DispatchQueue.main.async { self?.look(looks) } }
@@ -178,9 +181,31 @@ final class ScanSession {
         #endif
     }
 
-    private func show(_ m: [Mark], _ size: CGSize) {
+    private func show(_ m: [Mark], _ size: CGSize, _ upright: [(place: Int, quad: Quad)]) {
         frameSize = size
         if marks != m { marks = m }
+        guard page else { return }
+        for (place, spot) in watch.see(upright) { if let id = placed[place] { basket.lay(id, spot) } }
+    }
+
+    /// The cards in view with their corners from each card's own top left. Cards not read yet lie as most of the others do.
+    nonisolated private static func upright(_ places: [ScanTracker.Place]) -> [(place: Int, quad: Quad)] {
+        var turns: [Int: Int] = [:]
+        for p in places { if case .found = p.state { turns[p.turn, default: 0] += 1 } }
+        let turn = turns.max { ($0.value, -$0.key) < ($1.value, -$1.key) }?.key ?? 0
+        return places.filter { $0.missed == 0 }.map { p in (p.id, (0..<4).map { p.quad[($0 + turn) % 4] }) }
+    }
+
+    /// Notes which pocket of the page in view a card just taken lies in.
+    private func lay(_ t: ScanBasket.Taken, place: Int) {
+        guard page, let now = watch.spot(place) else { return }
+        switch t {
+        case .new(let id): basket.lay(id, now)
+        case .copy: break
+        case .again(let id):   // a page shown a second time: cards read only now belong with the others
+            guard let old = basket.items.first(where: { $0.id == id })?.spot, old.shot != now.shot, old.column == now.column, old.row == now.row else { return }
+            basket.join(now.shot, into: old.shot); watch.recognise(old.shot)
+        }
     }
 
     private func take(_ seen: [ScanWorker.Seen]) {
@@ -188,7 +213,7 @@ final class ScanSession {
         for s in seen {
             guard let t = basket.take(s.reading, check: s.check, another: s.another, condition: condition, photo: s.photo, catalog: catalog) else { continue }
             takes += 1
-            if s.place >= 0 { placed[s.place] = t.id }
+            if s.place >= 0 { placed[s.place] = t.id; lay(t, place: s.place) }
             var again = false
             if case .again = t { again = true }
             news = News(item: t.id, isAgain: again, number: takes)

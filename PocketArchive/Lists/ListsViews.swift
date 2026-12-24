@@ -1,41 +1,49 @@
 import SwiftUI
 import SwiftData
 
+/// Everything you keep apart from the collection, side by side as equals: the wishlist, your art picks, your own lists.
 struct ListsHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query(sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wanted: [WishlistEntry]
+    @Query(sort: \WishlistEntry.priority) private var wishes: [WishlistEntry]
+    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
     @Query private var holdings: [Holding]
     @State private var creating = false
     @State private var deleting: UserList?
 
     var body: some View {
-        let wants = model.catalog?.cards(ids: Array(wanted.compactMap(\.cardID).prefix(3))) ?? []
-        PageColumn(light: model.catalog.flatMap { c in wants.first.map { PageLight.card($0, c, height: 380) } }) {
+        let owned = holdings.countByCard
+        PageColumn(spacing: 12) {
+            let wanted = wishes.filter { $0.state == .wanted }
             NavigationLink(value: Route.wishlist) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Lettering("Wishlist", .title)
-                        Text(wanted.isEmpty ? "Cards you're looking for" : "\(cardCount(wanted.count)) wanted").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    if wants.isEmpty { PocketFan(symbol: "star.fill", width: 54) } else { CardFan(cards: wants, width: 66) }
-                }
-                .surface(padding: 18).contentShape(Rectangle())
+                ListRow(name: "Wishlist", detail: wishes.isEmpty ? "Cards you're looking for" : "\(wanted.count) wanted, \(wishes.count - wanted.count) found",
+                        cards: first(wanted.compactMap(\.cardID)), empty: "star.fill", progress: wishes.isEmpty ? nil : Double(wishes.count - wanted.count) / Double(wishes.count))
             }
             .buttonStyle(.pressable).accessibilityIdentifier("open-wishlist")
-
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Your lists")
-                if lists.isEmpty {
-                    EmptyStateView(symbol: "list.bullet", title: "No lists yet", message: "Keep cards together your way: trades, favourites, or everything by one artist.", action: "Create a list") { creating = true }
-                } else {
-                    VStack(spacing: 12) { ForEach(lists) { row($0) } }
+            if model.catalog?.knowsArtwork == true || !picks.isEmpty {
+                NavigationLink(value: Route.picks) {
+                    ListRow(name: "Art picks", detail: picks.isEmpty ? "Artwork you save, or choose blind" : "\(plural(picks.count, "artwork"))", cards: first(picks.filter { !$0.isSecret }.map(\.cardID)), empty: "heart.fill", progress: nil)
+                }
+                .buttonStyle(.pressable).accessibilityIdentifier("open-picks")
+            }
+            ForEach(lists) { l in
+                let cards = l.cards(in: model.catalog, scope: model.scope, holdings: holdings)
+                let have = cards.filter { owned[$0.id] != nil }.count
+                NavigationLink(value: Screen.list(l)) {
+                    ListRow(name: l.name, detail: cards.isEmpty ? l.kind.title : "\(have) of \(cardCount(cards.count)) collected", cards: Array(cards.prefix(3)), empty: "list.bullet",
+                            progress: cards.isEmpty ? nil : Double(have) / Double(cards.count), menu: true)
+                }
+                .buttonStyle(.pressable)
+                .overlay(alignment: .trailing) {
+                    Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
+                        .padding(.trailing, 6).accessibilityLabel("Options for \(l.name)")
                 }
             }
+            Button { creating = true } label: { Label("New list", systemImage: "plus") }.buttonStyle(.softPill).padding(.top, 4)
+            if lists.isEmpty { Note("Keep cards together your way: trades, favourites, or everything by one artist.") }
         }
-        .navigationTitle("Lists").navigationBarTitleDisplayMode(.large)
+        .navigationTitle("Lists").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button { creating = true } label: { Label("Create List", systemImage: "plus") }.accessibilityIdentifier("create-list") }
         .sheet(isPresented: $creating) { NewListSheet() }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { l in
@@ -43,25 +51,34 @@ struct ListsHome: View {
         } message: { _ in Text("The cards stay in your collection and binders.") }
     }
 
-    private func row(_ l: UserList) -> some View {
-        let cards = l.cards(in: model.catalog, scope: model.scope, holdings: holdings)
-        return NavigationLink(value: Screen.list(l)) {
-            HStack(spacing: 14) {
-                CardFan(cards: cards, width: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Lettering(l.name, .row).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(cardCount(cards.count)) · \(l.kind.title)").font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(.trailing, 40)
-                Spacer(minLength: 0)
+    private func first(_ ids: [String]) -> [Card] { model.catalog?.cards(ids: Array(ids.prefix(3))) ?? [] }
+}
+
+/// One list, whatever kind it is: a few of its cards, its name, and how far along it is.
+struct ListRow: View {
+    let name: String
+    let detail: String
+    let cards: [Card]
+    let empty: String
+    let progress: Double?
+    /// Leaves room for the menu that lies over the end of the row.
+    var menu = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        HStack(spacing: 14) {
+            if !typeSize.isAccessibilitySize {
+                Group { if cards.isEmpty { PocketFan(symbol: empty, width: 34) } else { CardFan(cards: cards, width: 40) } }.frame(width: 84, height: 62)
             }
-            .surface(padding: 12).contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 4) {
+                Lettering(name, .row).lineLimit(2).multilineTextAlignment(.leading)
+                Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                if let progress { ProgressTrack(value: progress, height: 5).padding(.top, 2) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if menu { Color.clear.frame(width: 26, height: 1) } else { ChevronMark() }
         }
-        .buttonStyle(.pressable)
-        .overlay(alignment: .trailing) {
-            Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
-                .padding(.trailing, 8).accessibilityLabel("Options for \(l.name)")
-        }
+        .surface(padding: 12).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -151,17 +168,14 @@ struct ListDetailView: View {
                 EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.kind == .manual ? "Open a card and choose List to put it here." : "No cards match this list in the chosen language.",
                                action: list.kind == .manual ? "Find a card" : nil) { app.open(.search) }
             } else {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Lettering(list.name, .hero).lineLimit(3).minimumScaleFactor(0.7)
-                        Text(list.kind.title).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    ProgressRow(title: "Collected", have: cards.filter { owned[$0.id] != nil }.count, total: cards.count).surface()
+                VStack(alignment: .leading, spacing: 12) {
+                    Lettering(list.name, .title).lineLimit(3).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+                    ProgressRow(title: list.kind.title, have: cards.filter { owned[$0.id] != nil }.count, total: cards.count)
                 }
                 FilteredCards(cards: cards, scoped: list.kind == .species || list.kind == .illustrator)
             }
         }
-        .navigationTitle(list.name).navigationBarTitleDisplayMode(.inline)
+        .pageTitle(list.name)
         .toolbar {
             Button { newName = list.name; renaming = true } label: { Image(systemName: "pencil") }.accessibilityLabel("Rename list")
             GridMenu(album: true)

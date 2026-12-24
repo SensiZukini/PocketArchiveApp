@@ -26,45 +26,40 @@ struct ExploreTab: View {
     }
 }
 
+/// Home answers three questions in order: which card (search, scan), what's worth looking at today, and where to browse.
 struct ExploreHome: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Query private var holdings: [Holding]
+    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
     @AppStorage("browseLanguage") private var browse = ""
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
 
     var body: some View {
-        let entries = ExploreEntry.visible(model.gates)
+        let entries = ExploreEntry.visible(model.gates).filter { $0 != .blind || model.catalog?.knowsArtwork == true }
         ScrollView {
-            VStack(alignment: .leading, spacing: 34) {
+            VStack(alignment: .leading, spacing: 30) {
                 if model.gates.isOpen(.catalog), let catalog = model.catalog {
                     let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
-                    VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 18) {
                         SearchPrompt()
                         let featured = catalog.featured(scope: model.scope, day: day)
                         if !featured.isEmpty { Showcase(cards: featured).id(featured.first?.id).zIndex(-1) }   // its light reaches up behind the search field
                     }
-                    EraShelf(language: Binding(get: { language }, set: { browse = $0.rawValue }))
-                    let latest = catalog.latestSets(scope: language == .en ? .en : .ja)
-                    if !latest.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            SectionHeader(title: "Latest \(language.label) sets")
-                            Carousel { ForEach(latest) { s in SetTile(set: s).frame(width: 172) } }
-                        }
-                    }
+                    ArtDoors(entries: entries, day: day, picks: picks.count)
                     let started = catalog.progress(owned: Set(holdings.map(\.cardID)))
                     if !started.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
                             SectionHeader(title: "Sets in progress")
-                            Carousel { ForEach(started.prefix(12)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * 0.82 } } }
+                            Carousel(spacing: 12) { ForEach(started.prefix(12)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * 0.66 } } }
                         }
                     }
-                    ArtShelf(entries: entries)
+                    BrowseSets(language: Binding(get: { language }, set: { browse = $0.rawValue }))
                 } else {
                     CatalogMissingCard()
                 }
-                EntryRows(title: "For collectors", entries: entries.filter { [.printingExplorer, .finishGuide, .cardShow, .museum, .about].contains($0) })
+                CollectorTools(entries: entries.filter { [.printingExplorer, .finishGuide, .cardShow, .museum, .about].contains($0) })
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28)
         }
@@ -74,6 +69,36 @@ struct ExploreHome: View {
             ToolbarItem(placement: .topBarLeading) { Lettering("Pocket Archive", .section).fixedSize().accessibilityAddTraits(.isHeader) }
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
         }
+    }
+}
+
+/// Eras and new sets of one language, a shelf each. Everything else about sets is one tap further.
+private struct BrowseSets: View {
+    @Binding var language: CatalogLanguage
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let eras = Array((model.catalog?.eras(language) ?? []).reversed())   // newest first
+        let latest = model.catalog?.latestSets(scope: language == .en ? .en : .ja) ?? []
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Browse sets") {
+                NavigationLink("All sets", value: ExploreDest.catalog(language)).font(.subheadline.weight(.semibold)).hitTarget().accessibilityIdentifier("all-sets")
+            }
+            SegmentBar(selection: $language, segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
+            shelf("Eras", "All \(eras.count)", Route.page(.eras), "all-eras")
+            Carousel(spacing: 12) { ForEach(eras) { EraTile(era: $0).frame(width: 156) } }.id("eras \(language.rawValue)")
+            if !latest.isEmpty {
+                Text("New sets").font(.eyebrow).foregroundStyle(.secondary).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                Carousel(spacing: 12) { ForEach(latest) { SetTile(set: $0, logoHeight: 58).frame(width: 156) } }.id("new \(language.rawValue)")
+            }
+        }
+    }
+    private func shelf(_ title: String, _ more: String, _ route: Route, _ id: String) -> some View {
+        HStack {
+            Text(title).font(.eyebrow).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            Spacer()
+            NavigationLink(value: route) { HStack(spacing: 4) { Text(more); ChevronMark() }.font(.footnote.weight(.semibold)) }.hitTarget().accessibilityLabel("All eras").accessibilityIdentifier(id)
+        }
+        .padding(.top, 2)
     }
 }
 
@@ -126,7 +151,7 @@ struct ScanCardsButton: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     var body: some View {
-        Button { model.isScanning = true } label: {
+        Button { model.scan() } label: {
             Image(systemName: "camera.viewfinder").font(.system(size: 21, weight: .semibold)).foregroundStyle(theme.onInk)
                 .frame(width: 50, height: 50).background(theme.ink, in: Circle())
                 .overlay(alignment: .topTrailing) {
@@ -143,7 +168,7 @@ struct ScanCardsButton: View {
     }
 }
 
-/// Today's cards, one at a time. The page takes its light from whichever card is in the middle.
+/// Today's cards, three in view. The page takes its light from whichever card is in the middle.
 private struct Showcase: View {
     let cards: [Card]
     @Environment(AppModel.self) private var model
@@ -152,20 +177,20 @@ private struct Showcase: View {
 
     var body: some View {
         let card = cards.first { $0.id == current } ?? cards[0]
-        VStack(spacing: 18) {
+        VStack(spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
+                LazyHStack(spacing: 8) {
                     ForEach(cards) { c in
                         NavigationLink(value: Route.card(c.id)) {
-                            CardPicture(card: c, maxPixel: 900).shadow(color: .black.opacity(0.28), radius: 16, y: 10).modifier(CardZoomSource(id: c.id))
+                            CardPicture(card: c, maxPixel: 640).shadow(color: .black.opacity(0.26), radius: 12, y: 8).modifier(CardZoomSource(id: c.id))
                         }
                         .buttonStyle(.pressable)
                         .accessibilityLabel(c.title)
                         .containerRelativeFrame(.horizontal)
                         .scrollTransition(.interactive.threshold(.centered), axis: .horizontal) { [reduceMotion] v, phase in
-                            v.scaleEffect(1 - abs(phase.value) * 0.13)
-                                .rotation3DEffect(.degrees(reduceMotion ? 0 : phase.value * -16), axis: (x: 0, y: 1, z: 0))
-                                .opacity(1 - abs(phase.value) * 0.3)
+                            v.scaleEffect(1 - abs(phase.value) * 0.16)
+                                .rotation3DEffect(.degrees(reduceMotion ? 0 : phase.value * -18), axis: (x: 0, y: 1, z: 0))
+                                .opacity(1 - abs(phase.value) * 0.35)
                         }
                     }
                 }
@@ -173,79 +198,86 @@ private struct Showcase: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $current)
-            .safeAreaPadding(.horizontal, 74)
+            .safeAreaPadding(.horizontal, 116)
             .scrollClipDisabled()
             .padding(.horizontal, -Metrics.margin)
 
-            VStack(spacing: 3) {
-                Lettering(card.title, .title).lineLimit(1).minimumScaleFactor(0.7)
+            VStack(spacing: 2) {
+                Lettering(card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
                 Text([model.catalog?.set(card.setID)?.englishName, card.credit.map { "Art by \($0)" }].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
-                HStack(spacing: 6) {
-                    ForEach(cards) { c in Capsule().fill(Color.primary.opacity(c.id == card.id ? 0.8 : 0.2)).frame(width: c.id == card.id ? 16 : 6, height: 6) }
-                }
-                .padding(.top, 10).accessibilityHidden(true)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
             .animation(.snappy(duration: 0.25), value: card.id)
         }
         .background(alignment: .top) {
             if let catalog = model.catalog {
-                Backdrop(light: .card(card, catalog, height: 540)).padding(.horizontal, -Metrics.margin).padding(.top, -140)
+                Backdrop(light: .card(card, catalog, height: 480)).padding(.horizontal, -Metrics.margin).padding(.top, -140)
             }
         }
     }
 }
 
-/// Ways in through the artwork.
-private struct ArtShelf: View {
+/// The ways in through the artwork, each shown by an artwork you would find behind it. A different one every day.
+private struct ArtDoors: View {
     let entries: [ExploreEntry]
+    let day: Int
+    let picks: Int
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        let art = entries.filter { [.palette, .artwork, .discover, .cameos, .connectingArt].contains($0) }
-        if !art.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Through the artwork")
-                Carousel(spacing: 12) {
-                    ForEach(art) { e in e.link { ArtTile(entry: e) }.buttonStyle(.pressable).accessibilityIdentifier("explore-\(e.rawValue)") }
+        let doors: [ExploreEntry] = [.blind, .artwork, .palette, .cameos, .connectingArt, .discover].filter(entries.contains)
+        if !doors.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Discover by artwork") {
+                    if picks > 0 {
+                        NavigationLink(value: Route.picks) { Label("\(picks) saved", systemImage: "heart.fill") }.font(.subheadline.weight(.semibold)).hitTarget()
+                            .accessibilityLabel("Your art picks, \(picks) saved").accessibilityIdentifier("open-picks")
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 2 : 3), spacing: 10) {
+                    ForEach(doors) { e in
+                        e.link { PictureTile(title: e.title, symbol: e.symbol, card: cover(e), energy: e.energy) }
+                            .buttonStyle(.pressable).accessibilityHint(e.detail).accessibilityIdentifier("explore-\(e.rawValue)")
+                    }
                 }
             }
         }
     }
-}
 
-private struct ArtTile: View {
-    let entry: ExploreEntry
-    @Environment(\.theme) private var theme
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Image(systemName: entry.symbol).font(.system(size: 24, weight: .semibold)).frame(height: 30)
-            Spacer(minLength: 0)
-            Lettering(entry.title, .row).lineLimit(1).minimumScaleFactor(0.8)
-            Text(entry.detail).font(.caption).opacity(0.85).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+    private func cover(_ e: ExploreEntry) -> Card? {
+        guard let c = model.catalog, c.knowsArtwork else { return nil }
+        func pick(_ ids: [String]) -> Card? { ids.isEmpty ? nil : c.card(ids[day % ids.count]) }
+        switch e {
+        case .artwork: return pick(c.artScenes(model.scope).filter { $0.group != "style" }.compactMap(\.cover))
+        case .palette: return pick(c.artColors(model.scope).filter { ![.gray, .white, .black, .brown].contains($0.color) }.compactMap(\.cover))
+        case .cameos: return c.sample("SELECT DISTINCT card_id FROM cameos", day: day, scope: model.scope)
+        case .connectingArt: return c.sample("SELECT DISTINCT card_id FROM pieces", day: day, scope: model.scope)
+        case .discover: return c.featured(scope: model.scope, day: day, count: 8).last
+        default: return nil   // the blind gallery shows nothing beforehand
         }
-        .foregroundStyle(.white)
-        .padding(14).frame(width: 148, height: 158, alignment: .topLeading)
-        .background {
-            entry.energy.field.overlay(alignment: .topTrailing) {
-                Image(systemName: entry.symbol).font(.system(size: 104, weight: .bold)).foregroundStyle(.white.opacity(0.12)).offset(x: 26, y: 4)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }
 
-private struct EntryRows: View {
-    let title: String
+/// Reference pages and tools, small and side by side.
+private struct CollectorTools: View {
     let entries: [ExploreEntry]
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: title)
-            RowPanel {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "For collectors")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
                 ForEach(entries) { e in
-                    e.link { RowLabel(title: e.title, detail: e.detail, symbol: e.symbol, energy: e.energy) }
-                        .buttonStyle(.plain).accessibilityIdentifier("explore-\(e.rawValue)")
-                    if e != entries.last { RowDivider() }
+                    e.link {
+                        HStack(spacing: 10) {
+                            EnergyOrb(energy: e.energy, symbol: e.symbol, size: 32)
+                            Text(e.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .surface(padding: 11).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable).accessibilityHint(e.detail).accessibilityIdentifier("explore-\(e.rawValue)")
                 }
             }
         }
@@ -257,6 +289,7 @@ extension ExploreEntry {
         switch self {
         case .cameos: NavigationLink(value: Route.page(.cameos), label: label)
         case .connectingArt: NavigationLink(value: Route.page(.connecting), label: label)
+        case .blind: NavigationLink(value: Route.blind(ArtQuery()), label: label)
         case .museum: NavigationLink(value: Route.page(.museum), label: label)
         case .palette: NavigationLink(value: Route.page(.palette), label: label)
         case .artwork: NavigationLink(value: Route.page(.artwork), label: label)
@@ -271,8 +304,8 @@ extension ExploreEntry {
 
     var title: String {
         switch self {
-        case .search: "Search"; case .eras: "Eras"; case .cameos: "Cameos"; case .connectingArt: "Connecting cards"; case .museum: "History museum"
-        case .palette: "By colour"; case .artwork: "By scene"; case .discover: "Look-alikes"
+        case .search: "Search"; case .eras: "Eras"; case .cameos: "Hidden Pokémon"; case .connectingArt: "Connecting cards"; case .museum: "History museum"
+        case .palette: "By colour"; case .artwork: "By scene"; case .discover: "Look-alikes"; case .blind: "Blind gallery"
         case .printingExplorer: "Printings"; case .finishGuide: "Finishes"; case .cardShow: "Card-show mode"; case .about: "About and sources"
         }
     }
@@ -281,7 +314,7 @@ extension ExploreEntry {
         case .search, .eras: ""
         case .cameos: "Pokémon hiding in the background"; case .connectingArt: "Cards that form one picture"
         case .museum: "Timeline, releases and errors"; case .palette: "Art in the colour you pick"; case .artwork: "Places, weather and mood"
-        case .discover: "Follow art that looks similar"; case .printingExplorer: "Every edition of an artwork"
+        case .discover: "Follow art that looks similar"; case .blind: "Choose by the art alone"; case .printingExplorer: "Every edition of an artwork"
         case .finishGuide: "Tell holo from reverse holo"; case .cardShow: "Your wants, readable at a table"; case .about: "Where the data comes from"
         }
     }
@@ -289,13 +322,13 @@ extension ExploreEntry {
         switch self {
         case .search: "magnifyingglass"; case .eras: "books.vertical.fill"; case .cameos: "eye.fill"
         case .connectingArt: "puzzlepiece.fill"; case .museum: "building.columns.fill"; case .palette: "paintpalette.fill"
-        case .artwork: "photo.artframe"; case .discover: "sparkle.magnifyingglass"; case .printingExplorer: "square.on.square.fill"
+        case .artwork: "photo.artframe"; case .discover: "sparkle.magnifyingglass"; case .blind: "eye.slash.fill"; case .printingExplorer: "square.on.square.fill"
         case .finishGuide: "sparkles"; case .cardShow: "star.fill"; case .about: "info"
         }
     }
     var energy: Energy {
         switch self {
-        case .search, .eras, .about: .normal; case .palette: .dragon; case .artwork: .grass; case .discover: .ghost; case .cameos: .fighting
+        case .search, .eras, .about: .normal; case .palette: .dragon; case .artwork: .grass; case .discover: .ghost; case .cameos: .fighting; case .blind: .psychic
         case .connectingArt: .ice; case .museum: .ground; case .printingExplorer: .flying; case .finishGuide: .psychic; case .cardShow: .electric
         }
     }

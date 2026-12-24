@@ -194,10 +194,10 @@ final class FixtureCatalogTests: XCTestCase {
     @MainActor func testEraRowsShowEveryEra() {
         let all = (1...16).map { Era(id: "e\($0)", name: "", language: .en, setCount: 1, cardCount: 1, firstRelease: nil, lastRelease: nil) }
         for n in 0...16 {
-            let rows = EraShelf.rows(Array(all.prefix(n)), single: false)
+            let rows = ErasView.rows(Array(all.prefix(n)), single: false)
             XCTAssertEqual(rows.flatMap { $0 }, Array(all.prefix(n)))
             XCTAssertTrue(rows.allSatisfy { (1...2).contains($0.count) })
-            XCTAssertEqual(EraShelf.rows(Array(all.prefix(n)), single: true).count, n)
+            XCTAssertEqual(ErasView.rows(Array(all.prefix(n)), single: true).count, n)
         }
     }
 

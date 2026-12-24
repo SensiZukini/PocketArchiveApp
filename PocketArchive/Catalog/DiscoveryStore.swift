@@ -27,6 +27,31 @@ struct PieceGroup: Identifiable, Hashable {
 
 struct CardLink: Hashable { let kind: String; let otherID: String; let differs: [String] }
 
+/// Another card with the same illustration, and what the source documents about how the two belong together.
+struct Printing: Identifiable, Hashable {
+    enum Kind: Int {
+        case original, reprint, parallel, counterpart, same
+        init(_ link: String) {
+            switch link { case "reprint_of": self = .original; case "reprint": self = .reprint; case "parallel": self = .parallel; case "counterpart": self = .counterpart; default: self = .same }
+        }
+    }
+    let card: Card
+    let kind: Kind
+    let differs: [String]
+    let sameArtwork: Bool
+    var id: String { card.id }
+    var label: String {
+        switch kind {
+        case .original: "Original printing"; case .reprint: "Reprint"; case .parallel: "Parallel version"
+        case .counterpart: "\(card.language.label) print"; case .same: "Same artwork"
+        }
+    }
+    /// "Differs in rarity mark and number", as documented; nil where nothing is.
+    var differsText: String? {
+        differs.isEmpty ? nil : "Differs in " + differs.map { $0.replacingOccurrences(of: "_", with: " ") }.formatted(.list(type: .and))
+    }
+}
+
 struct Distribution: Identifiable, Hashable {
     let id: String
     let name: String
@@ -158,6 +183,19 @@ extension CatalogStore {
         (try? db.query("SELECT kind, other_id, differs FROM card_links WHERE card_id=?", [.text(id)]) {
             CardLink(kind: $0.text(0), otherID: $0.text(1), differs: ($0.string(2) ?? "").split(separator: ",").map(String.init))
         }) ?? []
+    }
+
+    /// Every other card with exactly this illustration, and how each relates to this one: the original first, then by date.
+    func printings(like card: Card, documented: Bool = true) -> [Printing] {
+        var kinds: [String: CardLink] = [:]
+        for l in documented ? links(card: card.id) : [] where kinds[l.otherID].map({ Printing.Kind($0.kind).rawValue > Printing.Kind(l.kind).rawValue }) ?? true { kinds[l.otherID] = l }
+        var others = card.paintingID.map { cardsWhere("WHERE c.painting_id=? ORDER BY c.released_sort, s.language, c.sort", [.text($0)]) } ?? []
+        let known = Set(others.map(\.id))
+        others += cards(ids: kinds.keys.filter { !known.contains($0) }.sorted())
+        return others.filter { $0.id != card.id }.map { c in
+            Printing(card: c, kind: kinds[c.id].map { Printing.Kind($0.kind) } ?? .same, differs: kinds[c.id]?.differs ?? [], sameArtwork: c.paintingID != nil && c.paintingID == card.paintingID)
+        }
+        .enumerated().sorted { ($0.element.kind.rawValue, $0.offset) < ($1.element.kind.rawValue, $1.offset) }.map(\.element)
     }
 
     // MARK: History museum

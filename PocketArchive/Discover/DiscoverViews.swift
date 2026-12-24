@@ -9,10 +9,11 @@ struct PageView: View {
         case .cameos: CameoIndexView()
         case .connecting: ConnectingIndexView()
         case .museum: MuseumView()
-        case .palette: PaletteExplorerView()
-        case .artwork: ArtworkExplorerView()
-        case .discover: DiscoverView()
+        case .palette: ArtExplorer(way: .colors)
+        case .artwork: ArtExplorer(way: .scenes)
+        case .discover: LookalikesView()
         case .stats: StatsView()
+        case .eras: ErasView()
         }
     }
 }
@@ -295,13 +296,32 @@ struct ConnectingIndexView: View {
     }
 }
 
+/// Pieces laid together the way their picture was printed: two halves side by side, four quarters two by two.
+struct PieceGrid: View {
+    let cards: [Card]
+    var maxPixel: CGFloat = 420
+    var opens = false
+    var body: some View {
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(Array(stride(from: 0, to: cards.count, by: 2)), id: \.self) { i in
+                GridRow {
+                    ForEach(cards[i..<min(i + 2, cards.count)]) { c in
+                        if opens { NavigationLink(value: Route.card(c.id)) { CardPicture(card: c, maxPixel: maxPixel) }.buttonStyle(.pressable).accessibilityLabel(c.title) }
+                        else { CardPicture(card: c, maxPixel: maxPixel) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct PieceGroupRow: View {
     let group: PieceGroup
     @Environment(AppModel.self) private var model
     var body: some View {
         let cards = model.catalog?.cards(ids: group.cardIDs) ?? []
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 0) { ForEach(cards) { c in CardPicture(card: c, maxPixel: 300) } }
+            PieceGrid(cards: cards, maxPixel: 420).frame(maxHeight: 230).frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(cards.first?.title ?? group.id, .row)
                 Text("\(group.format.asLabel) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.secondary)
@@ -323,14 +343,9 @@ struct ConnectingGroupView: View {
         let cards = model.catalog?.cards(ids: ids) ?? []
         PageColumn(light: model.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 420) } }) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 0) {
-                    ForEach(cards) { c in
-                        NavigationLink(value: Route.card(c.id)) { CardPicture(card: c, maxPixel: 700) }.buttonStyle(.pressable).accessibilityLabel(c.title)
-                    }
-                }
-                .shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8)
+                PieceGrid(cards: cards, maxPixel: 900, opens: true).frame(maxWidth: .infinity).shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8)
                 Lettering(cards.first?.title ?? "Connecting cards", .title)
-                Note("Pieces in printed order, left to right.")
+                Note(cards.count > 2 ? "The \(cards.count) pieces as they lie on the table: two above, two below." : "The two halves side by side. Turn them a quarter to see the picture upright, the way it is played.")
                 MasterSetButtons(name: cards.first?.title ?? "Connecting", cards: cards, source: .init(kind: .cards, parameter: "pieces:\(groupKey)", languages: []), created: $created)
             }
             CardGrid(cards: cards, album: true)
@@ -339,215 +354,134 @@ struct ConnectingGroupView: View {
     }
 }
 
-// MARK: Family tree
+// MARK: Same artwork
 
-struct LinkGroup: Identifiable { let id: String; let title: String; let links: [CardLink] }
-
-struct FamilyTreeView: View {
+/// Every card that carries one illustration, sorted by what each is to the card you came from.
+struct SameArtworkView: View {
     let cardID: String
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         if let catalog = model.catalog, let card = catalog.card(cardID) {
-            let links = catalog.links(card: cardID)
-            let groups = [("reprint_of", "Original printing"), ("reprint", "Reprinted as"),
-                          ("counterpart", "In other languages"), ("parallel", "Parallel versions")]
-                .map { k in LinkGroup(id: k.0, title: k.1, links: links.filter { $0.kind == k.0 }) }.filter { !$0.links.isEmpty }
-            PageColumn(light: .card(card, catalog, height: 420)) {
-                HStack(alignment: .center, spacing: 18) {
-                    CardPicture(card: card, maxPixel: 420).frame(width: 118).shadow(color: .black.opacity(0.25), radius: 10, y: 6)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Lettering(card.title, .title).lineLimit(3).minimumScaleFactor(0.7)
-                        if let ja = card.subtitle { Text(ja).font(.subheadline).foregroundStyle(.secondary) }
-                        Text([catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+            let all = catalog.printings(like: card, documented: model.gates.isOpen(.familyTree))
+            let groups = Dictionary(grouping: all, by: \.kind).sorted { $0.key.rawValue < $1.key.rawValue }
+            PageColumn(light: .card(card, catalog, height: 420), spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ArtFrame(card: card, maxPixel: 1100, radius: 18).frame(maxWidth: .infinity).frame(maxHeight: 250)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+                        Text(all.isEmpty ? "No other card is known to carry this illustration." : "\(cardCount(all.count + 1)) carry this one illustration. Each is listed by what it is to \([catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " ")).")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.top, 8)
-                Note("Links come from CardCorpus painting records: the same artwork printed again, in another language, or as a parallel.")
-                if links.isEmpty { EmptyStateView(symbol: "point.3.connected.trianglepath.dotted", title: "No relatives", message: "This artwork has no documented reprints, counterparts or parallels.") }
-                ForEach(groups) { grp in
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: grp.title, subtitle: cardCount(grp.links.count))
-                        Carousel(spacing: 12) {
-                            ForEach(grp.links, id: \.otherID) { l in
-                                if let c = catalog.card(l.otherID) {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        CardButton(card: c)
-                                        if !l.differs.isEmpty { Text("Differs: " + l.differs.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
-                                    }
-                                    .frame(width: 118)
-                                }
-                            }
+                ForEach(groups, id: \.key) { kind, list in
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: kind.title(list.count), subtitle: kind.meaning)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 16) {
+                            ForEach(list) { PrintingTile(printing: $0) }
                         }
                     }
                 }
+                if !all.isEmpty { Note("Documented by CardCorpus, which records which cards share a painting. Illustrations that only look alike are never listed here.") }
             }
-            .navigationTitle("Family tree").navigationBarTitleDisplayMode(.inline)
+            .pageTitle("Same artwork")
         } else {
             EmptyStateView(symbol: "questionmark", title: "Card not found", message: cardID)
         }
     }
 }
 
-// MARK: Visual discovery
+extension Printing.Kind {
+    func title(_ n: Int) -> String {
+        switch self {
+        case .original: "The original"; case .reprint: n == 1 ? "Reprint" : "Reprints"; case .parallel: "Parallel versions"
+        case .counterpart: "In other languages"; case .same: "Also with this artwork"
+        }
+    }
+    var meaning: String {
+        switch self {
+        case .original: "Where this artwork was printed first"
+        case .reprint: "The artwork printed again, in a later set or product"
+        case .parallel: "A version of the same card with another finish, stamp or border"
+        case .counterpart: "The same card for another language"
+        case .same: "Same illustration, but how they relate isn't documented"
+        }
+    }
+}
 
-/// Hop from picture to picture. The trail of cards you came through stays at the top.
-struct DiscoverView: View {
+// MARK: Look-alikes
+
+/// One artwork leads to the next: choose any that looks like it and go on from there.
+struct LookalikesView: View {
+    /// The card to start from; otherwise a different one each time.
+    var start: String? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var trail: [Card] = []
+    @State private var trail: [Art] = []
     @State private var loaded = false
     var body: some View {
-        let current = trail.last
         ScrollViewReader { proxy in
-            PageColumn(light: model.catalog.flatMap { c in current.map { PageLight.card($0, c, height: 520) } }, spacing: 24) {
-                if let current, let catalog = model.catalog {
-                    VStack(spacing: 16) {
-                        NavigationLink(value: Route.card(current.id)) {
-                            CardPicture(card: current, maxPixel: 800).shadow(color: .black.opacity(0.28), radius: 16, y: 10)
-                                .containerRelativeFrame(.horizontal) { w, _ in w * 0.56 }
+            PageColumn(light: model.catalog.flatMap { c in trail.last.map { PageLight.card($0.card, c, height: 460) } }, spacing: 18) {
+                if let art = trail.last, let catalog = model.catalog {
+                    VStack(spacing: 12) {
+                        NavigationLink(value: Route.card(art.card.id)) {
+                            ArtFrame(card: art.card, crop: art.crop, maxPixel: 1000, radius: 20).shadow(color: .black.opacity(0.26), radius: 14, y: 8).frame(maxWidth: .infinity).frame(maxHeight: 270)
                         }
-                        .buttonStyle(.pressable).accessibilityLabel("Open \(current.title)")
-                        .id(current.id).transition(.scale(scale: 0.9).combined(with: .opacity))
-                        VStack(spacing: 2) {
-                            Lettering(current.title, .title).lineLimit(1).minimumScaleFactor(0.7)
-                            if let c = current.credit { Text("Art by \(c)").font(.subheadline).foregroundStyle(.secondary) }
+                        .buttonStyle(.pressable).accessibilityLabel("Open \(art.card.title)")
+                        .id(art.key).transition(.scale(scale: 0.92).combined(with: .opacity))
+                        VStack(spacing: 1) {
+                            Lettering(art.card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
+                            if let c = art.card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.secondary) }
                         }
-                        HStack(spacing: 10) {
-                            if trail.count > 1 { Button { withAnimation(.snappy) { _ = trail.removeLast() } } label: { Label("Back", systemImage: "arrow.uturn.backward") }.buttonStyle(PillStyle(kind: .soft, fills: false)) }
-                            Button { withAnimation(.snappy) { restart() } } label: { Label("Start somewhere else", systemImage: "shuffle") }.buttonStyle(PillStyle(kind: .soft, fills: false))
-                        }
+                        HStack(spacing: 10) { PickButton(card: art.card); NavigationLink(value: Route.card(art.card.id)) { Text("Open card") }.buttonStyle(.softPill) }
                     }
-                    .frame(maxWidth: .infinity).padding(.top, 8).id("top")
+                    .id("top")
                     if trail.count > 1 {
                         Carousel(spacing: 8) {
-                            ForEach(Array(trail.enumerated()), id: \.offset) { i, c in
+                            ForEach(Array(trail.enumerated()), id: \.offset) { i, a in
                                 Button { withAnimation(.snappy) { trail = Array(trail.prefix(i + 1)) } } label: {
-                                    CardPicture(card: c, maxPixel: 140).frame(width: 42).overlay(CardShape(inset: -2).strokeBorder(theme.ink, lineWidth: i == trail.count - 1 ? 2 : 0))
+                                    ArtFill(card: a.card, maxPixel: 180).frame(width: 52, height: 44).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.ink, lineWidth: i == trail.count - 1 ? 2 : 0).padding(-3))
                                 }
-                                .buttonStyle(.pressable).accessibilityLabel("Step \(i + 1), \(c.title)")
+                                .buttonStyle(.pressable).accessibilityLabel("Back to step \(i + 1), \(a.card.title)")
                             }
                         }
                     }
-                    let next = catalog.similar(to: current.id)
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: "Looks like this", subtitle: "Tap one to keep exploring")
-                        if next.isEmpty { Note("No similar artwork recorded for this card.") }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
-                            ForEach(next) { c in
-                                Button { withAnimation(.snappy) { trail.append(c); proxy.scrollTo("top", anchor: .top) } } label: { CardTile(card: c) }.buttonStyle(.pressable)
-                            }
+                    let next = catalog.lookalikes(of: art.card, scope: model.scope, limit: 14)
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "Looks like this", subtitle: "Tap one to go on from there")
+                        if next.isEmpty { Note("Nothing in this language looks enough like it.") }
+                        ArtWall(arts: next) { a in
+                            Button { withAnimation(.snappy) { trail.append(a); proxy.scrollTo("top", anchor: .top) } } label: { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityHint("Shows what looks like this one")
                         }
                     }
-                    Note("Similarity is measured on the illustration only, by an image model, and never links two printings of the same artwork.")
+                    Note("Matched on the illustration alone by an image model. It isn't an official connection, and two printings of one artwork are never matched to each other.")
                 } else if loaded {
                     EmptyStateView(symbol: "sparkle.magnifyingglass", title: "Nothing to follow yet", message: "This catalog has no look-alikes in the chosen language.")
                 }
             }
         }
         .sensoryFeedback(.selection, trigger: trail.count)
-        .navigationTitle("Visual discovery").navigationBarTitleDisplayMode(.inline)
-        .task { if trail.isEmpty { restart() }; loaded = true }
-    }
-    func restart() {
-        let day = Int.random(in: 0..<100_000)
-        let pool = (model.catalog?.featured(scope: model.scope, day: day, count: 20) ?? []).filter { !(model.catalog?.similar(to: $0.id, limit: 1).isEmpty ?? true) }
-        trail = pool.first.map { [$0] } ?? []
-    }
-}
-
-/// Named colours match pipeline/enrich_catalog.py COLORS.
-enum NamedColor: String, CaseIterable, Identifiable {
-    case red, orange, yellow, green, teal, blue, purple, pink, brown, black, white, gray
-    var id: String { rawValue }
-    var color: Color {
-        switch self {
-        case .red: Color(red: 0.86, green: 0.18, blue: 0.18); case .orange: Color(red: 0.95, green: 0.55, blue: 0.13)
-        case .yellow: Color(red: 0.97, green: 0.83, blue: 0.20); case .green: Color(red: 0.25, green: 0.65, blue: 0.30)
-        case .teal: Color(red: 0.13, green: 0.62, blue: 0.62); case .blue: Color(red: 0.18, green: 0.40, blue: 0.85)
-        case .purple: Color(red: 0.50, green: 0.30, blue: 0.75); case .pink: Color(red: 0.94, green: 0.50, blue: 0.70)
-        case .brown: Color(red: 0.50, green: 0.33, blue: 0.20); case .black: Color(white: 0.1)
-        case .white: Color(white: 0.96); case .gray: Color(white: 0.55)
-        }
-    }
-}
-
-/// Pick a colour; the page takes it on and shows the art painted in it.
-struct PaletteExplorerView: View {
-    @Environment(AppModel.self) private var model
-    @State private var color = NamedColor.blue
-    var body: some View {
-        PageColumn(light: PageLight(colors: [color.color, color.color.opacity(0.7)], height: 420), spacing: 24) {
-            Lettering("Art in \(color == .gray ? "grey" : color.rawValue)", .hero)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 12) {
-                ForEach(NamedColor.allCases) { c in
-                    Button { withAnimation(.snappy) { color = c } } label: {
-                        Circle().fill(c.color).frame(height: 46)
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
-                            .overlay { if color == c { Image(systemName: "checkmark").font(.headline).foregroundStyle(c == .white || c == .yellow ? Color.black : Color.white) } }
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(c == .gray ? "Grey" : c.rawValue.capitalized).accessibilityIdentifier("color-\(c.rawValue)")
-                    .accessibilityAddTraits(color == c ? .isSelected : [])
-                }
+        .navigationTitle("Look-alikes").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button { withAnimation(.snappy) { restart() } } label: { Image(systemName: "shuffle") }.accessibilityLabel("Start somewhere else") }
+        .task {
+            if trail.isEmpty {
+                if let start, let card = model.catalog?.card(start), let art = model.catalog?.art(key: CatalogStore.artKey(card)) { trail = [art] } else { restart() }
             }
-            FilteredCards(cards: model.catalog?.cards(color: color.rawValue, scope: model.scope) ?? [])
-            Note("Palettes are measured from the illustration of each card picture.")
+            loaded = true
         }
-        .sensoryFeedback(.selection, trigger: color)
-        .navigationTitle("Colour palette").navigationBarTitleDisplayMode(.inline)
-        .toolbar { GridMenu(album: true) }
+    }
+    private func restart() {
+        guard let c = model.catalog else { return }
+        let pool = c.featured(scope: model.scope, day: Int.random(in: 0..<100_000), count: 20)
+        trail = pool.lazy.compactMap { c.art(key: CatalogStore.artKey($0), scope: model.scope) }.first { !c.lookalikes(of: $0.card, scope: model.scope, limit: 1).isEmpty }.map { [$0] } ?? []
     }
 }
 
-struct PaletteStrip: View {
-    let swatches: [PaletteSwatch]
-    var body: some View {
-        GeometryReader { g in
-            HStack(spacing: 0) {
-                ForEach(swatches, id: \.self) { s in
-                    Rectangle().fill(Color(hex: s.hex)).frame(width: g.size.width * s.weight / max(swatches.reduce(0) { $0 + $1.weight }, 0.001))
-                }
-            }
-        }
-        .frame(height: 38).clipShape(Capsule())
-        .accessibilityLabel("Colour palette of the artwork")
-    }
-}
+// MARK: Colours
 
-struct ArtworkExplorerView: View {
-    @Environment(AppModel.self) private var model
-    @State private var tag: String?
-    var body: some View {
-        let tags = (model.catalog?.tags() ?? []).filter { $0.cardCount > 0 }
-        PageColumn(spacing: 24) {
-            if tags.isEmpty {
-                EmptyStateView(symbol: "photo.artframe", title: "No reviewed tags", message: "This catalog has no tags that passed review.")
-            } else {
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach(Array(Set(tags.map(\.group))).sorted(), id: \.self) { group in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(group.asLabel).font(.eyebrow).foregroundStyle(.secondary)
-                            Carousel(spacing: 8) {
-                                ForEach(tags.filter { $0.group == group }) { t in
-                                    Button { tag = t.id } label: { Chip(title: t.label, selected: tag == t.id) }.buttonStyle(.pressable)
-                                        .accessibilityIdentifier("tag-\(t.id)")
-                                }
-                            }
-                        }
-                    }
-                }
-                if let tag, let t = tags.first(where: { $0.id == tag }) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: t.label, subtitle: t.precision.map { "Hand-checked precision: \(Int($0 * 100))%" })
-                        FilteredCards(cards: model.catalog?.cards(tag: tag, scope: model.scope) ?? [])
-                    }
-                }
-                Note("Tags are assigned by an image model. Only tags whose accuracy was hand-checked at 80% or better are offered.")
-            }
-        }
-        .sensoryFeedback(.selection, trigger: tag)
-        .navigationTitle("Artwork explorer").navigationBarTitleDisplayMode(.inline)
-        .toolbar { GridMenu(album: true) }
-        .task { if tag == nil { tag = tags.first?.id } }
-    }
+extension NamedColor {
+    var color: Color { Color(hex: hex) }
+    /// Words and signs on top of the colour.
+    var ink: Color { [.yellow, .lime, .sky, .lilac, .pink, .cream, .white].contains(self) ? Color(hex: "14121F") : .white }
 }

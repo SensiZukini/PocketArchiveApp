@@ -111,6 +111,16 @@ final class AppModel {
         if await PriceService.shared.refresh(sets: Set(cards.compactMap { PriceService.split($0)?.set })) { pricesRenewed += 1 }
     }
 
+    /// Opens the scanner. Cards go to the collection, unless some are still waiting for a binder.
+    func scan() { if basket.current.isEmpty { basket.target = nil }; isScanning = true }
+    func scanForCollection() { basket.target = nil; isScanning = true }
+    /// Opens the scanner for one binder, beginning on a page of it.
+    func scan(into binder: Binder, page: Int? = nil) {
+        var t = basket.target?.binder == binder.id ? basket.target! : ScanTarget(binder: binder.id)
+        t.page = page.flatMap { binder.layout.pages[safe: $0]?.id }
+        basket.target = t; isScanning = true
+    }
+
     /// Opens a page on the tab the user is looking at.
     func open(_ route: Route) {
         switch selectedTab {
