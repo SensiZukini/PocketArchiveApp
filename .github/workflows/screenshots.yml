@@ -196,9 +196,10 @@ jobs:
   scanner:
     # On a pull request only with the "scanner" label: it converts the models first, which takes a while.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')
-    # The card scanner with its real models inside the app, on upstream's labelled photos of binder pages. The models come
-    # from the pinned Hugging Face release, code and photos from the pinned commit of its repository. None of it is uploaded.
-    # Intel for the same reason as above, and an arm64 Mac, whose chip is like the iPhone's, whenever one is free.
+    # The app's scanner with its real models, on upstream's labelled photos of binder pages. The models come from the pinned
+    # Hugging Face release, code and photos from the pinned commit of its repository. None of it is uploaded.
+    # Straight on the Mac: the iOS simulator on Intel answers two of the models with nonsense (docs/SCANNER_RESEARCH.md).
+    # On Intel for the same reason as above, and on an arm64 Mac, whose chip is like the iPhone's, whenever one is free.
     # PyTorch has no Intel Mac wheels any more, so it comes from conda-forge.
     runs-on: ${{ matrix.mac }}
     continue-on-error: ${{ matrix.mac == 'macos-15' }}
@@ -207,21 +208,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Its simulator takes half a minute a card, so the tests are shared out.
           - mac: macos-15-intel
-            tests: testEachModelAnswersAsPyTorchDoes
-            conda: osx-64
-            sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
-          - mac: macos-15-intel
-            tests: testLivePages
-            conda: osx-64
-            sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
-          - mac: macos-15-intel
-            tests: testPhotosOfPages
+            units: cpu
             conda: osx-64
             sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
           - mac: macos-15
-            tests: testEachModelAnswersAsPyTorchDoes testLivePages testPhotosOfPages
+            units: all
             conda: osx-arm64
             sha256: 9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f
     env:
@@ -231,10 +223,7 @@ jobs:
       - uses: ./.github/actions/setup-toolchain
       - name: Build for testing
         # Optimised, as on the iPhone: the scanner's own arithmetic is many times slower without.
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O ENABLE_TESTABILITY=YES 2>&1 | tee scanner.log
+        run: tools/scanner-check/mac-tests.sh build "$RUNNER_TEMP/package"
       - name: Scanner files
         run: |
           set -o pipefail
@@ -251,57 +240,23 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           # The finish model's own weights are only in the owner's pack: the same network with made-up answers shows that it arrives whole.
           "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py finish "$RUNNER_TEMP/finish" 2>&1 | tee -a scanner.log
-          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" --simulator \
+          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" \
             --finish resnet10t "$RUNNER_TEMP/finish/weights.pt" 2>&1 | tee -a scanner.log
           "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py answers "$RUNNER_TEMP/finish" "$RUNNER_TEMP/scanner-download" "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
           python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
-      - name: Scan the photos in the app
+      - name: Compare the models and scan the photos
         timeout-minutes: 50
+        env:
+          SCANNER_FILES: ${{ runner.temp }}/scanner
+          SCANNER_EXPECTED: ${{ runner.temp }}/finish
+          SCANNER_EXAMPLES: ${{ runner.temp }}/code/examples
+          SCANNER_UNITS: ${{ matrix.units }}
         run: |
           set -o pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          # What the app is busy with, every five minutes, in case it never finishes.
-          ( while sleep 300; do P=$(pgrep -f 'PocketArchive.app/PocketArchive' | head -1); [ -n "$P" ] || continue
-            { date; ps -o pid,rss,%cpu,etime -p "$P"; sample "$P" 2 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Total number/p' | cut -c1-200 | head -150; } >> busy.log; done ) > /dev/null 2>&1 &
-          WATCH=$!; trap 'kill $WATCH' EXIT
-          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
-          TEST_RUNNER_SCANNER_FILES="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_EXAMPLES="$RUNNER_TEMP/code/examples" TEST_RUNNER_SCANNER_EXPECTED="$RUNNER_TEMP/finish" \
-            xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive -destination "id=$UDID" -derivedDataPath build \
-            $(for t in ${{ matrix.tests }}; do echo "-only-testing:PocketArchiveTests/ScannerModelsTests/$t"; done) 2>&1 | tee -a scanner.log
-          grep "SCANNER" scanner.log
-          grep -Eq "Executed $(echo ${{ matrix.tests }} | wc -w | tr -d ' ') tests?, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
-      - name: Variants of the matcher straight on the Mac (temporary)
-        if: always() && matrix.mac == 'macos-15-intel' && startsWith(matrix.tests, 'testEachModel')
-        timeout-minutes: 20
-        run: |
-          cat > "$RUNNER_TEMP/variants.py" <<'E'
-          import json, pathlib, sys, warnings
-          warnings.filterwarnings('ignore')
-          import coremltools as ct, numpy as np, torch
-          tmp = pathlib.Path(sys.argv[1]); sys.path[:0] = [str(tmp / 'code'), 'pipeline']
-          import build_scanner
-          from cardcorpus_scanner import tower
-          from cardcorpus_scanner.scanner import load_config
-          w = tmp / 'scanner-download'; spec = load_config(w)['embedder']
-          net = tower.load(w / 'models/matcher.safetensors', spec).eval()
-          x = (torch.arange(4 * 3 * 224 * 224) % 251 / 250).float().view(4, 3, 224, 224); x = (x - 0.45) / 0.226
-          with torch.no_grad(): want = net(x).numpy().reshape(-1)
-          old = tower.clamped_attention
-          for form, attention in (('old', old), ('from zero', build_scanner.attention_from_zero)):
-              tower.clamped_attention = attention
-              with torch.no_grad(): traced = torch.jit.trace(net, x, check_trace=False)
-              for bits, precision in ((16, ct.precision.FLOAT16), (32, ct.precision.FLOAT32)):
-                  m = ct.convert(traced, inputs=[ct.TensorType(name='x', shape=x.shape, dtype=np.float32)], outputs=[ct.TensorType(name='y', dtype=np.float32)],
-                                 convert_to='mlprogram', minimum_deployment_target=ct.target.iOS17, compute_precision=precision, compute_units=ct.ComputeUnit.CPU_ONLY)
-                  got = m.predict({'x': x.numpy()})['y'].reshape(-1)
-                  print('SCANNER_VARIANT', form, bits, 'alike', float(np.corrcoef(got, want)[0, 1]), got[:3].tolist(), want[:3].tolist(), flush=True)
-          E
-          "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/variants.py" "$RUNNER_TEMP" 2>&1 | grep -v "%\|Running" | tail -20
-      - name: What it was busy with
-        if: failure()
-        run: tail -400 busy.log || true
+          tools/scanner-check/mac-tests.sh test "$RUNNER_TEMP/package" 2>&1 | tee -a scanner.log
+          grep -q "Executed 3 tests, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: scanner-log-${{ strategy.job-index }}
+          name: scanner-log-${{ matrix.conda }}
           path: scanner.log

@@ -7,7 +7,7 @@
 | Scanner: following cards in the live picture, taking each once | `PocketArchiveTests/ScanTrackerTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: the cards waiting to be added; outlines on screen | `PocketArchiveTests/ScanBasketTests.swift` | iOS Simulator (CI) |
 | Scanner: which of a card's versions its finish points to, and when to ask | `PocketArchiveTests/ScanVersionTests.swift` | iOS Simulator (CI); also builds on Linux |
-| Scanner: the real Core ML models on 48 labelled cards, as photos and live | `PocketArchiveTests/ScannerModelsTests.swift` | iOS Simulator (CI job `scanner`, label `scanner`) |
+| Scanner: the real Core ML models on 48 labelled cards, as photos and live | `tools/scanner-check/ScannerModelsTests.swift`, `mac-tests.sh` | Straight on a Mac (CI job `scanner`, label `scanner`) |
 | Scanner: each model answers in the app as it does in PyTorch (the finish model with stand-in weights; the real ones are only in the pack) | `testEachModelAnswersAsPyTorchDoes`, `tools/scanner-check/expected.py` | the same job |
 | Scanner: accuracy on labelled photos of real cards with the app's own code | `tools/scanner-check/` | Linux or macOS, by hand; results in `docs/SCANNER_RESEARCH.md` |
 | Prices: once a day, many sets to a request, offline | `PocketArchiveTests/PriceRenewalTests.swift` | iOS Simulator (CI) |
@@ -17,7 +17,7 @@
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
-Tests fail the workflow. Logs and screenshots are uploaded even on failure. The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, simulator, CPU only).
+Tests fail the workflow. Logs and screenshots are uploaded even on failure. The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
 
 ## What is NOT tested
 

@@ -22,13 +22,13 @@ final class CoreMLScanModels: ScanModels {
     }
 
     /// The models in `folder` (a scanner folder from a pack), compiled into `cache` unless they already are.
-    init(folder: URL, cache: URL) async throws {
+    init(folder: URL, cache: URL, units: MLComputeUnits = .all) async throws {
         var loaded: [String: MLModel] = [:]
         let config = MLModelConfiguration()
         #if targetEnvironment(simulator)
         config.computeUnits = .cpuOnly
         #else
-        config.computeUnits = .all
+        config.computeUnits = units
         #endif
         let needed = try Self.needed(in: folder)
         for (name, copy) in needed {

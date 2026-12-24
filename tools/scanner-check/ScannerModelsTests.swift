@@ -1,8 +1,12 @@
+import CoreML
+import ImageIO
 import XCTest
 @testable import PocketArchive
 
-/// The real models inside the app, on upstream's example photos of binder pages (CC BY 4.0). Runs only where SCANNER_FILES
-/// names what pipeline/build_scanner.py wrote and SCANNER_EXAMPLES the photos: the CI job "scanner". Neither is in the repo.
+/// The app's scanner with its real models, on upstream's example photos of binder pages (CC BY 4.0). mac-tests.sh builds
+/// this for the Mac: the iOS simulator on an Intel Mac answers the matcher and the picker with nonsense, the same files
+/// straight on that Mac are right. SCANNER_FILES names what pipeline/build_scanner.py wrote, SCANNER_EXPECTED what
+/// expected.py did, SCANNER_EXAMPLES the photos. None of it is in the repo.
 final class ScannerModelsTests: XCTestCase {
     private struct Page: Decodable {
         struct Label: Decodable { let print: String }   // what the card really is, checked by eye by upstream
@@ -23,14 +27,33 @@ final class ScannerModelsTests: XCTestCase {
     private func seconds(since start: Date) -> String { String(format: "%.2f", Date().timeIntervalSince(start)) }
 
     private func setting(_ name: String) throws -> URL {
-        guard let v = ProcessInfo.processInfo.environment[name], !v.isEmpty else { throw XCTSkip("\(name) is not set") }
+        let v = try XCTUnwrap(ProcessInfo.processInfo.environment[name], "\(name) is not set")
         return URL(fileURLWithPath: v, isDirectory: true)
     }
+    private static var kept: CardScanner?
     private func scanner() async throws -> CardScanner {
+        if let s = Self.kept { return s }
         let folder = try setting("SCANNER_FILES"), start = Date()
-        let s = try await ScannerHolder.shared.scanner(in: folder, compiled: FileManager.default.temporaryDirectory.appendingPathComponent("ScannerModels"))
+        // As on the iPhone, on whatever chip suits each model; an Intel Mac only has its processor.
+        let units: MLComputeUnits = ProcessInfo.processInfo.environment["SCANNER_UNITS"] == "cpu" ? .cpuOnly : .all
+        let models = try await CoreMLScanModels(folder: folder, cache: FileManager.default.temporaryDirectory.appendingPathComponent("ScannerModels"), units: units)
+        let s = CardScanner(index: try ScanIndex(folder: folder), models: models)
         print("SCANNER ready in \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
+        Self.kept = s
         return s
+    }
+    /// A photo the right way up, its long side at most `longSide`.
+    private func picture(_ url: URL, longSide: Int) throws -> RGBImage {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil), url.lastPathComponent)
+        let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: longSide]
+        let image = try XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, how as CFDictionary)), w = image.width, h = image.height
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let page = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        page.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let from = try XCTUnwrap(page.data).assumingMemoryBound(to: UInt8.self)
+        var pixels = [UInt8](repeating: 0, count: w * h * 3)
+        withExtendedLifetime(page) { for i in 0..<w * h { for c in 0..<3 { pixels[i * 3 + c] = from[i * 4 + c] } } }
+        return RGBImage(width: w, height: h, pixels: pixels)
     }
     private func pages() throws -> [(page: Page, photo: RGBImage)] {
         let folder = try setting("SCANNER_EXAMPLES")
@@ -38,8 +61,7 @@ final class ScannerModelsTests: XCTestCase {
         return try files.compactMap { f in
             let page = try JSONDecoder().decode(Page.self, from: Data(contentsOf: f))
             guard !page.known.isEmpty else { return nil }
-            let photo = try XCTUnwrap(UIImage(contentsOfFile: folder.appendingPathComponent(page.file).path))
-            return (page, try XCTUnwrap(RGBImage(photo, longSide: 3000)))
+            return (page, try picture(folder.appendingPathComponent(page.file), longSide: 3000))
         }
     }
     private func match(_ found: [CardReading], _ card: Page.Card, _ p: Page, _ photo: RGBImage) -> CardReading? {
@@ -48,7 +70,7 @@ final class ScannerModelsTests: XCTestCase {
         return found.filter { ScanGeometry.overlap($0.quad, q) > 0.5 }.max { ScanGeometry.overlap($0.quad, q) < ScanGeometry.overlap($1.quad, q) }
     }
 
-    /// Each model alone, on its way through Core ML and this app: the same answers as PyTorch's (tools/scanner-check/expected.py),
+    /// Each model alone, on its way through Core ML and the app's code: the same answers as PyTorch's (expected.py),
     /// and how long that takes.
     func testEachModelAnswersAsPyTorchDoes() async throws {
         struct Answer: Decodable { let count: Int, every: Int, values: [Float] }
