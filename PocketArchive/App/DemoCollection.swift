@@ -4,6 +4,14 @@ import SwiftData
 
 /// Made-up copies, binders and lists for screenshots. Debug builds only, and only in an in-memory store.
 @MainActor enum DemoCollection {
+    /// A clean start for a demo run that writes to the real store. Nothing of a real phone can be lost this way.
+    static func wipe() {
+        #if targetEnvironment(simulator)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        for name in ["PocketArchive.store", "PocketArchive.store-shm", "PocketArchive.store-wal", "Scans", "spread-drafts.json"] { try? FileManager.default.removeItem(at: support.appendingPathComponent(name)) }
+        #endif
+    }
+
     static func fill(_ context: ModelContext, from c: CatalogStore) {
         guard ((try? context.fetchCount(FetchDescriptor<Holding>())) ?? 0) == 0 else { return }
         let day: TimeInterval = 86_400
@@ -34,10 +42,18 @@ import SwiftData
         binder("151 illustration rares", modern.filter { $0.isFullArt })
         binder("Base Set holos", base.filter { $0.rarity == "Holo Rare" })
         binder("Eevee and friends", [133, 134, 135, 136].flatMap { c.cards(species: $0, scope: .both) }, columns: 2, rows: 2)
+        binder("Pikachu wall", Array(c.cards(species: 25, scope: .both).prefix(24)), columns: 4, rows: 4)   // larger than A4 and Letter
 
         let trades = UserList(name: "Up for trade", kind: .manual); trades.cardIDs = modern.enumerated().filter { $0.offset % 17 == 0 }.map(\.element.id)
         let pikachu = UserList(name: "Every Pikachu", kind: .species, parameter: "25")
         context.insert(trades); context.insert(pikachu)
+        // Artworks chosen earlier: most of them known by now, two still a secret, one passed over.
+        for (n, art) in c.arts(ArtQuery(kind: .pokemon), scope: .both).enumerated().filter({ $0.offset % 37 == 5 }).prefix(15).map({ ($0.offset, $0.element) }) {
+            let secret = n == 5 || n == 42, pick = ArtPick(artKey: art.key, cardID: art.card.id, state: n == 79 ? .skipped : .saved, blind: secret || n % 2 == 0)
+            if !secret { pick.revealedAt = Date() }
+            pick.decidedAt = Date(timeIntervalSinceNow: -Double(n) * 3_600)
+            context.insert(pick)
+        }
         for (n, card) in modern.prefix(4).enumerated() { let e = ActivityEvent(kind: "add", summary: "Added \(card.title)", cardID: card.id); e.date = Date(timeIntervalSinceNow: -Double(n) * day); context.insert(e) }
         let p = UserProfile(); p.name = "Robin"; p.bio = "Base Set holos and anything with a Charizard on it."
         context.insert(p)

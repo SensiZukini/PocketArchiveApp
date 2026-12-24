@@ -110,12 +110,15 @@ six example pages, once as photos and once as a live picture, and fails unless a
 straight on Macs (`tools/scanner-check/mac-tests.sh`), not in the iOS simulator: there, on an Intel Mac, Core ML answers the matcher with
 zeros and the picker with nonsense, while the same files are right on that Mac outside the simulator. Why is not known.
 
-What older Core ML gets wrong. macOS 26 does all of it right, and the models are now written so that macOS 15 does too:
+What older Core ML gets wrong. macOS 26 on an Apple chip does all of it right, and the models are now written so that macOS 15 does too:
 
 - On an Apple chip's processor the matcher answered "not a number": a softmax over 16-bit numbers up to 64,000. `build_scanner.py` takes
   every row's largest number off first. On 54 real cards that changes nothing (cosine 1.0000; in 16 bits as close to the original as before).
 - On an Intel Mac the language model doesn't run in 16 bits, so it is kept in 32. That is also closer to the original: in 16 bits the app
   would have treated 10 of the 1,290 photographed cards differently.
+- On an Intel Mac with macOS 26 the check ends with an illegal instruction inside Apple's own `libBNNS`, called by Core ML, before any
+  answer arrives. macOS 15 on the same kind of Mac runs the same files and passes. No iPhone has an Intel processor. The job stays in the
+  list without counting, so that a corrected macOS shows by itself.
 
 Packs up to 2026-12-24 have both models in their old form, which finds the right cards on the owner's iPhone. An iPhone that runs that matcher
 on its processor under iOS 17 or 18 would find nothing; the app then says so. The new forms have not been on an iPhone yet.

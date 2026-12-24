@@ -4,9 +4,9 @@ import XCTest
 /// Where scanned cards go in a binder.
 final class ScanPlanTests: XCTestCase {
     private func ref(_ i: Int, _ v: String? = nil) -> PocketRef { PocketRef(kind: .printing, cardID: "card-\(i)", variantID: v) }
-    private func card(_ i: Int, copies: Int = 1, another: Bool = false, chosen: ScanPocket? = nil, spot: (Int, Int, Int)? = nil) -> ScanPlan.Card {
-        ScanPlan.Card(item: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", i))!, ref: ref(i), copies: copies, another: another, chosen: chosen,
-                      spot: spot.map { ScanSpot(shot: $0.0, column: $0.1, row: $0.2) }) { $0.cardID == "card-\(i)" }
+    private func card(_ i: Int, copy: Int = 0, another: Bool = false, chosen: ScanPocket? = nil, spot: (Int, Int, Int)? = nil) -> ScanPlan.Card {
+        ScanPlan.Card(copy: .init(item: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", i))!, number: copy), ref: ref(i), another: another, chosen: chosen,
+                      spot: spot.map { ScanSpot(shot: $0.0, column: $0.1, row: $0.2) }, suits: { $0.cardID == "card-\(i)" })
     }
     private func binder(_ filled: [Int?], columns: Int = 2, rows: Int = 2) -> BinderLayout {
         var l = BinderLayout()
@@ -46,7 +46,7 @@ final class ScanPlanTests: XCTestCase {
     func testASecondCopyGetsAPocketOfItsOwn() {
         let l = binder([1, nil, nil, nil])
         XCTAssertEqual(ScanPlan(l, [card(1, another: true)], target(l)).steps[0].place.address, SlotAddress(page: 0, slot: 1))
-        let two = ScanPlan(l, [card(1, copies: 2)], target(l))
+        let two = ScanPlan(l, [card(1), card(1, copy: 1)], target(l))
         XCTAssertEqual(two.steps.map(\.place), [.waiting(SlotAddress(page: 0, slot: 0)), .pocket(SlotAddress(page: 0, slot: 1), replaces: nil)])
     }
     func testAFullBinderGrowsOrUsesItsTray() {
@@ -70,6 +70,31 @@ final class ScanPlanTests: XCTestCase {
         XCTAssertEqual(p.layout.tray, [ref(2)], "nothing is lost")
         XCTAssertEqual(p.replaced, [ref(2)])
     }
+    func testAPocketOnAPageStillToComeCanBeChosen() {
+        let l = binder([1, 2, 3, 4]), t = target(l)
+        let second = ScanPlan.newPage(1, of: t.binder, l)
+        let p = ScanPlan(l, [card(8), card(9, chosen: ScanPocket(page: second, slot: 2))], t)
+        XCTAssertEqual(p.newPages, 2)
+        XCTAssertEqual(p.steps[1].place.address, SlotAddress(page: 2, slot: 2))
+        XCTAssertEqual(p.steps[0].place.address, SlotAddress(page: 1, slot: 0))
+        XCTAssertEqual(Set(p.layout.pages.map(\.id)).count, 3)
+        // Placed for good, then one more page: its id is new again.
+        let later = ScanPlan(p.layout, (20..<28).map { card($0) }, t)
+        XCTAssertEqual(Set(later.layout.pages.map(\.id)).count, later.layout.pages.count)
+        XCTAssertEqual(ScanPlan(l, [card(9, chosen: ScanPocket(page: UUID(), slot: 0))], t).steps[0].place.address, SlotAddress(page: 1, slot: 0), "a page that is gone is no choice")
+    }
+    func testAnArtworksPocketShowsThePrintingYouPutIn() {
+        var l = binder([1, nil]); l.pages[0].slots[0].ref = PocketRef(kind: .artwork, cardID: "card-1", paintingID: "p")
+        func scanned(_ shows: Bool) -> ScanPlan.Card {
+            ScanPlan.Card(copy: .init(item: UUID()), ref: PocketRef(kind: .artwork, cardID: "card-1-ja", paintingID: "p"), suits: { $0.paintingID == "p" }, shows: { _ in shows })
+        }
+        let p = ScanPlan(l, [scanned(true)], target(l))
+        XCTAssertEqual(p.steps[0].place, .waiting(SlotAddress(page: 0, slot: 0)))
+        XCTAssertEqual(p.layout.pages[0].slots[0].ref?.cardID, "card-1-ja")
+        XCTAssertEqual(ScanPlan(l, [scanned(false)], target(l)).layout, l)
+        l.pages[0].slots[0].locked = true
+        XCTAssertEqual(ScanPlan(l, [scanned(true)], target(l)).layout, l, "a locked pocket isn't touched")
+    }
     func testLockedPocketsAreLeftAlone() {
         var l = binder([nil, nil, nil, 1]); l.pages[0].slots[0].locked = true
         let p = ScanPlan(l, [card(5, chosen: ScanPocket(page: l.pages[0].id, slot: 0))], target(l))
@@ -92,6 +117,18 @@ final class ScanPlanTests: XCTestCase {
         let p = ScanPlan(l, [card(1, spot: (0, 1, 1)), card(2, spot: (0, 0, 0)), card(3, spot: (1, 0, 0)), card(4)], target(l))
         XCTAssertEqual(cards(p.layout, 0), ["card-2", "card-4", nil, "card-1"])
         XCTAssertEqual(cards(p.layout, 1), ["card-3", nil, nil, nil])
+    }
+    func testTwoOfOneCardOnAPageKeepTheirPockets() {
+        let l = binder([nil, nil, nil, nil])
+        let p = ScanPlan(l, [card(1, spot: (0, 0, 0)), card(2, spot: (0, 1, 0)), card(1, copy: 1, spot: (0, 1, 1))], target(l))
+        XCTAssertEqual(cards(p.layout, 0), ["card-1", "card-2", nil, "card-1"])
+    }
+    func testAPageKeepsItsGapsForCardsThatHaveAPocketElsewhere() {
+        // Card 1 is planned on page 1; the page in front of the camera had it in its last pocket.
+        let l = binder([1, 7, 7, 7, nil, nil, nil, nil])
+        let p = ScanPlan(l, [card(2, spot: (0, 0, 0)), card(1, spot: (0, 1, 1))], target(l))
+        XCTAssertEqual(p.steps[1].place, .waiting(SlotAddress(page: 0, slot: 0)))
+        XCTAssertEqual(cards(p.layout, 1), ["card-2", nil, nil, nil])
     }
     func testAPageWithMorePocketsThanTheBinderGetsItsOwn() {
         let l = binder([nil, nil, nil, nil])
@@ -131,6 +168,11 @@ final class PageGridTests: XCTestCase {
         XCTAssertEqual(PageGrid.cells(page([(1, 1), (2, 1), (2, 2)])), cells([(0, 0), (1, 0), (1, 1)]), "counted from the first one in sight")
     }
     func testFourByFour() { let all = (0..<16).map { ($0 % 4, $0 / 4) }; XCTAssertEqual(PageGrid.cells(page(all, turn: 0.1, tilt: 0.1)), cells(all)) }
+    func testACardWhoseTopIsUnknownIsTurnedLikeTheOthers() {
+        let q = page(nine, turn: 0.2), upside = (0..<4).map { q[4][($0 + 2) % 4] }, side = (0..<4).map { q[4][($0 + 1) % 4] }
+        XCTAssertEqual(PageGrid.turned(upside, like: [q[0], q[1]]), q[4])
+        XCTAssertEqual(PageGrid.turned(side, like: [q[0], q[1]]), q[4])
+    }
     func testAHeapIsNoPage() {
         var heap = page([(0, 0), (1, 0)]); heap.append(heap[0].map { ScanPoint(x: $0.x + 40, y: $0.y + 30) })
         XCTAssertNil(PageGrid.cells(heap))

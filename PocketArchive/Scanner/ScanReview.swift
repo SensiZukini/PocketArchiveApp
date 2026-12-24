@@ -17,7 +17,7 @@ struct ScanReview: View {
     @State private var value: CollectionValue?
 
     var body: some View {
-        let basket = session.basket, items = basket.items
+        let basket = session.basket, items = basket.current
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 if let added {
@@ -28,7 +28,7 @@ struct ScanReview: View {
                     if let value, let total = value.text {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(total).font(.system(size: 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
-                            Text("market value of \(cardCount(basket.count))\(value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")").font(.subheadline).foregroundStyle(.secondary)
+                            Text("market value of \(cardCount(basket.currentCount))\(value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")").font(.subheadline).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -46,7 +46,7 @@ struct ScanReview: View {
         .background(theme.paper.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if !items.isEmpty && added == nil {
-                Button { if basket.unchecked.isEmpty { add() } else { asking = true } } label: { Text("Add \(cardCount(basket.count))") }
+                Button { if basket.unchecked.isEmpty { add() } else { asking = true } } label: { Text("Add \(cardCount(basket.currentCount))") }
                     .buttonStyle(.pill).accessibilityIdentifier("scan-add")
                     .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
                     .background(theme.paper.opacity(0.95).ignoresSafeArea())
@@ -68,7 +68,7 @@ struct ScanReview: View {
             Button("Add all anyway") { add() }
         }
         .confirmationDialog("Remove all scans?", isPresented: $clearing, titleVisibility: .visible) {
-            Button("Remove \(cardCount(basket.count))", role: .destructive) { basket.removeAll() }
+            Button("Remove \(cardCount(basket.currentCount))", role: .destructive) { basket.takeCurrent() }
         }
         .sheet(item: $editing) { ScanItemSheet(session: session, id: $0.id) }
         .task(id: items) {
@@ -112,9 +112,9 @@ struct ScanReview: View {
     }
 
     private func add() {
-        let basket = session.basket, n = basket.count
+        let basket = session.basket, n = basket.currentCount
         let currency = UserDefaults.standard.string(forKey: "currency") ?? "USD"
-        for item in basket.items.reversed() {   // so the last one scanned is the last one added
+        for item in basket.current.reversed() {   // so the last one scanned is the last one added
             guard let card = model.catalog?.card(item.cardID) else { continue }
             let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: item.quantity)
             h.currency = currency
@@ -124,7 +124,7 @@ struct ScanReview: View {
             context.insert(ActivityEvent(kind: "add", summary: "Added \(item.quantity)× \(card.title)\(version.map { " (\($0))" } ?? "")", cardID: card.id))
         }
         do { try context.save() } catch { return }   // the scans stay where they are
-        basket.removeAll()
+        basket.takeCurrent()
         withAnimation(.snappy) { added = n }
     }
 }
@@ -260,7 +260,9 @@ struct ScanItemSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Query private var binders: [Binder]
     @State private var searching = false
+    @State private var pocketing: ScanPlan.Copy?
 
     var body: some View {
         PaperNavigationStack {
@@ -282,6 +284,14 @@ struct ScanItemSheet: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 SectionHeader(title: "Which version is it?", subtitle: "A holo shines in the picture, a reverse holo everywhere else.")
                                 ScanVersions(item: item, basket: session.basket)
+                            }
+                        }
+                        if let p = ScanPlacing(session.basket, binders, catalog: catalog) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SectionHeader(title: "Where it goes", subtitle: "In \(p.binder.name). Tap to choose another pocket.")
+                                ForEach(p.plan.steps.filter { $0.copy.item == id }, id: \.copy) { s in
+                                    Button { pocketing = s.copy } label: { PocketTag(words: p.words(s, catalog), step: s) }.buttonStyle(.pressable)
+                                }
                             }
                         }
                         let others = choices(item, card, catalog)
@@ -323,6 +333,7 @@ struct ScanItemSheet: View {
                 .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8).background(theme.paper.opacity(0.95).ignoresSafeArea())
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .sheet(item: $pocketing) { PocketSheet(session: session, copy: $0) }
             .sheet(isPresented: $searching) {
                 CardPickerSheet { ref in
                     if let c = model.catalog { session.basket.choose(ref.cardID, version: ref.variantID, for: id, catalog: c) }

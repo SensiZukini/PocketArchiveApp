@@ -23,13 +23,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
-          FILES: ${{ hashFiles('PocketArchive/Scanner/**', 'pipeline/build_scanner.py', 'tools/scanner-check/**', '.github/workflows/scanner.yml') }}
         run: |
           python3 - <<'E' | tee -a "$GITHUB_OUTPUT"
-          import json, os, subprocess
+          import hashlib, json, os, pathlib, re, subprocess
           intel = {'units': 'cpu', 'conda': 'osx-64', 'sha256': '535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf'}
           arm = {'units': 'all', 'conda': 'osx-arm64', 'sha256': '9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f'}
-          me, files = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions", os.environ['FILES'][:16]
+          me = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions"
+          # Only what the check compiles or runs counts; the scanner's pages are tested with the rest of the app.
+          names = re.search(r'for f in (.+?); do', pathlib.Path('tools/scanner-check/mac-tests.sh').read_text())[1].split()
+          paths = [f'PocketArchive/Scanner/{n}.swift' for n in names] + ['pipeline/build_scanner.py', '.github/workflows/scanner.yml']
+          paths += sorted(str(p) for p in pathlib.Path('tools/scanner-check').iterdir() if p.is_file())
+          files = hashlib.sha256(b''.join(p.encode() + b'\0' + pathlib.Path(p).read_bytes() + b'\0' for p in paths)).hexdigest()[:16]
           def ask(path, jq): return subprocess.run(['gh', 'api', f'{me}/{path}', '--jq', jq], capture_output=True, text=True, check=True).stdout.split('\n')
           passed = ask('caches?per_page=100&key=scanner-passed-', '.actions_caches[].key')
           under_way = [name for run in ask(f"workflows/scanner.yml/runs?per_page=20&branch={os.environ['BRANCH']}", '.workflow_runs[]|select(.status!="completed")|.id') if run and run != os.environ['GITHUB_RUN_ID']

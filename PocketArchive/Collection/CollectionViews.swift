@@ -104,7 +104,7 @@ struct CollectionHome: View {
     private func figures(_ owned: [OwnedCard]) -> some View {
         let copies = holdings.reduce(0) { $0 + $1.quantity }
         return HStack(alignment: .top, spacing: 12) {
-            figure(copies.formatted(), copies == 1 ? "card" : "cards")
+            figure(copies.formatted(), copies == 1 ? "card" : "cards").accessibilityLabel("\(cardCount(copies)) in your collection")
             figure(owned.count.formatted(), "different")
             if let value, let total = value.text {
                 Button { withAnimation(.snappy) { tab = .insights } } label: { figure(total, "market value") }.buttonStyle(.pressable).accessibilityIdentifier("collection-worth")

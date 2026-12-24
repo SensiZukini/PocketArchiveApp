@@ -21,10 +21,12 @@ struct BinderListView: View {
     @State private var deleting: Binder?
     @State private var renaming: Binder?
     @State private var newName = ""
+    @State private var drafts: [SpreadDraft] = []
 
     var body: some View {
         let status = PocketStatusResolver(holdings: holdings, wishes: [], catalog: model.catalog)
         PageColumn {
+            if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
             if binders.isEmpty {
                 EmptyStateView(symbol: "book.closed.fill", title: "Start a binder",
                                message: "Lay out a set, an artist or a favourite Pokémon in pockets, then fill it. Binders only arrange cards. They never change your collection.",
@@ -42,13 +44,14 @@ struct BinderListView: View {
         }
         .sheet(isPresented: $creating) { NewBinderSheet() }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { b in
-            Button("Delete binder", role: .destructive) { withAnimation { context.delete(b) } }
+            Button("Delete binder", role: .destructive) { SpreadDrafts.standard.drop(binder: b.id); withAnimation { context.delete(b); drafts.removeAll { $0.id == b.id } } }
         } message: { _ in Text("Only the arrangement goes. Your collection stays as it is.") }
         .alert("Rename binder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { b in
             TextField("Name", text: $newName)
             Button("Save") { if !newName.isEmpty { b.name = newName } }
             Button("Cancel", role: .cancel) {}
         }
+        .onAppear { drafts = UnfinishedSpreads.load(binders) }
         .accessibilityIdentifier("binder-list")
     }
 
@@ -117,6 +120,8 @@ struct BinderCover: View {
 // MARK: New binder
 
 struct NewBinderSheet: View {
+    /// Hears of the binder once it is there.
+    var created: (Binder) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
@@ -246,6 +251,7 @@ struct NewBinderSheet: View {
             var l = BinderLayout(); BinderEngine.addPage(&l, columns: columns, rows: rows); b.layout = l
         }
         context.insert(b)
+        created(b)
     }
 }
 

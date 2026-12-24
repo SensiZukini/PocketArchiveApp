@@ -38,10 +38,10 @@ final class SpreadComposerModel {
         guard s != draft.state else { return }
         history.record(draft.state); draft.state = s; keep()
     }
-    private func keep() { draft.changed = Date(); if draft.isChanged { drafts.keep(draft) } else { drafts.drop(draft.id) } }
+    private func keep() { draft.changed = Date(); if draft.isChanged { drafts.keep(draft) } else { drafts.drop(draft) } }
     func undo() { if let s = history.undo(draft.state) { draft.state = s; selected = nil; keep() } }
     func redo() { if let s = history.redo(draft.state) { draft.state = s; selected = nil; keep() } }
-    func forget() { drafts.drop(draft.id) }
+    func forget() { drafts.drop(draft) }
     func startOver() { change { $0 = SpreadState(layout: BinderLayout(pages: self.draft.before)) }; selected = nil }
 
     /// Tap a card, then the pocket it goes to. Tapping an empty pocket chooses it for the next card from below.

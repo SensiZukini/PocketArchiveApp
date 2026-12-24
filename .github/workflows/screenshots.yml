@@ -12,15 +12,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    # Two machines at once: "checks" runs every test, "photos" photographs the app on the demo catalog. A failing step
-    # doesn't stop the next one, and the last step reports all of them.
+    # Three machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo
+    # catalog, "flows" goes through whole tasks there. A failing step doesn't stop the next one, and the last one reports them all.
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
+    name: test (${{ matrix.part }})
     runs-on: macos-15-intel
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        part: [checks, photos]
+        include:
+          - {part: checks, shots: screenshots, log: test.log}
+          - {part: photos, shots: demo-shots, log: demo.log}
+          - {part: flows, shots: flow-shots, log: flow.log}
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)
@@ -36,7 +40,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
       - name: Draw the demo catalog
-        if: matrix.part == 'photos'
+        if: matrix.part != 'checks'
         # Generated card pictures and a made-up collection, to see the design with artwork: no scans, nothing published.
         # The names of all real eras and sets come from the public dataset at the catalog's own release (CC BY 4.0).
         run: |
@@ -85,8 +89,8 @@ jobs:
         timeout-minutes: 6   # it only warms up; a simulator that hangs here must not hold up the tests
         run: |
           UDID=${{ steps.sim.outputs.udid }}
-          mkdir -p screenshots demo-shots
-          OUT=${{ matrix.part == 'checks' && 'screenshots' || 'demo-shots' }}
+          OUT=${{ matrix.shots }}
+          mkdir -p "$OUT"
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
           PID=$(xcrun simctl launch "$UDID" app.pocketarchive.ios -demoCatalog ${{ matrix.part == 'checks' && '/tmp/cipack/whole' || '/tmp/demo' }} | awk '{print $2}')
           sudo sample "$PID" 60 20 -mayDie -file "$PWD/$OUT/first-draw.txt" > /dev/null || true
@@ -131,30 +135,39 @@ jobs:
           xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
           TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Demo.xcresult \
-            -only-testing:PocketArchiveUITests/DemoTour -only-testing:PocketArchiveUITests/ViewerTests 2>&1 | tee demo.log
+            -only-testing:PocketArchiveUITests/DemoTour 2>&1 | tee demo.log
+
+      # 4. Whole tasks on the demo catalog, from the first tap to the result, and the close-up viewer.
+      - name: Flows and close-up viewer
+        id: flows
+        if: ${{ !cancelled() && matrix.part == 'flows' }}
+        run: |
+          set -o pipefail
+          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios || true
+          TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Flows.xcresult \
+            -only-testing:PocketArchiveUITests/FlowTests -only-testing:PocketArchiveUITests/ViewerTests 2>&1 | tee flow.log
 
       - name: Collect screenshots
         if: always()
         run: |
-          mkdir -p screenshots demo-shots
-          [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path screenshots/install || true
-          [ -d TestResults.xcresult ] && xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
-          [ -d Demo.xcresult ] && xcrun xcresulttool export attachments --path Demo.xcresult --output-path demo-shots || true
-          cat pipeline-test.log install-test.log part-2.log >> test.log || true
-          touch demo.log
-          grep -E "Executed [0-9]+ tests?" test.log demo.log | tail -6 || true
-          (cd screenshots && zip -qr ../screenshots.zip .) || true
-          (cd demo-shots && zip -qr ../demo-shots.zip .) || true
+          mkdir -p ${{ matrix.shots }}
+          for r in Install:install TestResults: Demo: Flows:; do
+            [ -d "${r%%:*}.xcresult" ] && xcrun xcresulttool export attachments --path "${r%%:*}.xcresult" --output-path "${{ matrix.shots }}/${r#*:}" || true
+          done
+          touch ${{ matrix.log }}
+          [ "${{ matrix.part }}" = checks ] && cat pipeline-test.log install-test.log part-2.log >> test.log || true
+          grep -E "Executed [0-9]+ tests?" ${{ matrix.log }} | tail -6 || true
+          (cd ${{ matrix.shots }} && zip -qr ../${{ matrix.shots }}.zip .) || true
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: screens-and-logs-${{ matrix.part }}
           path: |
-            screenshots.zip
-            demo-shots.zip
+            ${{ matrix.shots }}.zip
+            ${{ matrix.log }}
             test.log
-            demo.log
       - name: Show the pictures on the pull request's screenshot release
         # One release per pull request, replaced by every run. A PR from a fork has a read-only token, so it is skipped.
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -166,9 +179,27 @@ jobs:
           NOTES="Simulator only, from pull request #$PR at $HEAD. Demo pictures are generated: not real cards. Replaced by every run."
           gh release create "pr-$PR-screens" --target "$HEAD" --prerelease --title "Screenshots of PR #$PR" --notes "$NOTES" 2>/dev/null \
             || gh release edit "pr-$PR-screens" --notes "$NOTES"
-          for f in ${{ matrix.part == 'checks' && 'screenshots.zip test.log' || 'demo-shots.zip demo.log' }}; do
+          for f in ${{ matrix.shots }}.zip ${{ matrix.log }}; do
             if [ -s "$f" ]; then gh release upload "pr-$PR-screens" "$f" --clobber; fi
           done
+      # TEMPORARY: what the zoom viewer of build 47 and the new one cost the processes that draw the screen, on the same machine.
+      - name: Old and new zoom viewer side by side
+        if: ${{ !cancelled() && matrix.part == 'flows' && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p /tmp/viewer && rm -f /tmp/viewer/phase
+          python3 tools/viewer-check/watch.py "${{ steps.sim.outputs.udid }}" /tmp/viewer/watch.log & WATCH=$!
+          TEST_RUNNER_VIEWER_MEASURE=1 TEST_RUNNER_DEMO_CATALOG=/tmp/demo xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Measure.xcresult \
+            -only-testing:PocketArchiveUITests/ViewerTests/testMeasure 2>&1 | grep -E "VIEWER|error|Executed|crash" || true
+          kill $WATCH; wait $WATCH || true; cat /tmp/viewer/watch.log
+          find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer /tmp/demo/catalog.sqlite | sed 's/^/REPORT /'
+          xcrun xcresulttool export attachments --path Measure.xcresult --output-path viewer-shots
+          zip -qr viewer-shots.zip viewer-shots && gh release upload "pr-$PR-screens" viewer-shots.zip --clobber
       - name: Publish release
         if: always() && github.ref == 'refs/heads/main' && matrix.part == 'checks'
         env:
@@ -183,12 +214,12 @@ jobs:
       - name: Result of every part
         if: always()
         run: |
-          if [ "${{ matrix.part }}" = photos ]; then
-            echo "Demo tour: ${{ steps.demo.outcome }}"
-            [ "${{ steps.demo.outcome }}" = success ]
-          else
-            echo "Install and launch: ${{ steps.install.outcome }}"
-            echo "Pack through the app: ${{ steps.pack.outcome }}"
-            echo "Unit + UI tests: ${{ steps.tests.outcome }}"
-            [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ]
-          fi
+          case "${{ matrix.part }}" in
+            photos) echo "Demo tour: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
+            flows) echo "Flows: ${{ steps.flows.outcome }}"; [ "${{ steps.flows.outcome }}" = success ] ;;
+            *)
+              echo "Install and launch: ${{ steps.install.outcome }}"
+              echo "Pack through the app: ${{ steps.pack.outcome }}"
+              echo "Unit + UI tests: ${{ steps.tests.outcome }}"
+              [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ] ;;
+          esac

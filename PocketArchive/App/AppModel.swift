@@ -12,12 +12,13 @@ struct LaunchOptions {
     var demoCatalog: String?      // folder made by scripts/make_demo_pack.py (screenshots only)
     var demoCollection = false
     var demoScan = false          // the scanner on drawn cards, with a stand-in for the camera and the models
+    var keepData = false          // a demo run that writes to the simulator's real store, to see that it's all there next time
     #endif
 
     /// Runs that must leave the real collection alone.
     var inMemory: Bool {
         #if DEBUG
-        return uiTesting || demoCatalog != nil
+        return uiTesting || (demoCatalog != nil && !keepData)
         #else
         return uiTesting
         #endif
@@ -38,6 +39,7 @@ struct LaunchOptions {
         o.demoCatalog = value(after: "-demoCatalog")
         o.demoCollection = args.contains("-demoCollection")
         o.demoScan = args.contains("-demoScan")
+        o.keepData = args.contains("-keepData")
         #endif
         return o
     }
@@ -67,6 +69,10 @@ final class AppModel {
     init(launch: LaunchOptions = .parse()) {
         self.launch = launch
         scope = LanguageScope(rawValue: UserDefaults.standard.string(forKey: "languageScope") ?? "") ?? .both
+        #if DEBUG
+        if launch.keepData && launch.resetData { DemoCollection.wipe() }   // before anything is read
+        #endif
+        if launch.inMemory { SpreadDrafts.standard = SpreadDrafts(url: FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString).json")) }
         basket = ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
         installer.onInstalled = { [weak self] in self?.reloadCatalog() }
         reloadCatalog()
@@ -111,8 +117,8 @@ final class AppModel {
         if await PriceService.shared.refresh(sets: Set(cards.compactMap { PriceService.split($0)?.set })) { pricesRenewed += 1 }
     }
 
-    /// Opens the scanner. Cards go to the collection, unless some are still waiting for a binder.
-    func scan() { if basket.current.isEmpty { basket.target = nil }; isScanning = true }
+    /// Opens the scanner where cards are still waiting, or for the collection.
+    func scan() { basket.resume(); isScanning = true }
     func scanForCollection() { basket.target = nil; isScanning = true }
     /// Opens the scanner for one binder, beginning on a page of it.
     func scan(into binder: Binder, page: Int? = nil) {

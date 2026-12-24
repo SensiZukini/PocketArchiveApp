@@ -2,16 +2,15 @@ import XCTest
 
 /// Production-mode install of a catalog pack, the way a user does it over USB: CI copies a pack into the
 /// app's Documents, then this test taps Install on Data status. Runs only in the CI install job.
-final class PackInstallTests: XCTestCase {
+final class PackInstallTests: TourCase {
     func testInstallPackFromDocuments() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
         let app = XCUIApplication()   // no -uiTesting: real store, real importer, no bundled fixture
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         shot("90-first-launch-no-catalog")
-        app.buttons["tab-profile"].tap()
-        let open = app.buttons["open-data-status"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10)); open.tap()
+        tab(app, "profile")
+        tap(app, "catalog-notice")   // only there while something is missing
         let install = app.buttons["install-local-pack"]
         XCTAssertTrue(install.waitForExistence(timeout: 10), "pack copied into Documents is listed")
         shot("91-data-status-pack-found")
@@ -20,9 +19,15 @@ final class PackInstallTests: XCTestCase {
         XCTAssertTrue(msg.waitForExistence(timeout: 120))
         shot("92-pack-installed")
         XCTAssertTrue(msg.label.hasPrefix("Installed catalog pack"), msg.label)
-        app.buttons["tab-explore"].tap()
-        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10), "the eras are on the home page after install")
+        tab(app, "explore")
+        XCTAssertTrue(app.buttons["all-eras"].waitForExistence(timeout: 10), "the eras are on the home page after install")
         shot("93-explore-after-install")
+        oldestEra(app)
+    }
+
+    private func oldestEra(_ app: XCUIApplication, _ why: String = "every era can be browsed") {
+        if app.buttons["all-eras"].waitForExistence(timeout: 5) { reach(app, app.buttons["all-eras"]).tap() }
+        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10), why)
     }
 
     /// A newer pack in three parts. Parts 1 and 3 are on the phone; part 3 holds only a picture the first pack installed.
@@ -32,9 +37,10 @@ final class PackInstallTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
-        func openDataStatus() {
-            let open = app.buttons["open-data-status"]
-            XCTAssertTrue(open.waitForExistence(timeout: 10)); open.tap()
+        func openDataStatus() {   // from Profile, or from Settings when coming back
+            let row = app.buttons["open-data-status"]
+            if !row.waitForExistence(timeout: 2) { tap(app, "open-settings") }
+            XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
         }
         let profile = app.buttons["tab-profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 30)); profile.tap()
@@ -48,14 +54,14 @@ final class PackInstallTests: XCTestCase {
         XCTAssertTrue(NSPredicate(format: "label == %@", "Still needed: part 2.").evaluate(with: needed), needed.label)
         XCTAssertTrue(app.staticTexts["import-message"].waitForExistence(timeout: 30))
         shot("94-part-1-in")
-        app.buttons["tab-explore"].tap()
-        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10), "the installed catalog stays in use")
+        tab(app, "explore")
+        oldestEra(app, "the installed catalog stays in use")
 
         try Data().write(to: URL(fileURLWithPath: "/tmp/cipack/want-part-2"))
         profile.tap()
         let last = NSPredicate(format: "label CONTAINS 'Install 1 part'")
         for _ in 0..<15 {
-            app.navigationBars["Data status"].buttons.firstMatch.tap()   // back to Profile, then look again
+            app.navigationBars["Data status"].buttons.firstMatch.tap()   // back to Settings, then look again
             openDataStatus()
             if install.waitForExistence(timeout: 5), last.evaluate(with: install) { break }
         }
@@ -73,7 +79,7 @@ final class PackInstallTests: XCTestCase {
         let confirm = app.buttons["Delete 3 files"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
         XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
-        app.buttons["tab-explore"].tap()
-        XCTAssertTrue(app.buttons["era-english/original-series"].waitForExistence(timeout: 10))
+        tab(app, "explore")
+        oldestEra(app)
     }
 }

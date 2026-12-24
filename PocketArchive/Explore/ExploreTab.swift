@@ -250,7 +250,7 @@ private struct ArtDoors: View {
         guard let c = model.catalog, c.knowsArtwork else { return nil }
         func pick(_ ids: [String]) -> Card? { ids.isEmpty ? nil : c.card(ids[day % ids.count]) }
         switch e {
-        case .artwork: return pick(c.artScenes(model.scope).filter { $0.group != "style" }.compactMap(\.cover))
+        case .artwork: return pick(c.artScenes(model.scope).filter { $0.group != "look" }.compactMap(\.cover))
         case .palette: return pick(c.artColors(model.scope).filter { ![.gray, .white, .black, .brown].contains($0.color) }.compactMap(\.cover))
         case .cameos: return c.sample("SELECT DISTINCT card_id FROM cameos", day: day, scope: model.scope)
         case .connectingArt: return c.sample("SELECT DISTINCT card_id FROM pieces", day: day, scope: model.scope)

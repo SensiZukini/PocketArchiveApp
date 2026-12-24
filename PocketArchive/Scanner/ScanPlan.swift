@@ -9,8 +9,6 @@ struct ScanTarget: Codable, Hashable {
     var asTheyLie = true
     /// What happens when there is no free pocket left.
     var overflow = Overflow.pages
-    /// Cards the collection doesn't have yet are recorded there too. Off unless the user says so: a pocket is not a copy.
-    var records = false
 
     enum Overflow: String, Codable, CaseIterable { case pages, tray }
 }
@@ -23,8 +21,10 @@ struct ScanSpot: Codable, Hashable { var shot: Int; var column: Int; var row: In
 
 /// Where every scanned card would go in a binder. Working it out changes nothing.
 struct ScanPlan: Equatable {
+    /// One copy of a scanned card.
+    struct Copy: Hashable { let item: UUID; var number = 0 }
     enum Place: Hashable {
-        /// The binder already plans this very card here: its pocket was waiting for it.
+        /// The binder has this very card here already, or plans it: nothing has to change.
         case waiting(SlotAddress)
         case pocket(SlotAddress, replaces: PocketRef?)
         /// No free pocket: beside the pages.
@@ -32,67 +32,79 @@ struct ScanPlan: Equatable {
 
         var address: SlotAddress? { switch self { case .waiting(let a), .pocket(let a, _): a; case .tray: nil } }
     }
-    struct Step: Hashable { let item: UUID; let copy: Int; let ref: PocketRef; let place: Place }
-    /// One scanned card as the binder records it. `suits` says whether a pocket's card is this one.
+    struct Step: Hashable { let copy: Copy; let ref: PocketRef; let place: Place }
+    /// One copy as the binder records it.
     struct Card {
-        let item: UUID
+        let copy: Copy
         let ref: PocketRef
-        var copies = 1
         /// The user wants a pocket of its own for it, although the binder has the card already.
         var another = false
         var chosen: ScanPocket? = nil
         var spot: ScanSpot? = nil
-        /// A pocket waiting for its artwork shows this printing from now on.
-        var shows = false
+        /// Whether what a pocket holds is this card.
         let suits: (PocketRef) -> Bool
+        /// Whether a pocket that waited for its artwork should show this printing of it from now on.
+        var shows: (PocketRef) -> Bool = { _ in false }
     }
 
     private(set) var steps: [Step] = []
     /// The binder as it would be.
     private(set) var layout: BinderLayout
     private(set) var newPages = 0
+    /// Where the next card would go; nil: on a new page, or in the tray.
+    private(set) var next: SlotAddress?
 
     /// `cards` come in the order they were scanned.
     init(_ before: BinderLayout, _ cards: [Card], _ target: ScanTarget) {
         layout = before
         let first = target.page.flatMap { id in before.pages.firstIndex { $0.id == id } } ?? 0
         let grid = (before.pages[safe: first] ?? before.pages.last).map { ($0.columns, $0.rows) } ?? (3, 3)
-        var done: [String: Step] = [:], used = Set<SlotAddress>()
-        func key(_ c: Card, _ n: Int) -> String { "\(c.item)#\(n)" }
+        var done: [Copy: Step] = [:], used = Set<SlotAddress>()
         func isFree(_ a: SlotAddress) -> Bool { BinderEngine.slot(layout, a).map { $0.ref == nil && !$0.locked } == true && !used.contains(a) }
-        func put(_ c: Card, _ n: Int, at a: SlotAddress) {
-            let old = layout.pages[a.page].slots[a.slot].ref
+        func put(_ c: Card, at a: SlotAddress) {
+            let old = layout.pages[a.page].slots[a.slot].ref, same = old.map(c.suits) == true
             layout.pages[a.page].slots[a.slot].ref = c.ref
-            if let old, !c.suits(old) { layout.tray.append(old) }
+            if let old, !same { layout.tray.append(old) }
             used.insert(a)
-            done[key(c, n)] = Step(item: c.item, copy: n, ref: c.ref, place: .pocket(a, replaces: old.flatMap { c.suits($0) ? nil : $0 }))
+            done[c.copy] = Step(copy: c.copy, ref: c.ref, place: .pocket(a, replaces: same ? nil : old))
         }
         func newPage(_ columns: Int, _ rows: Int) -> Int {
-            BinderEngine.addPage(&layout, columns: columns, rows: rows); newPages += 1
+            BinderEngine.addPage(&layout, columns: columns, rows: rows)
+            layout.pages[layout.pages.count - 1].id = Self.newPage(newPages, of: target.binder, before)
+            newPages += 1
+            return layout.pages.count - 1
+        }
+        func page(_ id: UUID) -> Int? {
+            if let i = layout.pages.firstIndex(where: { $0.id == id }) { return i }
+            // One of the pages still to come: the user chose a pocket on it.
+            guard target.overflow == .pages, let n = (0..<20).first(where: { Self.newPage($0, of: target.binder, before) == id }) else { return nil }
+            while newPages <= n { _ = newPage(grid.0, grid.1) }
             return layout.pages.count - 1
         }
 
         // What the user chose comes first, so everything else goes around it.
         for c in cards {
-            guard let p = c.chosen, let page = layout.pages.firstIndex(where: { $0.id == p.page }) else { continue }
+            guard let p = c.chosen, let page = page(p.page) else { continue }
             let a = SlotAddress(page: page, slot: p.slot)
             guard let s = BinderEngine.slot(layout, a), !s.locked, !used.contains(a) else { continue }
-            put(c, 0, at: a)
+            put(c, at: a)
         }
-        // Then the cards whose pocket is waiting for them.
-        for c in cards where !c.another && done[key(c, 0)] == nil {
+        // Then the cards whose pocket is there already.
+        for c in cards where !c.another && done[c.copy] == nil {
             guard let a = BinderEngine.addresses(layout).first(where: { !used.contains($0) && BinderEngine.slot(layout, $0)?.ref.map(c.suits) == true }) else { continue }
             used.insert(a)
-            if c.shows, !layout.pages[a.page].slots[a.slot].locked { layout.pages[a.page].slots[a.slot].ref = c.ref }
-            done[key(c, 0)] = Step(item: c.item, copy: 0, ref: c.ref, place: .waiting(a))
+            if let old = layout.pages[a.page].slots[a.slot].ref, c.shows(old), !layout.pages[a.page].slots[a.slot].locked { layout.pages[a.page].slots[a.slot].ref = c.ref }
+            done[c.copy] = Step(copy: c.copy, ref: c.ref, place: .waiting(a))
         }
         // Whole pages as they lay in front of the camera.
         if target.asTheyLie {
-            let left = cards.filter { $0.spot != nil && done[key($0, 0)] == nil }
+            let left = cards.filter { $0.spot != nil && done[$0.copy] == nil }
             var from = first
             for shot in Set(left.compactMap { $0.spot?.shot }).sorted() {
                 let on = left.filter { $0.spot!.shot == shot }
-                let columns = on.map { $0.spot!.column }.max()! + 1, rows = on.map { $0.spot!.row }.max()! + 1
+                // The whole page as it lay counts, also the cards whose pocket is somewhere else.
+                let lay = cards.compactMap(\.spot).filter { $0.shot == shot }
+                let columns = lay.map(\.column).max()! + 1, rows = lay.map(\.row).max()! + 1
                 func holds(_ p: Int) -> Bool {
                     let page = layout.pages[p]
                     return page.columns >= columns && page.rows >= rows && on.allSatisfy { isFree(SlotAddress(page: p, slot: $0.spot!.row * page.columns + $0.spot!.column)) }
@@ -102,29 +114,42 @@ struct ScanPlan: Equatable {
                 guard let page else { continue }
                 for c in on {
                     let a = SlotAddress(page: page, slot: c.spot!.row * layout.pages[page].columns + c.spot!.column)
-                    if isFree(a) { put(c, 0, at: a) }
+                    if isFree(a) { put(c, at: a) }
                 }
                 from = page + 1
             }
         }
         // Everything else takes the next free pocket.
-        for c in cards {
-            for n in 0..<max(c.copies, 1) where done[key(c, n)] == nil {
-                if let a = BinderEngine.addresses(layout).first(where: { $0.page >= first && isFree($0) }) { put(c, n, at: a) }
-                else if target.overflow == .pages { put(c, n, at: SlotAddress(page: newPage(grid.0, grid.1), slot: 0)) }
-                else { layout.tray.append(c.ref); done[key(c, n)] = Step(item: c.item, copy: n, ref: c.ref, place: .tray) }
-            }
+        for c in cards where done[c.copy] == nil {
+            if let a = BinderEngine.addresses(layout).first(where: { $0.page >= first && isFree($0) }) { put(c, at: a) }
+            else if target.overflow == .pages { put(c, at: SlotAddress(page: newPage(grid.0, grid.1), slot: 0)) }
+            else { layout.tray.append(c.ref); done[c.copy] = Step(copy: c.copy, ref: c.ref, place: .tray) }
         }
-        steps = cards.flatMap { c in (0..<max(c.copies, 1)).compactMap { done[key(c, $0)] } }
+        steps = cards.compactMap { done[$0.copy] }
+        next = BinderEngine.addresses(layout).first { $0.page >= first && isFree($0) }
     }
 
-    func step(_ item: UUID) -> Step? { steps.first { $0.item == item } }
+    /// The id of the n-th page a plan adds. The same every time, so a pocket on it can be chosen before it exists.
+    static func newPage(_ n: Int, of binder: UUID, _ before: BinderLayout) -> UUID {
+        let taken = Set(before.pages.map(\.id))
+        var left = n, k = 0
+        while true {
+            var u = binder.uuid
+            u.0 ^= 0x5a; u.14 = u.14 &+ UInt8(truncatingIfNeeded: k >> 8); u.15 = u.15 &+ UInt8(truncatingIfNeeded: k)
+            let id = UUID(uuid: u); k += 1
+            if taken.contains(id) { continue }
+            if left == 0 { return id }
+            left -= 1
+        }
+    }
+
+    func step(_ c: Copy) -> Step? { steps.first { $0.copy == c } }
     /// Pockets that get a card they don't have now.
     var placed: Int { steps.filter { if case .pocket = $0.place { true } else { false } }.count }
     var waiting: Int { steps.filter { if case .waiting = $0.place { true } else { false } }.count }
     var toTray: Int { steps.filter { $0.place == .tray }.count }
     var replaced: [PocketRef] { steps.compactMap { if case .pocket(_, let old) = $0.place { old } else { nil } } }
-    /// The pages with something new on them, in order.
+    /// The pages scanned cards are on, in order.
     var pages: [Int] { Set(steps.compactMap { $0.place.address?.page }).sorted() }
 
     /// "Page 3, pocket 5", with the page's own name.
@@ -153,6 +178,17 @@ enum PageGrid {
         guard let columns = lines(at.map(\.u)), let rows = lines(at.map(\.v)) else { return nil }
         let out = zip(columns, rows).map { Cell(column: $0, row: $1) }
         return Set(out).count == out.count ? out : nil
+    }
+
+    /// The corners of `q` from the one that makes it lie as most of `others` do: for a card whose own top isn't known.
+    static func turned(_ q: Quad, like others: [Quad]) -> Quad {
+        guard q.count == 4, !others.isEmpty else { return q }
+        let x = others.reduce(0) { $0 + $1[1].x - $1[0].x }, y = others.reduce(0) { $0 + $1[1].y - $1[0].y }
+        let start = (0..<4).max { (a: Int, b: Int) -> Bool in
+            func along(_ i: Int) -> Double { let e = q[(i + 1) % 4] - q[i]; return (e.x * x + e.y * y) / max(e.length, 1e-9) }
+            return along(a) < along(b)
+        } ?? 0
+        return (0..<4).map { q[($0 + start) % 4] }
     }
 
     /// Puts positions into evenly spaced lines. Pockets are a little further apart than a card is wide; a wide gap means an empty line between.

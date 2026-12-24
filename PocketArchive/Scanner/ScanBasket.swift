@@ -24,12 +24,12 @@ struct ScanItem: Identifiable, Codable, Hashable {
     var versionChosen: Bool?
     /// The binder it was scanned for; nil: the collection.
     var binder: UUID?
-    /// Where it lay on a binder page held in front of the camera.
-    var spot: ScanSpot?
-    /// The pocket the user chose for it.
-    var pocket: ScanPocket?
-    /// The binder has this card already, and this is another copy with a pocket of its own.
-    var another: Bool?
+    /// Where its copies lay on the binder pages held in front of the camera, by copy.
+    var spots: [Int: ScanSpot]?
+    /// The pockets the user chose, by copy.
+    var pockets: [Int: ScanPocket]?
+    /// Copies that get a pocket of their own although the binder has the card already.
+    var another: Set<Int>?
 }
 
 /// The cards scanned so far. They wait here until they are added to the collection or placed in a binder, also when the app
@@ -137,27 +137,60 @@ final class ScanBasket {
 
     /// Scans go somewhere else from now on, and the ones already waiting come along if `taking`.
     func aim(at new: ScanTarget?, taking: Bool = false) {
-        if taking { for i in items.indices where items[i].binder == target?.binder { items[i].binder = new?.binder; items[i].pocket = nil; items[i].another = nil }; save() }
+        if taking { for i in items.indices where items[i].binder == target?.binder { items[i].binder = new?.binder; items[i].pockets = nil; items[i].another = nil }; save() }
         target = new
+    }
+    /// Back to where cards are waiting, the newest first; with none anywhere, scans go to the collection.
+    func resume() {
+        guard current.isEmpty else { return }
+        target = items.first?.binder.map { ScanTarget(binder: $0) }
     }
     /// Cards meant for a binder that is gone wait for the collection.
     func keep(binders: Set<UUID>) {
         var changed = false
-        for i in items.indices { if let b = items[i].binder, !binders.contains(b) { items[i].binder = nil; items[i].pocket = nil; items[i].spot = nil; changed = true } }
+        for i in items.indices { if let b = items[i].binder, !binders.contains(b) { items[i].binder = nil; items[i].pockets = nil; items[i].spots = nil; changed = true } }
         if changed { save() }
         if let t = target, !binders.contains(t.binder) { target = nil }
     }
     /// Where a card lies on the page in front of the camera.
-    func lay(_ id: UUID, _ spot: ScanSpot) {
-        guard let i = items.firstIndex(where: { $0.id == id }), items[i].spot != spot else { return }
-        items[i].spot = spot; save()
+    func lay(_ c: ScanPlan.Copy, _ spot: ScanSpot) {
+        guard let i = items.firstIndex(where: { $0.id == c.item }), items[i].spots?[c.number] != spot else { return }
+        items[i].spots = (items[i].spots ?? [:]).merging([c.number: spot]) { $1 }; save()
     }
     /// Two views turned out to be of the same page.
     func join(_ shot: Int, into old: Int) {
-        for i in items.indices where items[i].spot?.shot == shot { items[i].spot?.shot = old }
+        for i in items.indices { for (n, s) in items[i].spots ?? [:] where s.shot == shot { items[i].spots?[n]?.shot = old } }
         save()
     }
-    var nextShot: Int { (items.compactMap { $0.spot?.shot }.max() ?? -1) + 1 }
+    var nextShot: Int { (items.flatMap { ($0.spots ?? [:]).values.map(\.shot) }.max() ?? -1) + 1 }
+
+    // MARK: Pockets
+
+    /// The user picks the pocket for one copy; nil lets the app find one again.
+    func choose(_ pocket: ScanPocket?, for c: ScanPlan.Copy) {
+        guard let i = items.firstIndex(where: { $0.id == c.item }) else { return }
+        // A pocket holds one card: whoever was meant for it finds another.
+        if let pocket { for j in items.indices where items[j].binder == items[i].binder { for (n, p) in items[j].pockets ?? [:] where p == pocket { items[j].pockets?[n] = nil } } }
+        items[i].pockets = items[i].pockets ?? [:]; items[i].pockets?[c.number] = pocket
+        save()
+    }
+    /// Whether a copy gets a pocket of its own, or shares the one the binder already has for the card.
+    func setAnother(_ on: Bool, for c: ScanPlan.Copy) {
+        guard let i = items.firstIndex(where: { $0.id == c.item }) else { return }
+        var a = items[i].another ?? []; if on { a.insert(c.number) } else { a.remove(c.number); items[i].pockets?[c.number] = nil }
+        items[i].another = a; save()
+    }
+    /// Takes away one copy, and with the last one the scan.
+    func remove(_ c: ScanPlan.Copy) {
+        guard let i = items.firstIndex(where: { $0.id == c.item }) else { return }
+        guard items[i].quantity > 1 else { remove(c.item); return }
+        func without<T>(_ d: [Int: T]?) -> [Int: T]? {
+            d.map { Dictionary(uniqueKeysWithValues: $0.compactMap { n, v in n == c.number ? nil : (n > c.number ? n - 1 : n, v) }) }
+        }
+        items[i].spots = without(items[i].spots); items[i].pockets = without(items[i].pockets)
+        items[i].another = items[i].another.map { Set($0.compactMap { $0 == c.number ? nil : $0 > c.number ? $0 - 1 : $0 }) }
+        items[i].quantity -= 1; save()
+    }
 
     /// The user says which card it is.
     func choose(_ cardID: String, version: String? = nil, for id: UUID, catalog: CatalogStore) {

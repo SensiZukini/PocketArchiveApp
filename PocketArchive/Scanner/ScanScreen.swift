@@ -1,8 +1,9 @@
 import PhotosUI
+import SwiftData
 import SwiftUI
 
 /// The scanner: a live camera that recognises every card held in front of it and stacks them in the tray below, until
-/// the user reviews them and adds them to the collection.
+/// the user reviews them and adds them to the collection or places them in a binder.
 struct ScanScreen: View {
     @State private var session: ScanSession
     @Environment(AppModel.self) private var model
@@ -11,6 +12,9 @@ struct ScanScreen: View {
     @Environment(\.scenePhase) private var scene
     @State private var reviewing = false
     @State private var editing: ScanItem?
+    @State private var aiming = false                 // choosing where scans go
+    @State private var pocketing: ScanPlan.Copy?      // choosing a pocket
+    @Query private var binders: [Binder]
     @State private var picks: [PhotosPickerItem] = []
     @State private var tray: CGFloat = 170
     @AppStorage("scanLanguages") private var languages = LanguageScope.both.rawValue
@@ -21,6 +25,7 @@ struct ScanScreen: View {
     }
 
     var body: some View {
+        let placing = placing
         NavigationStack {
             ZStack {
                 GeometryReader { g in
@@ -33,23 +38,32 @@ struct ScanScreen: View {
                 }
                 .background(.black).ignoresSafeArea()
                 VStack(spacing: 14) {
-                    top.environment(\.theme, overCamera).environment(\.colorScheme, .dark)
+                    VStack(spacing: 10) {
+                        top
+                        ScanDestinationPill(placing: placing) { aiming = true }
+                    }
+                    .environment(\.theme, overCamera).environment(\.colorScheme, .dark)
                     Spacer(minLength: 0)
                     trouble
-                    if !session.hint.isEmpty { hint }
-                    ScanTray(session: session, picks: $picks, onReview: { reviewing = true }, onOpen: { editing = $0 })
+                    ScanHint(session: session)
+                    ScanTray(session: session, placing: placing, picks: $picks, onReview: { reviewing = true }, onOpen: { editing = $0 }, onPocket: { pocketing = $0 })
                         .background { GeometryReader { g in Color.clear.onAppear { tray = g.size.height }.onChange(of: g.size.height) { _, h in tray = h } } }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $reviewing) { ScanReview(session: session) { dismiss() } }
+            .navigationDestination(isPresented: $reviewing) {
+                if session.basket.target == nil { ScanReview(session: session) { dismiss() } } else { ScanBinderReview(session: session) { dismiss() } }
+            }
         }
         .tint(theme.ink)
         .environment(\.barInset, 0)
         .sheet(item: $editing) { ScanItemSheet(session: session, id: $0.id) }
+        .sheet(item: $pocketing) { PocketSheet(session: session, copy: $0) }
+        .sheet(isPresented: $aiming) { ScanDestinationSheet(session: session) }
+        .onAppear { session.basket.keep(binders: Set(binders.map(\.id))) }
         .task { await session.start() }
         .onDisappear { session.stop() }
-        .onChange(of: reviewing || editing != nil || scene != .active) { _, away in session.rest(away) }
+        .onChange(of: reviewing || editing != nil || aiming || pocketing != nil || scene != .active) { _, away in session.rest(away) }
         .onChange(of: languages) { _, l in session.languages = LanguageScope(rawValue: l) ?? .both }
         .onChange(of: picks) { _, new in
             guard !new.isEmpty else { return }
@@ -66,9 +80,13 @@ struct ScanScreen: View {
         }
         .onChange(of: session.news) { _, n in
             guard let n, let item = session.basket.items.first(where: { $0.id == n.item }), let card = model.catalog?.card(item.cardID) else { return }
-            AccessibilityNotification.Announcement(n.isAgain ? "\(card.title), already scanned" : card.title).post()
+            let place = self.placing.flatMap { p in p.plan.steps.last { $0.copy.item == n.item }.map { ", " + p.words($0, model.catalog) } } ?? ""
+            AccessibilityNotification.Announcement(n.isAgain ? "\(card.title), already scanned" : card.title + place).post()
         }
     }
+
+    /// The pockets the scans get; nil when they go to the collection.
+    private var placing: ScanPlacing? { ScanPlacing(session.basket, binders, catalog: model.catalog) }
 
     /// Controls over the picture are always light on dark.
     private var overCamera: Theme { var t = theme; t.scheme = .dark; return t }
@@ -108,17 +126,6 @@ struct ScanScreen: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, Metrics.margin).padding(.top, 6)
-    }
-
-    private var hint: some View {
-        HStack(spacing: 8) {
-            if session.phase == .loading || session.readingPhotos { ProgressView().controlSize(.small).tint(.white) }
-            Text(session.photoNote ?? session.hint).contentTransition(.opacity)
-        }
-        .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-        .padding(.horizontal, 16).frame(minHeight: 38).background(.black.opacity(0.55), in: Capsule())
-        .animation(.snappy(duration: 0.2), value: session.hint)
-        .accessibilityElement(children: .combine).accessibilityIdentifier("scan-hint")
     }
 
     @ViewBuilder private var trouble: some View {
@@ -169,6 +176,23 @@ struct ScanButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) { ScanGlass(symbol: symbol, on: on) }.buttonStyle(.pressable).accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// What to do next, in a few words. A view of its own: it changes with every picture from the camera, the rest doesn't.
+private struct ScanHint: View {
+    let session: ScanSession
+    var body: some View {
+        if !session.hint.isEmpty {
+            HStack(spacing: 8) {
+                if session.phase == .loading || session.readingPhotos { ProgressView().controlSize(.small).tint(.white) }
+                Text(session.photoNote ?? session.hint).contentTransition(.opacity)
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 16).frame(minHeight: 38).background(.black.opacity(0.55), in: Capsule())
+            .animation(.snappy(duration: 0.2), value: session.hint)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("scan-hint")
+        }
     }
 }
 
@@ -261,15 +285,17 @@ private struct ScanGuide: View {
 
 private struct ScanTray: View {
     let session: ScanSession
+    let placing: ScanPlacing?
     @Binding var picks: [PhotosPickerItem]
     let onReview: () -> Void
     let onOpen: (ScanItem) -> Void
+    let onPocket: (ScanPlan.Copy) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var value: CollectionValue?
 
     var body: some View {
-        let items = session.basket.items
+        let items = session.basket.current
         VStack(alignment: .leading, spacing: 14) {
             if let latest = items.first(where: { $0.id == session.news?.item }) ?? items.first, let card = model.catalog?.card(latest.cardID) {
                 row(latest, card)
@@ -281,7 +307,7 @@ private struct ScanTray: View {
             } else {
                 HStack(spacing: 14) {
                     Image(systemName: "rectangle.stack").font(.title2).foregroundStyle(.secondary)
-                    Text("Cards you scan gather here. Nothing joins your collection until you've looked them over.").font(.subheadline).foregroundStyle(.secondary)
+                    Text(placing == nil ? "Cards you scan gather here. Nothing joins your collection until you've looked them over." : "Every card you scan gets a pocket. Nothing changes until you've looked them over.").font(.subheadline).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             }
@@ -292,7 +318,7 @@ private struct ScanTray: View {
                 .accessibilityLabel("Scan photos").accessibilityIdentifier("scan-photos").disabled(session.readingPhotos)
                 Button(action: onReview) {
                     HStack(spacing: 8) {
-                        Text(items.isEmpty ? "Review" : "Review \(cardCount(session.basket.count))")
+                        Text(items.isEmpty ? "Review" : "Review \(cardCount(session.basket.currentCount))")
                         if let total = value?.text { Text(total).opacity(0.7) }
                     }
                 }
@@ -309,33 +335,39 @@ private struct ScanTray: View {
     }
 
     private func row(_ item: ScanItem, _ card: Card) -> some View {
-        let again = session.news?.item == item.id && session.news?.isAgain == true
+        let again = session.news?.item == item.id && session.news?.isAgain == true, step = placing?.plan.steps.last { $0.copy.item == item.id }
         return HStack(spacing: 13) {
-            Button { onOpen(item) } label: {
-                HStack(spacing: 13) {
-                    CardPicture(card: card, maxPixel: 200).frame(width: 52)
+            Button { onOpen(item) } label: { CardPicture(card: card, maxPixel: 200).frame(width: 52) }.buttonStyle(.pressable).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Button { onOpen(item) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering(card.title, .row).lineLimit(1)
                         Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                         if again { Text("Already scanned").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.askVersion == true && !item.check { Text("Which version is it?").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.check { Text("Not sure. Have a look").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
-                        else { ScanPrice(cardID: item.cardID, variantID: item.variantID) }
+                        else if placing == nil { ScanPrice(cardID: item.cardID, variantID: item.variantID) }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.pressable)
+                if let placing, let step {
+                    Button { onPocket(step.copy) } label: { PocketTag(words: placing.words(step, model.catalog), step: step) }
+                        .buttonStyle(.pressable).accessibilityHint("Choose another pocket").accessibilityIdentifier("scan-pocket")
+                }
             }
-            .buttonStyle(.pressable)
-            Spacer(minLength: 0)
             if again {
                 Button { session.addCopy(of: item.id) } label: { Text("Add another").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44).background(theme.well, in: Capsule()) }
                     .buttonStyle(.pressable)
-            } else {
+            } else if placing == nil {
                 ScanCount(item: item, basket: session.basket)
+            } else if let step {
+                Button { withAnimation(.snappy) { session.basket.remove(step.copy) } } label: { Image(systemName: "trash").font(.footnote.weight(.bold)).frame(width: 44, height: 44).background(theme.well, in: Circle()) }
+                    .buttonStyle(.pressable).accessibilityLabel("Remove \(card.title)")
             }
         }
         .id(item.id).transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
-        .accessibilityIdentifier("scan-latest")
+        .accessibilityElement(children: .contain).accessibilityIdentifier("scan-latest")
     }
 
     private func strip(_ items: [ScanItem]) -> some View {

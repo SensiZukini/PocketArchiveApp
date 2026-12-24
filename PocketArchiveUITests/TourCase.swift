@@ -1,0 +1,94 @@
+import XCTest
+
+/// What every tour through the app needs: finding things the way a person does, and photographs.
+class TourCase: XCTestCase {
+    func shot(_ app: XCUIApplication, _ name: String, wait: TimeInterval = 0) {
+        if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways
+        add(a)
+    }
+
+    /// Lets a push animation finish so the screenshot isn't caught mid-slide.
+    func settle() { usleep(600_000) }
+
+    func tab(_ app: XCUIApplication, _ id: String) {
+        let b = app.buttons["tab-\(id)"]
+        XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(id) exists")
+        // A slow test Mac draws the first page seconds before it answers to taps.
+        let end = Date().addingTimeInterval(30)
+        while !b.isHittable && Date() < end { settle() }
+        b.tap()
+    }
+
+    /// Scrolls until something can be tapped where it is, clear of the bottom bar.
+    @discardableResult func reach(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true) -> XCUIElement {
+        XCTAssertTrue(e.waitForExistence(timeout: 8), "\(e) exists")
+        let bar = app.buttons["tab-explore"], floor = bar.exists ? bar.frame.minY - 20 : app.frame.maxY
+        for _ in 0..<14 where !e.isHittable || e.frame.midY > floor { if down { app.swipeUp(velocity: 700) } else { app.swipeDown(velocity: 700) }; settle() }
+        return e
+    }
+
+    /// Scrolls until something exists at all: a long page only makes what is near.
+    @discardableResult func seek(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true, most: Int = 14) -> XCUIElement {
+        for _ in 0..<most where !e.exists { if down { app.swipeUp(velocity: 1200) } else { app.swipeDown(velocity: 1200) }; settle() }
+        return reach(app, e, down: down)
+    }
+
+    func tap(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 10) {
+        let b = app.buttons[id].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: timeout), "\(id) is on screen"); b.tap()
+    }
+    /// By position: XCTest can't bring a menu in the navigation bar "into view".
+    func press(_ e: XCUIElement, timeout: TimeInterval = 8) {
+        XCTAssertTrue(e.waitForExistence(timeout: timeout), "\(e) is on screen")
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    func back(_ app: XCUIApplication) { app.navigationBars.buttons.firstMatch.tap(); settle(); settle() }
+
+    func contains(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+    func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    @discardableResult func wait(_ seconds: TimeInterval = 8, until done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !done() { if Date() > end { return false }; usleep(200_000) }
+        return true
+    }
+
+    /// The simulator's own first-keyboard tip.
+    func dismissKeyboardTip(_ app: XCUIApplication) { let tip = app.buttons["Continue"]; if tip.waitForExistence(timeout: 2) { tip.tap() } }
+
+    func openCollection(_ app: XCUIApplication) {
+        tab(app, "profile")
+        tap(app, "open-collection")
+        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5)); settle()
+    }
+}
+
+/// The app on generated card pictures with a made-up collection (scripts/make_demo_pack.py). Runs only where DEMO_CATALOG
+/// names that folder; the regular tour covers behaviour on the bundled fixture.
+class DemoCase: TourCase {
+    private(set) var folder = ""
+
+    override func setUpWithError() throws {
+        continueAfterFailure = true
+        guard let f = ProcessInfo.processInfo.environment["DEMO_CATALOG"], !f.isEmpty else { throw XCTSkip("DEMO_CATALOG is not set") }
+        folder = f
+    }
+
+    func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoCatalog", folder, "-demoCollection"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    /// The page, then the same page scrolled `more` times.
+    func pages(_ app: XCUIApplication, _ name: String, _ more: Int) {
+        shot(app, name, wait: 0.9)
+        for i in 0..<more { app.swipeUp(velocity: 900); shot(app, "\(name)-\(i + 1)", wait: 0.9) }
+    }
+}

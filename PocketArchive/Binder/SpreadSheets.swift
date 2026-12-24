@@ -19,7 +19,9 @@ extension View {
 // MARK: Which binder
 
 struct SpreadStart: View {
-    let seed: BinderSeed
+    let seed: BinderSeed?
+    /// A spread that was begun earlier.
+    var draft: SpreadDraft? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -38,12 +40,22 @@ struct SpreadStart: View {
         Group {
             if let saved { SpreadSaved(binder: saved.binder, before: saved.before, draft: saved.draft, close: { dismiss() }) }
             else if let m = composing { SpreadComposer(m, save: finish, close: { dismiss() }).id(ObjectIdentifier(m)) }
-            else { choosing }
+            else if let seed { choosing(seed) }
+            else { theme.paper.ignoresSafeArea() }
         }
         .environment(\.barInset, 0)
+        .onAppear { if let draft, composing == nil, saved == nil { resume(draft) } }
     }
 
-    private var choosing: some View {
+    /// Goes on with it on the binder as it is by now.
+    private func resume(_ d: SpreadDraft) {
+        guard let b = binders.first(where: { $0.id == d.id }) else { composing = SpreadComposerModel(d, resumed: true); return }
+        var (now, added) = d.onto(b.layout)
+        now.name = b.name
+        composing = SpreadComposerModel(now, added: added, resumed: true)
+    }
+
+    private func choosing(_ seed: BinderSeed) -> some View {
         PaperNavigationStack {
             PageColumn(spacing: 24) {
                 HStack(spacing: 16) {
@@ -105,7 +117,7 @@ struct SpreadStart: View {
     }
     private func compose(_ d: SpreadDraft) {
         var d = d
-        d.seed = seed.cards.map(\.id); d.seedTitle = seed.title
+        d.seed = seed?.cards.map(\.id) ?? []; d.seedTitle = seed?.title ?? ""
         withAnimation(.snappy) { composing = SpreadComposerModel(d) }
     }
 
@@ -120,6 +132,50 @@ struct SpreadStart: View {
             context.insert(b)
             withAnimation(.snappy) { saved = Saved(binder: b, before: nil, draft: d) }
         }
+    }
+}
+
+/// Spreads you began and haven't saved. Nothing of them is in a binder yet.
+struct UnfinishedSpreads: View {
+    @Binding var drafts: [SpreadDraft]
+    @Environment(AppModel.self) private var app
+    @Query private var binders: [Binder]
+    @State private var opened: SpreadDraft?
+    @State private var dropping: SpreadDraft?
+
+    static func load(_ binders: [Binder]) -> [SpreadDraft] { SpreadDrafts.standard.all().filter { d in d.isNew || binders.contains { $0.id == d.id } } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Unfinished", subtitle: "Pages you're designing. They join a binder when you save.")
+            RowPanel {
+                ForEach(drafts, id: \.key) { d in
+                    HStack(spacing: 0) {
+                        Button { opened = d } label: {
+                            HStack(spacing: 14) {
+                                OpenBinder(pages: d.state.layout.pages, spread: d.spread, small: true) { _, slot in SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true, maxPixel: 60) }
+                                    .frame(width: 104, height: 74)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(binders.first { $0.id == d.id }?.name ?? d.name).font(.body.weight(.medium)).lineLimit(1)
+                                    Text("\(d.isNew ? "New binder" : d.spread.title), \(cardCount(d.state.layout.placedRefs.count))").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(d.changed, format: .relative(presentation: .named)).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.leading, 14).padding(.vertical, 12).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint("Go on designing").accessibilityIdentifier("resume-spread")
+                        Menu { Button("Discard…", systemImage: "trash", role: .destructive) { dropping = d } } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
+                            .padding(.trailing, 6).accessibilityLabel("Options for this spread")
+                    }
+                    if d.key != drafts.last?.key { RowDivider(inset: 132) }
+                }
+            }
+        }
+        .fullScreenCover(item: $opened, onDismiss: { drafts = Self.load(binders) }) { SpreadStart(seed: nil, draft: $0) }
+        .confirmationDialog("Discard these pages?", isPresented: Binding(get: { dropping != nil }, set: { if !$0 { dropping = nil } }), titleVisibility: .visible, presenting: dropping) { d in
+            Button("Discard", role: .destructive) { SpreadDrafts.standard.drop(d); withAnimation(.snappy) { drafts = Self.load(binders) } }
+        } message: { _ in Text("What you've arranged is lost. Your binders stay as they are.") }
     }
 }
 

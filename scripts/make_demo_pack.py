@@ -11,16 +11,27 @@ the scanner. CI only: the output is never committed, published or installed on a
 era and set by name, so the home page can be photographed at its real length. A set gets a drawn wordmark only where the
 source publishes a logo, so the sets without one show as they do on a phone.
 """
-import argparse, colorsys, hashlib, json, math, os, pathlib, random, shutil, sqlite3, unicodedata
+import argparse, colorsys, hashlib, json, math, os, pathlib, random, shutil, sqlite3, sys, unicodedata
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'pipeline'))
+import artwork_tables  # noqa: E402
 W, H = 400, 559
 HUES = {'grass': 118, 'fire': 14, 'water': 212, 'electric': 48, 'psychic': 322, 'fighting': 24, 'poison': 285, 'ground': 36, 'rock': 42,
         'bug': 76, 'ghost': 262, 'dragon': 236, 'normal': 38, 'fairy': 334, 'ice': 190, 'steel': 205, 'dark': 230, 'flying': 200}
 NAMED = {'red': (219, 46, 46), 'orange': (242, 140, 33), 'yellow': (247, 212, 51), 'green': (64, 166, 77), 'teal': (33, 158, 158), 'blue': (46, 102, 217),
          'purple': (128, 77, 191), 'pink': (240, 128, 179), 'brown': (128, 84, 51), 'black': (26, 26, 26), 'white': (245, 245, 245), 'gray': (140, 140, 140)}
+# The colours and scenes of the artwork explorer. The drawn pictures don't show these scenes: they stand for the pages' length.
+ART_COLORS = {'red': 'DB2E2E', 'orange': 'F28A21', 'yellow': 'F7D333', 'lime': 'A4CF4A', 'green': '2F9E49', 'teal': '1F9E9E', 'sky': '6FBDF2', 'blue': '2E66D9',
+              'purple': '7446B8', 'lilac': 'BFA8E6', 'pink': 'F27FB2', 'brown': '80543A', 'cream': 'F1E3C2', 'white': 'F6F6F8', 'gray': '8C8F96', 'black': '1B1B20'}
+SCENES = [('forest', 'place', 'Forest'), ('meadow', 'place', 'Meadow'), ('flowers', 'place', 'Flowers'), ('mountains', 'place', 'Mountains'), ('cave', 'place', 'Cave'),
+          ('desert', 'place', 'Desert'), ('beach', 'place', 'Beach'), ('underwater', 'place', 'Underwater'), ('river', 'place', 'River and lake'), ('city', 'place', 'City'),
+          ('indoors', 'place', 'Indoors'), ('ruins', 'place', 'Ruins'), ('sunset', 'sky', 'Sunset'), ('night', 'sky', 'Night'), ('clouds', 'sky', 'Clouds'), ('rain', 'sky', 'Rain'),
+          ('snow', 'sky', 'Snow'), ('space', 'sky', 'Space'), ('sleeping', 'life', 'Sleeping'), ('playing', 'life', 'Playing'), ('eating', 'life', 'Eating'),
+          ('friends', 'life', 'Friends together'), ('person', 'life', 'With a person'), ('spooky', 'life', 'Spooky'), ('3d', 'look', '3D'), ('clay', 'look', 'Clay'),
+          ('crayon', 'look', 'Crayon'), ('painterly', 'look', 'Painterly')]
 TAGS = [('demo-sunset', 'Setting', 'Sunset'), ('demo-night', 'Setting', 'Night sky'), ('demo-hills', 'Setting', 'Hills'), ('demo-close', 'Composition', 'Close-up')]
 
 
@@ -165,6 +176,46 @@ def real_sets(db, folder):
             db.execute(f"INSERT INTO cards ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [c[x] for x in cols])
 
 
+def channels(hx): return [int(hx[j:j + 2], 16) for j in (0, 2, 4)]
+
+
+def artwork(db, cards, made, byid, first):
+    """What the app knows about illustrations, for the drawn ones: the explorer, the blind gallery and the composer need it."""
+    rows = {t: [] for t in artwork_tables.TABLES}; ids, looks = {}, {}
+    langs = dict(db.execute('SELECT id, language FROM cards')); covers = {}
+    for cid, name, number, rarity, kind, iid, pid in cards:
+        pal, night = made[byid[iid][1]]; key = pid or 'c:' + cid; full = byid[iid][2]
+        if kind != 'energy': rows['art_crops'].append((cid, 22, 112, 956, 650) if full else (cid, 85, 112, 830, 403))
+        a = ids.get(key)
+        if a is None:
+            n = len(ids) + 1; r = random.Random(n * 7919); a = ids[key] = {'id': n, 'key': key, 'en': None, 'ja': None, 'n': 0, 'dex': first.get(cid, 0), 'pal': pal}
+            a['kind'] = kind if kind in ('pokemon', 'energy') else ('people', 'items', 'places')[n % 3]
+            hsv = [colorsys.rgb_to_hsv(*(c / 255 for c in channels(hx))) + (wt,) for hx, wt in pal]
+            a['light'] = round(100 * sum(v * wt for _, _, v, wt in hsv)); a['vivid'] = round(100 * sum(sat * v * wt for _, sat, v, wt in hsv))
+            near = {}
+            for hx, wt in pal:
+                nm = min(ART_COLORS, key=lambda q: sum((x - y) ** 2 for x, y in zip(channels(ART_COLORS[q]), channels(hx)))); near[nm] = near.get(nm, 0) + wt
+            top = max(near.values())
+            for nm, wt in near.items():
+                if wt >= .12: rows['art_colors'].append((nm, n, round(wt, 3), int(wt >= .3 or wt == top)))
+            a['colors'] = [nm for nm, wt in near.items() if wt == top]
+            a['tags'] = [] if kind == 'energy' else r.sample([t for t, _, _ in SCENES if t not in ('night', 'sunset')], 3) + ['night' if night else 'sunset']
+            for t in a['tags']: rows['art_tags'].append((t, n, round(r.uniform(.6, 1), 3), int(r.random() < .8)))
+            looks.setdefault((a['dex'], a['kind']), []).append(n)
+        a['n'] += 1
+        if a[langs[cid]] is None: a[langs[cid]] = cid
+        for k in ['c:' + c for c in a['colors']] + a['tags']: covers.setdefault((k, langs[cid]), cid)
+    for a in ids.values():
+        mine = looks[(a['dex'], a['kind'])]; rest = [n for (d, k), l in looks.items() if k == a['kind'] and d != a['dex'] for n in l[:1]]
+        near = [n for n in mine if n != a['id']][:5] + rest[a['id'] % 50:a['id'] % 50 + 9]
+        rows['arts'].append((a['id'], a['key'], a['id'], a['dex'], a['light'], a['vivid'], a['n'], a['kind'], a['en'], a['ja'],
+                             ' '.join(f'{hx}:{round(100 * wt)}' for hx, wt in a['pal']), ' '.join(map(str, near[:12]))))
+    rows['art_scenes'] = [(t, g, label, .94, .8, covers.get((t, 'en')), covers.get((t, 'ja')), k) for k, (t, g, label) in enumerate(SCENES)]
+    rows['art_color_info'] = [(c, covers.get(('c:' + c, 'en')), covers.get(('c:' + c, 'ja'))) for c in ART_COLORS]
+    artwork_tables.write(db, rows)
+    if bad := artwork_tables.check(db): raise SystemExit('demo artwork: ' + '; '.join(bad))
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True, type=pathlib.Path); ap.add_argument('--sets', type=pathlib.Path)
     a = ap.parse_args(); out = a.out.resolve()
@@ -186,7 +237,7 @@ def main():
         ids = [i for i, in db.execute("SELECT DISTINCT image_id FROM variants WHERE card_id=? AND image_id IS NOT NULL AND image_id<>? ORDER BY sort", (cid, iid))]
         for n, i in enumerate([iid] + ids):
             if i in byid: continue
-            byid[i] = (cid, len(jobs)); jobs.append((str(out / f'images/cards/{i[:2]}/{i}.jpg'), name, number or '', hue, kind, full, seed, tints[n % 5]))
+            byid[i] = (cid, len(jobs), full); jobs.append((str(out / f'images/cards/{i[:2]}/{i}.jpg'), name, number or '', hue, kind, full, seed, tints[n % 5]))
     with ProcessPoolExecutor(os.cpu_count()) as ex:
         made = list(ex.map(card, jobs, chunksize=16))
         list(ex.map(species_art, [(str(out / f'images/species/{d}.png'), HUES[t], d) for d, t in types.items()], chunksize=32))
@@ -211,8 +262,9 @@ def main():
     for ids in group.values():
         for n, cid in enumerate(ids):
             for k, o in enumerate([ids[(n + s) % len(ids)] for s in range(1, min(13, len(ids)))]): db.execute('INSERT OR IGNORE INTO similar VALUES (?,?,?,?)', (cid, o, k, .9 - k * .01))
+    artwork(db, cards, made, byid, first)
     quad = [c for c, in db.execute("SELECT id FROM cards WHERE set_id='english/scarlet-violet-151' ORDER BY sort LIMIT 6")]
-    for n, cid in enumerate(quad): db.execute('INSERT INTO pieces VALUES (?,?,?,?)', (cid, 'v-union' if n < 4 else 'legend', n if n < 4 else n - 4, 'demo-a' if n < 4 else 'demo-b'))
+    for n, cid in enumerate(quad): db.execute('INSERT INTO pieces VALUES (?,?,?,?)', (cid, 'v_union' if n < 4 else 'legend', n + 1 if n < 4 else n - 3, 'demo-a' if n < 4 else 'demo-b'))
     db.commit(); db.execute('VACUUM'); db.close()
     print(f'{len(jobs)} card pictures, {len(types)} species, {sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) // 1_000_000} MB in {out}')
 

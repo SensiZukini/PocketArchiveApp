@@ -1,7 +1,7 @@
 import XCTest
 
 /// Launches the app on the synthetic fixture catalog and screenshots every major screen.
-final class ScreenshotTour: XCTestCase {
+final class ScreenshotTour: TourCase {
     override func setUp() { continueAfterFailure = false }
 
     func launch(_ extra: [String] = []) -> XCUIApplication {
@@ -9,21 +9,6 @@ final class ScreenshotTour: XCTestCase {
         app.launchArguments = ["-uiTesting"] + extra
         app.launch()
         return app
-    }
-
-    func shot(_ app: XCUIApplication, _ name: String) {
-        let a = XCTAttachment(screenshot: app.screenshot())
-        a.name = name; a.lifetime = .keepAlways
-        add(a)
-    }
-
-    func tab(_ app: XCUIApplication, _ id: String) {
-        let b = app.buttons["tab-\(id)"]
-        XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(id) exists")
-        // A slow test Mac draws the first page seconds before it answers to taps.
-        let end = Date().addingTimeInterval(30)
-        while !b.isHittable && Date() < end { settle() }
-        b.tap()
     }
 
     func testTour() {
@@ -42,7 +27,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["species-1"].waitForExistence(timeout: 5), "tapping the tab again goes back to its first page")
 
         tab(app, "explore")
-        reach(app, app.buttons["explore-finishGuide"]).tap(); settle()
+        seek(app, app.buttons["explore-finishGuide"]).tap(); settle()
         shot(app, "05-finish-guide")
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -55,8 +40,7 @@ final class ScreenshotTour: XCTestCase {
         sleep(1)
         shot(app, "06-search")
         // The keyboard covers the tab bar while you type; Search puts it away, as it would for a person.
-        let tip = app.buttons["Continue"]
-        if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
+        dismissKeyboardTip(app)
         field.typeText("\n")
         let bar = app.buttons["tab-binders"]
         wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: bar)], timeout: 8)
@@ -82,10 +66,14 @@ final class ScreenshotTour: XCTestCase {
         for (language, era, set, card, others) in [
             ("English", "english/scarlet-violet", "english/scarlet-violet-151", "english/scarlet-violet-151/1", ["english/original-series", "english/black-white"]),
             ("Japanese", "japanese/original-era", "japanese/expansion-pack-base-set", "japanese/expansion-pack-base-set/no-001", ["japanese/scarlet-violet"])] {
-            reach(app, app.buttons[language]).tap(); settle()
-            for e in others + [era] { XCTAssertTrue(app.buttons["era-\(e)"].waitForExistence(timeout: 5), "\(e) is on the home page") }
-            let foreign = language == "English" ? "japanese/" : "english/"
-            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "era-" + foreign)).firstMatch.exists, "only the eras of the chosen language")
+            let foreign = NSPredicate(format: "identifier BEGINSWITH %@", language == "English" ? "era-japanese/" : "era-english/")
+            seek(app, app.buttons[language]).tap(); settle()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "era-\(language.lowercased())/")).firstMatch.waitForExistence(timeout: 5), "the newest eras are on the home page")
+            XCTAssertFalse(app.buttons.matching(foreign).firstMatch.exists, "only the eras of the chosen language")
+            shot(app, "02-home-eras-\(language.lowercased())")
+            openEras(app)
+            for e in others + [era] { XCTAssertTrue(app.buttons["era-\(e)"].waitForExistence(timeout: 5), "\(e) is on the page of all eras") }
+            XCTAssertFalse(app.buttons.matching(foreign).firstMatch.exists, "only the eras of the chosen language")
             shot(app, "02-eras-\(language.lowercased())")
             openSet(app, era: era, set: set)
             shot(app, "03-set-\(language.lowercased())")
@@ -96,10 +84,18 @@ final class ScreenshotTour: XCTestCase {
             back(app); back(app)
             XCTAssertTrue(app.buttons["set-\(set)"].waitForExistence(timeout: 5), "back on the era")
             back(app)
-            XCTAssertTrue(app.buttons["era-\(era)"].waitForExistence(timeout: 5), "back home")
+            XCTAssertTrue(app.buttons["era-\(era)"].waitForExistence(timeout: 5), "back on all eras")
+            back(app)
+            XCTAssertTrue(app.buttons["all-eras"].waitForExistence(timeout: 5) && app.buttons["all-eras"].isHittable, "back home, where it was left")
         }
         reach(app, app.buttons["all-sets"], down: false).tap()
         XCTAssertTrue(app.navigationBars["All Japanese sets"].waitForExistence(timeout: 5)); settle(); shot(app, "02c-all-sets")
+    }
+
+    /// From the home page to the page of all eras.
+    func openEras(_ app: XCUIApplication) {
+        seek(app, app.buttons["all-eras"]).tap()
+        XCTAssertTrue(app.navigationBars["Eras"].waitForExistence(timeout: 5)); settle()
     }
 
     /// Bottom bar → illustrator → their cards.
@@ -109,8 +105,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.navigationBars["Artists"].waitForExistence(timeout: 5)); settle(); shot(app, "71b-artists-tab")
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Sugimori")
-        let tip = app.buttons["Continue"]
-        if tip.waitForExistence(timeout: 2) { tip.tap() }   // the simulator's own first-keyboard tip
+        dismissKeyboardTip(app)
         let artist = app.buttons["artist-ken-sugimori"]
         XCTAssertTrue(artist.waitForExistence(timeout: 5)); artist.tap()
         XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 5), "the illustrator's page opens")
@@ -118,7 +113,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["add-to-collection"].waitForExistence(timeout: 8), "a card of the illustrator opens")
     }
 
-    /// From the home page through an era to a set's page.
+    /// From the page of all eras through one of them to a set's page.
     func openSet(_ app: XCUIApplication, era: String, set: String) {
         reach(app, app.buttons["era-\(era)"]).tap()
         let tile = app.buttons["set-\(set)"]
@@ -128,32 +123,13 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 8), "the set's page opens"); settle()
     }
 
-    /// Scrolls until something can be tapped where it is, clear of the bottom bar.
-    @discardableResult func reach(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true) -> XCUIElement {
-        XCTAssertTrue(e.waitForExistence(timeout: 8), "\(e) exists")
-        let floor = app.buttons["tab-explore"].frame.minY - 20
-        for _ in 0..<12 where !e.isHittable || e.frame.midY > floor { if down { app.swipeUp(velocity: 700) } else { app.swipeDown(velocity: 700) }; settle() }
-        return e
-    }
-
-    func back(_ app: XCUIApplication) { app.navigationBars.buttons.firstMatch.tap(); settle(); settle() }
-
-    func openCollection(_ app: XCUIApplication) {
-        tab(app, "profile")
-        XCTAssertTrue(app.buttons["open-collection"].waitForExistence(timeout: 5)); app.buttons["open-collection"].tap()
-        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5)); settle()
-    }
-
-    /// Lets a push animation finish so the screenshot isn't caught mid-slide.
-    func settle() { usleep(600_000) }
-
     /// Dark mode and a second palette: the paper background and accent must read well in both.
     /// Settings are @AppStorage, so "-key value" launch arguments set them for this run only.
     func testDarkModeAndPalette() {
         var app = launch(["-appearance", "dark"])
         XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 10))
         shot(app, "90-dark-explore")
-        reach(app, app.buttons["English"]).tap()
+        seek(app, app.buttons["English"]).tap(); openEras(app)
         openSet(app, era: "english/original-series", set: "english/base-set"); shot(app, "91-dark-set")
         tab(app, "profile"); settle(); shot(app, "93-dark-profile")
         openCollection(app); shot(app, "92-dark-collection")
@@ -172,10 +148,13 @@ final class ScreenshotTour: XCTestCase {
 
     func testCardDetailAndAdd() {
         let app = launch(["-openCard", "english/base-set/4"])
-        XCTAssertTrue(app.buttons["add-unlimited-holo"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["add-to-collection"].waitForExistence(timeout: 10)); settle()
         shot(app, "50-card-detail")
-        app.swipeUp(); shot(app, "51-card-detail-variants")
-        reach(app, app.buttons["add-unlimited-holo"]).tap()   // the price chart above it loads late and pushes it down
+        app.buttons["version-unlimited-holo"].tap(); settle()   // the chips below the card and the table show the same versions
+        XCTAssertTrue(app.buttons["version-unlimited-holo"].isSelected, "the chosen version is marked")
+        let add = seek(app, app.buttons["add-unlimited-holo"])   // the price chart above it loads late and pushes it down
+        shot(app, "51-card-detail-variants")
+        add.tap()
         XCTAssertTrue(app.buttons["confirm-add"].waitForExistence(timeout: 5))
         shot(app, "52-add-holding")
         app.buttons["confirm-add"].tap()
@@ -223,10 +202,6 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["collection-scan"].exists, "more cards can be scanned from the collection")
     }
 
-    func contains(_ app: XCUIApplication, _ text: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
-
     func testJapaneseCardEnglishFirst() {
         let app = launch(["-openCard", "japanese/expansion-pack-base-set/no-006"])
         XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: 10), "Japanese name shown")
@@ -272,9 +247,9 @@ final class ScreenshotTour: XCTestCase {
     func testDiscoverySections() {
         for (route, name, title) in [("page:artists", "71-artists", "Artists"), ("page:cameos", "72-cameos", "Cameos"),
                                      ("page:connecting", "73-connecting", "Connecting cards"), ("page:museum", "74-museum", "History museum"),
-                                     ("page:palette", "75-palette", "Colour palette"), ("page:artwork", "76-artwork", "Artwork explorer"),
+                                     ("page:palette", "75-palette", "By colour"), ("page:artwork", "76-artwork", "By scene"),
                                      ("page:stats", "77-stats", "Statistics"), ("cameos:16", "78-cameo-pidgey", "Pidgey cameos"),
-                                     ("familyTree:english/base-set/1", "79-family-tree", "Family tree"),
+                                     ("familyTree:english/base-set/1", "79-family-tree", "Same artwork"),
                                      ("distribution:base-set-cosmos-holo-test-print", "7a-distribution", nil)] {
             let app = launch(["-openRoute", route])
             if let title { XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "\(route) opens \(title)") } else { sleep(2) }

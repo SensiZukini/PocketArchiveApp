@@ -126,6 +126,7 @@ struct SpreadDraft: Codable, Identifiable {
     var changed = Date()
 
     var spread: Spread { Spread(left: left, right: right) }
+    var key: String { "\(id) \(left ?? -1) \(right ?? -1)" }
     /// The pages as they were.
     var before: [BinderPage] { spread.pages.compactMap { whole.pages[safe: $0] } }
     var isChanged: Bool { state.layout.pages.map { $0.slots.map(\.ref) } != before.map { $0.slots.map(\.ref) } || state.layout.pages.map(\.capacity) != before.map(\.capacity) }
@@ -135,6 +136,14 @@ struct SpreadDraft: Codable, Identifiable {
         var l = now
         while l.pages.count <= spread.pages.max() ?? 0, let next = whole.pages[safe: l.pages.count] { l.pages.append(next) }
         return BinderEngine.merge(l, spread: spread, pages: state.layout.pages)
+    }
+
+    /// The same draft on the binder as it is now, so the review shows what saving really changes.
+    func onto(_ now: BinderLayout) -> (draft: SpreadDraft, added: Int) {
+        var d = self
+        d.whole = now
+        while d.whole.pages.count <= spread.pages.max() ?? 0, let next = whole.pages[safe: d.whole.pages.count] { d.whole.pages.append(next) }
+        return (d, d.whole.pages.count - now.pages.count)
     }
 
     /// The two pages side by side that hold page `page` of a binder. A last page without a facing one gets it: an empty
@@ -151,17 +160,19 @@ struct SpreadDraft: Codable, Identifiable {
     }
 }
 
-/// Unsaved spreads, one per binder.
+/// Unsaved spreads, one for each pair of pages.
 struct SpreadDrafts {
     let url: URL
-    static let standard = SpreadDrafts(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("spread-drafts.json"))
+    static var standard = SpreadDrafts(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("spread-drafts.json"))
 
     func all() -> [SpreadDraft] {
         guard let d = try? Data(contentsOf: url), let list = try? JSONDecoder().decode([SpreadDraft].self, from: d) else { return [] }
         return list.sorted { $0.changed > $1.changed }
     }
-    func keep(_ d: SpreadDraft) { write([d] + all().filter { $0.id != d.id }) }
-    func drop(_ id: UUID) { write(all().filter { $0.id != id }) }
+    func keep(_ d: SpreadDraft) { write([d] + all().filter { $0.id != d.id || $0.spread != d.spread }) }
+    func drop(_ d: SpreadDraft) { write(all().filter { $0.id != d.id || $0.spread != d.spread }) }
+    /// The binder is gone, and with it what was planned for it.
+    func drop(binder id: UUID) { write(all().filter { $0.id != id }) }
     private func write(_ list: [SpreadDraft]) {
         if list.isEmpty { try? FileManager.default.removeItem(at: url); return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -29,7 +29,10 @@ actor ScannerHolder {
 
 /// Reads frames, one at a time, away from the main thread.
 final class ScanWorker: @unchecked Sendable {
-    struct Seen: Sendable { let place: Int; let reading: CardReading; let check: Bool; let another: Bool; let photo: UIImage? }
+    struct Seen: Sendable {
+        let place: Int; let reading: CardReading; let check: Bool; let another: Bool; let photo: UIImage?
+        var cell: PageGrid.Cell?          // its pocket, on a photo of a binder page
+    }
     private let queue = DispatchQueue(label: "scan", qos: .userInitiated)
     private let tracker = ScanTracker()
     private var reader: CardReader?
@@ -79,8 +82,9 @@ final class ScanWorker: @unchecked Sendable {
             try autoreleasepool {
                 guard let reader = reader as? PhotoReader else { return ([], 0) }
                 let all = try reader.readAll(in: photo)
-                let known = all.filter(\.isKnown)
-                return (known.map { Seen(place: -1, reading: $0, check: !$0.isSettled, another: true, photo: Self.photo($0)) }, all.count - known.count)
+                let known = all.filter(\.isKnown), upright = known.map(\.quad)
+                let grid = known.isEmpty ? nil : PageGrid.cells(upright + all.filter { !$0.isKnown }.map { PageGrid.turned($0.quad, like: upright) })
+                return (known.enumerated().map { i, r in Seen(place: -1, reading: r, check: !r.isSettled, another: true, photo: Self.photo(r), cell: grid?[i]) }, all.count - known.count)
             }
         }
     }
@@ -124,7 +128,7 @@ final class ScanSession {
     @ObservationIgnored private var reader: ScannerReader?
     @ObservationIgnored private let catalog: CatalogStore
     @ObservationIgnored private var takes = 0
-    @ObservationIgnored private var placed: [Int: UUID] = [:]   // the scans of the cards in view
+    @ObservationIgnored private var placed: [Int: ScanPlan.Copy] = [:]   // the scans of the cards in view
     @ObservationIgnored private var watch: PageWatch            // which binder page is in view, and each card's pocket on it
     #if DEBUG
     let demo: DemoScanFeed?
@@ -185,7 +189,7 @@ final class ScanSession {
         frameSize = size
         if marks != m { marks = m }
         guard page else { return }
-        for (place, spot) in watch.see(upright) { if let id = placed[place] { basket.lay(id, spot) } }
+        for (place, spot) in watch.see(upright) { if let c = placed[place] { basket.lay(c, spot) } }
     }
 
     /// The cards in view with their corners from each card's own top left. Cards not read yet lie as most of the others do.
@@ -199,13 +203,10 @@ final class ScanSession {
     /// Notes which pocket of the page in view a card just taken lies in.
     private func lay(_ t: ScanBasket.Taken, place: Int) {
         guard page, let now = watch.spot(place) else { return }
-        switch t {
-        case .new(let id): basket.lay(id, now)
-        case .copy: break
-        case .again(let id):   // a page shown a second time: cards read only now belong with the others
-            guard let old = basket.items.first(where: { $0.id == id })?.spot, old.shot != now.shot, old.column == now.column, old.row == now.row else { return }
-            basket.join(now.shot, into: old.shot); watch.recognise(old.shot)
-        }
+        guard case .again(let id) = t else { if let c = placed[place] { basket.lay(c, now) }; return }
+        // A page shown a second time: cards read only now belong with the others.
+        let old = basket.items.first { $0.id == id }?.spots?.values.first { $0.shot != now.shot && $0.column == now.column && $0.row == now.row }
+        if let old { basket.join(now.shot, into: old.shot); watch.recognise(old.shot) }
     }
 
     private func take(_ seen: [ScanWorker.Seen]) {
@@ -213,7 +214,9 @@ final class ScanSession {
         for s in seen {
             guard let t = basket.take(s.reading, check: s.check, another: s.another, condition: condition, photo: s.photo, catalog: catalog) else { continue }
             takes += 1
-            if s.place >= 0 { placed[s.place] = t.id; lay(t, place: s.place) }
+            let copy = ScanPlan.Copy(item: t.id, number: max(0, (basket.items.first { $0.id == t.id }?.quantity ?? 1) - 1))
+            if s.place >= 0 { placed[s.place] = copy; lay(t, place: s.place) }
+            else if let cell = s.cell { basket.lay(copy, ScanSpot(shot: watch.shot, column: cell.column, row: cell.row)) }
             var again = false
             if case .again = t { again = true }
             news = News(item: t.id, isAgain: again, number: takes)
@@ -221,7 +224,7 @@ final class ScanSession {
     }
 
     private func look(_ looks: [(place: Int, finish: CardFinish)]) {
-        for l in looks { if let id = placed[l.place] { basket.look(id, l.finish, catalog: catalog) } }
+        for l in looks { if let c = placed[l.place] { basket.look(c.item, l.finish, catalog: catalog) } }
     }
 
     /// One more of a card that was seen again.
@@ -241,7 +244,8 @@ final class ScanSession {
                 return try? worker.read(photo: photo)
             }.value
             guard let result else { failed += 1; continue }
-            take(result.seen); found += result.seen.count; missed += result.missed
+            watch.turn(); take(result.seen); watch.turn()   // every photo is a page of its own
+            found += result.seen.count; missed += result.missed
         }
         readingPhotos = false
         if found == 0 { photoNote = photos.count == 1 ? "No card I know in that photo." : "No card I know in those photos." }
