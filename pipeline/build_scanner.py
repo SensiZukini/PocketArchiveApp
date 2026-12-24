@@ -6,7 +6,6 @@ Writes into --out (never into the repo):
     number-strips.mlpackage, number-layers.f32   the number reader again in two halves: its picture layers as Core ML,
                    and the weights of the rest, which the app works out itself, much faster (NumberLayers.swift)
     finish.mlpackage   which finish a card has, with --finish: weights trained by pipeline/train_finish.py
-    index.u8       row -> the finish its picture shows (FINISHES), 255 unknown; with --catalog
     index.f16      rows x 512 little-endian float16: a fingerprint of every English and Japanese reference picture
     index.u32      row -> line of prints.tsv
     picker.f16     rows x 512 float16, the print picker's gallery (English and Japanese prints)
@@ -145,16 +144,8 @@ def originals(prints):
     return out
 
 
-def write_index(get, out, keep, catalog):
+def write_index(get, out, keep):
     rows, prints = rows_and_cards(get, keep)
-    if catalog:   # the same picture may stand for several versions: only those of one kind count
-        db = sqlite3.connect(f'file:{catalog}?mode=ro', uri=True)
-        kind, shows = {f: n for n, fs in enumerate(FINISHES) for f in fs}, collections.defaultdict(set)
-        for image, finish in db.execute('SELECT image_id, finish FROM variants WHERE image_exact=1 AND image_id IS NOT NULL'):
-            shows[image].add(kind.get(finish, 255))
-        db.close()
-        handles = json.loads(get('index/rows.json').read_text())
-        np.array([next(iter(s)) if len(s := shows.get(handles[i], {255})) == 1 else 255 for i, _ in rows], dtype='u1').tofile(out / 'index.u8')
     order = {p: n for n, p in enumerate(prints)}
 
     def gallery(name, kept, file):
@@ -361,7 +352,7 @@ def main():
         keep = {r[0] for r in db.execute('SELECT id FROM cards')}.__contains__
         db.close()
     a.out.mkdir(parents=True, exist_ok=True)
-    rows, prints, picker = write_index(get, a.out, keep, a.catalog)
+    rows, prints, picker = write_index(get, a.out, keep)
     stamps = write_heads(get, a.out, a.code)
     if not a.no_models:
         convert_models(get, a.out, a.code, a.finish)
