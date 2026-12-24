@@ -96,7 +96,7 @@ enum ArtOrder: String, CaseIterable, Identifiable {
 extension CatalogStore {
     private static let artCols = "c.id, c.set_id, c.language, c.name, c.english_name, c.number, c.rarity, c.card_type, c.credit, c.painting_id, c.default_variant, c.image_id, c.image_variant, c.image_exact, a.id, a.key, a.look, a.dex, a.light, a.vivid, a.printings, a.kind, w.x, w.y, w.w, w.h"
     /// One row per artwork: the card that stands for it, and where its illustration sits on that card.
-    private func artRows(_ scope: LanguageScope, _ joins: String = "") -> String { "FROM arts a\(joins) JOIN cards c ON c.id=\(standIn(scope)) LEFT JOIN art_crops w ON w.card=c.id" }
+    private func artRows(_ scope: LanguageScope, _ joins: String = "", from: String = "arts") -> String { "FROM \(from) a\(joins) JOIN cards c ON c.id=\(standIn(scope)) LEFT JOIN art_crops w ON w.card=c.id" }
 
     private func mapArt(_ r: SQLiteDB.Row) -> Art {
         Art(id: r.int(14) ?? 0, key: r.text(15),
@@ -260,7 +260,9 @@ extension CatalogStore {
     func mostPrinted(_ scope: LanguageScope, limit: Int = 24) -> [Art] {
         guard knowsArtwork else { return [] }
         return once("most printed \(scope.rawValue) \(limit)") {
-            (try? db.query("SELECT \(Self.artCols) \(artRows(scope)) WHERE c.image_exact=1 AND a.kind='pokemon' ORDER BY a.printings DESC, a.id LIMIT ?", [.int(limit)], map: mapArt)) ?? []
+            // The few that are shown are chosen before their cards are looked up, which takes a fraction of the time.
+            let few = "(SELECT * FROM arts a WHERE kind='pokemon' AND \(standIn(scope)) IS NOT NULL ORDER BY printings DESC, id LIMIT ?)"
+            return (try? db.query("SELECT \(Self.artCols) \(artRows(scope, from: few)) ORDER BY a.printings DESC, a.id", [.int(limit)], map: mapArt)) ?? []
         }
     }
 

@@ -41,48 +41,94 @@ COVERS = {
     'pink': 'mew-ex-xhos', 'purple': 'gastly-kr2v', 'red': 'blaine-s-growlithe-8xou', 'sky': 'oshawott-140k', 'teal': 'kirlia-toro', 'white': 'altaria-yza9',
     'yellow': 'ninetales-075a', '3d': 'pidove-6pqc',
 }
+SAME = pathlib.Path(__file__).with_name('same_drawings.json')     # what the comparison gets wrong, looked at pair by pair
 SUBTYPES = {'Supporter': 'people', 'Stadium': 'places', 'Stadium Card': 'places', 'Item': 'items', 'Pokémon Tool': 'items', 'Technical Machine': 'items'}
 
 
 # MARK: The same drawing under two names
 
+def grey(file, box):
+    import cv2
+    cv2.setNumThreads(1)
+    im = cv2.cvtColor(np.asarray(illustration(file, box)), cv2.COLOR_RGB2GRAY)
+    return cv2.resize(im, None, fx=360 / max(im.shape), fy=360 / max(im.shape), interpolation=cv2.INTER_AREA)
+
+
 def features(job):
     """What stands out in a picture, wherever it is, however large, and whatever its colours."""
     import cv2
     key, file, box = job
-    cv2.setNumThreads(1)
-    im = cv2.cvtColor(np.asarray(illustration(file, box)), cv2.COLOR_RGB2GRAY)
-    im = cv2.resize(im, None, fx=360 / max(im.shape), fy=360 / max(im.shape), interpolation=cv2.INTER_AREA)
-    points, d = cv2.SIFT_create(500, contrastThreshold=.02).detectAndCompute(im, None)
+    points, d = cv2.SIFT_create(500, contrastThreshold=.02).detectAndCompute(grey(file, box), None)
     if d is None or len(points) < 8: return key, None
     return key, (np.array([p.pt for p in points], np.float32), (np.sqrt(d / np.maximum(d.sum(1, keepdims=True), 1e-6)) * 255).astype(np.uint8))
 
 
-def agree(pair):
-    """How many points of two pictures agree on one position, size and turn, and how much of the picture they cover: a
-    label printed in the corner agrees too, but covers nothing."""
+def lay_over(a, b):
+    """The move, size and turn on which most points of two pictures agree, and the points that do."""
     import cv2
-    a, b = FEATURES.get(pair[0]), FEATURES.get(pair[1])
-    if a is None or b is None: return 0, 0.
+    if a is None or b is None: return None
     near = cv2.BFMatcher(cv2.NORM_L2).knnMatch(a[1].astype(np.float32), b[1].astype(np.float32), k=2)
     near = [m[0] for m in near if len(m) == 2 and m[0].distance < .78 * m[1].distance]
-    if len(near) < 6: return 0, 0.
+    if len(near) < 6: return None
     pa, pb = a[0][[m.queryIdx for m in near]], b[0][[m.trainIdx for m in near]]
     turn, fits = cv2.estimateAffinePartial2D(pa, pb, ransacReprojThreshold=5, maxIters=1500, confidence=.995)
-    if turn is None or not .3 < np.hypot(turn[0, 0], turn[1, 0]) < 3.3: return 0, 0.
+    if turn is None or not .3 < np.hypot(turn[0, 0], turn[1, 0]) < 3.3: return None
     fits = fits.ravel().astype(bool)
+    return turn, pa[fits], pb[fits]
+
+
+def agree(pair):
+    """How many points agree, and how much of the picture they cover: a label printed in the corner agrees too, but covers nothing."""
+    a, b = FEATURES.get(pair[0]), FEATURES.get(pair[1])
+    laid = lay_over(a, b)
+    if laid is None: return 0, 0.
     def cover(p, every):
-        lo, hi = np.percentile(p[fits], [8, 92], axis=0)
+        lo, hi = np.percentile(p, [8, 92], axis=0)
         return float(((hi - lo) / np.maximum(every.max(0) - every.min(0), 1)).min())
-    return int(fits.sum()), max(cover(pa, a[0]), cover(pb, b[0]))
+    return len(laid[1]), max(cover(laid[1], a[0]), cover(laid[2], b[0]))
 
 
-FEATURES = {}
+def lines(im):
+    """Which way the lines of a picture run, however dark or light its two sides are, as strong as they are for their surroundings."""
+    import cv2
+    im = cv2.GaussianBlur(im.astype(np.float32), (0, 0), 1.6)
+    x, y = cv2.Sobel(im, cv2.CV_32F, 1, 0), cv2.Sobel(im, cv2.CV_32F, 0, 1)
+    m = np.hypot(x, y) + 1e-3
+    strong = m / (m + cv2.GaussianBlur(m, (0, 0), 24) + 4) / m ** 2
+    return cv2.GaussianBlur(np.dstack([(x * x - y * y) * strong, 2 * x * y * strong]), (0, 0), 2.2)
+
+
+def middle(pair):
+    """How well the lines agree in the middle (0 to 1) when one picture lies on the other. Eevee in eight costumes, two
+    Unown and two professors stand before one backdrop, and most points agree; the figures don't."""
+    import cv2
+    laid = lay_over(FEATURES.get(pair[0]), FEATURES.get(pair[1]))
+    if laid is None: return 0.
+    a, b = GREY[pair[0]], GREY[pair[1]]
+    size = b.shape[::-1]
+    on = cv2.warpAffine(np.ones_like(a, np.float32), laid[0], size) > .5
+    if not on.any(): return 0.
+    va, vb = lines(cv2.warpAffine(a, laid[0], size, flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)), lines(b)
+    maps = [(va * vb).sum(2) * on, (va ** 2).sum(2) * on, (vb ** 2).sum(2) * on, on]
+    ys, xs = np.where(on)
+    rows, columns = np.linspace(ys.min(), ys.max() + 1, 9).astype(int), np.linspace(xs.min(), xs.max() + 1, 11).astype(int)
+    parts = lambda m: np.array([[m[r:s, c:d].sum() for c, d in zip(columns, columns[1:])] for r, s in zip(rows, rows[1:])], float)
+    dot, ea, eb, covered = map(parts, maps)
+    y, x = np.mgrid[0:8, 0:10]
+    weight = np.sqrt(ea * eb) * np.exp(-(((y + .5) / 8 - .5) / .26) ** 2 - (((x + .5) / 10 - .5) / .26) ** 2)
+    weight[covered < .5 * np.outer(np.diff(rows), np.diff(columns))] = 0
+    return float((dot / np.sqrt(ea * eb + 1e-6) * weight).sum() / max(weight.sum(), 1e-6))
+
+
+FEATURES, GREY = {}, {}
 
 
 def same_drawings(arts, who, files, cache):
-    """Groups of artworks that are one drawing: another crop, foil, background colour or print of it. {key: first key}"""
+    """Groups of artworks that are one drawing: another crop, foil, background or print of it. {key: first key}"""
     known = json.loads(cache.read_text()) if cache.exists() else {}
+    seen = json.loads(SAME.read_text())
+    alike = {frozenset(p) for p in seen['same']}
+    side = [{k: n for n, group in enumerate(groups) for k in group} for groups in seen['apart']]
     pairs = []
     for mine in who.values():
         if len(mine) < 2: continue
@@ -95,13 +141,26 @@ def same_drawings(arts, who, files, cache):
         with Pool(4) as pool: FEATURES.update(pool.imap_unordered(features, jobs, chunksize=64))
         with Pool(4) as pool: known.update({f'{a} {b}': r for (a, b), r in zip(new, pool.map(agree, new, chunksize=200))})
         cache.write_text(json.dumps(known))
+    def points_agree(likeness, a, b):
+        n, cover = known[f'{a} {b}'][:2]
+        return likeness > .95 or (n >= 12 and cover >= .25)
+    pairs = [(a, b) for p in pairs if points_agree(*p) for a, b in [p[1:]]]
+    new = [(a, b) for a, b in pairs if len(known[f'{a} {b}']) < 3]
+    if new:
+        jobs = [(k, files(arts.pictures[arts.at[k]]), arts.boxes[arts.at[k]]) for k in sorted({k for p in new for k in p})]
+        with Pool(4) as pool:
+            FEATURES.update(pool.imap_unordered(features, jobs, chunksize=64))
+            GREY.update(zip((j[0] for j in jobs), pool.starmap(grey, [j[1:] for j in jobs], chunksize=64)))
+        with Pool(4) as pool:
+            for (a, b), m in zip(new, pool.map(middle, new, chunksize=20)): known[f'{a} {b}'] = [*known[f'{a} {b}'], round(m, 3)]
+        cache.write_text(json.dumps(known))
     first = {}
     def root(k):
         while first.get(k, k) != k: k = first[k]
         return k
-    for likeness, a, b in pairs:
-        n, cover = known[f'{a} {b}']
-        if likeness > .95 or (n >= 12 and cover >= .25) or (n >= 25 and cover >= .15):
+    for a, b in pairs:
+        if any(a in s and b in s and s[a] != s[b] for s in side): continue
+        if known[f'{a} {b}'][2] >= .73 or frozenset((a, b)) in alike:
             a, b = sorted((root(a), root(b)), key=arts.at.get)
             first[b] = a
     return {k: root(k) for k in arts.keys}
@@ -210,8 +269,9 @@ def main():
     db = sqlite3.connect(f'file:{a.catalog}?mode=ro', uri=True)
     arts = Artworks(a.catalog, a.derived)
     cards = collections.OrderedDict()
-    columns = ('id', 'language', 'name', 'type', 'image', 'exact', 'painting')
-    for r in db.execute("SELECT id, language, COALESCE(english_name, name), card_type, image_id, image_exact, painting_id FROM cards ORDER BY COALESCE(released_sort, ''), sort, id"):
+    columns = ('id', 'language', 'name', 'type', 'image', 'exact', 'painting', 'plain')
+    for r in db.execute('''SELECT c.id, c.language, COALESCE(c.english_name, c.name), c.card_type, c.image_id, c.image_exact, c.painting_id, COALESCE(s.type, '')='expansion'
+                           FROM cards c LEFT JOIN sets s ON s.id=c.set_id ORDER BY COALESCE(c.released_sort, ''), c.sort, c.id'''):
         c = dict(zip(columns, r))
         cards.setdefault(c['painting'] or c['id'], []).append(c)
     cards = {k: v for k, v in cards.items() if any(c['exact'] for c in v)}
@@ -248,11 +308,13 @@ def main():
                 x, y = max(0, x), max(0, y)
                 rows['art_crops'].append((c['id'], x, y, min(w, 1000 - x), min(h, 1000 - y)))
         def best(language):
-            """The print that shows it best: cut out cleanly, then the largest, then the first."""
+            """The print that shows it best: cut out cleanly and large, from an expansion rather than a promo with a stamp in
+            the picture, then the largest, then the first."""
             # A handful of promos exist in other languages only. They stand on the English side, as in the app.
             own = [c for c in mine if c['exact'] and (c['language'] == language or (language == 'en' and c['language'] != 'ja' and all(d['language'] != 'en' for d in mine)))]
-            size = lambda c: round(float(box[c['image']][2] * box[c['image']][3]), 2) if c['image'] in box else -1
-            return max(own, key=size)['id'] if own else None
+            size = {c['id']: float(box[c['image']][2] * box[c['image']][3]) if c['image'] in box else -1 for c in own}
+            enough = .85 * max(size.values(), default=0)
+            return max(own, key=lambda c: (size[c['id']] >= enough, c['plain'], round(size[c['id']], 2)))['id'] if own else None
         stands[k] = best('en'), best('ja')
         n = arts.at.get(k)
         light, vivid, palette = 60, 30, None

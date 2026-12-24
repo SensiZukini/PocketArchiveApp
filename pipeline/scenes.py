@@ -23,29 +23,29 @@ HERE = pathlib.Path(__file__).parent
 LABELS, WORDS = HERE / 'scene_labels.json', HERE / 'scene_words.npz'
 # id: how far down the ranking is right, how far it may fit, phrases for the image model. Names: artwork_tables.SCENES.
 SCENES = {
-    'forest': (200, 809, ['a scene in a forest with trees', 'deep woods, jungle', 'among the trees of a forest']),
-    'meadow': (234, 519, ['a scene in a green meadow', 'an open field of grass', 'a grassy plain under the sky']),
-    'flowers': (334, 811, ['a field of flowers', 'surrounded by colorful flowers', 'flowers in bloom']),
+    'forest': (201, 814, ['a scene in a forest with trees', 'deep woods, jungle', 'among the trees of a forest']),
+    'meadow': (235, 524, ['a scene in a green meadow', 'an open field of grass', 'a grassy plain under the sky']),
+    'flowers': (334, 813, ['a field of flowers', 'surrounded by colorful flowers', 'flowers in bloom']),
     'garden': (0, 48, ['a farm with crops', 'a vegetable garden', 'an orchard with fruit and berries']),
     'river': (0, 193, ['a river flowing', 'a calm lake or pond', 'a waterfall']),
-    'sea': (0, 100, ['the open sea with waves', 'surfing on ocean waves', 'the surface of the ocean']),
-    'beach': (0, 115, ['a scene on a sandy beach', 'the seashore', 'a tropical beach with palm trees']),
+    'sea': (0, 101, ['the open sea with waves', 'surfing on ocean waves', 'the surface of the ocean']),
+    'beach': (0, 116, ['a scene on a sandy beach', 'the seashore', 'a tropical beach with palm trees']),
     'underwater': (250, 413, ['an underwater scene', 'deep under the sea with bubbles', 'a coral reef under water']),
-    'mountains': (0, 213, ['a mountain landscape', 'mountain peaks in the background', 'standing on a mountain top']),
+    'mountains': (0, 216, ['a mountain landscape', 'mountain peaks in the background', 'standing on a mountain top']),
     'cave': (0, 105, ['inside a dark cave', 'a cavern with glowing crystals', 'rock walls of a cave']),
-    'volcano': (0, 86, ['a volcano erupting', 'flowing lava', 'molten lava and rocks']),
+    'volcano': (0, 88, ['a volcano erupting', 'flowing lava', 'molten lava and rocks']),
     'desert': (0, 133, ['a desert with sand dunes', 'a dry rocky canyon', 'a sandstorm in the desert']),
-    'snow': (0, 263, ['a snowy landscape', 'ice and snow, frozen land', 'winter scene covered with snow']),
+    'snow': (0, 264, ['a snowy landscape', 'ice and snow, frozen land', 'winter scene covered with snow']),
     'highsky': (0, 128, ['high up in the sky above the clouds', 'flying through the clouds', 'a view from high in the air']),
     'space': (0, 70, ['outer space with stars and planets', 'floating in space', 'a galaxy', 'a sky full of stars']),
-    'town': (0, 261, ['a city street with buildings', 'a modern city skyline', 'a small village with houses', 'old town rooftops']),
-    'stone': (0, 114, ['ancient ruins', 'an old stone temple', 'a castle', 'a medieval fortress or palace']),
-    'indoors': (0, 265, ['inside a room of a house', 'an indoor scene with furniture', 'a living room or bedroom']),
-    'machines': (0, 78, ['a laboratory with machines', 'a factory with pipes', 'high tech machinery and computers']),
-    'arena': (0, 66, ['a battle in a stadium arena', 'on a stage with spotlights', 'a crowd in a stadium']),
-    'bluesky': (0, 230, ['a bright blue sky with white clouds', 'a sunny day', 'clear blue sky']),
+    'town': (0, 292, ['a city street with buildings', 'a modern city skyline', 'a small village with houses', 'old town rooftops']),
+    'stone': (0, 116, ['ancient ruins', 'an old stone temple', 'a castle', 'a medieval fortress or palace']),
+    'indoors': (0, 294, ['inside a room of a house', 'an indoor scene with furniture', 'a living room or bedroom']),
+    'machines': (0, 83, ['a laboratory with machines', 'a factory with pipes', 'high tech machinery and computers']),
+    'arena': (0, 73, ['a battle in a stadium arena', 'on a stage with spotlights', 'a crowd in a stadium']),
+    'bluesky': (0, 239, ['a bright blue sky with white clouds', 'a sunny day', 'clear blue sky']),
     'sunset': (0, 0, ['a sunset with an orange sky', 'evening glow, golden hour', 'the sun going down']),
-    'night': (0, 249, ['a scene at night', 'dark night sky with stars', 'nighttime']),
+    'night': (0, 250, ['a scene at night', 'dark night sky with stars', 'nighttime']),
     'moon': (0, 139, ['a big full moon', 'a crescent moon in the night sky', 'moonlight']),
     'rain': (0, 0, ['a rainy day', 'rain falling', 'puddles and raindrops, umbrella']),
     'storm': (0, 224, ['a thunderstorm with lightning', 'lightning bolts in a dark sky', 'stormy clouds']),
@@ -54,21 +54,21 @@ SCENES = {
     'autumn': (0, 81, ['autumn leaves', 'a forest in fall colors', 'red and orange maple leaves']),
     'festival': (0, 0, ['fireworks at a festival', 'christmas decorations', 'a party with lanterns, halloween pumpkins']),
     'sleeping': (0, 113, ['a sleeping pokemon', 'taking a nap', 'sleeping with closed eyes']),
-    'food': (0, 187, ['eating food', 'delicious food on a table', 'eating a fruit or a berry']),
-    'friends': (230, 484, ['several pokemon together as friends', 'two pokemon side by side', 'a group of happy pokemon']),
-    'crowd': (0, 115, ['a huge crowd of many pokemon', 'lots of pokemon gathered', 'a swarm']),
-    'person': (0, 242, ['a pokemon trainer with a pokemon', 'a person and a pokemon together', 'a girl or a boy with a pokemon']),
-    'flying': (809, 896, ['a pokemon flying in the air', 'soaring with spread wings', 'gliding through the sky']),
-    'swimming': (490, 801, ['a pokemon swimming in water', 'swimming under water', 'splashing in the water']),
-    'battle': (815, 1585, ['a pokemon using a powerful attack', 'fierce battle with energy blast', 'attacking with fire or lightning']),
-    'spooky': (209, 335, ['spooky and eerie, haunted', 'a creepy ghost in the dark', 'a haunted house or graveyard']),
-    'closeup': (0, 284, ['a close-up portrait of a face', 'extreme close up of the head', 'a face filling the frame']),
-    'wide': (0, 146, ['a vast landscape with a tiny pokemon', 'a small figure in wide scenery', 'a panoramic view']),
+    'food': (0, 190, ['eating food', 'delicious food on a table', 'eating a fruit or a berry']),
+    'friends': (241, 501, ['several pokemon together as friends', 'two pokemon side by side', 'a group of happy pokemon']),
+    'crowd': (0, 126, ['a huge crowd of many pokemon', 'lots of pokemon gathered', 'a swarm']),
+    'person': (0, 253, ['a pokemon trainer with a pokemon', 'a person and a pokemon together', 'a girl or a boy with a pokemon']),
+    'flying': (817, 905, ['a pokemon flying in the air', 'soaring with spread wings', 'gliding through the sky']),
+    'swimming': (491, 804, ['a pokemon swimming in water', 'swimming under water', 'splashing in the water']),
+    'battle': (834, 1635, ['a pokemon using a powerful attack', 'fierce battle with energy blast', 'attacking with fire or lightning']),
+    'spooky': (212, 338, ['spooky and eerie, haunted', 'a creepy ghost in the dark', 'a haunted house or graveyard']),
+    'closeup': (0, 302, ['a close-up portrait of a face', 'extreme close up of the head', 'a face filling the frame']),
+    'wide': (0, 151, ['a vast landscape with a tiny pokemon', 'a small figure in wide scenery', 'a panoramic view']),
     'watercolor': (0, 219, ['a watercolor painting', 'soft watercolor wash', 'delicate watercolor illustration']),
-    'crayon': (0, 368, ['a crayon drawing', 'a colored pencil drawing', "a child's drawing with pastels"]),
-    'flat': (214, 293, ['flat graphic design illustration', 'minimalist vector art with bold shapes', 'a pop art poster']),
+    'crayon': (0, 369, ['a crayon drawing', 'a colored pencil drawing', "a child's drawing with pastels"]),
+    'flat': (214, 294, ['flat graphic design illustration', 'minimalist vector art with bold shapes', 'a pop art poster']),
     'clay': (230, 270, ['a clay figure', 'a handmade felt or plush doll', 'a diorama made of clay, craft']),
-    '3d': (659, 659, ['a 3d render, computer graphics', 'cgi pokemon model', 'a glossy 3d rendered character']),
+    '3d': (665, 665, ['a 3d render, computer graphics', 'cgi pokemon model', 'a glossy 3d rendered character']),
     'prism': (287, 328, ['a picture entirely in rainbow colors', 'rainbow gradient holographic illustration', 'pastel rainbow colored line art']),
     'gold': (0, 43, ['a picture entirely in gold', 'golden metallic engraving, all gold', 'gold foil line art of a character']),
 }
@@ -126,7 +126,7 @@ def order(score, y):
     return float((torch.cumsum(y, 0) / torch.arange(1, len(y) + 1) * y).sum() / max(1, y.sum()))
 
 
-def learn(arts, energy, out):
+def learn(arts, apart, out):
     import torch
     labels = json.loads(LABELS.read_text())
     E, Z = torch.tensor(arts.vectors), torch.tensor(words_fit(arts.raw))
@@ -155,7 +155,7 @@ def learn(arts, energy, out):
             if best is None or o > best[0] + .002: best = (o, strength)
         W, b = fit(torch.cat([mine, rest]), torch.cat([y, y0]), torch.cat([w, w0]), best[1])
         s = (X(list(range(len(arts.keys)))) @ W + b).numpy()
-        s[energy] = -99
+        s[apart] = -99      # symbols, halves of a picture and pictures on their side show no scene
         scores.append(s)
         print(f'{scene:11} looked at {len(seen):4}, true {int(yes):4}, order {best[0]:.2f}, said yes to {(s > 0).sum():5}', flush=True)
     np.savez(out / 'scenes.npz', keys=np.array(arts.keys), scenes=np.array(list(SCENES)), score=np.stack(scores, 1).astype(np.float32))
@@ -237,8 +237,10 @@ def main():
     arts = Artworks(a.catalog, a.out)
     if a.what == 'sheet': return sheet(arts, a.scene, a.out, a.pictures, a.spread)
     import sqlite3
-    energy = {k for k, in sqlite3.connect(a.catalog).execute("SELECT COALESCE(painting_id, id) FROM cards WHERE card_type='energy'")}
-    learn(arts, np.array([k in energy for k in arts.keys]), a.out)
+    from find_artwork import partial
+    rows = sqlite3.connect(a.catalog).execute('SELECT COALESCE(c.painting_id, c.id), c.name, c.card_type, t.body FROM cards c LEFT JOIN card_text t ON t.card_id=c.id')
+    apart = {k for k, name, typ, body in rows if partial(name, typ, json.loads(body).get('stage') if body else None)}
+    learn(arts, np.array([k in apart for k in arts.keys]), a.out)
 
 
 if __name__ == '__main__':

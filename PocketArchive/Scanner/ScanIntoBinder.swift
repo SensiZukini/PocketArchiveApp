@@ -481,7 +481,7 @@ struct ScanBinderReview: View {
         let n = d.plan.placed + d.plan.toTray, added = d.recorded.reduce(0) { $0 + $1.quantity }, left = d.missing.reduce(0) { $0 + $1.count }
         VStack(alignment: .leading, spacing: 3) {
             Lettering(n == 0 ? "All in place" : "\(cardCount(n)) placed", .hero)
-            Text("In \(d.binder.name). " + (added > 0 ? "\(cardCount(added)) joined your collection." : "Your collection hasn't changed.")).font(.subheadline).foregroundStyle(.secondary)
+            Text("In \(d.binder.name). " + (added > 0 ? "\(cardCount(added)) joined your collection." : "Your collection hasn't changed\(left == 0 ? "" : left == 1 ? "; one of the scanned cards isn't in it" : "; \(left) of the scanned cards aren't in it").")).font(.subheadline).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-placed")
         ScanPages(plan: d.plan, firstLeft: d.binder.firstPageLeft)
