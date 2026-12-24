@@ -383,7 +383,7 @@ struct MarketLinks: View {
     private struct Site: Identifiable { let name: String; let detail: String; let url: String; var id: String { url } }
 
     var body: some View {
-        let enc = "\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let enc = PriceService.queryValue("\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)")
         let sites = sites(enc)
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Find one", subtitle: "Product pages are for this exact card. Searches may include other printings.")
@@ -410,7 +410,8 @@ struct MarketLinks: View {
         if let t = ids?.tcgplayer { out.append(Site(name: "TCGplayer", detail: "Product page", url: "https://www.tcgplayer.com/product/\(t)")) }
         if let m = ids?.cardmarket { out.append(Site(name: "Cardmarket", detail: "Product page", url: "https://www.cardmarket.com/en/Pokemon/Products?idProduct=\(m)")) }
         out.append(Site(name: "TCGplayer", detail: "Search", url: "https://www.tcgplayer.com/search/pokemon/product?q=\(enc)"))
-        out.append(Site(name: "eBay", detail: "Search", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)"))
+        out.append(Site(name: "eBay", detail: "Recently sold", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)&LH_Sold=1&LH_Complete=1&_sop=13"))
+        out.append(Site(name: "eBay", detail: "For sale", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)"))
         if card.language == .ja {
             out.append(Site(name: "Mercari", detail: "Search", url: "https://jp.mercari.com/search?keyword=\(enc)"))
             out.append(Site(name: "Yahoo Auctions", detail: "Search", url: "https://auctions.yahoo.co.jp/search/search?p=\(enc)"))

@@ -70,7 +70,7 @@ struct MarketPanel: View {
         }
         .surface()
         if let day = prices.values.flatMap({ $0 }).first?.day {
-            Note("From TCGplayer (USD) and Cardmarket (EUR) via prices.cardcorpus.com, as of \(longDate(day)). Prices are for ungraded copies.")
+            Note("Market prices worked out from recent sales, as of \(longDate(day)): TCGplayer (USD) and Cardmarket (EUR), via prices.cardcorpus.com. For ungraded copies. Renewed every day.")
         }
     }
 

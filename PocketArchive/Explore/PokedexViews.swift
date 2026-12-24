@@ -522,7 +522,7 @@ struct AboutView: View {
                 "Species height, weight and evolution: PokéAPI (BSD 3-Clause data).",
                 "Official Japanese card database (pokemon-card.com): reference search links only.",
                 "Cameos: TCGdex cards-database (MIT), community-documented.",
-                "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), fetched live with only the public set id; nothing about you is sent.",
+                "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day with only the public ids of the sets; nothing about you is sent.",
                 "Artwork tags, palettes and similarity: computed on your PC with the SigLIP ViT-B/16 image model (Apache 2.0) from the card pictures.",
             ])
             block("Why Pokémon TCG Pocket is excluded", ["Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム."])

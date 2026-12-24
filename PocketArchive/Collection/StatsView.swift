@@ -43,7 +43,7 @@ struct StatsView: View {
             }
         }
         .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)
-        .task(id: holdings.count) { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
+        .task(id: "\(holdings.count) \(model.pricesRenewed)") { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
     }
 
     /// Japanese sets write the code after the name ("Common (C)"); both languages count as one rarity here.
@@ -103,13 +103,17 @@ struct CollectionValue: Equatable {
     var unpriced: Int
     var day: String
 
+    /// "$34.20", or two amounts when some cards only have a price in euros.
+    var text: String? {
+        totals.isEmpty ? nil : totals.keys.sorted().reversed().map { (totals[$0] ?? 0).formatted(.currency(code: $0)) }.joined(separator: " + ")
+    }
+
     /// Prefers TCGplayer (USD); falls back to Cardmarket (EUR) for a variant TCGplayer doesn't price.
     static func compute(_ items: [(card: String, variant: String?, qty: Int)]) async -> CollectionValue {
         var v = CollectionValue(totals: [:], priced: 0, unpriced: 0, day: "")
         for it in items {
             guard let variant = it.variant else { v.unpriced += it.qty; continue }
-            let ps = await PriceService.shared.prices(card: it.card)[variant] ?? []
-            if let p = ps.first(where: { $0.market == "tcgplayer" && $0.price != nil }) ?? ps.first(where: { $0.price != nil }), let price = p.price {
+            if let p = await PriceService.shared.price(card: it.card, variant: variant), let price = p.price {
                 v.totals[p.currency, default: 0] += price * Double(it.qty); v.priced += it.qty; v.day = max(v.day, p.day)
             } else { v.unpriced += it.qty }
         }
@@ -129,7 +133,7 @@ struct ValuePanel: View {
                 }
                 Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". Prices of \(longDate(value.day))").")
                     .font(.subheadline).foregroundStyle(.secondary)
-                Note("TCGplayer market price (USD), or Cardmarket (EUR) where TCGplayer has none. Condition and grading are not priced.").padding(.top, 8)
+                Note("TCGplayer's market price (USD), worked out from recent sales, or Cardmarket's (EUR) where it has none. Renewed every day by itself. Condition and grading are not priced.").padding(.top, 8)
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 60)
             }
