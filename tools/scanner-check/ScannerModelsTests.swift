@@ -19,6 +19,9 @@ final class ScannerModelsTests: XCTestCase {
         var known: [Card] { cards.filter { $0.id.hasPrefix("english/") || $0.id.hasPrefix("japanese/") } }
     }
 
+    /// Every line at once: a crash would take the ones still waiting with it.
+    override class func setUp() { setvbuf(stdout, nil, _IOLBF, 0) }
+
     private let queue = DispatchQueue(label: "scan", qos: .userInitiated)
     /// On a queue of its own and with the memory given back after every step, as the app does it (`ScanWorker`).
     private func work<T>(_ body: @escaping () throws -> T) async throws -> T {
