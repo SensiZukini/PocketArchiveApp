@@ -5,8 +5,8 @@ import CryptoKit
 /// per-file SHA-256 verification into staging, resumable, then atomic activation.
 ///
 /// A pack can come as one file or as numbered parts. Parts go in one at a time and in any order; staging keeps what is
-/// in, and the installed catalog stays in use until nothing is missing. Pictures the installed catalog already has, byte
-/// for byte, are taken from it, so a part that holds only those isn't needed.
+/// in, and the installed catalog stays in use until nothing is missing. Files the installed catalog already has, byte for
+/// byte, are taken from it, so a part that holds only those isn't needed.
 enum CatalogLocation {
     static var base: URL {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Catalog", isDirectory: true)
@@ -26,7 +26,7 @@ struct PackManifest: Codable {
     let fixture: Bool
     let catalog_sha256: String
     let total_bytes: Int64
-    let part: Int?               // format 2: this file is one part of the pack
+    let part: Int?               // format 2 and 3: this file is one part of the pack
     let parts: Int?
     let entries: [Entry]
 }
@@ -80,7 +80,7 @@ actor PackImporter {
         guard let manifest = try? JSONDecoder().decode(PackManifest.self, from: blob) else { throw PackError.badManifest }
         switch manifest.format {
         case 1: guard manifest.part == nil else { throw PackError.badManifest }
-        case 2: guard let part = manifest.part, let parts = manifest.parts, (2...99).contains(parts), (1...parts).contains(part) else { throw PackError.badManifest }
+        case 2, 3: guard let part = manifest.part, let parts = manifest.parts, (2...99).contains(parts), (1...parts).contains(part) else { throw PackError.badManifest }
         default: throw PackError.unsupported(manifest.format)
         }
         return (manifest, 16 + len)
@@ -95,38 +95,45 @@ actor PackImporter {
     /// The catalog of the installed pack, for packs installed in parts.
     static func installedSHA() -> String? { (try? JSONDecoder().decode(StagedPack.self, from: Data(contentsOf: installedURL)))?.catalogSHA }
 
-    private struct Picture { let file: String; let sha: String; let bytes: Int; let part: Int }
-    private static func pictures(_ store: CatalogStore, inParts: Bool) -> [Picture] {
-        (try? store.db.query("SELECT file, sha256, bytes, \(inParts ? "part" : "0") FROM images") {
-            Picture(file: $0.text(0), sha: $0.text(1), bytes: $0.int(2) ?? -1, part: $0.int(3) ?? 0)
-        }) ?? []
+    private struct PackFile { let path: String; let sha: String; let bytes: Int; let part: Int }
+    /// Everything a catalog says belongs to it: the card pictures and, from format 3 on, the artwork, logos and scanner.
+    private static func files(_ store: CatalogStore, inParts: Bool) -> [PackFile] {
+        ["images", "pack_files"].flatMap { table in
+            (try? store.db.query("SELECT file, sha256, bytes, \(inParts ? "part" : "0") FROM \(table)") {
+                PackFile(path: $0.text(0), sha: $0.text(1), bytes: $0.int(2) ?? -1, part: $0.int(3) ?? 0)
+            }) ?? []
+        }
     }
 
-    /// The parts still needed. Until part 1 brings the catalog that's every other part; after that, the ones with a picture
-    /// neither staging nor the installed catalog has. Pictures the installed catalog has are linked in, which takes no space.
+    /// The parts still needed. Until part 1 brings the catalog that's every other part; after that, the ones with a file
+    /// neither staging nor the installed catalog has. Files the installed catalog has are linked in, which takes no space.
     private static func partsNeeded(_ s: StagedPack) throws -> [Int] {
         let open = Set(1...(s.parts ?? 1)).subtracting(s.done ?? [])
         guard !open.contains(1) else { return open.sorted() }
         let fm = FileManager.default, staging = CatalogLocation.staging, active = CatalogLocation.active
         var installed: [String: String] = [:]
-        if let old = try? CatalogStore(root: active) { for p in pictures(old, inParts: false) { installed[p.file] = p.sha } }
+        if let old = try? CatalogStore(root: active) { for f in files(old, inParts: false) { installed[f.path] = f.sha } }
         var missing = Set<Int>(), folders = Set<String>()
-        for p in pictures(try CatalogStore(root: staging), inParts: true) where open.contains(p.part) {
-            guard isSafe(p.file) else { throw PackError.unsafePath(p.file) }
-            let dest = staging.appendingPathComponent(p.file)
+        for f in files(try CatalogStore(root: staging), inParts: true) where open.contains(f.part) {
+            guard isSafe(f.path) else { throw PackError.unsafePath(f.path) }
+            let dest = staging.appendingPathComponent(f.path)
             if fm.fileExists(atPath: dest.path) { continue }
-            if installed[p.file] == p.sha {
-                let have = active.appendingPathComponent(p.file)
-                if size(of: have) == p.bytes {
-                    let folder = dest.deletingLastPathComponent()
-                    if folders.insert(folder.path).inserted { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
-                    if (try? fm.linkItem(at: have, to: dest)) != nil { continue }
-                }
+            let have = active.appendingPathComponent(f.path)
+            // Catalogs before format 3 don't list their artwork and logos, so those few files are read to be sure.
+            if size(of: have) == f.bytes, (installed[f.path] ?? sha256(of: have)) == f.sha {
+                let folder = dest.deletingLastPathComponent()
+                if folders.insert(folder.path).inserted { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+                if (try? fm.linkItem(at: have, to: dest)) != nil { continue }
             }
-            missing.insert(p.part)
+            missing.insert(f.part)
         }
         return missing.sorted()
     }
+
+    private static func sha256(of url: URL) -> String? {
+        (try? Data(contentsOf: url, options: .mappedIfSafe)).map { hex(SHA256.hash(data: $0)) }
+    }
+    private static func hex(_ digest: SHA256.Digest) -> String { digest.map { String(format: "%02x", $0) }.joined() }
 
     private static func size(of url: URL) -> Int? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int }
 
@@ -195,8 +202,7 @@ actor PackImporter {
                 left -= Int64(chunk.count)
             }
             try out.close()
-            let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-            guard digest == e.sha256 else { try? fm.removeItem(at: tmp); throw PackError.checksum(e.path) }
+            guard Self.hex(hasher.finalize()) == e.sha256 else { try? fm.removeItem(at: tmp); throw PackError.checksum(e.path) }
             if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
             try fm.moveItem(at: tmp, to: dest)
             offset += UInt64(e.size); written += e.size

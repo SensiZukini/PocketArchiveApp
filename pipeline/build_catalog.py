@@ -219,7 +219,7 @@ def main():
         ('artists', False, 'Artist thumbnails (fixed crops) not yet produced and verified for the full directory.', ''),
         ('cameos', False, 'No independently verified complete cameo inventory.', ''),
         ('connecting_art', False, 'Source pieces data not independently verified for geometry and completeness.', ''),
-        ('scanner', False, 'CardCorpus model integration not validated on iOS.', ''),
+        ('scanner', False, 'This catalog was built without the scanner files.', ''),
         ('prices', False, 'No price source connected in this build; prices are never fabricated.', ''),
         ('artwork_explorer', False, 'Research only.', ''), ('palette_search', False, 'Research only.', ''),
         ('visual_similarity', False, 'Research only.', ''), ('family_tree', False, 'Relationship audit not complete.', ''),

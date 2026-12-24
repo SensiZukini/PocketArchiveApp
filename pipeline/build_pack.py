@@ -11,12 +11,13 @@ atomically swaps the staging folder in as the active catalog.
 
     python -I pipeline/build_pack.py --root "C:/.../Pocket Archiveq" --catalog ../PocketArchiveWork/pack/catalog.sqlite \
         --out ../PocketArchiveWork/PocketArchive-2026-12-16.papack [--scanner ../PocketArchiveWork/scanner-pack]
-Format v2 is the same file, split: every part is a .papack of its own with format:2, part, parts and pack_total_bytes in
+Format v3 is the same file, split: every part is a .papack of its own with format:3, part, parts and pack_total_bytes in
 its manifest and the same catalog_sha256. --part-size writes <out>-NN-of-MM.papack files no larger than that many bytes.
-Part 1 holds the catalog, artwork, logos and symbols; images.part says which part holds each card picture, so the app can
-tell which parts it still needs and take pictures it already has from the installed catalog. Pictures of cards without a
-Pokémon come last, from the start of a part of their own: packs built before 2026-12-23 already hold them at 960 px.
---scanner adds the files build_scanner.py wrote, under scanner/ (matcher weights, EN/JA index, licences).
+Part 1 holds the catalog; images.part and pack_files (every other file) say which part holds what, so the app can tell
+which parts it still needs and take the files it already has from the installed catalog. --since names the parts of the
+pack people have now: whatever is new since then goes first, so an update takes only the first few parts. (Format v2, the
+packs of 2026-12-23, had the artwork and logos in part 1 and no pack_files.)
+--scanner adds what build_scanner.py wrote, under scanner/ (models, index of card fingerprints, licences).
 """
 import argparse, datetime, hashlib, json, pathlib, shutil, sqlite3, struct, sys
 
@@ -34,7 +35,7 @@ def sha256(p):
 def write_pack(out, files, extra, fixture, catalog_sha):
     """files: (path in the pack, file on disk, sha256). Every file is read once and checked against its hash as it is copied."""
     entries = [{'path': rel, 'size': p.stat().st_size, 'sha256': h} for rel, p, h in files]
-    manifest = {'format': 2 if extra else 1, 'pack_version': datetime.date.today().isoformat(), 'fixture': fixture,
+    manifest = {'format': 3 if extra else 1, 'pack_version': datetime.date.today().isoformat(), 'fixture': fixture,
                 'created': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
                 'catalog_sha256': catalog_sha, 'total_bytes': sum(e['size'] for e in entries), **extra, 'entries': entries}
     blob = json.dumps(manifest, separators=(',', ':')).encode()
@@ -62,6 +63,7 @@ def main():
     ap.add_argument('--out', required=True, type=pathlib.Path)
     ap.add_argument('--scanner', type=pathlib.Path, help='folder written by build_scanner.py')
     ap.add_argument('--part-size', type=int, help='split into parts no larger than this many bytes')
+    ap.add_argument('--since', type=pathlib.Path, nargs='+', default=[], help='every part of the previous pack: files it lacks go into the first parts')
     ap.add_argument('--reserve', type=int, default=8 << 20, help='room left in part 1 for the catalog to grow when the part numbers go in')
     a = ap.parse_args()
     root = a.root.resolve()
@@ -70,7 +72,9 @@ def main():
         catalog = a.out.with_suffix('.catalog.sqlite')
         shutil.copyfile(a.catalog, catalog)
         w = sqlite3.connect(catalog)
-        w.execute('ALTER TABLE images ADD COLUMN part INTEGER NOT NULL DEFAULT 1'); w.commit(); w.close()
+        w.execute('ALTER TABLE images ADD COLUMN part INTEGER NOT NULL DEFAULT 1')
+        w.execute('CREATE TABLE pack_files (file TEXT PRIMARY KEY, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, part INTEGER NOT NULL)')
+        w.commit(); w.close()
     db = sqlite3.connect(f'file:{catalog}?mode=ro', uri=True)
     fixture = db.execute("SELECT value FROM meta WHERE key='fixture'").fetchone()[0] == '1'
     srcdirs = {'cardcorpus-img-480': root / 'pokemon_images_480' / 'images',
@@ -88,39 +92,50 @@ def main():
     if a.scanner:
         if not (a.scanner / 'config.json').exists() or not (a.scanner / 'LICENSE-DINOv3.md').exists():
             raise SystemExit(f'{a.scanner}: not a build_scanner.py folder')
-        base += [(f'scanner/{p.name}', p, sha256(p)) for p in sorted(a.scanner.iterdir()) if p.is_file()]
+        base += [(f'scanner/{p.relative_to(a.scanner).as_posix()}', p, sha256(p)) for p in sorted(a.scanner.rglob('*')) if p.is_file()]   # a .mlpackage is a folder
     if not a.part_size:
         db.close()
         digest = sha256(catalog)
         write_pack(a.out, [('catalog.sqlite', catalog, digest)] + [f for _, f in pictures] + base, {}, fixture, digest)
         return
 
-    # Card pictures in set order, so a part holds neighbouring sets; those without a Pokémon last.
-    order, late = {}, {}
-    for n, (cid, iid) in enumerate(db.execute("""SELECT v.card_id, v.image_id FROM variants v JOIN cards c ON c.id=v.card_id JOIN sets s ON s.id=c.set_id
-                                                 WHERE v.image_exact=1 ORDER BY s.sort, c.sort, v.sort""")):
+    # What an installed app lacks first, then the rest; the scanner before the artwork, and pictures in set order, so a part
+    # holds neighbouring sets.
+    order = {}
+    for n, (iid,) in enumerate(db.execute("""SELECT v.image_id FROM variants v JOIN cards c ON c.id=v.card_id JOIN sets s ON s.id=c.set_id
+                                             WHERE v.image_exact=1 ORDER BY s.sort, c.sort, v.sort""")):
         order.setdefault(iid, n)
-        late[iid] = late.get(iid, True) and not db.execute('SELECT 1 FROM card_species WHERE card_id=?', (cid,)).fetchone()
     db.close()
-    pictures.sort(key=lambda x: (late.get(x[0], False), order.get(x[0], 1 << 40)))
-    parts, room, held = [[]], a.part_size - packed_size([('catalog.sqlite', catalog, '')] + base) - a.reserve, False
-    for iid, f in pictures:
+    installed = {}
+    for pack in a.since:
+        with pack.open('rb') as f:
+            if f.read(8) != MAGIC:
+                raise SystemExit(f'{pack}: not a .papack')
+            installed.update({e['path']: e['sha256'] for e in json.loads(f.read(struct.unpack('<Q', f.read(8))[0]))['entries']})
+    pictures.sort(key=lambda x: order.get(x[0], 1 << 40))
+    rest = [(None, f) for f in sorted(base, key=lambda f: not f[0].startswith('scanner/'))] + pictures
+    rest.sort(key=lambda x: installed.get(x[1][0]) == x[1][2])
+    parts, room = [[]], a.part_size - packed_size([('catalog.sqlite', catalog, '')]) - a.reserve
+    for iid, f in rest:
         need = packed_size([f]) - 4096
-        if need > room or (late.get(iid, False) and not held):
+        if need > room:
             parts.append([]); room = a.part_size - 4096
-            held = held or late.get(iid, False)
         parts[-1].append((iid, f)); room -= need
     w = sqlite3.connect(catalog)
-    w.executemany('UPDATE images SET part=? WHERE image_id=?', [(n + 1, iid) for n, part in enumerate(parts) for iid, _ in part])
+    w.executemany('UPDATE images SET part=? WHERE image_id=?', [(n, iid) for n, part in enumerate(parts, 1) for iid, _ in part if iid])
+    w.executemany('INSERT INTO pack_files VALUES (?,?,?,?)', [(f[0], f[2], f[1].stat().st_size, n) for n, part in enumerate(parts, 1) for iid, f in part if not iid])
     w.commit(); w.close()
     digest = sha256(catalog)
-    total = catalog.stat().st_size + sum(p.stat().st_size for _, p, _ in base) + sum(f[1].stat().st_size for _, f in pictures)
+    total = catalog.stat().st_size + sum(f[1].stat().st_size for _, f in rest)
     for n, part in enumerate(parts, 1):
-        files = ([('catalog.sqlite', catalog, digest)] + base if n == 1 else []) + [f for _, f in part]
+        files = ([('catalog.sqlite', catalog, digest)] if n == 1 else []) + [f for _, f in part]
         out = a.out.with_name(f'{a.out.stem}-{n:02d}-of-{len(parts):02d}.papack')
         write_pack(out, files, {'part': n, 'parts': len(parts), 'pack_total_bytes': total}, fixture, digest)
         if out.stat().st_size > a.part_size:
             raise SystemExit(f'{out.name} is larger than --part-size')
+    new = max((n for n, part in enumerate(parts, 1) if any(installed.get(f[0]) != f[2] for _, f in part)), default=1)
+    if a.since:
+        print(f'an app with the previous pack needs parts 1 to {new}')
     catalog.unlink()
 
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Colour palettes and SigLIP 2 embeddings of the card illustrations, on a CPU, without torch.
 
-Outputs (in --out, resumable by chunk; nothing here goes into the git repo):
+Outputs (in --out; pictures already in a file there are skipped, so a new catalog only costs its new pictures; nothing
+here goes into the git repo):
     emb-NNNN.npz   ids (picture ids), emb (N x 768 float16, unit length): one picture per painting, because reprints
                    and other languages of a painting show the same illustration
     pal-NNNN.npz   ids, pal (N x 5 x 4: r, g, b, weight): every card's main picture
@@ -57,6 +58,9 @@ def main():
     pick = 'MIN(image_id) FROM cards WHERE image_exact=1 GROUP BY COALESCE(painting_id, image_id)' if a.what == 'emb' else 'image_id FROM cards WHERE image_exact=1'
     ids = sorted({i for i, in sqlite3.connect(a.catalog).execute(f'SELECT {pick}')})
     a.out.mkdir(parents=True, exist_ok=True)
+    before = sorted(a.out.glob(f'{a.what}-????.npz'))
+    ids = sorted(set(ids) - {str(i) for f in before for i in np.load(f)['ids']})
+    first = int(before[-1].stem[-4:]) + 1 if before else 0
     part, parts = map(int, a.part.split('/'))
     session = None
     if a.what == 'emb':
@@ -64,8 +68,8 @@ def main():
         so = ort.SessionOptions(); so.intra_op_num_threads = a.threads
         session = ort.InferenceSession(str(a.model), so, providers=['CPUExecutionProvider'])
     for n, c0 in enumerate(range(0, len(ids), CHUNK)):
-        dest = a.out / f'{a.what}-{n:04d}.npz'
-        if n % parts != part or dest.exists():
+        dest = a.out / f'{a.what}-{first + n:04d}.npz'
+        if n % parts != part:
             continue
         chunk, out = ids[c0:c0 + CHUNK], []
         for b0 in range(0, len(chunk), 16):

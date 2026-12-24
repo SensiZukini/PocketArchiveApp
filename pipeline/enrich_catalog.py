@@ -7,6 +7,7 @@ Sources (all pinned, nothing fabricated):
                  marketplace product ids, ids/tcgdex.json, and text/ (what each card prints)
   --tcgdex       TCGdex cards-database checkout (MIT): community-documented `cameoDexIds`
   --marks        pokemon_set_marks/ from fetch_set_marks.py: set logos and symbols
+  --scanner      the folder build_scanner.py wrote; the same one build_pack.py packs
   --artwork      compute_artwork.py's output: pal-*.npz (palettes) and emb-*.npz (SigLIP 2 embeddings, one per painting)
   --text-model   the same model's text half (onnx/text_model.onnx) with --tokenizer (tokenizer.json), for the tags
   --tag-review   JSON of hand-checked tag precision; only tags that passed review are published
@@ -143,6 +144,7 @@ def main():
     ap.add_argument('--sets-cache', required=True, type=pathlib.Path, help='PokemonStrictWork/cache (same snapshot; holds sets/)')
     ap.add_argument('--tcgdex', type=pathlib.Path)
     ap.add_argument('--marks', type=pathlib.Path)
+    ap.add_argument('--scanner', type=pathlib.Path, help='build_scanner.py output; the scanner stays closed without it')
     ap.add_argument('--artwork', type=pathlib.Path)
     ap.add_argument('--tag-review', type=pathlib.Path)
     ap.add_argument('--text-model', type=pathlib.Path)
@@ -368,6 +370,9 @@ def main():
             tags_ok = db.execute('SELECT COUNT(*) FROM tag_info WHERE reviewed=1').fetchone()[0] > 0
 
     # Gates: open only on the evidence gathered above.
+    n_cards = db.execute('SELECT COUNT(*) FROM cards').fetchone()[0]
+    known = {r[0] for r in db.execute('SELECT id FROM cards')}
+    scanned = sum(line.split('\t', 1)[0] in known for line in (a.scanner / 'prints.tsv').read_text(encoding='utf-8').split('\n')) if a.scanner else 0
     pieces_ok = db.execute("""SELECT COUNT(*) FROM pieces p WHERE (SELECT COUNT(*) FROM pieces q WHERE q.group_key=p.group_key)
                               < (LENGTH(p.group_key) - LENGTH(REPLACE(p.group_key, ',', '')) + 1)""").fetchone()[0] == 0
     gates = {
@@ -381,9 +386,9 @@ def main():
         'visual_similarity': (sim_ok, 'Nearest neighbours by SigLIP 2 embedding of the illustration, one per painting, excluding the same artwork.'),
         'palette_search': (pal_ok, 'Five-colour palette of each illustration, computed from the local pictures.'),
         'artwork_explorer': (tags_ok, 'Automatic tags from the SigLIP 2 image model; only tags whose precision was hand-checked at 80% or more are shown.'),
-        # Stays closed until a real-photo evaluation exists: the only test set is synthetic photos made from pictures that
-        # are in the scanner's own index (leakage), and 1,918 EN/JA cards have no fingerprint (FEATURE_VERIFICATION.md).
-        'scanner': (False, 'Ported to iOS and matched to the reference on synthetic photos only; no real-photo evaluation yet, and 1,918 catalog cards have no scanner fingerprint.'),
+        # Opened by what tools/scanner-check measured with the app's own code on real photos (docs/SCANNER_RESEARCH.md).
+        'scanner': (scanned > 0, f'CardCorpus Scanner, run by the app itself: the exact printing first for 97.2% of 1,290 labelled photos. It knows {scanned:,} of the {n_cards:,} cards; the others share a known card\'s artwork or can be picked by hand.'
+                    if scanned else 'This catalog was built without the scanner files.'),
     }
     for g, (ok, reason) in gates.items():
         db.execute('UPDATE gates SET enabled=?, reason=?, evidence=? WHERE section=?', (1 if (ok and not fixture) else 0, reason, json.dumps(ev), g))

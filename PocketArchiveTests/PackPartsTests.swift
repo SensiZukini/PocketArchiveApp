@@ -14,7 +14,7 @@ final class PackPartsTests: XCTestCase {
     private func sha(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
 
     /// The fixture catalog, listing the given pictures.
-    private func catalog(_ pictures: [Picture], inParts: Bool) throws -> Data {
+    private func catalog(_ pictures: [Picture], inParts: Bool, others: [(file: File, part: Int)] = []) throws -> Data {
         let fixture = try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite"))
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite")
         try FileManager.default.copyItem(at: fixture, to: url)
@@ -26,13 +26,15 @@ final class PackPartsTests: XCTestCase {
             let d = Data(p.body.utf8)
             sql += "INSERT INTO images(image_id,file,source,sha256,bytes\(inParts ? ",part" : "")) VALUES('\(p.name)','images/\(p.name).avif','test','\(sha(d))',\(d.count)\(inParts ? ",\(p.part)" : ""));"
         }
+        if !others.isEmpty { sql += "CREATE TABLE pack_files (file TEXT PRIMARY KEY, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, part INTEGER NOT NULL);" }
+        for (f, part) in others { sql += "INSERT INTO pack_files VALUES('\(f.path)','\(sha(f.data))',\(f.data.count),\(part));" }
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
         sqlite3_close(db)
         return try Data(contentsOf: url)
     }
 
     private func file(_ files: [File], catalogSHA: String, part: Int? = nil, parts: Int? = nil) throws -> URL {
-        var m: [String: Any] = ["format": part == nil ? 1 : 2, "pack_version": "test", "created": "test", "fixture": true, "catalog_sha256": catalogSHA,
+        var m: [String: Any] = ["format": part == nil ? 1 : 3, "pack_version": "test", "created": "test", "fixture": true, "catalog_sha256": catalogSHA,
                                 "total_bytes": files.reduce(0) { $0 + $1.data.count },
                                 "entries": files.map { ["path": $0.path, "size": $0.data.count, "sha256": sha($0.data)] as [String: Any] }]
         m["part"] = part; m["parts"] = parts
@@ -102,6 +104,25 @@ final class PackPartsTests: XCTestCase {
         try await add(whole([Picture("d", "SAME D")]))   // same name and size, other bytes
         try await add(split(new)[1])
         XCTAssertEqual(PackImporter.unfinished()?.needed, [2, 3, 4])
+    }
+
+    /// Artwork the phone already has isn't asked for, though the packs before format 3 don't list it; the new scanner is.
+    func testFilesThatAreNotPicturesAreReusedToo() async throws {
+        let art = File("species/0001.png", Data("art".utf8)), old = File("species/0002.png", Data("old".utf8)), now = File("species/0002.png", Data("new".utf8))
+        let model = File("scanner/a.mlpackage/Data/weight.bin", Data("weights".utf8))
+        let before = try catalog([Picture("a", "a")], inParts: false)
+        try await add(file([File("catalog.sqlite", before), File(Picture("a", "a")), art, old], catalogSHA: sha(before)))
+        let others = [(file: model, part: 2), (file: art, part: 3), (file: now, part: 4)]
+        let cat = try catalog([Picture("a", "a", 3)], inParts: true, others: others)
+        func part(_ n: Int) throws -> URL {
+            try file((n == 1 ? [File("catalog.sqlite", cat)] : []) + others.filter { $0.part == n }.map(\.file) + (n == 3 ? [File(Picture("a", "a"))] : []),
+                     catalogSHA: sha(cat), part: n, parts: 4)
+        }
+        try await add(part(1))
+        XCTAssertEqual(PackImporter.unfinished()?.needed, [2, 4], "part 3 holds only what the phone has; the file in part 4 has changed")
+        try await add(part(2)); try await add(part(4))
+        XCTAssertNil(PackImporter.unfinished())
+        for f in [art, now, model] { XCTAssertEqual(try Data(contentsOf: CatalogLocation.active.appendingPathComponent(f.path)), f.data, f.path) }
     }
 
     func testDamagedPartIsRefusedAndTheOthersAreKept() async throws {
