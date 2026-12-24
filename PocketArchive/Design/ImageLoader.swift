@@ -90,7 +90,7 @@ struct CardShape: InsettableShape {
     func inset(by amount: CGFloat) -> CardShape { CardShape(inset: inset + amount) }
 }
 
-/// A catalog card's picture. When the source publishes none, a coloured slip with the card's number stands in and says so:
+/// A catalog card's picture. When the source publishes none, a colored slip with the card's number stands in and says so:
 /// it can't be mistaken for the card, and no other printing's picture is ever substituted.
 struct CardPicture: View {
     let card: Card
@@ -143,7 +143,7 @@ struct CatalogImage: View {
     }
 }
 
-/// Stand-in for a card without a picture: the type's colour, its sign and the collector number.
+/// Stand-in for a card without a picture: the type's color, its sign and the collector number.
 struct CardSlip: View {
     let energy: Energy
     let number: String?

@@ -11,8 +11,8 @@ struct RGBImage {
     init(width: Int, height: Int, pixels: [UInt8]) { self.width = width; self.height = height; self.pixels = pixels }
 }
 
-/// An 8-bit grey picture.
-struct GreyImage {
+/// An 8-bit gray picture.
+struct GrayImage {
     let width: Int, height: Int
     var pixels: [UInt8]
 }
@@ -33,13 +33,13 @@ enum ScanGeometry {
         return abs(s) / 2
     }
 
-    static func centre(_ q: Quad) -> ScanPoint {
+    static func center(_ q: Quad) -> ScanPoint {
         ScanPoint(x: q.reduce(0) { $0 + $1.x } / Double(q.count), y: q.reduce(0) { $0 + $1.y } / Double(q.count))
     }
 
-    /// The corners in turning order around their centre, so every quad can be compared with every other.
+    /// The corners in turning order around their center, so every quad can be compared with every other.
     static func ordered(_ q: Quad) -> Quad {
-        let c = centre(q)
+        let c = center(q)
         let angle: [Double] = q.map { atan2($0.y - c.y, $0.x - c.x) }
         let order: [Int] = q.indices.sorted { (a: Int, b: Int) -> Bool in angle[a] != angle[b] ? angle[a] < angle[b] : a < b }
         return order.map { q[$0] }
@@ -254,15 +254,15 @@ enum ScanGeometry {
         })
     }
 
-    // MARK: Grey
+    // MARK: Gray
 
-    /// Pillow's grey (for the number strips).
-    static func luma(_ img: RGBImage) -> GreyImage { grey(img, 19595, 38470, 7471, 16) }
-    /// OpenCV's grey (for the 1st Edition stamp).
-    static func cvGrey(_ img: RGBImage) -> GreyImage { grey(img, 9798, 19235, 3735, 15) }
+    /// Pillow's gray (for the number strips).
+    static func luma(_ img: RGBImage) -> GrayImage { gray(img, 19595, 38470, 7471, 16) }
+    /// OpenCV's gray (for the 1st Edition stamp).
+    static func cvGray(_ img: RGBImage) -> GrayImage { gray(img, 9798, 19235, 3735, 15) }
 
-    private static func grey(_ img: RGBImage, _ r: Int, _ g: Int, _ b: Int, _ shift: Int) -> GreyImage {
-        GreyImage(width: img.width, height: img.height, pixels: filled(img.width * img.height) { dst in
+    private static func gray(_ img: RGBImage, _ r: Int, _ g: Int, _ b: Int, _ shift: Int) -> GrayImage {
+        GrayImage(width: img.width, height: img.height, pixels: filled(img.width * img.height) { dst in
             img.pixels.withUnsafeBufferPointer { s in
                 let half = 1 << (shift - 1)
                 inBands(img.height, of: img.width) { rows in
@@ -278,7 +278,7 @@ enum ScanGeometry {
     }
 
     /// OpenCV's INTER_AREA: each new pixel is the mean of the area it covers.
-    static func areaResize(_ g: GreyImage, to w: Int, _ h: Int) -> [Float] {
+    static func areaResize(_ g: GrayImage, to w: Int, _ h: Int) -> [Float] {
         func cover(_ input: Int, _ output: Int) -> [[(Int, Float)]] {
             let s = Double(input) / Double(output)
             return (0..<output).map { i in
@@ -323,7 +323,7 @@ enum ScanGeometry {
         DispatchQueue.concurrentPerform(iterations: bands) { b in body(n * b / bands..<n * (b + 1) / bands) }
     }
 
-    /// Interleaved bytes as the models want them: a plane per colour, 0...1.
+    /// Interleaved bytes as the models want them: a plane per color, 0...1.
     static func planes(_ pixels: ArraySlice<UInt8>, into out: inout [Float], at start: Int) {
         let n = pixels.count / 3
         precondition(start >= 0 && start + 3 * n <= out.count)

@@ -66,7 +66,7 @@ final class ScanBasket {
         var id: UUID { switch self { case .new(let i), .copy(let i), .again(let i): i } }
     }
 
-    /// Takes one recognised card. `another`: it is certainly not the copy that is already here.
+    /// Takes one recognized card. `another`: it is certainly not the copy that is already here.
     @discardableResult
     func take(_ r: CardReading, check: Bool, another: Bool, condition: CardCondition, photo: UIImage?, catalog: CatalogStore) -> Taken? {
         guard let id = r.matches.first(where: { catalog.card($0.cardID) != nil })?.cardID else { return nil }

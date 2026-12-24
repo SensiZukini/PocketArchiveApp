@@ -5,7 +5,7 @@ enum Metrics { static let margin: CGFloat = 20 }
 
 // MARK: Pages and their light
 
-/// Light falling on the top of a page: the picture itself, far out of focus, or colours when there is no picture.
+/// Light falling on the top of a page: the picture itself, far out of focus, or colors when there is no picture.
 struct PageLight: Equatable {
     var colors: [Color]
     var url: URL? = nil
@@ -20,7 +20,7 @@ struct Backdrop: View {
     let light: PageLight
     @Environment(\.theme) private var theme
     @State private var image: UIImage?
-    private let overscroll: CGFloat = 500   // pulled down past the top, the page keeps its colour
+    private let overscroll: CGFloat = 500   // pulled down past the top, the page keeps its color
 
     var body: some View {
         let total = light.height + overscroll
@@ -67,7 +67,7 @@ struct PageColumn<Content: View>: View {
 }
 
 /// The palette's paper behind a whole screen, and room for the floating tab bar under its content. Lists and forms drop
-/// their grey so their rows sit on the paper too. Every tab root, pushed screen and sheet uses it.
+/// their gray so their rows sit on the paper too. Every tab root, pushed screen and sheet uses it.
 struct ScreenBackground: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.barInset) private var barInset
@@ -80,7 +80,7 @@ struct ScreenBackground: ViewModifier {
 }
 extension View { func screenBackground() -> some View { modifier(ScreenBackground()) } }
 
-/// A NavigationStack whose root sits on the palette's paper (a stack draws its own opaque background, so the colour
+/// A NavigationStack whose root sits on the palette's paper (a stack draws its own opaque background, so the color
 /// has to be set inside it). Used for sheets, which have no tab bar; the tab stacks get it from routeDestinations().
 struct PaperNavigationStack<Content: View>: View {
     @ViewBuilder let content: () -> Content
@@ -89,7 +89,7 @@ struct PaperNavigationStack<Content: View>: View {
 
 // MARK: Buttons
 
-/// Everything that can be tapped and is not a labelled button gives a little under the finger.
+/// Everything that can be tapped and is not a labeled button gives a little under the finger.
 struct PressableStyle: ButtonStyle {
     var scale: CGFloat = 0.96
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

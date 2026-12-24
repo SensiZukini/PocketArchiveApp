@@ -82,13 +82,15 @@ struct BinderEditorContent: View {
     var body: some View {
         let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: app.catalog)
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 14) {   // close together, so that a page of nine and its arrows stand above the tab bar
                 header(status)
                 PageStrip(m: m)
                 if let page = m.layout.pages[safe: m.pageIndex] {
-                    BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, isLeft: m.spread.left == m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
-                        .id(page.id).transition(.opacity)
-                    pager(page, status)
+                    VStack(spacing: 6) {
+                        BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, isLeft: m.spread.left == m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
+                            .id(page.id).transition(.opacity)
+                        pager(page, status)
+                    }
                     SideBySide(spacing: 10) {
                         Button { compose() } label: { Label(m.spread.pages.count == 2 ? "Design pages \(m.spread.pages[0] + 1) and \(m.spread.pages[1] + 1)" : "Design this page", systemImage: "book.pages").lineLimit(1).minimumScaleFactor(0.8) }
                             .buttonStyle(.softPill).accessibilityIdentifier("compose-spread")
@@ -151,7 +153,7 @@ struct BinderEditorContent: View {
         let refs = m.layout.placedRefs
         let have = refs.filter(status.isOwned).count
         return HStack(spacing: 13) {
-            ProgressRing(value: refs.isEmpty ? 0 : Double(have) / Double(refs.count), size: 46, line: 6)
+            ProgressRing(value: refs.isEmpty ? 0 : Double(have) / Double(refs.count), size: 38, line: 5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(refs.isEmpty ? "No cards yet" : "\(have) of \(refs.count) collected").font(.headline)
                 Text(m.binder.mode == .custom ? "Arranged by you" : m.binder.mode == .artwork ? "One pocket per artwork" : "One pocket per printing").font(.footnote).foregroundStyle(.secondary)
@@ -344,7 +346,7 @@ struct BinderSheetView: View {
     }
 }
 
-/// A pocket. Cards you have sit in it in full colour; the ones you still need are ghosts.
+/// A pocket. Cards you have sit in it in full color; the ones you still need are ghosts.
 struct PocketCell: View {
     let slot: PocketSlot
     let status: PocketStatus

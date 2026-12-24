@@ -69,7 +69,7 @@ struct SpreadDiff: Equatable {
 
 // MARK: What a card's artwork looks like
 
-/// A colour as the eye tells it apart (OKLab): equal distances look equally different.
+/// A color as the eye tells it apart (OKLab): equal distances look equally different.
 struct Lab: Hashable {
     var l: Double, a: Double, b: Double
     init(l: Double, a: Double, b: Double) { self.l = l; self.a = a; self.b = b }
@@ -96,7 +96,7 @@ struct SpreadCard: Hashable, Identifiable {
     let look: Int
     let dex: Int
     let family: String?
-    let stage: Int              // 0 for the first of an evolution line
+    let before: [Int]           // the Pokémon it evolves from, the first one first
     let tones: [Tone]           // measured on the illustration, biggest first; empty where there is none
     let light: Double, vivid: Double
     let fullArt: Bool
@@ -104,12 +104,12 @@ struct SpreadCard: Hashable, Identifiable {
     var owned: Bool
     var id: String { ref.key }
 
-    /// How much of the picture is close to a colour, 0...1.
+    /// How much of the picture is close to a color, 0...1.
     func covers(_ c: Lab) -> Double { tones.reduce(0) { $0 + $1.share * max(0, 1 - $1.lab.distance(c) / 0.24) } }
-    /// What it costs to stand where a colour is wanted: how little of it there is, and how far off the rest is. Far off costs
+    /// What it costs to stand where a color is wanted: how little of it there is, and how far off the rest is. Far off costs
     /// much more than a little off, so no pocket pays for all the others.
     func misses(_ c: Lab) -> Double { tones.reduce(1 - covers(c)) { let d = $1.lab.distance(c) / 0.24; return $0 + 0.35 * $1.share * d * d } }
-    /// How different two pictures' colours are: 0 for the same, about 0.3 and up for nothing in common.
+    /// How different two pictures' colors are: 0 for the same, about 0.3 and up for nothing in common.
     func difference(_ o: SpreadCard) -> Double {
         func way(_ x: [Tone], _ y: [Tone]) -> Double { x.reduce(0) { s, t in s + t.share * (y.lazy.map { $0.lab.distance(t.lab) }.min() ?? 0.4) } }
         return tones.isEmpty || o.tones.isEmpty ? 0.3 : (way(tones, o.tones) + way(o.tones, tones)) / 2
@@ -123,14 +123,14 @@ enum SpreadIdea: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .flow: "Colour flow"; case .mirror: "Mirrored"; case .focus: "Centre stage"; case .families: "Evolution lines"; case .dusk: "Light to dark"; case .connected: "Connecting cards"
+        case .flow: "Color flow"; case .mirror: "Mirrored"; case .focus: "Center stage"; case .families: "Evolution lines"; case .dusk: "Light to dark"; case .connected: "Connecting cards"
         }
     }
     var detail: String {
         switch self {
-        case .flow: "One colour runs into the next across both pages"
-        case .mirror: "Matching colours at the same distance from the middle"
-        case .focus: "A strong picture in the middle of each page, its colours around it"
+        case .flow: "One color runs into the next across both pages"
+        case .mirror: "Matching colors at the same distance from the middle"
+        case .focus: "A strong picture in the middle of each page, its colors around it"
         case .families: "Pokémon beside what they evolve into"
         case .dusk: "Bright pictures on the left, dark ones on the right"
         case .connected: "Cards printed as one picture, laid together"
@@ -164,8 +164,8 @@ struct SpreadShape {
         let m = SlotAddress(page: p, slot: r * pages[p].columns + pages[p].columns - 1 - c)
         return m == a ? nil : m
     }
-    /// The pockets right beside this one. The seam lies between the pages, so `seam` neighbours touch less.
-    func neighbours(_ a: SlotAddress) -> [(at: SlotAddress, seam: Bool)] {
+    /// The pockets right beside this one. The seam lies between the pages, so `seam` neighbors touch less.
+    func neighbors(_ a: SlotAddress) -> [(at: SlotAddress, seam: Bool)] {
         let (cols, rows) = pages[a.page], c = a.slot % cols, r = a.slot / cols
         var out: [(SlotAddress, Bool)] = []
         if c > 0 { out.append((SlotAddress(page: a.page, slot: a.slot - 1), false)) } else if a.page == 1, r < pages[0].rows { out.append((SlotAddress(page: 0, slot: r * pages[0].columns + pages[0].columns - 1), true)) }
@@ -175,7 +175,7 @@ struct SpreadShape {
         return out
     }
     /// The middle of a page; with an even number of columns, the one nearer the seam.
-    func centre(_ p: Int) -> SlotAddress {
+    func center(_ p: Int) -> SlotAddress {
         let (cols, rows) = pages[p]
         let c = cols % 2 == 1 ? cols / 2 : pages.count == 2 && p == 1 ? cols / 2 - 1 : cols / 2
         return SlotAddress(page: p, slot: (rows - 1) / 2 * cols + c)
@@ -195,7 +195,7 @@ struct SeededGenerator: RandomNumberGenerator {
 }
 
 enum SpreadPlanner {
-    /// Colours that lead into one another.
+    /// Colors that lead into one another.
     static let ramps: [[NamedColor]] = [
         [.sky, .blue, .purple, .pink], [.yellow, .orange, .red, .purple], [.lime, .green, .teal, .blue], [.cream, .pink, .lilac, .sky], [.black, .blue, .teal, .sky],
         [.cream, .yellow, .orange, .brown], [.red, .orange, .yellow, .green, .blue, .purple], [.white, .sky, .teal, .green], [.black, .purple, .pink, .cream], [.brown, .green, .lime, .yellow]
@@ -207,7 +207,9 @@ enum SpreadPlanner {
         return SpreadIdea.allCases.filter { idea in
             switch idea {
             case .flow, .mirror, .focus, .dusk: return free >= 3 && measured >= 3
-            case .families: return !lines(pool).isEmpty
+            case .families:
+                let there = Set(pool.lazy.filter { $0.piece == nil }.map(\.dex))
+                return pool.contains { $0.piece == nil && $0.family != nil && $0.before.contains(where: there.contains) }
             case .connected: return !blocks(pool).isEmpty
             }
         }
@@ -229,7 +231,7 @@ enum SpreadPlanner {
         let cards = (pool.filter(\.owned) + pool.filter { !$0.owned }).filter { !used.contains($0.art) && seen.insert($0.art).inserted }
         let measured = cards.filter { !$0.tones.isEmpty && $0.piece == nil }
         guard !open.isEmpty else { return nil }
-        var board = Board(shape: shape, kept: kept, open: open, pool: thin(measured, variation), variation: variation)
+        var board = Board(shape: shape, kept: kept, open: open, pool: thin(measured, variation, open: open.count), variation: variation)
         switch idea {
         case .flow:
             guard !measured.isEmpty else { return nil }
@@ -270,7 +272,7 @@ enum SpreadPlanner {
             }
             let close = pairs.filter { $0 < 0.13 }.count
             return SpreadPlan(idea: idea, placed: board.placed, reasons: [
-                close > 0 ? "\(close) of \(pairs.count) pairs match in colour across \(shape.pages.count == 2 ? "the seam" : "the middle of the page")." : "The closest pairs these cards allow, on either side of the middle.",
+                close > 0 ? "\(close) of \(pairs.count) pairs match in color across \(shape.pages.count == 2 ? "the seam" : "the middle of the page")." : "The closest pairs these cards allow, on either side of the middle.",
                 "Most of it leans on \(theme.title.lowercased())."
             ])
         case .focus:
@@ -279,7 +281,7 @@ enum SpreadPlanner {
             var heroes: [Int: SpreadCard] = [:], strong = board.pool.sorted { strength($0) > strength($1) }.prefix(10 + variation % 7 * 4).map { $0 }
             var rng = SeededGenerator(variation)
             for p in shape.pages.indices {
-                let a = shape.centre(p)
+                let a = shape.center(p)
                 if let k = kept[a] { heroes[p] = k; continue }
                 guard open.contains(a) else { continue }
                 if variation > 0 { strong.shuffle(using: &rng) }
@@ -288,14 +290,13 @@ enum SpreadPlanner {
             guard !heroes.isEmpty else { return nil }
             board.solve(own: { a, c in heroes[a.page].map { 1.4 * c.difference($0) + 0.4 * max(0, c.vivid - $0.vivid) } ?? 0.3 }, beside: 0.12, mirrored: 0)
             let names = heroes.sorted { $0.key < $1.key }.map(\.value.card.title)
-            return SpreadPlan(idea: idea, placed: board.placed, reasons: ["\(names.formatted(.list(type: .and))) \(names.count == 1 ? "sits in the middle, and the cards around it share its colours" : "sit in the middle of the pages, each among cards that share its colours")."])
+            return SpreadPlan(idea: idea, placed: board.placed, reasons: ["\(names.formatted(.list(type: .and))) \(names.count == 1 ? "sits in the middle, and the cards around it share its colors" : "sit in the middle of the pages, each among cards that share its colors")."])
         case .families:
-            let used = board.place(lines: lines(cards), kept: kept)
+            let used = board.place(lines: lines(cards, width: shape.pages.map(\.columns).max() ?? 3, variation: variation))
             guard !used.isEmpty else { return nil }
             let lined = board   // the other pockets go by the lines beside them
             board.solve(own: { a, c in lined.near(a).map { c.difference($0) }.min() ?? 0.3 }, beside: 0.2, mirrored: 0)
-            let named = used.prefix(3).map { $0.map(\.card.title).joined(separator: ", ") }
-            return SpreadPlan(idea: idea, placed: board.placed, reasons: named.map { "\($0): in the order they evolve." } + (used.count > 3 ? ["\(used.count - 3) more \(used.count == 4 ? "line" : "lines") the same way."] : []) + (board.placed.count > used.joined().count ? ["The other pockets go by colour."] : []))
+            return SpreadPlan(idea: idea, placed: board.placed, reasons: used.prefix(3).map(evolving) + (used.count > 3 ? ["\(used.count - 3) more \(used.count == 4 ? "line" : "lines") the same way."] : []) + (board.placed.count > used.joined().count ? ["The other pockets go by color."] : []))
         case .dusk:
             guard !measured.isEmpty else { return nil }
             let lights = (board.pool + Array(kept.values)).map(\.light).sorted()
@@ -310,15 +311,27 @@ enum SpreadPlanner {
             guard !placed.isEmpty else { return nil }
             let joined = placed.flatMap { $0 }
             board.solve(own: { a, c in joined.filter { !$0.tones.isEmpty }.map { c.difference($0) }.min() ?? 0.3 }, beside: 0.2, mirrored: 0)
-            return SpreadPlan(idea: idea, placed: board.placed, reasons: placed.map { "\($0[0].card.title): \($0.count) cards printed as one picture, laid together on one page." } + (board.placed.count > joined.count ? ["The other pockets go by colour."] : []))
+            return SpreadPlan(idea: idea, placed: board.placed, reasons: placed.prefix(3).map { "\($0[0].card.title): \($0.count) cards printed as one picture, laid together on one page." }
+                              + (placed.count > 3 ? ["\(placed.count - 3) more \(placed.count == 4 ? "picture" : "pictures") the same way."] : []) + (board.placed.count > joined.count ? ["The other pockets go by color."] : []))
         }
+    }
+
+    /// The next try that really looks different from what lies there now. Nil if these cards allow no other.
+    static func next(_ idea: SpreadIdea, pages: [BinderPage], known: [String: SpreadCard], pool: [SpreadCard], after last: Int?) -> (plan: SpreadPlan, variation: Int)? {
+        guard let last else { return plan(idea, pages: pages, known: known, pool: pool, variation: 0).map { ($0, 0) } }
+        for v in (last + 1)...(last + 8) {
+            guard let p = plan(idea, pages: pages, known: known, pool: pool, variation: v) else { return nil }
+            let changed = p.placed.filter { a, c in pages[a.page].slots[a.slot].ref?.key != c.ref.key }.count
+            if changed * 5 >= p.placed.count { return (p, v) }
+        }
+        return nil
     }
 
     /// The cards that go best into one pocket, next to what is already around it.
     static func fits(_ a: SlotAddress, pages: [BinderPage], known: [String: SpreadCard], pool: [SpreadCard]) -> [SpreadCard] {
         let shape = SpreadShape(pages)
         func at(_ s: SlotAddress) -> SpreadCard? { pages[s.page].slots[safe: s.slot]?.ref.flatMap { known[$0.key] } }
-        let near = shape.neighbours(a).compactMap { at($0.at) }, across = shape.mirror(a).flatMap(at)
+        let near = shape.neighbors(a).compactMap { at($0.at) }, across = shape.mirror(a).flatMap(at)
         guard !near.isEmpty || across != nil else { return pool }
         let there = pages.flatMap { $0.slots.compactMap { $0.ref.flatMap { known[$0.key] } } }
         return pool.map { c -> (SpreadCard, Double) in
@@ -333,25 +346,58 @@ enum SpreadPlanner {
 
     private static func mean(_ v: [Double]) -> Double { v.isEmpty ? 0 : v.reduce(0, +) / Double(v.count) }
 
-    /// A few hundred cards are plenty to choose from; which ones changes with the variation.
-    private static func thin(_ cards: [SpreadCard], _ variation: Int) -> [SpreadCard] {
-        guard cards.count > 320 else { return cards }
-        var rng = SeededGenerator(variation / 3 + 7)
-        return Array(cards.shuffled(using: &rng).prefix(320))
+    /// What to choose from. A few hundred cards are plenty, and leaving some out at random is what makes another try
+    /// another one. Your own stay in as far as there is room.
+    private static func thin(_ cards: [SpreadCard], _ variation: Int, open: Int) -> [SpreadCard] {
+        let enough = variation == 0 ? 320 : min(320, max(open * 3, cards.count * 3 / 5))
+        guard cards.count > enough else { return cards }
+        var rng = SeededGenerator(variation &* 31 &+ 7)
+        let mine = Array(cards.filter(\.owned).shuffled(using: &rng).prefix(enough / 2)), kept = Set(mine.map(\.id))
+        return mine + cards.filter { !kept.contains($0.id) }.shuffled(using: &rng).prefix(enough - mine.count)
     }
 
-    /// Evolution lines with at least two different Pokémon, longest first, one card for each.
-    static func lines(_ pool: [SpreadCard]) -> [[SpreadCard]] {
-        Dictionary(grouping: pool.filter { $0.family != nil && $0.dex != 0 && $0.piece == nil }) { $0.family! }.sorted { $0.key < $1.key }.compactMap { _, cards in
-            let stages = Dictionary(grouping: cards, by: \.dex)
-            guard stages.count > 1 else { return nil }
-            var line: [SpreadCard] = []
-            for (_, options) in stages.sorted(by: { ($0.value[0].stage, $0.key) < ($1.value[0].stage, $1.key) }) {
-                // The picture closest to the one before it.
-                line.append(options.min { a, b in (line.last.map { a.difference($0) } ?? 0, a.id) < (line.last.map { b.difference($0) } ?? 0, b.id) }!)
+    /// Rows of Pokémon beside what they evolve into, one card for each and at most `width` to a row. Where one can become
+    /// several, they share its row. Every family has its turn before any gets another row with other pictures.
+    static func lines(_ pool: [SpreadCard], width: Int = 3, variation: Int = 0) -> [[SpreadCard]] {
+        var rng = SeededGenerator(variation), turns: [[[SpreadCard]]] = []
+        let choice = variation == 0 ? 30 : 8   // from fewer pictures, another try finds other ones
+        let families = Dictionary(grouping: pool.filter { $0.family != nil && $0.dex != 0 && $0.piece == nil }) { $0.family! }
+        for (_, cards) in families.sorted(by: { $0.key < $1.key }) {
+            var left = Dictionary(grouping: cards, by: \.dex)
+            let there = left.keys.sorted()
+            if variation > 0 { for d in there { let mixed = left[d]!.shuffled(using: &rng); left[d] = mixed.filter(\.owned) + mixed.filter { !$0.owned } } }
+            let before = Dictionary(uniqueKeysWithValues: there.map { d in (d, left[d]![0].before.filter(there.contains)) })
+            let passed = Set(before.values.joined())
+            // Everything that ends a line, by what comes before it.
+            let ends = Dictionary(grouping: there.filter { !passed.contains($0) && !before[$0]!.isEmpty }) { before[$0]! }
+            for (stem, last) in ends.sorted(by: { $0.key.lexicographicallyPrecedes($1.key) }) {
+                let room = min(max(1, width - stem.count), last.count)
+                for turn in 0..<8 {
+                    let who = stem + (0..<room).map { last[(turn * room + $0) % last.count] }
+                    var row: [SpreadCard] = []
+                    for (n, d) in who.enumerated() {
+                        // The picture closest in color to the one before it; for the first, to any that could come after it.
+                        let beside = row.last.map { [$0] } ?? Array((who.dropFirst(n + 1).lazy.compactMap { left[$0] }.first { !$0.isEmpty } ?? []).prefix(choice))
+                        let rated = (left[d] ?? []).prefix(choice).enumerated().map { i, c in (i, (beside.map { c.difference($0) }.min() ?? 0) + (c.owned ? 0 : 0.02)) }
+                        guard let best = rated.min(by: { ($0.1, $0.0) < ($1.1, $1.0) }) else { continue }
+                        row.append(left[d]!.remove(at: best.0))
+                    }
+                    guard row.count > 1, stem.contains(row[0].dex) else { break }
+                    if turns.count == turn { turns.append([]) }
+                    if turns.indices.contains(turn) { turns[turn].append(row) }
+                }
             }
-            return line.contains { $0.stage != line[0].stage } ? line : nil
-        }.sorted { ($0.count, $1[0].id) > ($1.count, $0[0].id) }
+        }
+        return turns.flatMap { rows in
+            let rows = variation > 0 ? rows.shuffled(using: &rng) : rows
+            return rows.enumerated().sorted { ($1.element.count, $0.offset) < ($0.element.count, $1.offset) }.map(\.element)
+        }
+    }
+    /// What a row of `lines` shows, in words.
+    private static func evolving(_ row: [SpreadCard]) -> String {
+        let ends = row.filter { c in !row.contains { $0.before.contains(c.dex) } }.map(\.card.title), stem = row.dropLast(ends.count).map(\.card.title)
+        guard ends.count > 1, let last = stem.last else { return "\(row.map(\.card.title).joined(separator: ", ")): in the order they evolve." }
+        return "\(stem.formatted(.list(type: .and))) beside \(ends.formatted(.list(type: .and))), which \(stem.count == 1 ? "it" : last) can evolve into."
     }
 
     /// Complete sets of cards that were printed as one picture.
@@ -375,20 +421,18 @@ enum SpreadPlanner {
             self.shape = shape; self.kept = kept; self.open = open; self.pool = pool; self.variation = variation; at = kept
         }
         var placed: [SlotAddress: SpreadCard] { at.filter { kept[$0.key] == nil } }
-        func near(_ a: SlotAddress) -> [SpreadCard] { shape.neighbours(a).compactMap { at[$0.at] } }
+        func near(_ a: SlotAddress) -> [SpreadCard] { shape.neighbors(a).compactMap { at[$0.at] } }
 
         mutating func fix(_ c: SpreadCard, at a: SlotAddress) { at[a] = c; fixed.insert(a); pool.removeAll { $0.art == c.art } }
 
-        /// Lines go into rows that are free from end to end, one or two to a row.
-        mutating func place(lines: [[SpreadCard]], kept: [SlotAddress: SpreadCard]) -> [[SpreadCard]] {
+        /// Lines go side by side into free pockets of one row.
+        mutating func place(lines: [[SpreadCard]]) -> [[SpreadCard]] {
             var waiting = lines, used: [[SpreadCard]] = []
-            var rng = SeededGenerator(variation)
-            if variation > 0 { waiting.shuffle(using: &rng); waiting.sort { $0.count > $1.count } }
             for (p, page) in shape.pages.enumerated() {
                 for r in 0..<page.rows {
                     var c = 0
                     while c < page.columns {
-                        let free = (c..<page.columns).prefix { kept[SlotAddress(page: p, slot: r * page.columns + $0)] == nil }.count
+                        let free = (c..<page.columns).prefix { self.open.contains(SlotAddress(page: p, slot: r * page.columns + $0)) }.count
                         if free < 2 { c += max(free, 1); continue }
                         guard let i = waiting.firstIndex(where: { $0.count <= free }) ?? waiting.indices.first else { return used }
                         let line = Array(waiting.remove(at: i).prefix(free))
@@ -401,31 +445,51 @@ enum SpreadPlanner {
             return used
         }
 
-        /// Blocks two wide, one or two high, as near the middle of a page as they go. Never across the seam.
+        /// Cards printed as one picture, two wide and one or two high. Never across the seam. A few stand in the middle of
+        /// the pages; many share the pages between them.
         mutating func place(blocks: [[SpreadCard]], first: Int) -> [[SpreadCard]] {
-            var used: [[SpreadCard]] = []
-            for (n, p) in shape.pages.indices.enumerated() {
-                let (cols, rows) = shape.pages[p]
-                let group = blocks[(first + n) % blocks.count]
-                guard !used.contains(where: { $0[0].id == group[0].id }) else { continue }
-                let high = (group.count + 1) / 2
-                guard cols >= 2, rows >= high else { continue }
-                let spots = (0...(rows - high)).flatMap { r in (0...(cols - 2)).map { c in (r, c) } }.sorted { x, y in
-                    func off(_ s: (Int, Int)) -> Double { abs(Double(s.0) + Double(high) / 2 - Double(rows) / 2) + abs(Double(s.1) + 1 - Double(cols) / 2) }
-                    return off(x) < off(y)
+            func high(_ b: [SpreadCard]) -> Int { (b.count + 1) / 2 }
+            var waiting = blocks.indices.map { blocks[(first + $0) % blocks.count] }, used: [[SpreadCard]] = []
+            for p in shape.pages.indices {
+                let (cols, rows) = shape.pages[p], after = shape.pages.count - p
+                let mine = waiting.prefix((waiting.count + after - 1) / after).filter { high($0) <= rows }
+                guard cols >= 2, !mine.isEmpty else { continue }
+                // Lanes two pockets wide, no more than needed, filled evenly and centered.
+                let lanes = min(cols / 2, (mine.map(high).reduce(0, +) + rows - 1) / rows)
+                var lane = Array(repeating: [[SpreadCard]](), count: lanes), tall = Array(repeating: 0, count: lanes)
+                for b in mine.filter({ high($0) > 1 }) + mine.filter({ high($0) == 1 }) {
+                    let l = tall.indices.min { tall[$0] < tall[$1] }!
+                    guard tall[l] + high(b) <= rows else { continue }
+                    lane[l].append(b); tall[l] += high(b)
                 }
-                for (r, c) in spots {
-                    let cells = group.indices.map { SlotAddress(page: p, slot: (r + $0 / 2) * cols + c + $0 % 2) }
-                    guard cells.allSatisfy({ kept[$0] == nil && at[$0] == nil }) else { continue }
-                    for (a, card) in zip(cells, group) { fix(card, at: a) }
-                    used.append(group); break
+                let spare = cols - 2 * lanes, left = shape.pages.count == 2 && p == 0 ? (spare + 1) / 2 : spare / 2   // an odd column stays outside
+                for l in lane.indices {
+                    var r = (rows - tall[l]) / 2
+                    for b in lane[l] {
+                        if put(b, near: (r, left + 2 * l), on: p) { used.append(b) }
+                        r += high(b)
+                    }
                 }
+                waiting.removeAll { b in used.contains { $0[0].id == b[0].id } }
             }
             return used
         }
+        /// Onto the free pockets closest to where it should go.
+        private mutating func put(_ block: [SpreadCard], near want: (r: Int, c: Int), on p: Int) -> Bool {
+            let (cols, rows) = shape.pages[p], high = (block.count + 1) / 2
+            func off(_ s: (r: Int, c: Int)) -> Int { abs(s.r - want.r) + abs(s.c - want.c) }
+            let spots = (0...(rows - high)).flatMap { r in (0...(cols - 2)).map { c in (r: r, c: c) } }.sorted { (off($0), $0.r, $0.c) < (off($1), $1.r, $1.c) }
+            for s in spots {
+                let cells = block.indices.map { SlotAddress(page: p, slot: (s.r + $0 / 2) * cols + s.c + $0 % 2) }
+                guard cells.allSatisfy({ open.contains($0) && at[$0] == nil }) else { continue }
+                for (a, card) in zip(cells, block) { fix(card, at: a) }
+                return true
+            }
+            return false
+        }
 
         /// Fills the open pockets, then swaps and exchanges cards for as long as that makes the pages better.
-        /// `own` is what a card costs in a pocket by itself, `beside` and `mirrored` weigh how much it should look like its neighbours and its counterpart.
+        /// `own` is what a card costs in a pocket by itself, `beside` and `mirrored` weigh how much it should look like its neighbors and its counterpart.
         mutating func solve(own: (SlotAddress, SpreadCard) -> Double, beside: Double, mirrored: Double) {
             let spots = open.filter { !fixed.contains($0) }
             guard !spots.isEmpty, !pool.isEmpty else { return }
@@ -433,9 +497,12 @@ enum SpreadPlanner {
             let there = at.sorted { ($0.key.page, $0.key.slot) < ($1.key.page, $1.key.slot) }
             let places = spots + there.map(\.key), cards = pool + there.map(\.value), n = cards.count
             let number = Dictionary(uniqueKeysWithValues: places.enumerated().map { ($1, $0) })
-            let near = spots.map { a in shape.neighbours(a).compactMap { x in number[x.at].map { (at: $0, weight: beside * (x.seam ? 0.6 : 1)) } } }
+            let near = spots.map { a in shape.neighbors(a).compactMap { x in number[x.at].map { (at: $0, weight: beside * (x.seam ? 0.6 : 1)) } } }
             let facing = spots.map { a in mirrored > 0 ? shape.mirror(a).flatMap { number[$0] } ?? -1 : -1 }
-            let alone = spots.map { a in pool.map { own(a, $0) + ($0.owned ? 0 : 0.02) } }
+            // With few cards the best arrangement is always the same one, so another try sees them a little differently.
+            var rng = SeededGenerator(variation &+ 99)
+            let loose = variation > 0 && pool.count < spots.count * 3 ? 0.15 : 0
+            let alone = spots.map { a in pool.map { c in own(a, c) + (c.owned ? 0 : 0.02) + (loose > 0 ? Double.random(in: 0...loose, using: &rng) : 0) } }
             let look = cards.map(\.look), dex = cards.map(\.dex), light = cards.map(\.light)
             var artists: [String: Int] = [:]
             let artist = cards.map { c in c.card.credit.map { x in artists[x] ?? { artists[x] = artists.count; return artists[x]! }() } ?? -1 }
@@ -473,7 +540,7 @@ enum SpreadPlanner {
                 }
                 return out
             }
-            // The middle first: it matters most and has the most neighbours.
+            // The middle first: it matters most and has the most neighbors.
             for a in spots.indices.sorted(by: { (abs(shape.across(spots[$0]) - 0.5), $0) < (abs(shape.across(spots[$1]) - 0.5), $1) }) {
                 guard let b = best(a) else { break }
                 on[a] = spare.remove(at: b.index)

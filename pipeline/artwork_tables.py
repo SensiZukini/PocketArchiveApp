@@ -9,7 +9,7 @@ CREATE TABLE art_crops(card TEXT PRIMARY KEY, x INTEGER NOT NULL, y INTEGER NOT 
 CREATE TABLE art_tags(tag TEXT NOT NULL, art INTEGER NOT NULL, score REAL NOT NULL, sure INTEGER NOT NULL, PRIMARY KEY(tag, art)) WITHOUT ROWID;
 CREATE TABLE art_colors(color TEXT NOT NULL, art INTEGER NOT NULL, share REAL NOT NULL, main INTEGER NOT NULL, PRIMARY KEY(color, art)) WITHOUT ROWID;
 CREATE TABLE art_color_info(color TEXT PRIMARY KEY, cover_en TEXT, cover_ja TEXT) WITHOUT ROWID;
-CREATE TABLE art_scenes(tag TEXT PRIMARY KEY, grp TEXT NOT NULL, label TEXT NOT NULL, precision REAL, wider REAL, cover_en TEXT, cover_ja TEXT,
+CREATE TABLE art_scenes(tag TEXT PRIMARY KEY, grp TEXT NOT NULL, label TEXT NOT NULL, precision REAL, cover_en TEXT, cover_ja TEXT,
   sort INTEGER NOT NULL) WITHOUT ROWID;
 '''
 INDEXES = '''
@@ -20,6 +20,22 @@ CREATE INDEX art_colors_art ON art_colors(art);
 TABLES = ('arts', 'art_crops', 'art_tags', 'art_colors', 'art_color_info', 'art_scenes')
 GROUPS = ('place', 'sky', 'life', 'look')          # SceneIndex.groups in Discover/Gallery.swift
 KINDS = ('pokemon', 'people', 'places', 'items', 'energy')
+# What illustrations can show, in the order people see it: id, group, name.
+SCENES = [
+    ('forest', 'place', 'Forest'), ('meadow', 'place', 'Grass and meadows'), ('flowers', 'place', 'Flowers'), ('garden', 'place', 'Farms and gardens'),
+    ('river', 'place', 'Rivers and waterfalls'), ('sea', 'place', 'The open sea'), ('beach', 'place', 'Beaches'), ('underwater', 'place', 'Underwater'),
+    ('mountains', 'place', 'Mountains'), ('cave', 'place', 'Caves and crystals'), ('volcano', 'place', 'Lava and volcanoes'), ('desert', 'place', 'Deserts and canyons'),
+    ('snow', 'place', 'Snow and ice'), ('highsky', 'place', 'Up in the sky'), ('space', 'place', 'Stars and space'), ('town', 'place', 'Towns and cities'),
+    ('stone', 'place', 'Castles and ruins'), ('indoors', 'place', 'Indoors'), ('machines', 'place', 'Machines and labs'), ('arena', 'place', 'Arenas and stages'),
+    ('bluesky', 'sky', 'Blue sky'), ('sunset', 'sky', 'Sunset'), ('night', 'sky', 'Night'), ('moon', 'sky', 'The moon'), ('rain', 'sky', 'Rain'),
+    ('storm', 'sky', 'Lightning and storms'), ('rainbow', 'sky', 'Rainbows'), ('blossom', 'sky', 'Cherry blossoms'), ('autumn', 'sky', 'Autumn leaves'),
+    ('festival', 'sky', 'Festivals and holidays'),
+    ('sleeping', 'life', 'Asleep'), ('food', 'life', 'Food'), ('friends', 'life', 'Friends together'), ('crowd', 'life', 'Crowds'), ('person', 'life', 'With people'),
+    ('flying', 'life', 'In flight'), ('swimming', 'life', 'Swimming'), ('battle', 'life', 'In action'), ('spooky', 'life', 'Spooky'),
+    ('closeup', 'look', 'Close-ups'), ('wide', 'look', 'Wide landscapes'), ('watercolor', 'look', 'Watercolor'), ('crayon', 'look', 'Crayon and pencil'),
+    ('flat', 'look', 'Flat and graphic'), ('clay', 'look', 'Clay and handcraft'), ('3d', 'look', '3D'), ('prism', 'look', 'Rainbow foil colors'),
+    ('gold', 'look', 'All gold'),
+]
 
 
 def write(db, rows):

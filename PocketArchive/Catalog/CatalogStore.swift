@@ -6,7 +6,7 @@ final class CatalogStore: @unchecked Sendable {
     let rootURL: URL          // folder holding catalog.sqlite and images/
     let isFixture: Bool
     let meta: [String: String]
-    let energyCache = NSCache<NSString, NSString>()   // card id -> type that colours it (Energy.swift)
+    let energyCache = NSCache<NSString, NSString>()   // card id -> type that colors it (Energy.swift)
     /// What is known about the illustrations (ArtStore.swift): from the catalog itself, or else from the file that comes with the app.
     private(set) var knowsArtwork = false
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The colour and mark of a Pokémon type, plus Trainer and Energy cards. This is where the app's strong colour comes from.
+/// The color and mark of a Pokémon type, plus Trainer and Energy cards. This is where the app's strong color comes from.
 enum Energy: String, CaseIterable, Identifiable {
     case normal, fire, water, grass, electric, ice, fighting, poison, ground, flying, psychic, bug, rock, ghost, dragon, dark, steel, fairy
     case trainer, energy
@@ -54,7 +54,7 @@ enum Energy: String, CaseIterable, Identifiable {
     var glow: [Color] { [light, base, deep] }
 }
 
-/// A type mark drawn like the energy symbols on a card: a lit, coloured disc with a white sign.
+/// A type mark drawn like the energy symbols on a card: a lit, colored disc with a white sign.
 struct EnergyOrb: View {
     let energy: Energy
     var symbol: String? = nil
@@ -72,7 +72,7 @@ struct EnergyOrb: View {
     }
 }
 
-/// Named type, for species pages and filters: orb and word together, so colour is never the only cue.
+/// Named type, for species pages and filters: orb and word together, so color is never the only cue.
 struct EnergyLabel: View {
     let energy: Energy
     var body: some View {
@@ -127,7 +127,7 @@ struct RarityMark: View {
 }
 
 extension CatalogStore {
-    /// The type that colours a card: Trainer and Energy cards by kind, Pokémon by the species' first type.
+    /// The type that colors a card: Trainer and Energy cards by kind, Pokémon by the species' first type.
     func energy(of card: Card) -> Energy {
         switch card.cardType {
         case "trainer": return .trainer
@@ -142,7 +142,7 @@ extension CatalogStore {
         return e
     }
 
-    /// Colours that light a card's page: the artwork's measured palette when the pack has one, else the card's type.
+    /// Colors that light a card's page: the artwork's measured palette when the pack has one, else the card's type.
     func glow(of card: Card) -> [Color] {
         let measured = palette(card: card.id).prefix(4).map { Color(hex: $0.hex) }
         return measured.count >= 2 ? Array(measured) : energy(of: card).glow

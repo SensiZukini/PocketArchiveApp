@@ -14,7 +14,7 @@ struct NumberReader {
 
     init(_ s: ScanSettings) { charset = Array(s.charset); slots = s.slots; denominators = Set(s.denominators) }
 
-    /// 180 grey strips of an upright card, 48 x 384 each, padded with mid grey.
+    /// 180 gray strips of an upright card, 48 x 384 each, padded with mid gray.
     func strips(_ card: RGBImage) -> [Float] {
         let g = ScanGeometry.luma(card), W = Double(g.width), H = Double(g.height)
         var places: [(Int, Int, Int, Int)] = []

@@ -18,6 +18,7 @@ final class SpreadComposerModel {
     private(set) var pool: [SpreadCard]?                 // the chosen source; nil while it is being looked up
     private(set) var drawer: [SpreadCard] = []           // the same cards, best match for the selected pocket first
     private(set) var working = false
+    private(set) var onlyWay = false                     // another try was asked for, and there is none
     private let drafts: SpreadDrafts
 
     init(_ draft: SpreadDraft, added: Int = 0, resumed: Bool = false, drafts: SpreadDrafts = .standard) {
@@ -35,6 +36,7 @@ final class SpreadComposerModel {
 
     private func change(_ f: (inout SpreadState) -> Void) {
         var s = draft.state; f(&s)
+        onlyWay = false
         guard s != draft.state else { return }
         history.record(draft.state); draft.state = s; keep()
     }
@@ -81,7 +83,7 @@ final class SpreadComposerModel {
     func learn(_ cards: [SpreadCard]) { for c in cards { known[c.ref.key] = c } }
     func fill(_ cards: [SpreadCard]) { learn(cards); pool = cards; drawer = cards }
 
-    /// Best match for the chosen pocket first: by colour, next to what lies around it and across from it.
+    /// Best match for the chosen pocket first: by color, next to what lies around it and across from it.
     func sortDrawer() async {
         guard let pool else { return }
         guard let a = selected, slot(a)?.locked == false else { drawer = pool; return }
@@ -99,13 +101,14 @@ final class SpreadComposerModel {
     /// Fills what may change. The same idea again gives another try.
     func suggest(_ idea: SpreadIdea) async {
         let start = state, open = self.open, rearranging = isRearranging, cards = material, known = self.known
-        let variation = start.said?.idea == idea ? (start.said?.variation ?? 0) + 1 : 0
+        let last = start.said?.idea == idea ? start.said?.variation : nil
         let pages = start.planning(open)
         working = true; defer { working = false }
-        let plan = await Task.detached(priority: .userInitiated) { SpreadPlanner.plan(idea, pages: pages, known: known, pool: cards, variation: variation) }.value
-        guard let plan, state == start else { return }
+        let found = await Task.detached(priority: .userInitiated) { SpreadPlanner.next(idea, pages: pages, known: known, pool: cards, after: last) }.value
+        guard state == start else { return }
+        guard let found else { onlyWay = last != nil; return }
         selected = nil
-        change { $0.apply(plan, open: open, rearranging: rearranging, variation: variation) }
+        change { $0.apply(found.plan, open: open, rearranging: rearranging, variation: found.variation) }
     }
 }
 
@@ -486,6 +489,7 @@ private struct SpreadIdeas: View {
                 ForEach(said.reasons, id: \.self) { Label($0, systemImage: said.idea == .connected ? "puzzlepiece.fill" : "sparkle").labelStyle(ReasonLabel()) }
                 Label(need == 0 ? "All \(cardCount(refs.count)) are yours." : "\(refs.count - need) of \(cardCount(refs.count)) are yours, \(need) you still need.", systemImage: "checkmark.seal.fill").labelStyle(ReasonLabel())
                 if free { Label("There weren't enough cards that fit to fill every pocket.", systemImage: "square.dashed").labelStyle(ReasonLabel()) }
+                if m.onlyWay { Label("These cards allow no other way for this idea. Try another idea or more cards.", systemImage: "arrow.clockwise").labelStyle(ReasonLabel()) }
             }
             .font(.subheadline).accessibilityElement(children: .combine).accessibilityIdentifier("spread-reasons")
             SideBySide(spacing: 8) {
@@ -495,7 +499,7 @@ private struct SpreadIdeas: View {
                     Button { m.clearSuggested() } label: { Text("Clear") }.buttonStyle(.softPill).accessibilityHint("Takes out suggested cards that aren't pinned")
                 } else { Button { m.undo() } label: { Text("Put back") }.buttonStyle(.softPill) }
             }
-            Note(said.idea == .connected ? "Which cards were printed as one picture is documented in the catalog." : said.idea == .families ? "Evolution lines are the Pokédex's. Placing them this way is a suggestion." : "Goes by colours measured on the artwork. It isn't an official connection between the cards.")
+            Note(said.idea == .connected ? "Which cards were printed as one picture is documented in the catalog." : said.idea == .families ? "Evolution lines are the Pokédex's. Placing them this way is a suggestion." : "Goes by colors measured on the artwork. It isn't an official connection between the cards.")
         }
         .disabled(m.working)
     }

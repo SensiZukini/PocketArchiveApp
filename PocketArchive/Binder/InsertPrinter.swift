@@ -196,7 +196,7 @@ extension PrintJob {
         small.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
     }
-    /// The same picture without its colours.
+    /// The same picture without its colors.
     private static func without(_ cg: CGImage) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2),
               let c = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }

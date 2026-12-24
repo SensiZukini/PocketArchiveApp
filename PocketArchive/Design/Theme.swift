@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// The app keeps its own colour out of the way: neutral paper, ink, one accent. Strong colour comes from the cards,
+// The app keeps its own color out of the way: neutral paper, ink, one accent. Strong color comes from the cards,
 // their artwork and the Pokémon types (Energy.swift), and gold means one thing everywhere: collected.
 
 /// Pick a starter: Fire, Water or Grass. The raw values are the names older builds saved in Settings.
@@ -52,7 +52,7 @@ enum Density: String, CaseIterable, Identifiable {
     var showsNames: Bool { self != .compact }
 }
 
-/// Colourful: artwork and types light the top of each page. Subtle: the same, turned well down.
+/// Colorful: artwork and types light the top of each page. Subtle: the same, turned well down.
 enum ThemeStyle: String, CaseIterable, Identifiable { case colorful, subtle; var id: String { rawValue } }
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case system, light, dark

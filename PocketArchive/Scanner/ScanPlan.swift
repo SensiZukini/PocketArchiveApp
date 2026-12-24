@@ -172,7 +172,7 @@ enum PageGrid {
         guard abs(det) > 1e-9 else { return nil }
         // Each card's middle in card widths across and card heights down.
         let at = quads.map { q -> (u: Double, v: Double) in
-            let c = ScanGeometry.centre(q)
+            let c = ScanGeometry.center(q)
             return ((c.x * down.y - c.y * down.x) / det, (across.x * c.y - across.y * c.x) / det)
         }
         guard let columns = lines(at.map(\.u)), let rows = lines(at.map(\.v)) else { return nil }
@@ -235,5 +235,5 @@ struct PageWatch {
     /// The next page.
     mutating func turn() { last += 1; shot = last; cells = [:]; most = 0 }
     /// The page in view is one that was shown before.
-    mutating func recognise(_ old: Int) { shot = old }
+    mutating func recognize(_ old: Int) { shot = old }
 }

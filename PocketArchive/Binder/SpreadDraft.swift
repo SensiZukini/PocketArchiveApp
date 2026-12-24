@@ -8,7 +8,7 @@ enum SpreadSource: Codable, Hashable {
     case seed                       // what the composer was opened with
     case collection, wishlist, picks
     case list(UUID)
-    case art(ArtQuery)              // the whole catalog, by what an artwork shows and its colours
+    case art(ArtQuery)              // the whole catalog, by what an artwork shows and its colors
     case species(Int)
     case artist(String)
 }

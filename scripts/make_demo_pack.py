@@ -26,12 +26,7 @@ NAMED = {'red': (219, 46, 46), 'orange': (242, 140, 33), 'yellow': (247, 212, 51
 # The colours and scenes of the artwork explorer. The drawn pictures don't show these scenes: they stand for the pages' length.
 ART_COLORS = {'red': 'DB2E2E', 'orange': 'F28A21', 'yellow': 'F7D333', 'lime': 'A4CF4A', 'green': '2F9E49', 'teal': '1F9E9E', 'sky': '6FBDF2', 'blue': '2E66D9',
               'purple': '7446B8', 'lilac': 'BFA8E6', 'pink': 'F27FB2', 'brown': '80543A', 'cream': 'F1E3C2', 'white': 'F6F6F8', 'gray': '8C8F96', 'black': '1B1B20'}
-SCENES = [('forest', 'place', 'Forest'), ('meadow', 'place', 'Meadow'), ('flowers', 'place', 'Flowers'), ('mountains', 'place', 'Mountains'), ('cave', 'place', 'Cave'),
-          ('desert', 'place', 'Desert'), ('beach', 'place', 'Beach'), ('underwater', 'place', 'Underwater'), ('river', 'place', 'River and lake'), ('city', 'place', 'City'),
-          ('indoors', 'place', 'Indoors'), ('ruins', 'place', 'Ruins'), ('sunset', 'sky', 'Sunset'), ('night', 'sky', 'Night'), ('clouds', 'sky', 'Clouds'), ('rain', 'sky', 'Rain'),
-          ('snow', 'sky', 'Snow'), ('space', 'sky', 'Space'), ('sleeping', 'life', 'Sleeping'), ('playing', 'life', 'Playing'), ('eating', 'life', 'Eating'),
-          ('friends', 'life', 'Friends together'), ('person', 'life', 'With a person'), ('spooky', 'life', 'Spooky'), ('3d', 'look', '3D'), ('clay', 'look', 'Clay'),
-          ('crayon', 'look', 'Crayon'), ('painterly', 'look', 'Painterly')]
+SCENES = [s for s in artwork_tables.SCENES if s[0] not in ('prism', 'gold')]
 TAGS = [('demo-sunset', 'Setting', 'Sunset'), ('demo-night', 'Setting', 'Night sky'), ('demo-hills', 'Setting', 'Hills'), ('demo-close', 'Composition', 'Close-up')]
 
 
@@ -210,7 +205,7 @@ def artwork(db, cards, made, byid, first):
         near = [n for n in mine if n != a['id']][:5] + rest[a['id'] % 50:a['id'] % 50 + 9]
         rows['arts'].append((a['id'], a['key'], a['id'], a['dex'], a['light'], a['vivid'], a['n'], a['kind'], a['en'], a['ja'],
                              ' '.join(f'{hx}:{round(100 * wt)}' for hx, wt in a['pal']), ' '.join(map(str, near[:12]))))
-    rows['art_scenes'] = [(t, g, label, .94, .8, covers.get((t, 'en')), covers.get((t, 'ja')), k) for k, (t, g, label) in enumerate(SCENES)]
+    rows['art_scenes'] = [(t, g, label, .94, covers.get((t, 'en')), covers.get((t, 'ja')), k) for k, (t, g, label) in enumerate(SCENES)]
     rows['art_color_info'] = [(c, covers.get(('c:' + c, 'en')), covers.get(('c:' + c, 'ja'))) for c in ART_COLORS]
     artwork_tables.write(db, rows)
     if bad := artwork_tables.check(db): raise SystemExit('demo artwork: ' + '; '.join(bad))

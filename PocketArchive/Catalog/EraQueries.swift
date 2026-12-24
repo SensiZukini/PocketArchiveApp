@@ -70,7 +70,7 @@ extension CatalogStore {
         return []
     }
 
-    /// The card whose colours light an era's tile and page: the best one of its newest expansion that has pictures.
+    /// The card whose colors light an era's tile and page: the best one of its newest expansion that has pictures.
     func eraCard(_ id: String) -> Card? {
         let found: [Card] = once("era card \(id)") {
             let all = Array(sets(era: id).reversed())

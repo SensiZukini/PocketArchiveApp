@@ -59,7 +59,7 @@ enum ScanFusion {
         }
     }
 
-    /// The strips plainly show a number that is none of the candidates' (often a neighbouring card's): it then counts for none.
+    /// The strips plainly show a number that is none of the candidates' (often a neighboring card's): it then counts for none.
     private static func abstains(_ p: [ScanIndex.Print], read: NumberReader.Read?, fit: [String: Double], settings s: ScanSettings.Number) -> Bool {
         guard let read, let n = read.n, let d = read.d, read.votes >= s.numfit_abstain_votes, let own = fit["\(n)/\(d)"] else { return false }
         if p.contains(where: { NumberReader.anyFraction($0.number).map { $0 == (n, d) } ?? false }) { return false }
@@ -129,7 +129,7 @@ enum EditionStamp {
     static let threshold = 0.60
 
     static func score(_ card: RGBImage, index: ScanIndex) -> Double {
-        let W = 600, frame = ScanGeometry.areaResize(ScanGeometry.cvGrey(card), to: W, 825)
+        let W = 600, frame = ScanGeometry.areaResize(ScanGeometry.cvGray(card), to: W, 825)
         var at = 0, best = -1.0
         for s in index.settings.stamps {
             let n = s.w * s.h, tpl = index.stamps[at..<at + n], mask = index.stamps[at + n..<at + 2 * n]

@@ -1,6 +1,6 @@
 import Foundation
 
-// What the illustrations themselves look like: where the picture sits on a card, its colours, what it shows, and which
+// What the illustrations themselves look like: where the picture sits on a card, its colors, what it shows, and which
 // ones look nearly the same. One entry per illustration, however often it was printed. Made by pipeline/build_artwork.py
 // from the pictures alone: never from the card's frame, type or name.
 
@@ -30,17 +30,17 @@ struct ArtScene: Identifiable, Hashable {
     let id: String
     let group: String
     let label: String
-    /// Share of right answers when the matches were checked by hand: of the sure ones, and of the others.
-    let precision: Double?, wider: Double?
+    /// Share of the sure ones that clearly show it, from looking at samples; 1 where every single one was looked at.
+    let precision: Double?
     var count = 0
     var cover: String?          // a card that shows it well
 }
 
-/// The colours artwork can be found by. The names match COLORS in pipeline/compute_artwork.py.
+/// The colors artwork can be found by. The names match COLORS in pipeline/compute_artwork.py.
 enum NamedColor: String, CaseIterable, Identifiable, Codable {
     case red, orange, yellow, lime, green, teal, sky, blue, purple, lilac, pink, brown, cream, white, gray, black
     var id: String { rawValue }
-    var title: String { switch self { case .gray: "Grey"; case .sky: "Sky blue"; case .lime: "Fresh green"; default: rawValue.capitalized } }
+    var title: String { switch self { case .gray: "Gray"; case .sky: "Sky blue"; case .lime: "Fresh green"; default: rawValue.capitalized } }
     var hex: String {
         switch self {
         case .red: "DB2E2E"; case .orange: "F28A21"; case .yellow: "F7D333"; case .lime: "A4CF4A"
@@ -57,10 +57,10 @@ struct ArtQuery: Hashable, Codable {
         case all, pokemon, people, places, items, energy
         var id: String { rawValue }
         var title: String {
-            switch self { case .all: "All artwork"; case .pokemon: "Pokémon"; case .people: "Supporters"; case .places: "Stadiums"; case .items: "Items and tools"; case .energy: "Energy cards" }
+            switch self { case .all: "All artwork"; case .pokemon: "Pokémon"; case .people: "People"; case .places: "Places"; case .items: "Items and tools"; case .energy: "Energy cards" }
         }
     }
-    /// How the colours come across as a whole, whichever they are.
+    /// How the colors come across as a whole, whichever they are.
     enum Tone: String, Codable, CaseIterable, Identifiable {
         case pastel, vivid, dark
         var id: String { rawValue }
@@ -74,7 +74,7 @@ struct ArtQuery: Hashable, Codable {
 }
 
 extension ArtQuery {
-    /// From plain names: colours by their name, everything else is a scene.
+    /// From plain names: colors by their name, everything else is a scene.
     init(names: [String]) { self.init(scenes: names.filter { NamedColor(rawValue: $0) == nil }, colors: names.filter { NamedColor(rawValue: $0) != nil }) }
 
     /// "Beach, blue and vivid". `scene` gives a scene its name.
@@ -139,12 +139,12 @@ extension CatalogStore {
         return (try? db.query("SELECT x, y, w, h FROM art_crops WHERE card=?", [.text(card.id)]) { Self.crop($0, 0) })?.first ?? nil
     }
 
-    /// The illustration's own colours, biggest first.
+    /// The illustration's own colors, biggest first.
     func colors(of card: Card) -> [PaletteSwatch] {
         guard knowsArtwork, let text = (try? db.query("SELECT palette FROM arts WHERE key=?", [.text(Self.artKey(card))]) { $0.string(0) })?.first ?? nil else { return palette(card: card.id) }
         return Self.swatches(text)
     }
-    /// The colours that carry the illustration, by name, strongest first.
+    /// The colors that carry the illustration, by name, strongest first.
     func mainColors(of card: Card) -> [NamedColor] {
         let names = knowsArtwork ? (try? db.query("SELECT k.color FROM arts a JOIN art_colors k ON k.art=a.id WHERE a.key=? AND k.main=1 ORDER BY k.share DESC", [.text(Self.artKey(card))]) { $0.text(0) }) ?? []
             : (try? db.query("SELECT color FROM card_colors WHERE card_id=? ORDER BY weight DESC", [.text(card.id)]) { $0.text(0) }) ?? []
@@ -177,17 +177,30 @@ extension CatalogStore {
         }
     }
 
-    // MARK: Scenes and colours
+    // MARK: Scenes and colors
 
-    /// Every scene on offer, with how many artworks of the chosen language have it for sure.
+    /// The cards on the covers of all scenes and colors, by scene group and color name. Reads no artworks, so Home can ask for it.
+    func artCovers(_ scope: LanguageScope) -> (scenes: [(group: String, card: String)], colors: [(name: String, card: String)]) {
+        guard knowsArtwork else { return ([], []) }
+        return once("art covers \(scope.rawValue)") {
+            func read(_ sql: String) -> [(String, String)] {
+                ((try? db.query(sql) { r in (r.text(0), scope == .ja ? r.string(2) : r.string(1) ?? r.string(2)) }) ?? []).compactMap { name, card in card.map { (name, $0) } }
+            }
+            return (read("SELECT grp, cover_en, cover_ja FROM art_scenes ORDER BY sort"), read("SELECT color, cover_en, cover_ja FROM art_color_info ORDER BY color"))
+        }
+    }
+    /// Counts everything once ahead of time, so that the first look at the scenes and colors doesn't have to wait for it.
+    func prepareArtwork(_ scope: LanguageScope) { _ = artScenes(scope); _ = artColors(scope) }
+
+    /// Every scene on offer, with how many artworks the installed pack can show of it for sure in the chosen language.
     func artScenes(_ scope: LanguageScope) -> [ArtScene] {
         guard knowsArtwork else { return [] }
         return once("art scenes \(scope.rawValue)") {
-            let counts = Dictionary((try? db.query("SELECT t.tag, COUNT(*) FROM art_tags t JOIN arts a ON a.id=t.art WHERE t.sure=1 AND \(standIn(scope)) IS NOT NULL GROUP BY t.tag") { ($0.text(0), $0.int(1) ?? 0) }) ?? [],
+            let counts = Dictionary((try? db.query("SELECT t.tag, COUNT(*) FROM art_tags t JOIN arts a ON a.id=t.art JOIN cards c ON c.id=\(standIn(scope)) WHERE t.sure=1 AND c.image_exact=1 AND a.kind!='energy' GROUP BY t.tag") { ($0.text(0), $0.int(1) ?? 0) }) ?? [],
                                     uniquingKeysWith: { a, _ in a })
-            return ((try? db.query("SELECT tag, grp, label, precision, wider, cover_en, cover_ja FROM art_scenes ORDER BY sort") { r in
-                ArtScene(id: r.text(0), group: r.text(1), label: r.text(2), precision: r.double(3), wider: r.double(4), count: counts[r.text(0)] ?? 0,
-                         cover: scope == .ja ? r.string(6) : r.string(5) ?? r.string(6))
+            return ((try? db.query("SELECT tag, grp, label, precision, cover_en, cover_ja FROM art_scenes ORDER BY sort") { r in
+                ArtScene(id: r.text(0), group: r.text(1), label: r.text(2), precision: r.double(3), count: counts[r.text(0)] ?? 0,
+                         cover: scope == .ja ? r.string(5) : r.string(4) ?? r.string(5))
             }) ?? []).filter { $0.count > 0 }
         }
     }
@@ -195,14 +208,14 @@ extension CatalogStore {
     func artScenes(of card: Card) -> [ArtScene] {
         guard knowsArtwork else { return [] }
         return (try? db.query("""
-            SELECT i.tag, i.grp, i.label, i.precision, i.wider FROM arts a JOIN art_tags t ON t.art=a.id JOIN art_scenes i ON i.tag=t.tag
+            SELECT i.tag, i.grp, i.label, i.precision FROM arts a JOIN art_tags t ON t.art=a.id JOIN art_scenes i ON i.tag=t.tag
             WHERE a.key=? AND t.sure=1 ORDER BY i.sort
-            """, [.text(Self.artKey(card))]) { ArtScene(id: $0.text(0), group: $0.text(1), label: $0.text(2), precision: $0.double(3), wider: $0.double(4)) }) ?? []
+            """, [.text(Self.artKey(card))]) { ArtScene(id: $0.text(0), group: $0.text(1), label: $0.text(2), precision: $0.double(3)) }) ?? []
     }
     func artColors(_ scope: LanguageScope) -> [(color: NamedColor, count: Int, cover: String?)] {
         guard knowsArtwork else { return [] }
         return once("art colors \(scope.rawValue)") {
-            let counts = Dictionary((try? db.query("SELECT k.color, COUNT(*) FROM art_colors k JOIN arts a ON a.id=k.art WHERE k.main=1 AND \(standIn(scope)) IS NOT NULL GROUP BY k.color") { ($0.text(0), $0.int(1) ?? 0) }) ?? [],
+            let counts = Dictionary((try? db.query("SELECT k.color, COUNT(*) FROM art_colors k JOIN arts a ON a.id=k.art JOIN cards c ON c.id=\(standIn(scope)) WHERE k.main=1 AND c.image_exact=1 AND a.kind!='energy' GROUP BY k.color") { ($0.text(0), $0.int(1) ?? 0) }) ?? [],
                                     uniquingKeysWith: { a, _ in a })
             let covers = Dictionary((try? db.query("SELECT color, cover_en, cover_ja FROM art_color_info") { ($0.text(0), scope == .ja ? $0.string(2) : $0.string(1) ?? $0.string(2)) }) ?? [], uniquingKeysWith: { a, _ in a })
             return NamedColor.allCases.compactMap { c in counts[c.rawValue].map { (c, $0, covers[c.rawValue] ?? nil) } }
@@ -218,7 +231,7 @@ extension CatalogStore {
             params.append(.text(s)); match.append("t\(i).score"); sure.append("t\(i).sure")
         }
         for (i, c) in q.colors.enumerated() {
-            // One colour alone has to carry the picture; two or more together each have to be clearly there.
+            // One color alone has to carry the picture; two or more together each have to be clearly there.
             joins += " JOIN art_colors k\(i) ON k\(i).art=a.id AND k\(i).color=?\(q.colors.count == 1 ? " AND k\(i).main=1" : "")"
             params.append(.text(c)); match.append("k\(i).share")
         }
@@ -230,7 +243,7 @@ extension CatalogStore {
         case nil: break
         }
         let m = match.isEmpty ? "1.0" : match.joined(separator: "*"), s = sure.isEmpty ? "1" : sure.joined(separator: "*")
-        return (try? db.query("SELECT \(Self.artCols), \(m) m, \(s) \(artRows(scope, joins)) WHERE c.image_exact=1 \(kind) ORDER BY \(s) DESC, m DESC", params) { r in
+        return (try? db.query("SELECT \(Self.artCols), \(m) strength, \(s) certain \(artRows(scope, joins)) WHERE c.image_exact=1 \(kind) ORDER BY certain DESC, strength DESC, a.id", params) { r in
             var a = mapArt(r); a.match = r.double(26) ?? 1; a.sure = r.int(27) != 0; return a
         }) ?? []
     }
@@ -256,36 +269,42 @@ extension CatalogStore {
     }
 }
 
-/// An order without runs: the same Pokémon, illustrator or look doesn't come back within a few places, while strong
-/// matches still come early. The same input always gives the same order, so a page looks the same when you return.
+/// An order without runs: the same Pokémon, illustrator or look doesn't come back within a few places, nor one drawing of
+/// an item right after another, while strong matches still come early. The same input always gives the same order, so a page looks the same when you return.
 enum Variety {
     static func order(_ arts: [Art], apart: Int = 9, reach: Int = 90) -> [Art] {
         guard arts.count > 2 else { return arts }
-        var waiting = arts[...], held: [Art] = [], out: [Art] = []
-        out.reserveCapacity(arts.count)
-        var looks = Set<Int>()
-        while !waiting.isEmpty || !held.isEmpty {
-            while held.count < reach, let next = waiting.popFirst() { held.append(next) }
-            let recent = out.suffix(apart)
+        // Everything that is compared is a number, so the whole catalog takes no time either.
+        var numbers: [String: Int] = [:]
+        func number(_ s: String) -> Int {
+            if let n = numbers[s] { return n }
+            numbers[s] = numbers.count + 1
+            return numbers.count
+        }
+        let looks = arts.map(\.look), who = arts.map { $0.dex != 0 ? $0.dex : -number($0.card.title) }
+        let artist = arts.map { $0.card.credit.map(number) ?? 0 }, set = arts.map { number($0.card.setID) }, item = arts.map { $0.kind == .items }
+        var next = 0, held: [Int] = [], out: [Int] = [], shown = Set<Int>()
+        out.reserveCapacity(arts.count); held.reserveCapacity(reach)
+        while out.count < arts.count {
+            while held.count < reach, next < arts.count { held.append(next); next += 1 }
             // The first one that differs in everything; failing that, the one that repeats least.
             var best = 0, least = Int.max
             for (i, a) in held.enumerated() {
-                var cost = 0
-                if a.look != 0 && looks.contains(a.look) { cost += 6 }   // a near-copy of one already shown goes to the back
-                for (d, r) in recent.reversed().enumerated() {
-                    let near = d < 3 ? 2 : 1
-                    if a.dex != 0 && a.dex == r.dex { cost += 4 * near }
-                    if a.dex == 0 && a.card.title == r.card.title { cost += 4 * near }
-                    if let c = a.card.credit, c == r.card.credit, d < 5 { cost += near }
-                    if a.card.setID == r.card.setID && d < 3 { cost += 1 }
+                var cost = looks[a] != 0 && shown.contains(looks[a]) ? 6 : 0   // a near-copy of one already shown goes to the back
+                for d in 0..<min(apart, out.count) where cost < least {
+                    let r = out[out.count - 1 - d], near = d < 3 ? 2 : 1
+                    if who[a] == who[r] { cost += 4 * near }
+                    if d < 5 && artist[a] != 0 && artist[a] == artist[r] { cost += near }
+                    if d < 3 && set[a] == set[r] { cost += 1 }
+                    if item[a] && item[r] { cost += 1 }
                 }
                 if cost < least { least = cost; best = i; if cost == 0 { break } }
             }
             let a = held.remove(at: best)
-            if a.look != 0 { looks.insert(a.look) }
+            if looks[a] != 0 { shown.insert(looks[a]) }
             out.append(a)
         }
-        return out
+        return out.map { arts[$0] }
     }
 
     static func sorted(_ arts: [Art], by order: ArtOrder, released: (Card) -> String) -> [Art] {

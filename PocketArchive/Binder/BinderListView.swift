@@ -29,7 +29,7 @@ struct BinderListView: View {
             if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
             if binders.isEmpty {
                 EmptyStateView(symbol: "book.closed.fill", title: "Start a binder",
-                               message: "Lay out a set, an artist or a favourite Pokémon in pockets, then fill it. Binders only arrange cards. They never change your collection.",
+                               message: "Lay out a set, an artist or a favorite Pokémon in pockets, then fill it. Binders only arrange cards. They never change your collection.",
                                action: "New binder") { creating = true }
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 28) {

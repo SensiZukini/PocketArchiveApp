@@ -85,9 +85,9 @@ final class FlowTests: DemoCase {
         tap(app, "Right page large"); shot(app, "l10-right-page", wait: 1); tap(app, "Both pages")
         tap(app, "spread-inspect"); XCTAssertTrue(app.buttons["inspect-close"].waitForExistence(timeout: 8)); shot(app, "l11-large", wait: 2)
         press(app.buttons["Today"]); shot(app, "l12-large-today", wait: 1); press(app.buttons["inspect-close"])
-        // Other cards: the whole catalog by colour and scene.
+        // Other cards: the whole catalog by color and scene.
         tap(app, "spread-source"); XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5)); shot(app, "l13-source", wait: 1)
-        seek(app, app.buttons["color-blue"]).tap(); XCTAssertTrue(app.buttons["source-use"].waitForExistence(timeout: 5)); shot(app, "l14-source-colour", wait: 0.6)
+        seek(app, app.buttons["color-blue"]).tap(); XCTAssertTrue(app.buttons["source-use"].waitForExistence(timeout: 5)); shot(app, "l14-source-color", wait: 0.6)
         tap(app, "source-use"); shot(app, "l15-blue", wait: 2)
         tap(app, "spread-review"); XCTAssertTrue(app.buttons["spread-save"].waitForExistence(timeout: 5)); pages(app, "l16-review", 1)
         tap(app, "spread-save"); XCTAssertTrue(app.buttons["spread-open-binder"].waitForExistence(timeout: 8)); shot(app, "l17-saved", wait: 1)
@@ -209,12 +209,12 @@ final class FlowTests: DemoCase {
         XCTAssertTrue(wait(12) { count.exists && count.label.contains("artwork") }); pages(app, "o02-night", 1)
         for _ in 0..<2 { app.swipeDown(velocity: 2500) }
         press(app.buttons["gallery-filter"]); shot(app, "o03-filter", wait: 0.8)
-        press(app.buttons["Colour"]); shot(app, "o04-filter-colour", wait: 0.8)
+        press(app.buttons["Color"]); shot(app, "o04-filter-color", wait: 0.8)
         let all = count.label
         press(app.buttons["Purple"]); XCTAssertTrue(wait { count.label != all }, "two conditions leave fewer: \(count.label)"); shot(app, "o05-night-purple", wait: 1)
         press(app.buttons["gallery-menu"]); shot(app, "o06-gallery-menu", wait: 0.8); press(app.buttons["Whole cards"]); shot(app, "o07-whole-cards", wait: 1.5)
         back(app)
-        press(app.buttons["Colours"].firstMatch); shot(app, "o08-colours", wait: 1.5)
+        press(app.buttons["Colors"].firstMatch); shot(app, "o08-colors", wait: 1.5)
         tap(app, "color-pink"); shot(app, "o09-pink", wait: 1.5); tap(app, "color-sky"); shot(app, "o10-pink-sky", wait: 1.5)
         press(app.buttons["gallery-menu"]); press(app.buttons["Artwork only"]); shot(app, "o11-artwork-only", wait: 1)
     }

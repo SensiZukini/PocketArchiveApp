@@ -41,7 +41,7 @@ struct ListsHome: View {
                 }
             }
             Button { creating = true } label: { Label("New list", systemImage: "plus") }.buttonStyle(.softPill).padding(.top, 4)
-            if lists.isEmpty { Note("Keep cards together your way: trades, favourites, or everything by one artist.") }
+            if lists.isEmpty { Note("Keep cards together your way: trades, favorites, or everything by one artist.") }
         }
         .navigationTitle("Lists").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button { creating = true } label: { Label("Create List", systemImage: "plus") }.accessibilityIdentifier("create-list") }
@@ -112,7 +112,7 @@ struct NewListSheet: View {
     var body: some View {
         PaperNavigationStack {
             Form {
-                Section("Name") { TextField("Trades, favourites, …", text: $name) }.listRowBackground(theme.surface)
+                Section("Name") { TextField("Trades, favorites, …", text: $name) }.listRowBackground(theme.surface)
                 Section {
                     Picker("Holds", selection: $kind) {
                         Text("Cards I pick").tag(ListKind.manual)

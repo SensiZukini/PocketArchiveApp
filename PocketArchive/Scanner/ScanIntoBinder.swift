@@ -516,7 +516,7 @@ struct ScanBinderReview: View {
     }
 }
 
-/// The pages that change, with the new cards in full colour.
+/// The pages that change, with the new cards in full color.
 private struct ScanPages: View {
     let plan: ScanPlan
     let firstLeft: Bool

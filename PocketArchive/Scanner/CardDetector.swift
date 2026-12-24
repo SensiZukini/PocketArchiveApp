@@ -1,7 +1,7 @@
 import Foundation
 
 /// Stage 1, finding the cards: what goes into the detector and what its answer means.
-/// The model sees the photo with its long side at 1280, top left on a grey canvas, and answers per 4 x 4 cell.
+/// The model sees the photo with its long side at 1280, top left on a gray canvas, and answers per 4 x 4 cell.
 enum CardDetector {
     struct Box { let quad: Quad; let confidence: Double; let cutOff: Bool }
 
@@ -18,7 +18,7 @@ enum CardDetector {
         return (RGBImage(width: cw, height: ch, pixels: out), Double(w) / Double(img.width), Double(h) / Double(img.height))
     }
 
-    /// The model's 15 planes (h x w cells) as quads on the canvas, best first: a card's centre, its size and its four
+    /// The model's 15 planes (h x w cells) as quads on the canvas, best first: a card's center, its size and its four
     /// corners, each corner moved to the nearest place the model marked as a corner.
     static func decode(_ out: [Float], width w: Int, height h: Int, confidence: Double) -> [(Double, Quad)] {
         let n = w * h

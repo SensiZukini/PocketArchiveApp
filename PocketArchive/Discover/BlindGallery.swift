@@ -172,8 +172,8 @@ struct BlindGallery: View {
                     if !scenes.isEmpty { Menu(name) { ForEach(scenes) { s in Button(s.label) { query.scenes = [s.id] } } } }
                 }
             }
-            Menu("Colour") {
-                Button("Any colour") { query.colors = [] }
+            Menu("Color") {
+                Button("Any color") { query.colors = [] }
                 ForEach(NamedColor.allCases) { c in Button(c.title) { query.colors = [c.rawValue] } }
             }
             Picker("Language", selection: Binding(get: { model.scope }, set: { model.scope = $0 })) { Text("English").tag(LanguageScope.en); Text("Japanese").tag(LanguageScope.ja); Text("English and Japanese").tag(LanguageScope.both) }.pickerStyle(.menu)

@@ -192,7 +192,7 @@ struct ProfileEditor: View {
                 }
                 PhotosPicker("Choose a banner", selection: $bannerItem, matching: .images)
                 if profile.bannerData != nil { Button("Remove banner", role: .destructive) { profile.bannerData = nil } }
-            } header: { Text("Banner") } footer: { Text("Photos are centre-cropped and re-encoded on this iPhone, which strips location and other metadata.") }
+            } header: { Text("Banner") } footer: { Text("Photos are center-cropped and re-encoded on this iPhone, which strips location and other metadata.") }
             .listRowBackground(theme.surface)
         }
         .tint(theme.accent)
@@ -255,7 +255,7 @@ struct SettingsView: View {
             group("Appearance") {
                 SegmentBar(selection: $appearance, segments: AppearanceMode.allCases.map { Segment(value: $0.rawValue, title: $0.rawValue.capitalized) })
                 RowPanel {
-                    toggle("Light from the artwork", "Card pictures colour the top of each page. Off keeps a hint of it.",
+                    toggle("Light from the artwork", "Card pictures color the top of each page. Off keeps a hint of it.",
                            Binding(get: { style == ThemeStyle.colorful.rawValue }, set: { style = ($0 ? ThemeStyle.colorful : .subtle).rawValue }))
                 }
                 Note("Text size and Reduce Motion follow your iPhone's Accessibility settings.")

@@ -206,7 +206,7 @@ final class ScanSession {
         guard case .again(let id) = t else { if let c = placed[place] { basket.lay(c, now) }; return }
         // A page shown a second time: cards read only now belong with the others.
         let old = basket.items.first { $0.id == id }?.spots?.values.first { $0.shot != now.shot && $0.column == now.column && $0.row == now.row }
-        if let old { basket.join(now.shot, into: old.shot); watch.recognise(old.shot) }
+        if let old { basket.join(now.shot, into: old.shot); watch.recognize(old.shot) }
     }
 
     private func take(_ seen: [ScanWorker.Seen]) {

@@ -83,7 +83,7 @@ struct CompareView: View {
     }
 }
 
-/// A card's picture that zooms together with its neighbour.
+/// A card's picture that zooms together with its neighbor.
 private struct ZoomPane: View {
     let card: Card
     let link: ZoomLink

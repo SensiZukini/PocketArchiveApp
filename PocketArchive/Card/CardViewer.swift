@@ -199,17 +199,17 @@ struct ZoomPicture: UIViewRepresentable {
         zoomScale = 1
         picture.frame = CGRect(origin: .zero, size: size)
         contentSize = size
-        centre(settle: true)
+        recenter(settle: true)
         tell()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if !isClose && !isZooming && !isZoomBouncing { centre(settle: true) }
+        if !isClose && !isZooming && !isZoomBouncing { recenter(settle: true) }
     }
 
     /// Keeps the picture in the middle while it is smaller than the screen, and lets it be dragged `margins` past the edge when larger.
-    private func centre(settle: Bool = false) {
+    private func recenter(settle: Bool = false) {
         let p = picture.frame.size, b = bounds.size, m = isClose ? margins : .zero
         let x = (b.width - p.width) / 2, y = (b.height - p.height) / 2
         let inset = UIEdgeInsets(top: max(m.top, y), left: max(m.left, x), bottom: max(m.bottom, y), right: max(m.right, x))
@@ -272,7 +272,7 @@ struct ZoomPicture: UIViewRepresentable {
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
         if tilting.state == .began || tilting.state == .changed { tilting.isEnabled = false; tilting.isEnabled = true }   // lets go of the tilt
     }
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { tell(); centre(); link?.follow(self) }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { tell(); recenter(); link?.follow(self) }
     func scrollViewDidScroll(_ scrollView: UIScrollView) { link?.follow(self) }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         if scale > 1 && scale <= 1.02 { setZoomScale(1, animated: true) }

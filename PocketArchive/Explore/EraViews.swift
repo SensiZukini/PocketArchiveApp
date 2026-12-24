@@ -152,7 +152,7 @@ struct EraTile: View {
     }
 }
 
-/// A tile's surface with a little of the era's own colour, taken from one of its cards.
+/// A tile's surface with a little of the era's own color, taken from one of its cards.
 private struct EraLight: View {
     let era: Era
     @Environment(AppModel.self) private var model

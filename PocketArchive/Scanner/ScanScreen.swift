@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftData
 import SwiftUI
 
-/// The scanner: a live camera that recognises every card held in front of it and stacks them in the tray below, until
+/// The scanner: a live camera that recognizes every card held in front of it and stacks them in the tray below, until
 /// the user reviews them and adds them to the collection or places them in a binder.
 struct ScanScreen: View {
     @State private var session: ScanSession
@@ -222,11 +222,11 @@ private struct ScanOverlay: View {
 
     @ViewBuilder private func mark(_ m: ScanSession.Mark, _ c: [CGPoint], few: Bool) -> some View {
         let done: Bool = { if case .found = m.state { true } else { false } }()
-        let tint = colour(m.state)
+        let tint = color(m.state)
         QuadShape(corners: c).fill(tint.opacity(done ? 0.16 : 0.06))
         QuadShape(corners: c).stroke(tint, style: StrokeStyle(lineWidth: done ? 4 : 2.5, lineCap: .round, lineJoin: .round, dash: done ? [] : [14, 9]))
         if case .found(let id, let check) = m.state {
-            let centre = CGPoint(x: c.reduce(0) { $0 + $1.x } / 4, y: c.reduce(0) { $0 + $1.y } / 4)
+            let center = CGPoint(x: c.reduce(0) { $0 + $1.x } / 4, y: c.reduce(0) { $0 + $1.y } / 4)
             VStack(spacing: 8) {
                 Image(systemName: check ? "questionmark" : "checkmark").font(.system(size: few ? 24 : 16, weight: .heavy)).foregroundStyle(.black)
                     .frame(width: few ? 54 : 36, height: few ? 54 : 36).background(tint, in: Circle())
@@ -235,11 +235,11 @@ private struct ScanOverlay: View {
                         .padding(.horizontal, 12).frame(minHeight: 30).background(.black.opacity(0.65), in: Capsule())
                 }
             }
-            .position(centre).transition(.scale(scale: 0.5).combined(with: .opacity))
+            .position(center).transition(.scale(scale: 0.5).combined(with: .opacity))
         }
     }
 
-    private func colour(_ s: ScanTracker.State) -> Color {
+    private func color(_ s: ScanTracker.State) -> Color {
         switch s {
         case .found(_, let check): check ? Color(hex: "FFC940") : Color(hex: "3DDC84")
         case .looking, .back, .unknown: .white
@@ -378,7 +378,7 @@ private struct ScanTray: View {
                         Button { onOpen(item) } label: {
                             CardPicture(card: card, maxPixel: 130).frame(width: 40)
                                 .overlay(alignment: .bottomTrailing) {
-                                    if item.check || item.askVersion == true { ScanBadge(text: "?", colour: theme.gold) } else if item.quantity > 1 { ScanBadge(text: "\(item.quantity)", colour: theme.ink, on: theme.onInk) }
+                                    if item.check || item.askVersion == true { ScanBadge(text: "?", color: theme.gold) } else if item.quantity > 1 { ScanBadge(text: "\(item.quantity)", color: theme.ink, on: theme.onInk) }
                                 }
                         }
                         .buttonStyle(.pressable).accessibilityLabel(card.title)
@@ -393,11 +393,11 @@ private struct ScanTray: View {
 }
 
 struct ScanBadge: View {
-    let text: String, colour: Color
+    let text: String, color: Color
     var on = Color(hex: "14121F")
     var body: some View {
         Text(text).font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(on)
-            .frame(minWidth: 18, minHeight: 18).background(colour, in: Circle()).offset(x: 5, y: 5)
+            .frame(minWidth: 18, minHeight: 18).background(color, in: Circle()).offset(x: 5, y: 5)
     }
 }
 

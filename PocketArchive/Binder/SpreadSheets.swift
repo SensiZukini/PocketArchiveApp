@@ -428,7 +428,7 @@ struct SpreadSourceSheet: View {
                 }
                 if app.catalog?.knowsArtwork == true {
                     VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: "The whole catalog", subtitle: "By colour, by what the artwork shows, or both")
+                        SectionHeader(title: "The whole catalog", subtitle: "By color, by what the artwork shows, or both")
                         PalettePicker(chosen: $query.colors, optional: true)
                         ForEach(SceneIndex.groups, id: \.0) { id, name in
                             let scenes = (app.catalog?.artScenes(app.scope) ?? []).filter { $0.group == id }

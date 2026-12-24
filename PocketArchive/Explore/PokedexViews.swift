@@ -72,7 +72,7 @@ struct PokedexView: View {
     }
 }
 
-/// A Pokémon on its type's colour.
+/// A Pokémon on its type's color.
 struct SpeciesTile: View {
     let species: Species
     var collected = false
@@ -110,7 +110,7 @@ private struct OwnedMark: View {
     }
 }
 
-/// Round portrait of a Pokémon: its art on its type's colour, or the type's orb when the pack has no art.
+/// Round portrait of a Pokémon: its art on its type's color, or the type's orb when the pack has no art.
 struct SpeciesThumb: View {
     let species: Species
     var size: CGFloat = 44
@@ -367,7 +367,7 @@ struct FinishGuideView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Side by side", subtitle: "The coloured part is where the card shines.")
+                    SectionHeader(title: "Side by side", subtitle: "The colored part is where the card shines.")
                     HStack(alignment: .top, spacing: 12) { FinishColumn(finishes: finishes, selection: $a); FinishColumn(finishes: finishes, selection: $b) }
                 }
                 VStack(alignment: .leading, spacing: 14) {
@@ -518,12 +518,12 @@ struct AboutView: View {
             block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast."])
             block("Sources and credits", [
                 "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
-                "Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No licence to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
+                "Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
                 "Species height, weight and evolution: PokéAPI (BSD 3-Clause data).",
                 "Official Japanese card database (pokemon-card.com): reference search links only.",
                 "Cameos: TCGdex cards-database (MIT), community-documented.",
                 "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day with only the public ids of the sets; nothing about you is sent.",
-                "Artwork tags, palettes and similarity: computed on your PC with the SigLIP ViT-B/16 image model (Apache 2.0) from the card pictures.",
+                "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. Colors are measured on the illustrations.",
             ])
             block("Why Pokémon TCG Pocket is excluded", ["Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム."])
             block("Scope", ["The catalog reflects a pinned CardCorpus snapshot. That is a verified inventory of that snapshot, not proof that every card ever printed is included. Sections whose complete scope could not be verified are left out of this build entirely."])

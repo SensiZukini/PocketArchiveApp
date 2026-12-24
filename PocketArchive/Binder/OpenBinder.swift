@@ -109,7 +109,7 @@ struct OpenBinder<Pocket: View>: View {
     }
 }
 
-/// A pocket as the composer shows it: every card in full colour, since colour is what you are arranging.
+/// A pocket as the composer shows it: every card in full color, since color is what you are arranging.
 struct SpreadPocket: View {
     let slot: PocketSlot
     let card: Card?

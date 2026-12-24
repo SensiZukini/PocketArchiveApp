@@ -64,6 +64,12 @@ struct ExploreHome: View {
             .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28)
         }
         .tint(theme.accent)
+        .task(id: model.scope) {
+            try? await Task.sleep(for: .seconds(1))   // the page itself first
+            guard !Task.isCancelled, let c = model.catalog else { return }
+            let scope = model.scope
+            await Task.detached(priority: .utility) { c.prepareArtwork(scope) }.value
+        }
         .navigationTitle("Home").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { Lettering("Pocket Archive", .section).fixedSize().accessibilityAddTraits(.isHeader) }
@@ -250,8 +256,8 @@ private struct ArtDoors: View {
         guard let c = model.catalog, c.knowsArtwork else { return nil }
         func pick(_ ids: [String]) -> Card? { ids.isEmpty ? nil : c.card(ids[day % ids.count]) }
         switch e {
-        case .artwork: return pick(c.artScenes(model.scope).filter { $0.group != "look" }.compactMap(\.cover))
-        case .palette: return pick(c.artColors(model.scope).filter { ![.gray, .white, .black, .brown].contains($0.color) }.compactMap(\.cover))
+        case .artwork: return pick(c.artCovers(model.scope).scenes.filter { $0.group != "look" }.map(\.card))
+        case .palette: return pick(c.artCovers(model.scope).colors.filter { !["gray", "white", "black", "brown"].contains($0.name) }.map(\.card))
         case .cameos: return c.sample("SELECT DISTINCT card_id FROM cameos", day: day, scope: model.scope)
         case .connectingArt: return c.sample("SELECT DISTINCT card_id FROM pieces", day: day, scope: model.scope)
         case .discover: return c.featured(scope: model.scope, day: day, count: 8).last
@@ -305,7 +311,7 @@ extension ExploreEntry {
     var title: String {
         switch self {
         case .search: "Search"; case .eras: "Eras"; case .cameos: "Hidden Pokémon"; case .connectingArt: "Connecting cards"; case .museum: "History museum"
-        case .palette: "By colour"; case .artwork: "By scene"; case .discover: "Look-alikes"; case .blind: "Blind gallery"
+        case .palette: "By color"; case .artwork: "By scene"; case .discover: "Look-alikes"; case .blind: "Blind gallery"
         case .printingExplorer: "Printings"; case .finishGuide: "Finishes"; case .cardShow: "Card-show mode"; case .about: "About and sources"
         }
     }
@@ -313,7 +319,7 @@ extension ExploreEntry {
         switch self {
         case .search, .eras: ""
         case .cameos: "Pokémon hiding in the background"; case .connectingArt: "Cards that form one picture"
-        case .museum: "Timeline, releases and errors"; case .palette: "Art in the colour you pick"; case .artwork: "Places, weather and mood"
+        case .museum: "Timeline, releases and errors"; case .palette: "Art in the color you pick"; case .artwork: "Places, weather and mood"
         case .discover: "Follow art that looks similar"; case .blind: "Choose by the art alone"; case .printingExplorer: "Every edition of an artwork"
         case .finishGuide: "Tell holo from reverse holo"; case .cardShow: "Your wants, readable at a table"; case .about: "Where the data comes from"
         }

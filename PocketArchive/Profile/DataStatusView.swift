@@ -46,7 +46,7 @@ struct DataStatusView: View {
             if let c = app.catalog { included(c) } else { fact("App version", Self.appVersion).padding(.horizontal, 4) }
         }
         .navigationTitle("Data status").navigationBarTitleDisplayMode(.inline)
-        // Any file: providers like OneDrive don't always tag .papack with our type, which greys it out.
+        // Any file: providers like OneDrive don't always tag .papack with our type, which grays it out.
         // The importer checks the PAPACK01 header itself and rejects anything else.
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { installer.start(urls) }

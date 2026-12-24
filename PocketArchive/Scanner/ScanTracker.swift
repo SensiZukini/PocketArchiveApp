@@ -28,7 +28,7 @@ struct CardReading {
 protocol CardReader: AnyObject {
     /// Where whole cards are.
     func places(in picture: RGBImage) throws -> [Quad]
-    /// Reads the card in one place. `beside`: the cards already recognised next to it, which tend to share its set.
+    /// Reads the card in one place. `beside`: the cards already recognized next to it, which tend to share its set.
     func read(_ quad: Quad, in picture: RGBImage, beside: [String]) throws -> CardReading
     /// Another look at up to four cards whose upright corners are known; at the foil only of those `finishes` marks.
     func look(_ upright: [Quad], finishes: [Bool], in picture: RGBImage) throws -> [CardLook]
@@ -88,7 +88,7 @@ final class ScanTracker {
     /// are read. At most `readings` cards are read.
     func step(_ picture: RGBImage, with reader: CardReader, readings: Int = 2, isVisible: (ScanPoint) -> Bool = { _ in true }, onPlaces: ([Place]) -> Void = { _ in }) throws -> [Find] {
         frame += 1; seen = []
-        follow(try reader.places(in: picture).filter { isVisible(ScanGeometry.centre($0)) })
+        follow(try reader.places(in: picture).filter { isVisible(ScanGeometry.center($0)) })
         try lookForSwaps(picture, reader)
         onPlaces(places)
 

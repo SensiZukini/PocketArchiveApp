@@ -47,7 +47,7 @@ struct ArtFrame: View {
     }
 }
 
-/// An artwork filling whatever space it is given, for tiles and doors. Falls back to a colour field.
+/// An artwork filling whatever space it is given, for tiles and doors. Falls back to a color field.
 struct ArtFill: View {
     let card: Card?
     var energy: Energy = .normal
@@ -83,10 +83,9 @@ struct PictureTile: View {
             ArtFill(card: card, energy: energy)
             PictureShade()
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    if let symbol { Image(systemName: symbol).font(.caption.weight(.bold)) }
-                    Text(title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
-                }
+                // Above the name, not beside it: the name needs the whole width.
+                if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)).padding(.bottom, 2) }
+                Text(title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 if let detail { Text(detail).font(.caption2.weight(.medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .foregroundStyle(.white).shadow(color: .black.opacity(0.35), radius: 3, y: 1)

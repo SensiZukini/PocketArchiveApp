@@ -1,7 +1,7 @@
 import Foundation
 
 extension CatalogStore {
-    /// Everything the composer needs to know about some pockets' cards, in the same order. Colours come from the
+    /// Everything the composer needs to know about some pockets' cards, in the same order. Colors come from the
     /// illustration; cards whose illustration was never measured have none.
     func spreadCards(_ refs: [PocketRef], owned: (PocketRef) -> Bool) -> [SpreadCard] {
         guard !refs.isEmpty else { return [] }
@@ -26,20 +26,20 @@ extension CatalogStore {
         return refs.compactMap { ref in
             guard let card = cards[ref.cardID] else { return nil }
             let l = looks[ref.cardID], dex = l?.dex ?? 0
-            return SpreadCard(ref: ref, card: card, art: l?.key ?? Self.artKey(card), look: l?.look ?? 0, dex: dex, family: lines[dex]?.family, stage: lines[dex]?.stage ?? 0,
+            return SpreadCard(ref: ref, card: card, art: l?.key ?? Self.artKey(card), look: l?.look ?? 0, dex: dex, family: lines[dex]?.family, before: lines[dex]?.before ?? [],
                               tones: l?.tones ?? [], light: l?.light ?? 0.5, vivid: l?.vivid ?? 0.3, fullArt: l?.full ?? false, piece: pieces[card.id], owned: owned(ref))
         }
     }
 
-    /// Which evolution line a Pokémon belongs to, and how far along it is.
-    private func speciesLines() -> [Int: (family: String, stage: Int)] {
+    /// Which evolution line a Pokémon belongs to, and what it evolves from, the first one first.
+    private func speciesLines() -> [Int: (family: String, before: [Int])] {
         once("species lines") {
             var from: [Int: Int] = [:], family: [Int: String] = [:]
             for (dex, f, e) in (try? db.query("SELECT dex, family_id, evolves_from FROM species") { ($0.int(0) ?? 0, $0.string(1), $0.int(2)) }) ?? [] { family[dex] = f; from[dex] = e }
             return family.reduce(into: [:]) { out, item in
-                var n = 0, d = item.key
-                while let p = from[d], n < 5 { n += 1; d = p }
-                out[item.key] = (item.value, n)
+                var before: [Int] = [], d = item.key
+                while let p = from[d], before.count < 5 { before.insert(p, at: 0); d = p }
+                out[item.key] = (item.value, before)
             }
         }
     }

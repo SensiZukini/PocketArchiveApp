@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-// Finding artwork by what it shows and by its colours. Every illustration appears once, however often it was printed; its
+// Finding artwork by what it shows and by its colors. Every illustration appears once, however often it was printed; its
 // printings are one switch away.
 
 // MARK: The two ways in
@@ -19,7 +19,7 @@ struct ArtExplorer: View {
             if model.catalog?.knowsArtwork != true {
                 PageColumn { EmptyStateView(symbol: "photo.artframe", title: "Nothing to browse yet", message: "The installed catalog doesn't know what its illustrations show.") }
             } else {
-                TabbedPage(tab: $way, segments: ways.map { Segment(value: $0, title: $0 == .scenes ? "Scenes" : "Colours") }, showsTabs: ways.count > 1) {
+                TabbedPage(tab: $way, segments: ways.map { Segment(value: $0, title: $0 == .scenes ? "Scenes" : "Colors") }, showsTabs: ways.count > 1) {
                 } content: { way in
                     switch way {
                     case .scenes: SceneIndex(words: words)
@@ -31,7 +31,7 @@ struct ArtExplorer: View {
             }
         }
         .modifier(SearchedScenes(on: way == .scenes, words: $words))
-        .navigationTitle(way == .scenes ? "By scene" : "By colour").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(way == .scenes ? "By scene" : "By color").navigationBarTitleDisplayMode(.inline)
         .toolbar { ScopeButton() }
     }
 }
@@ -72,36 +72,40 @@ struct SceneIndex: View {
             }
         }
         if found.isEmpty { EmptyStateView(symbol: "photo.artframe", title: "No scene like that", message: "Try a simpler word, such as sea, forest or night.") }
-        else if q.isEmpty { Note("An image model sorted the illustrations. Every scene was then checked by eye on a sample, and its page says how often it was right.") }
+        else if q.isEmpty { Note("An image model found these scenes. Each was checked on samples, and its page says how many clearly fit.") }
     }
 }
 
-/// Other words people look for a scene with.
+/// Other words people look for a scene with. The names are the ones in pipeline/scenes.py.
 enum SceneWords {
     static func of(_ id: String) -> [String] {
         switch id {
-        case "sea": ["ocean", "water", "waves"]; case "beach": ["shore", "sand", "coast", "summer"]; case "underwater": ["ocean", "sea", "reef", "diving"]
-        case "river": ["lake", "waterfall", "stream", "pond"]; case "forest": ["woods", "trees", "jungle"]; case "meadow": ["grass", "field", "hill"]
-        case "flowers": ["blossom", "garden", "plants"]; case "mountains": ["peak", "rocks", "cliff", "hill"]; case "cave": ["crystal", "rocks", "mine"]
-        case "desert": ["sand", "dunes", "dry"]; case "volcano": ["lava", "fire", "magma"]; case "snow": ["ice", "winter", "cold"]
-        case "city": ["town", "street", "buildings", "urban"]; case "village": ["town", "houses", "street"]; case "indoors": ["room", "house", "home", "inside"]
-        case "kitchen", "food": ["eating", "cooking", "cake", "fruit"]; case "ruins": ["temple", "ancient", "stone"]; case "castle": ["tower", "palace"]
-        case "space": ["stars", "galaxy", "planet", "cosmic"]; case "sky": ["clouds", "flying", "air"]; case "sunset": ["dusk", "sunrise", "evening", "dawn"]
-        case "night": ["dark", "stars", "evening"]; case "moon": ["night", "moonlight"]; case "rain": ["weather", "wet"]; case "storm": ["lightning", "thunder", "weather"]
-        case "rainbow": ["colours", "colorful"]; case "autumn": ["fall", "leaves"]; case "cherry": ["sakura", "blossom", "spring", "pink"]
-        case "sleeping": ["nap", "asleep", "tired"]; case "cozy": ["cosy", "warm", "home"]; case "friends": ["group", "together", "many"]
-        case "person", "people": ["trainer", "human", "child"]; case "spooky": ["ghost", "scary", "creepy", "halloween"]; case "action": ["battle", "fight", "attack"]
-        case "festival": ["fireworks", "party", "celebration"]; case "machines": ["robot", "lab", "factory", "science"]
-        case "cg": ["3d", "computer", "render"]; case "clay": ["figure", "sculpture", "plasticine"]; case "watercolor": ["watercolour", "paint", "soft"]
-        case "painting": ["oil", "brush", "painterly"]; case "flat": ["graphic", "simple", "minimal"]; case "crayon": ["pencil", "drawing", "sketch"]; case "ink": ["line", "sumi", "brush"]
+        case "forest": ["woods", "trees", "jungle"]; case "meadow": ["grass", "field", "hill", "plain"]; case "flowers": ["plants", "bloom", "garden"]
+        case "garden": ["farm", "fruit", "berries", "field", "orchard"]; case "river": ["lake", "waterfall", "stream", "pond", "water"]
+        case "sea": ["ocean", "water", "waves", "surf"]; case "beach": ["shore", "sand", "coast", "summer", "palm"]; case "underwater": ["ocean", "sea", "reef", "diving", "coral"]
+        case "mountains": ["peak", "rocks", "cliff", "hill"]; case "cave": ["crystal", "rocks", "mine", "gems"]; case "volcano": ["lava", "fire", "magma"]
+        case "desert": ["sand", "dunes", "dry", "canyon"]; case "snow": ["ice", "winter", "cold", "frozen"]; case "highsky": ["sky", "clouds", "flying", "air"]
+        case "space": ["stars", "galaxy", "planet", "cosmic", "universe"]; case "town": ["city", "street", "buildings", "urban", "village", "houses"]
+        case "stone": ["temple", "ancient", "castle", "tower", "palace", "ruins"]; case "indoors": ["room", "house", "home", "inside", "kitchen"]
+        case "machines": ["robot", "lab", "factory", "science", "computer"]; case "arena": ["stadium", "stage", "sport", "show"]
+        case "bluesky": ["sunny", "clouds", "day", "clear"]; case "sunset": ["dusk", "sunrise", "evening", "dawn"]; case "night": ["dark", "stars", "evening"]
+        case "moon": ["night", "moonlight"]; case "rain": ["weather", "wet", "umbrella"]; case "storm": ["lightning", "thunder", "weather"]
+        case "rainbow": ["colors", "colorful"]; case "blossom": ["sakura", "cherry", "spring", "pink"]; case "autumn": ["fall", "leaves"]
+        case "festival": ["fireworks", "party", "celebration", "christmas", "halloween", "holiday"]
+        case "sleeping": ["nap", "asleep", "tired", "cozy", "dream"]; case "food": ["eating", "cooking", "cake", "fruit", "sweets"]
+        case "friends": ["group", "together", "pair"]; case "crowd": ["many", "group", "swarm"]; case "person": ["trainer", "human", "child", "people"]
+        case "flying": ["wings", "air", "sky"]; case "swimming": ["water", "diving"]; case "battle": ["action", "fight", "attack"]; case "spooky": ["ghost", "scary", "creepy", "halloween"]
+        case "closeup": ["face", "portrait", "head"]; case "wide": ["scenery", "panorama", "landscape", "view"]; case "watercolor": ["watercolour", "paint", "soft"]
+        case "crayon": ["pencil", "drawing", "sketch"]; case "flat": ["graphic", "simple", "minimal", "pop"]; case "clay": ["figure", "sculpture", "plush", "knitted", "photo"]
+        case "3d": ["computer", "render", "cgi"]; case "prism": ["rainbow", "foil", "secret"]; case "gold": ["golden", "secret", "foil"]
         default: []
         }
     }
 }
 
-// MARK: Colours
+// MARK: Colors
 
-/// The sixteen colours as a paintbox. One alone, or up to three that have to appear together.
+/// The sixteen colors as a paintbox. One alone, or up to three that have to appear together.
 struct PalettePicker: View {
     @Binding var chosen: [String]
     /// None chosen is an answer too.
@@ -136,7 +140,7 @@ struct PalettePicker: View {
     }
 }
 
-/// The wall under the paintbox. It keeps its filters while the colours change.
+/// The wall under the paintbox. It keeps its filters while the colors change.
 private struct ColorWall: View {
     let names: String
     @State private var query = ArtQuery()
@@ -148,7 +152,7 @@ private struct ColorWall: View {
 
 // MARK: A gallery
 
-/// Everything that shows a scene, or has some colours, or both.
+/// Everything that shows a scene, or has some colors, or both.
 struct GalleryView: View {
     @State var query: ArtQuery
     @Environment(AppModel.self) private var model
@@ -165,7 +169,7 @@ struct GalleryView: View {
 /// The artworks that have what `query` asks for, and the one row of controls that narrows or reorders them.
 struct GalleryWall: View {
     @Binding var query: ArtQuery
-    /// The colours are chosen elsewhere on the page.
+    /// The colors are chosen elsewhere on the page.
     var fixedColors = false
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -287,11 +291,11 @@ struct GalleryWall: View {
                 }
             }
             if !fixedColors {
-                Menu("Colour", systemImage: "paintpalette") {
+                Menu("Color", systemImage: "paintpalette") {
                     ForEach(NamedColor.allCases.filter { !query.colors.contains($0.rawValue) }) { c in Button(c.title) { query.colors = Array((query.colors + [c.rawValue]).suffix(PalettePicker.most)) } }
                 }
             }
-            Picker("Mood of the colours", selection: $query.tone) {
+            Picker("Mood of the colors", selection: $query.tone) {
                 Text("Any mood").tag(ArtQuery.Tone?.none)
                 ForEach(ArtQuery.Tone.allCases) { Text($0.title).tag(ArtQuery.Tone?.some($0)) }
             }
@@ -315,7 +319,7 @@ struct GalleryWall: View {
                     let more = catalog.arts(query, scope: model.scope, wider: true).count - all.count
                     if more > 0 {
                         Button { withAnimation { wider = true } } label: {
-                            RowLabel(title: "\(more.formatted()) more that may fit", detail: info.count == 1 ? info[0].wider.map { "The image model was less sure. About \(Int(($0 * 100).rounded()))% were right in a check by eye." } ?? "The image model was less sure about these." : "The image model was less sure about these.",
+                            RowLabel(title: "\(more.formatted()) more that may fit", detail: "Arguable, or the image model was less sure",
                                      symbol: "questionmark", energy: .normal).surface(padding: 0)
                         }
                         .buttonStyle(.pressable).accessibilityIdentifier("gallery-wider")
@@ -329,8 +333,10 @@ struct GalleryWall: View {
                             .buttonStyle(.pressable).accessibilityIdentifier("gallery-energy")
                     }
                 }
-                if info.count == 1, let p = info[0].precision { Note("Sorted by an image model, not by the publisher. \(Int((p * 100).rounded()))% of a checked sample really showed this.") }
-                if !query.colors.isEmpty { Note("Colours are measured on the illustration alone. The card's frame and the Pokémon's type don't count.") }
+                if info.count == 1, let p = info[0].precision {
+                    Note("Found by an image model, not named by the publisher. " + (p > 0.995 ? "Each one was checked." : "Going by checked samples, about \(Int((p * 100).rounded()))% clearly show it."))
+                }
+                if !query.colors.isEmpty { Note("Colors are measured on the illustration alone. The card's frame and the Pokémon's type don't count.") }
             }
             .padding(.top, 10)
         }

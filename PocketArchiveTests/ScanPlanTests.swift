@@ -198,7 +198,7 @@ final class PageGridTests: XCTestCase {
         let turning = (0..<9).map { ($0 < 5 ? $0 + 40 : $0 + 20, q[$0]) }
         XCTAssertEqual(w.see(turning)[40], ScanSpot(shot: 2, column: 0, row: 0))
         XCTAssertEqual(w.see((0..<9).map { ($0 + 40, q[$0]) })[48], ScanSpot(shot: 2, column: 2, row: 2))
-        w.turn(); w.recognise(1)
+        w.turn(); w.recognize(1)
         XCTAssertEqual(w.see((0..<9).map { ($0 + 60, q[$0]) })[60]?.shot, 1, "a page shown again is the same page")
         w.turn(); XCTAssertEqual(w.shot, 4)
     }

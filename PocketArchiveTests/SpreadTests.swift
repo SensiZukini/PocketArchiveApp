@@ -64,34 +64,44 @@ final class SpreadTests: XCTestCase {
     func testTheSeamLiesBetweenThePages() {
         let s = SpreadShape(binder(pages: 2).pages)
         XCTAssertEqual(s.mirror(at(0, 0)), at(1, 2)); XCTAssertEqual(s.mirror(at(0, 5)), at(1, 3)); XCTAssertEqual(s.mirror(at(1, 7)), at(0, 7))
-        XCTAssertEqual(s.neighbours(at(0, 5)).filter(\.seam).map(\.at), [at(1, 3)]); XCTAssertEqual(s.neighbours(at(1, 3)).filter(\.seam).map(\.at), [at(0, 5)])
-        XCTAssertEqual(s.neighbours(at(0, 4)).count, 4); XCTAssertFalse(s.neighbours(at(0, 4)).contains(where: \.seam))
-        XCTAssertEqual(s.across(at(0, 0)), 0); XCTAssertEqual(s.across(at(1, 2)), 1); XCTAssertEqual(s.centre(0), at(0, 4))
+        XCTAssertEqual(s.neighbors(at(0, 5)).filter(\.seam).map(\.at), [at(1, 3)]); XCTAssertEqual(s.neighbors(at(1, 3)).filter(\.seam).map(\.at), [at(0, 5)])
+        XCTAssertEqual(s.neighbors(at(0, 4)).count, 4); XCTAssertFalse(s.neighbors(at(0, 4)).contains(where: \.seam))
+        XCTAssertEqual(s.across(at(0, 0)), 0); XCTAssertEqual(s.across(at(1, 2)), 1); XCTAssertEqual(s.center(0), at(0, 4))
         let one = SpreadShape(binder(pages: 1, columns: 4, rows: 2).pages)
-        XCTAssertEqual(one.mirror(at(0, 0)), at(0, 3)); XCTAssertFalse(one.neighbours(at(0, 3)).contains(where: \.seam))
+        XCTAssertEqual(one.mirror(at(0, 0)), at(0, 3)); XCTAssertFalse(one.neighbors(at(0, 3)).contains(where: \.seam))
         let uneven = SpreadShape([BinderPage(name: "", columns: 2, rows: 2), BinderPage(name: "", columns: 3, rows: 3)])
         XCTAssertNil(uneven.mirror(at(0, 0)), "pages of a different width have no counterpart")
-        for p in 0..<2 { for k in 0..<(p == 0 ? 4 : 9) { for n in uneven.neighbours(at(p, k)) { XCTAssertTrue(uneven.neighbours(n.at).contains { $0.at == at(p, k) }, "neighbours see each other") } } }
+        for p in 0..<2 { for k in 0..<(p == 0 ? 4 : 9) { for n in uneven.neighbors(at(p, k)) { XCTAssertTrue(uneven.neighbors(n.at).contains { $0.at == at(p, k) }, "neighbors see each other") } } }
     }
 }
 
-/// What the suggestions do with cards whose colours are known.
+/// What the suggestions do with cards whose colors are known.
 final class SpreadPlannerTests: XCTestCase {
-    private func card(_ n: Int, _ hex: String..., look: Int = 0, dex: Int = 0, family: String? = nil, stage: Int = 0, light: Double? = nil, piece: SpreadCard.Piece? = nil, owned: Bool = false, art: String? = nil) -> SpreadCard {
+    private func card(_ n: Int, _ hex: String..., look: Int = 0, dex: Int = 0, family: String? = nil, before: [Int] = [], light: Double? = nil, piece: SpreadCard.Piece? = nil, owned: Bool = false, art: String? = nil) -> SpreadCard {
         let c = Card(id: ref(n).cardID, setID: "english/test", language: .en, name: "Card \(n)", englishName: "Card \(n)", number: "\(n)", rarity: nil, cardType: "pokemon", credit: nil, paintingID: nil,
                      defaultVariant: "holo", imageID: nil, imageVariant: nil, imageExact: true)
         let tones = hex.map { SpreadCard.Tone(lab: Lab(hex: $0), share: 1 / Double(hex.count)) }
-        return SpreadCard(ref: ref(n), card: c, art: art ?? "p\(n)", look: look, dex: dex == 0 ? 1000 + n : dex, family: family, stage: stage, tones: tones,
+        return SpreadCard(ref: ref(n), card: c, art: art ?? "p\(n)", look: look, dex: dex == 0 ? 1000 + n : dex, family: family, before: before, tones: tones,
                           light: light ?? tones.first?.lab.l ?? 0.5, vivid: 0.4, fullArt: false, piece: piece, owned: owned)
     }
-    /// Plain colours all around the wheel, light and dark.
-    private func colours(_ count: Int, from: Int = 0) -> [SpreadCard] {
+    /// Plain colors all around the wheel, light and dark.
+    private func colors(_ count: Int, from: Int = 0) -> [SpreadCard] {
         (0..<count).map { i in
             let h = Double(i * 37 % 360) / 60, v = [1.0, 0.75, 0.5, 0.3][i % 4], x = 1 - abs(h.truncatingRemainder(dividingBy: 2) - 1)
             let rgb = [(1, x, 0), (x, 1, 0), (0, 1, x), (0, x, 1), (x, 0, 1), (1, 0, x)][Int(h)]
             func b(_ c: Double) -> String { let s = String(Int((0.15 + 0.85 * c) * v * 255), radix: 16, uppercase: true); return s.count == 1 ? "0" + s : s }
             return card(from + i, b(rgb.0) + b(rgb.1) + b(rgb.2))
         }
+    }
+    /// Three Pokémon that evolve one into the next; another family for every `f`.
+    private func line(_ f: Int) -> [SpreadCard] {
+        let first = 10 * f + 1
+        return [card(300 + f * 10, "2F9E49", dex: first, family: "f\(f)"), card(301 + f * 10, "2F9E49", dex: first + 1, family: "f\(f)", before: [first]),
+                card(302 + f * 10, "2F9E49", dex: first + 2, family: "f\(f)", before: [first, first + 1])]
+    }
+    /// Cards printed as one picture; another picture for every `g`.
+    private func picture(_ g: Int, parts: Int = 2) -> [SpreadCard] {
+        (1...parts).map { n in card(4000 + g * 10 + n, "2E66D9", dex: 5000 + g, piece: SpreadCard.Piece(group: "g\(g)", position: n, count: parts)) }
     }
     private func plan(_ idea: SpreadIdea, _ pages: [BinderPage], _ pool: [SpreadCard], known: [SpreadCard] = [], variation: Int = 0) -> SpreadPlan? {
         SpreadPlanner.plan(idea, pages: pages, known: Dictionary(uniqueKeysWithValues: known.map { ($0.ref.key, $0) }), pool: pool, variation: variation)
@@ -103,7 +113,7 @@ final class SpreadPlannerTests: XCTestCase {
         let kept = card(500, "2E66D9")
         pages[0].slots[4].ref = kept.ref; pages[0].slots[4].locked = true
         pages[1].slots[0].locked = true      // an empty one that is to stay empty
-        let pool = colours(60) + [card(501, "2E66D9", art: kept.art)]
+        let pool = colors(60) + [card(501, "2E66D9", art: kept.art)]
         for idea in [SpreadIdea.flow, .mirror, .focus, .dusk] {
             for v in 0..<4 {
                 let p = try XCTUnwrap(plan(idea, pages, pool, known: [kept], variation: v), idea.title)
@@ -117,7 +127,7 @@ final class SpreadPlannerTests: XCTestCase {
     }
 
     func testTheSameSuggestionCanBeRepeatedAndAskingAgainGivesAnother() throws {
-        let pages = binder(pages: 2).pages, pool = colours(80)
+        let pages = binder(pages: 2).pages, pool = colors(80)
         for idea in [SpreadIdea.flow, .mirror, .focus] {
             let a = try XCTUnwrap(plan(idea, pages, pool, variation: 1)), b = try XCTUnwrap(plan(idea, pages, pool, variation: 1)), c = try XCTUnwrap(plan(idea, pages, pool, variation: 2))
             XCTAssertEqual(a.placed, b.placed); XCTAssertEqual(a.reasons, b.reasons)
@@ -127,7 +137,7 @@ final class SpreadPlannerTests: XCTestCase {
 
     func testLightToDark() throws {
         let pages = binder(pages: 2).pages, shape = SpreadShape(pages)
-        let p = try XCTUnwrap(plan(.dusk, pages, colours(60)))
+        let p = try XCTUnwrap(plan(.dusk, pages, colors(60)))
         let outer = p.placed.filter { shape.column($0.key) == 0 }.map(\.value.light), far = p.placed.filter { shape.column($0.key) == 5 }.map(\.value.light)
         XCTAssertGreaterThan(mean(outer), mean(far) + 0.15)
         XCTAssertTrue(p.reasons[0].hasPrefix("Brightest"))
@@ -136,7 +146,7 @@ final class SpreadPlannerTests: XCTestCase {
     }
 
     func testMirroredPairsMatchAcrossTheSeam() throws {
-        // Two of every colour, so a perfect answer exists.
+        // Two of every color, so a perfect answer exists.
         let hexes = NamedColor.allCases.prefix(9).map(\.hex), pages = binder(pages: 2).pages, shape = SpreadShape(pages)
         let pool = hexes.enumerated().flatMap { i, h in [card(i, h), card(100 + i, h)] }
         let p = try XCTUnwrap(plan(.mirror, pages, pool))
@@ -146,7 +156,7 @@ final class SpreadPlannerTests: XCTestCase {
         XCTAssertTrue(p.reasons[0].contains("across the seam"), p.reasons[0])
     }
 
-    func testColourFlowRunsFromOneSideToTheOther() throws {
+    func testColorFlowRunsFromOneSideToTheOther() throws {
         let pages = binder(pages: 2).pages, shape = SpreadShape(pages)
         // Every step between yellow and purple, by way of orange and red, three times.
         let steps = ["F7D333", "F5AF2A", "F28A21", "E75C28", "DB2E2E", "A83A73"]
@@ -156,13 +166,85 @@ final class SpreadPlannerTests: XCTestCase {
     }
 
     func testEvolutionLinesStandInOrder() throws {
-        let pool = [card(1, "2F9E49", dex: 1, family: "a", stage: 0), card(2, "2F9E49", dex: 2, family: "a", stage: 1), card(3, "2F9E49", dex: 3, family: "a", stage: 2),
-                    card(4, "DB2E2E", dex: 4, family: "b", stage: 0), card(5, "DB2E2E", dex: 5, family: "b", stage: 1), card(6, "6FBDF2", dex: 9, family: "c", stage: 0)] + colours(20, from: 200)
+        let pool = [card(1, "2F9E49", dex: 1, family: "a"), card(2, "2F9E49", dex: 2, family: "a", before: [1]), card(3, "2F9E49", dex: 3, family: "a", before: [1, 2]),
+                    card(4, "DB2E2E", dex: 4, family: "b"), card(5, "DB2E2E", dex: 5, family: "b", before: [4]), card(6, "6FBDF2", dex: 9, family: "c")] + colors(20, from: 200)
         XCTAssertEqual(SpreadPlanner.lines(pool).map { $0.map(\.dex) }, [[1, 2, 3], [4, 5]], "one Pokémon alone is no line")
         let p = try XCTUnwrap(plan(.families, binder(pages: 2).pages, pool))
         for line in [[1, 2, 3], [4, 5]] {
             let spots = line.compactMap { d in p.placed.first { $0.value.dex == d }?.key }
             XCTAssertEqual(spots.count, line.count); XCTAssertEqual(Set(spots.map { [$0.page, $0.slot / 3] }).count, 1, "in one row"); XCTAssertEqual(spots.map(\.slot), Array(spots[0].slot..<spots[0].slot + line.count), "side by side, in the order they evolve")
+        }
+    }
+
+    func testAPokemonWithSeveralEvolutionsStandsBesideEachOfThem() throws {
+        // Like Eevee: five things it can become, three pictures of itself.
+        let evolutions: [SpreadCard] = (0..<5).map { card(20 + $0, "DB2E2E", dex: 134 + $0, family: "eevee", before: [133]) }
+        let eevees: [SpreadCard] = (0..<3).map { card(10 + $0, "80543A", dex: 133, family: "eevee") }
+        let pool = eevees + evolutions + colors(30, from: 200)
+        let rows = SpreadPlanner.lines(pool, width: 3)
+        XCTAssertEqual(rows.map { $0.map(\.dex) }, [[133, 134, 135], [133, 136, 137], [133, 138]])
+        XCTAssertEqual(Set(rows.joined().map(\.art)).count, 8, "another picture every time")
+        let p = try XCTUnwrap(plan(.families, binder(pages: 2).pages, pool))
+        XCTAssertEqual(p.reasons[0], "Card 10 beside Card 20 and Card 21, which it can evolve into.")
+        XCTAssertFalse(p.reasons.contains { $0.contains("Card 20, Card 21: in the order") }, "one doesn't evolve into the other")
+        // Two ways from the same start aren't mixed up, and where the one in the middle is missing, the order is still known.
+        let applin = [card(1, "A4CF4A", dex: 840, family: "applin"), card(2, "DB2E2E", dex: 841, family: "applin", before: [840]), card(3, "F28A21", dex: 1011, family: "applin", before: [840]), card(4, "F7D333", dex: 1019, family: "applin", before: [840, 1011])]
+        XCTAssertEqual(SpreadPlanner.lines(applin).map { $0.map(\.dex) }, [[840, 841], [1011, 1019]], "each beside what it really comes from")
+        XCTAssertEqual(SpreadPlanner.lines(applin.filter { $0.dex != 1011 && $0.dex != 841 }).map { $0.map(\.dex) }, [[840, 1019]])
+        XCTAssertEqual(SpreadPlanner.lines(evolutions), [], "nothing to evolve from")
+    }
+
+    func testAnotherTryIsReallyAnother() throws {
+        let plenty = colors(200) + (0..<4).flatMap { line($0) } + (0..<4).flatMap { picture($0) }
+        let justEnough = colors(10) + line(0) + line(1) + picture(0) + picture(1)
+        for pool in [plenty, justEnough] {
+            for idea in SpreadIdea.allCases {
+                var pages = binder(pages: 2).pages, last: Int?, seen: [[SlotAddress: String]] = []
+                for _ in 0..<5 {
+                    let known = Dictionary(uniqueKeysWithValues: pool.map { ($0.ref.key, $0) })
+                    guard let (p, v) = SpreadPlanner.next(idea, pages: pages, known: known, pool: pool, after: last) else { break }
+                    XCTAssertTrue(last.map { v > $0 } ?? (v == 0))
+                    let now = p.placed.mapValues(\.ref.key)
+                    if let before = seen.last { XCTAssertGreaterThanOrEqual(now.filter { before[$0.key] != $0.value }.count * 5, now.count, "\(idea.title) \(v)") }
+                    seen.append(now); last = v
+                    for a in BinderEngine.addresses(BinderLayout(pages: pages)) { pages[a.page].slots[a.slot].ref = p.placed[a]?.ref }
+                }
+                XCTAssertGreaterThanOrEqual(seen.count, 4, "\(idea.title), \(pool.count) cards")
+            }
+        }
+        // One picture in two parts, one place to put it: nothing else to offer, and that is what it says.
+        let one = picture(0), tight = binder(pages: 1, columns: 2, rows: 1).pages
+        let first = try XCTUnwrap(SpreadPlanner.next(.connected, pages: tight, known: [:], pool: one, after: nil))
+        var pages = tight; for (a, c) in first.plan.placed { pages[a.page].slots[a.slot].ref = c.ref }
+        XCTAssertNil(SpreadPlanner.next(.connected, pages: pages, known: [:], pool: one, after: 0))
+    }
+
+    func testManyConnectingPicturesShareThePages() throws {
+        for (columns, rows, pairs, squares, fit) in [(3, 3, 9, 0, 6), (4, 3, 22, 0, 12), (4, 4, 0, 9, 8), (4, 4, 6, 3, 9), (3, 3, 2, 1, 3), (2, 2, 5, 0, 4)] {
+            let pool = (0..<squares).flatMap { picture(100 + $0, parts: 4) } + (0..<pairs).flatMap { picture($0) }
+            let p = try XCTUnwrap(plan(.connected, binder(pages: 2, columns: columns, rows: rows).pages, pool))
+            let laid = Dictionary(grouping: p.placed, by: { $0.value.piece!.group })
+            XCTAssertEqual(laid.count, fit, "\(columns) by \(rows): \(pairs) pairs, \(squares) squares")
+            for (_, cells) in laid {
+                let first = try XCTUnwrap(cells.first { $0.value.piece!.position == 1 }).key
+                for (a, c) in cells {
+                    let n = c.piece!.position - 1
+                    XCTAssertEqual(a, at(first.page, first.slot + n / 2 * columns + n % 2), "in its place")
+                    XCTAssertEqual(a.slot % columns, first.slot % columns + n % 2, "in one row")
+                }
+            }
+        }
+    }
+
+    func testPocketsThatAreToStayEmptyStayEmpty() throws {
+        var pages = binder(pages: 2).pages
+        for (p, s) in [(0, 1), (0, 4), (1, 3), (1, 7)] { pages[p].slots[s].locked = true }
+        let pool = colors(60) + (0..<6).flatMap { line($0) } + (0..<6).flatMap { picture($0) }
+        for idea in SpreadIdea.allCases {
+            for v in 0..<3 {
+                let p = try XCTUnwrap(plan(idea, pages, pool, variation: v))
+                for (page, slot) in [(0, 1), (0, 4), (1, 3), (1, 7)] { XCTAssertNil(p.placed[at(page, slot)], "\(idea.title)") }
+            }
         }
     }
 
@@ -173,7 +255,7 @@ final class SpreadPlannerTests: XCTestCase {
         XCTAssertEqual(SpreadPlanner.blocks(union.shuffled() + legend + half).map { $0.map { $0.piece!.position } }, [[1, 2], [1, 2, 3, 4]], "only complete ones")
         for (columns, rows) in [(3, 3), (4, 4), (2, 2), (4, 3)] {
             for v in 0..<3 {
-                let p = try XCTUnwrap(plan(.connected, binder(pages: 2, columns: columns, rows: rows).pages, union + legend + half + colours(40, from: 200), variation: v))
+                let p = try XCTUnwrap(plan(.connected, binder(pages: 2, columns: columns, rows: rows).pages, union + legend + half + colors(40, from: 200), variation: v))
                 let spots = union.compactMap { c in p.placed.first { $0.value == c }?.key }
                 XCTAssertEqual(spots.count, 4); XCTAssertEqual(Set(spots.map(\.page)).count, 1, "never across the seam")
                 XCTAssertEqual(spots.map { $0.slot - spots[0].slot }, [0, 1, columns, columns + 1])
@@ -182,15 +264,15 @@ final class SpreadPlannerTests: XCTestCase {
                 XCTAssertFalse(p.placed.values.contains { $0.piece?.group == "half" }, "a single part is not laid as if it connected")
             }
         }
-        XCTAssertNil(plan(.connected, binder(pages: 2).pages, colours(40)), "nothing is said to connect that wasn't printed so")
-        XCTAssertFalse(SpreadPlanner.ideas(pool: colours(40), open: 18).contains(.connected))
+        XCTAssertNil(plan(.connected, binder(pages: 2).pages, colors(40)), "nothing is said to connect that wasn't printed so")
+        XCTAssertFalse(SpreadPlanner.ideas(pool: colors(40), open: 18).contains(.connected))
     }
 
-    func testOwnedPrintingsComeFirstAndPlainCardsAreNotJudgedByColour() throws {
-        let pool = [card(1, "DB2E2E", art: "x"), card(2, "DB2E2E", owned: true, art: "x")] + colours(3, from: 10)
+    func testOwnedPrintingsComeFirstAndPlainCardsAreNotJudgedByColor() throws {
+        let pool = [card(1, "DB2E2E", art: "x"), card(2, "DB2E2E", owned: true, art: "x")] + colors(3, from: 10)
         let p = try XCTUnwrap(plan(.dusk, binder(pages: 1, columns: 2, rows: 2).pages, pool))
         XCTAssertEqual(p.placed.values.filter { $0.art == "x" }.map(\.ref), [ref(2)])
-        XCTAssertEqual(SpreadPlanner.ideas(pool: (0..<20).map { card($0) }, open: 9), [], "cards that were never measured allow no suggestion by colour")
+        XCTAssertEqual(SpreadPlanner.ideas(pool: (0..<20).map { card($0) }, open: 9), [], "cards that were never measured allow no suggestion by color")
         XCTAssertNil(plan(.flow, binder(pages: 1).pages, (0..<20).map { card($0) }))
     }
 
@@ -204,7 +286,7 @@ final class SpreadPlannerTests: XCTestCase {
 
     /// The largest pages with a few hundred cards to choose from.
     func testSuggestionsComeAtOnce() throws {
-        let pages = binder(pages: 2, columns: 4, rows: 4).pages, pool = colours(320)
+        let pages = binder(pages: 2, columns: 4, rows: 4).pages, pool = colors(320)
         for idea in [SpreadIdea.flow, .mirror, .focus, .dusk] {
             let start = Date()
             XCTAssertEqual(try XCTUnwrap(plan(idea, pages, pool)).placed.count, 32)
@@ -218,7 +300,7 @@ final class SpreadDraftTests: XCTestCase {
     private func state(_ cards: Int) -> SpreadState { SpreadState(layout: binder(pages: 2, cards: cards)) }
     private func spreadCard(_ n: Int) -> SpreadCard {
         SpreadCard(ref: ref(n), card: Card(id: ref(n).cardID, setID: "s", language: .en, name: "\(n)", englishName: "\(n)", number: nil, rarity: nil, cardType: nil, credit: nil, paintingID: nil, defaultVariant: nil, imageID: nil, imageVariant: nil, imageExact: false),
-                   art: "p\(n)", look: 0, dex: 0, family: nil, stage: 0, tones: [], light: 0.5, vivid: 0.5, fullArt: false, piece: nil, owned: false)
+                   art: "p\(n)", look: 0, dex: 0, family: nil, before: [], tones: [], light: 0.5, vivid: 0.5, fullArt: false, piece: nil, owned: false)
     }
     private func suggest(_ s: inout SpreadState, _ refs: [Int], rearranging: Bool = false) {
         let open = s.open(rearranging: rearranging)

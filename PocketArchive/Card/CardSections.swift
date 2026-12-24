@@ -82,7 +82,7 @@ struct MarketPanel: View {
     }
 }
 
-/// "▲ 4.2% in 30 days". Rising is not good or bad to a collector, so it carries no colour.
+/// "▲ 4.2% in 30 days". Rising is not good or bad to a collector, so it carries no color.
 struct ChangeLabel: View {
     let change: Double
     var body: some View {
@@ -177,7 +177,7 @@ struct VersionTable: View {
     @Environment(\.theme) private var theme
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "All versions", subtitle: "The coloured part is where each one shines")
+            SectionHeader(title: "All versions", subtitle: "The colored part is where each one shines")
             RowPanel(long: variants.count > 12) {
                 ForEach(variants) { v in
                     let q = holdings.filter { $0.variantID == v.variantID }.reduce(0) { $0 + $1.quantity }
@@ -345,13 +345,13 @@ struct CardArtwork: View {
                         }
                     }
                     if !scenes.isEmpty {
-                        kind("Scene, recognised by an image model") {
+                        kind("Scene, recognized by an image model") {
                             ForEach(scenes, id: \.0) { s in NavigationLink(value: Route.gallery(ArtQuery(scenes: [s.0]))) { Chip(title: s.1) }.buttonStyle(.pressable) }
                         }
                     }
                     if !colors.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Colours, measured on the illustration").font(.caption).foregroundStyle(.secondary)
+                            Text("Colors, measured on the illustration").font(.caption).foregroundStyle(.secondary)
                             PaletteStrip(swatches: colors)
                             if !named.isEmpty {
                                 FlowLayout(spacing: 8) {
@@ -439,7 +439,7 @@ struct ColorChip: View {
     }
 }
 
-/// The illustration's colours, each as wide as its share.
+/// The illustration's colors, each as wide as its share.
 struct PaletteStrip: View {
     let swatches: [PaletteSwatch]
     var body: some View {
@@ -451,7 +451,7 @@ struct PaletteStrip: View {
             }
         }
         .frame(height: 28).clipShape(Capsule())
-        .accessibilityElement(children: .ignore).accessibilityLabel("Colour palette of the artwork")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Color palette of the artwork")
     }
 }
 

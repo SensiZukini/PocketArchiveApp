@@ -478,10 +478,10 @@ struct LookalikesView: View {
     }
 }
 
-// MARK: Colours
+// MARK: Colors
 
 extension NamedColor {
     var color: Color { Color(hex: hex) }
-    /// Words and signs on top of the colour.
+    /// Words and signs on top of the color.
     var ink: Color { [.yellow, .lime, .sky, .lilac, .pink, .cream, .white].contains(self) ? Color(hex: "14121F") : .white }
 }

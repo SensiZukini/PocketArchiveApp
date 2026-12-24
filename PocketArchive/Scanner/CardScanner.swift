@@ -47,7 +47,7 @@ struct ScannedCard {
 }
 
 /// A photo in, every card in it named: the CardCorpus scanner's pipeline (SPEC.md there), without its print verifier.
-/// tools/scanner-check runs this same code against labelled photos; docs/SCANNER_RESEARCH.md has the results.
+/// tools/scanner-check runs this same code against labeled photos; docs/SCANNER_RESEARCH.md has the results.
 final class CardScanner {
     let index: ScanIndex
     let models: ScanModels
@@ -169,7 +169,7 @@ final class CardScanner {
 
     // MARK: Helpers
 
-    /// A flattened 384 x 536 card as the matcher takes it: shorter side to 224, the middle square, colour planes.
+    /// A flattened 384 x 536 card as the matcher takes it: shorter side to 224, the middle square, color planes.
     static func prepare(_ card: RGBImage, into out: inout [Float], at place: Int) {
         let small = ScanGeometry.resize(card, to: 224, 312, .bilinear)
         ScanGeometry.planes(small.pixels[44 * 224 * 3..<268 * 224 * 3], into: &out, at: place * 3 * 224 * 224)
