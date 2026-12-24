@@ -135,18 +135,16 @@ struct SpeciesThumb: View {
 struct SpeciesView: View {
     let dex: Int
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
-    @Query private var holdings: [Holding]
-    @State private var made: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Other cards it can be spotted on.
+    @State private var hidden = 0
 
     var body: some View {
         if let catalog = model.catalog, let s = catalog.species(dex) {
             let cards = catalog.cards(species: dex, scope: model.scope)
-            let owned = holdings.countByCard
             PageColumn(light: PageLight(colors: s.energy.glow, height: 420)) {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     portrait(s, catalog)
-                    HStack(spacing: 18) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
                     if let h = s.heightDM, let w = s.weightHG {
                         StatRow([(String(format: "%.1f m", Double(h) / 10), "height"), (String(format: "%.1f kg", Double(w) / 10), "weight"),
                                  ("\(Set(cards.compactMap(\.paintingID)).count)", "artworks")])
@@ -154,66 +152,52 @@ struct SpeciesView: View {
                 }
                 let family = catalog.evolutions(of: s)
                 if family.count > 1 { EvolutionLine(family: family, current: dex) }
-                VStack(alignment: .leading, spacing: 18) {
-                    ProgressRow(title: "Cards collected", have: cards.filter { owned[$0.id] != nil }.count, total: cards.count).surface()
-                    HStack(alignment: .top) {
-                        Menu {
-                            Button("Unique Artwork") { made = "Created binder “\(makeBinder(s, cards, mode: .artwork))” in Binders" }
-                            Button("Every Printing") { made = "Created binder “\(makeBinder(s, cards, mode: .printing))” in Binders" }
-                        } label: { QuickActionLabel(title: "Create binder", symbol: "book.closed") }
-                        .accessibilityLabel("Create binder")
-                        Button { makeMasterList(s, cards) } label: { QuickActionLabel(title: "Master set list", symbol: "list.bullet.rectangle") }
-                            .buttonStyle(.pressable)
-                        if model.gates.isOpen(.cameos) {
-                            NavigationLink(value: Route.cameos(dex)) { QuickActionLabel(title: "Cameos", symbol: "eye") }.buttonStyle(.pressable)
-                        }
-                    }
-                    if let made { MadeNote(text: made) }
-                }
-                .animation(.snappy, value: made)
-                .sensoryFeedback(.success, trigger: made) { _, new in new != nil }
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Every card")
-                    FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
+                    CollectedPanel(name: s.nameEN, cards: cards, source: BinderSource(kind: .species, parameter: String(dex), languages: model.scope.languages.map(\.rawValue)), species: dex)
+                    if hidden > 0 {
+                        NavigationLink(value: Route.cameos(dex)) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "eye").foregroundStyle(.secondary)
+                                Text("Hidden on \(hidden == 1 ? "another Pokémon's card" : "\(hidden) other cards")")
+                                ChevronMark()
+                            }
+                            .font(.subheadline.weight(.medium)).padding(.horizontal, 2).frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable).accessibilityIdentifier("open-cameos")
+                    }
                 }
+                FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
             }
             .navigationTitle(s.nameEN).navigationBarTitleDisplayMode(.inline)
             .toolbar { GridMenu(album: true) }
+            .task(id: model.scope) { hidden = model.gates.isOpen(.cameos) ? catalog.cameoCards(dex: dex, scope: model.scope).count : 0 }
         } else {
             EmptyStateView(symbol: "questionmark", title: "Species not found", message: "#\(dex)")
         }
     }
 
+    /// The Pokémon beside its name, so its cards begin on the first screen.
     private func portrait(_ s: Species, _ catalog: CatalogStore) -> some View {
         let url = catalog.speciesArtURL(s)
-        return VStack(alignment: .leading, spacing: 2) {
+        let beside = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+        return beside {
             ZStack {
                 if url != nil { FreeImage(url: url, maxPixel: 900).shadow(color: .black.opacity(0.22), radius: 14, y: 10) }
-                else { EnergyOrb(energy: s.energy, size: 124).shadow(color: .black.opacity(0.18), radius: 14, y: 8) }
+                else { EnergyOrb(energy: s.energy, size: 112).shadow(color: .black.opacity(0.18), radius: 14, y: 8) }
             }
-            .frame(height: 176).frame(maxWidth: .infinity)
-            Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary)
-            Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.6)
-            Text([s.nameJA, s.category].compactMap { $0 }.joined(separator: "  ·  ")).font(.title3.weight(.medium)).foregroundStyle(.secondary)
+            .frame(width: 148, height: 148)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary)
+                Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.5)
+                Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
+                    VStack(alignment: .leading, spacing: 6) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
+                }
+                .padding(.top, 5)
+            }
         }
-    }
-
-    func makeMasterList(_ s: Species, _ cards: [Card]) {
-        let l = UserList(name: "\(s.nameEN) master set", kind: .masterSet, parameter: String(s.dex))
-        l.cardIDs = cards.map(\.id)
-        context.insert(l)
-        made = "Created list “\(l.name)” in Profile, Lists"
-    }
-
-    func makeBinder(_ s: Species, _ cards: [Card], mode: BinderMode) -> String {
-        guard let catalog = model.catalog else { return "" }
-        let name = "\(s.nameEN) – \(mode.title)"
-        let b = Binder(name: name, mode: mode)
-        b.source = BinderSource(kind: .species, parameter: String(s.dex), languages: model.scope.languages.map(\.rawValue))
-        let owned = Set(holdings.map(\.targetKey))
-        b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, ownedKeys: owned))
-        context.insert(b)
-        return name
     }
 }
 
@@ -223,13 +207,13 @@ private struct EvolutionLine: View {
     @Environment(\.theme) private var theme
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Evolution family")
+            Text("Evolution family").font(.eyebrow).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             Carousel(spacing: 18) {
                 ForEach(family) { f in
                     let here = f.dex == current
                     NavigationLink(value: Route.species(f.dex)) {
                         VStack(spacing: 7) {
-                            SpeciesThumb(species: f, size: 64)
+                            SpeciesThumb(species: f, size: 56)
                                 .overlay(Circle().strokeBorder(theme.ink, lineWidth: here ? 2.5 : 0).padding(-5))
                             Text(f.nameEN).font(.footnote.weight(here ? .bold : .medium)).foregroundStyle(.primary)
                         }

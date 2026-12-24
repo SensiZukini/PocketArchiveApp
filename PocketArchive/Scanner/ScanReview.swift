@@ -51,10 +51,10 @@ struct ScanReview: View {
         .background(theme.paper.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if !items.isEmpty && added == nil {
-                Button { if basket.unchecked.isEmpty { add() } else { asking = true } } label: { Text("Add \(cardCount(basket.currentCount))") }
-                    .buttonStyle(.pill).accessibilityIdentifier("scan-add")
-                    .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
-                    .background(theme.paper.opacity(0.95).ignoresSafeArea())
+                ActionBar {
+                    Button { if basket.unchecked.isEmpty { add() } else { asking = true } } label: { Text("Add \(cardCount(basket.currentCount))") }
+                        .buttonStyle(.pill).accessibilityIdentifier("scan-add")
+                }
             }
         }
         .navigationTitle(added == nil ? "Review" : "").navigationBarTitleDisplayMode(.inline)
@@ -329,12 +329,13 @@ struct ScanItemSheet: View {
             .tint(theme.accent)
             .navigationTitle("Compare").navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
-                Button("That's the one") {
-                    if let item = session.basket.items.first(where: { $0.id == id }), let c = model.catalog { session.basket.choose(item.cardID, for: id, catalog: c) }
-                    dismiss()
+                ActionBar {
+                    Button("That's the one") {
+                        if let item = session.basket.items.first(where: { $0.id == id }), let c = model.catalog { session.basket.choose(item.cardID, for: id, catalog: c) }
+                        dismiss()
+                    }
+                    .buttonStyle(.pill).accessibilityIdentifier("scan-confirm")
                 }
-                .buttonStyle(.pill).accessibilityIdentifier("scan-confirm")
-                .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8).background(theme.paper.opacity(0.95).ignoresSafeArea())
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .sheet(item: $pocketing) { PocketSheet(session: session, copy: $0) }

@@ -380,10 +380,9 @@ struct AddHoldingSheet: View {
             .tint(theme.accent)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
-                Button(action: add) { Text(quantity > 1 ? "Add \(quantity) copies" : "Add to collection") }
-                    .buttonStyle(.pill).accessibilityIdentifier("confirm-add")
-                    .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
-                    .background(theme.paper.opacity(0.95).ignoresSafeArea())
+                ActionBar {
+                    Button(action: add) { Text(quantity > 1 ? "Add \(quantity) copies" : "Add to collection") }.buttonStyle(.pill).accessibilityIdentifier("confirm-add")
+                }
             }
             .navigationTitle("Add to collection").navigationBarTitleDisplayMode(.inline)
             .onAppear { condition = CardCondition(rawValue: defaultCondition) ?? .nm }

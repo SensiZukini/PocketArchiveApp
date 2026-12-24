@@ -61,7 +61,9 @@ struct PageColumn<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
+                .modifier(TopMark())
         }
+        .modifier(HoldsTop())
         .scrollDismissesKeyboard(.immediately)
     }
 }
@@ -84,7 +86,8 @@ extension View { func screenBackground() -> some View { modifier(ScreenBackgroun
 /// has to be set inside it). Used for sheets, which have no tab bar; the tab stacks get it from routeDestinations().
 struct PaperNavigationStack<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    var body: some View { NavigationStack { content().screenBackground() }.environment(\.barInset, 0) }
+    @Environment(\.theme) private var theme
+    var body: some View { NavigationStack { content().screenBackground() }.environment(\.barInset, 0).tint(theme.ink) }   // bar buttons look alike wherever the sheet was opened from
 }
 
 // MARK: Buttons
@@ -152,6 +155,20 @@ struct HitTarget: ViewModifier {
     func body(content: Content) -> some View { content.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
 }
 extension View { func hitTarget() -> some View { modifier(HitTarget()) } }
+
+/// A page's one main action, always in reach at the bottom of the screen. What scrolls beneath it has faded out before it gets there.
+struct ActionBar<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.theme) private var theme
+    var body: some View {
+        content
+            .padding(.horizontal, Metrics.margin).padding(.vertical, 8).frame(maxWidth: .infinity)
+            .background(theme.paper.ignoresSafeArea())
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [theme.paper.opacity(0), theme.paper], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: -16).allowsHitTesting(false)
+            }
+    }
+}
 
 // MARK: Naming a card
 
@@ -742,11 +759,17 @@ struct EmptyStateView: View {
 /// Confirms something was made and where it went.
 struct MadeNote: View {
     let text: String
+    /// The new binder, to go straight to it.
+    var binder: Binder? = nil
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var app
     var body: some View {
-        Label { Text(text).foregroundStyle(.primary) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.gold) }
-            .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
-            .transition(.opacity.combined(with: .move(edge: .top)))
+        HStack(spacing: 10) {
+            Label { Text(text).foregroundStyle(.primary) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.gold) }
+                .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+            if let binder { Button("Open") { app.open(binder) }.font(.subheadline.weight(.semibold)).hitTarget().accessibilityIdentifier("open-made-binder") }
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 }
 

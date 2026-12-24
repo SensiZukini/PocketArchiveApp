@@ -248,7 +248,7 @@ struct WishlistView: View {
     @State private var stateFilter = "wanted"
     @State private var language = "all"
     @State private var kind = "all"
-    @State private var binderMade = false
+    @State private var binderMade: Binder?
 
     var body: some View {
         let shown = entries.filter {
@@ -277,7 +277,7 @@ struct WishlistView: View {
                 if entries.contains(where: { $0.state == .wanted }) {
                     VStack(spacing: 10) {
                         Button { makeBinder() } label: { Label("Create wishlist binder", systemImage: "book.closed.fill") }.buttonStyle(.softPill)
-                        if binderMade { MadeNote(text: "Created “Wishlist” in Binders") }
+                        if let binderMade { MadeNote(text: "Created “Wishlist”", binder: binderMade) }
                     }
                     .animation(.snappy, value: binderMade)
                 }
@@ -300,7 +300,7 @@ struct WishlistView: View {
         let refs = entries.filter { $0.state == .wanted }.compactMap { w in w.cardID.map { PocketRef(kind: w.kind == .artwork ? .artwork : .printing, cardID: $0, variantID: w.variantID, paintingID: w.paintingID) } }
         b.layout = BinderEngine.build(refs: refs)
         b.source = BinderSource(kind: .wishlist, parameter: "", languages: [])
-        context.insert(b); binderMade = true
+        context.insert(b); binderMade = b
     }
 }
 

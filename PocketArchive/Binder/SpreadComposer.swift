@@ -457,6 +457,7 @@ private struct SpreadIdeas: View {
             }
             .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 16)
         }
+        .id(sourceName)   // other cards: from the top again
     }
 
     private func intro(_ open: Int) -> String {

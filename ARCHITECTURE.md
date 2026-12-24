@@ -2,14 +2,19 @@
 
 ## Two stores
 
-- **Reference catalog** (read-only SQLite, ~180 MB with card text, similar cards and colours): `sets`, `cards`, `variants`, `species`, `artists`,
+- **Reference catalog** (read-only SQLite, ~230 MB with card text): `sets`, `cards`, `variants`, `species`, `artists`,
   `card_artists`, `card_species`, `pieces`, `images`, `gates`, `meta`, and an FTS5 `card_search` table
   with the `trigram` tokenizer, so Japanese substring search works. Queries shorter than 3 characters
   fall back to `LIKE`. It is accessed through a small `SQLite3` wrapper (`Catalog/SQLiteDB.swift`), and
   every list query is paged or bounded.
+- **Illustrations** (`Catalog/ArtStore.swift`): one row per artwork, however often it was printed: where it sits on its cards, its
+  colours, its scenes, what looks like it, which ones are the same drawing. The tables are in the catalog, or, for older catalogs, in the
+  app's own `Resources/artwork.sqlite`, attached beside it. Numbers and ids only.
 - **Private user data** (SwiftData): `Holding`, `WishlistEntry`, `Binder` (layout encoded as JSON),
-  `UserList`, `ActivityEvent`, `UserProfile`, `ImageReport`. Every field has a default so new versions migrate.
-  If a store fails to open, it is moved aside, never deleted.
+  `UserList`, `ActivityEvent`, `UserProfile`, `ImageReport`, `ArtPick` (a decision about an artwork: saved, skipped, still secret).
+  Every field has a default so new versions migrate; `PersistenceTests` open a store that build 47 wrote.
+  If a store fails to open, it is moved aside, never deleted. Two things live in files beside the store: scans that wait
+  (`Scans/`) and spreads being designed (`spread-drafts.json`).
 
 Identity: species, cards (printings), variants, paintings (shared artwork), images, artists and owned copies are
 separate records linked by canonical ids. Nothing is derived from filenames or translated names.
@@ -21,11 +26,13 @@ audit.py             read-only audit -> PocketArchiveWork/audit
 fetch_hf_missing.py  range-read only missing pictures from the pinned HF revision
 build_catalog.py     snapshot -> catalog.sqlite (+ evidence-based gates); --fixture for CI
 fetch_set_marks.py   set logos (960 px) and symbols (480 px)
-compute_artwork.py   colours of every illustration, SigLIP 2 embedding of every painting
-tag_contact_sheets.py  random samples per artwork tag, for the check by eye
 build_scanner.py     the scanner's models as Core ML, its index and settings (Linux or macOS)
 train_finish.py      the scanner's finish model (normal, holo, reverse holo), from the pack's own pictures
-enrich_catalog.py    card text, links, distributions, cameos, similar cards, colours, tags -> catalog.sqlite
+enrich_catalog.py    card text, links, distributions, cameos -> catalog.sqlite
+find_artwork.py      where the illustration sits on every card, and whether it can be cut out without a word on it
+compute_artwork.py   colours and SigLIP 2 embedding of every artwork, from the illustration alone
+scenes.py            one small classifier per scene, taught by the artworks in scene_labels.json; sheets for looking at more
+build_artwork.py     scenes, colours, look-alikes, same drawings -> artwork.sqlite, and with --into the catalog
 build_pack.py        catalog.sqlite + images + species art + scanner -> .papack, or numbered parts with --part-size;
                      --since <previous parts> puts what that pack lacks first
 ```
@@ -64,7 +71,14 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   (Application Support/Scans) until they are added.
 - `Market/` prices. `PriceService` keeps the newest prices in Application Support/Prices. Once a day, when the app is opened or come
   back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
-- `Explore/`, `Card/`, `Collection/`, `Binder/` (BinderEngine is pure and unit-tested; PrintPlanner is pure), `Lists/`, `Profile/`.
+- `Explore/` (Home and the Pokédex), `Collection/`, `Lists/`, `Profile/`.
+- `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
+- `Discover/` artwork by scene and color (`Gallery`), the blind gallery (`BlindRound` is pure) and saved picks.
+- `Binder/` pure and unit-tested: `BinderEngine` (pages, pockets, tray), `Spread` (facing pages, color distance, arrangement ideas), `SpreadDraft`
+  (a spread being designed; the binder isn't touched until it is saved), `PrintPlanner` (pages onto paper, in millimetres). On top of
+  them the editor, `SpreadComposer`, `PrintSetupView` and `InsertPrinter`, which writes the PDF.
+- Scanning into a binder: `Scanner/ScanPlan` (pure) says which pocket each scanned copy gets; `ScanIntoBinder` shows it and carries it out.
+  Placing a card and recording a copy are separate steps.
 - `Design/` the look, in one place:
   - `Theme`: neutral paper and ink with one accent (a starter: Fire, Water or Grass), light/dark, card size. Gold means *collected*, everywhere.
   - `Energy`: the 18 Pokémon types with their colours and symbols; a page takes its light from the card or type on it.
@@ -76,12 +90,12 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
 ## Launch arguments (UI tests)
 
 `-uiTesting` (in-memory user store + bundled fixture + fixture banner), `-openCard <card id>`, `-openSet <set id>`,
-`-openRoute binders|wishlist|about|dataStatus|imageHealth|species:N|cameos:N|connecting:ID|artist:ID`.
+`-openRoute <route>`, for example `binders`, `wishlist`, `dataStatus`, `species:25`, `gallery:beach,blue`, `blind:`, `picks` (all in `Route`, `Catalog/FeatureGates.swift`).
 Routes into closed sections are ignored.
 
 Debug builds only: `-demoCatalog <folder>` opens a folder made by `scripts/make_demo_pack.py` (fixture data with generated
 pictures, in-memory user store), and `-demoCollection` fills it with made-up copies, binders and lists. For screenshots.
-`-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
+`-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
 
 ## Not built yet
 

@@ -5,10 +5,11 @@ sits on its card, its colours, what it shows, which ones are the same drawing an
     python pipeline/find_artwork.py …        where the illustration sits
     python pipeline/compute_artwork.py …     its colours and its embedding
     python pipeline/scenes.py learn …        what it shows
-    python pipeline/build_artwork.py --catalog catalog.sqlite --derived derived --pictures <folder> --out artwork.sqlite
+    python pipeline/build_artwork.py --catalog catalog.sqlite --derived derived --pictures <folder> --out artwork.sqlite [--into]
 
-The app carries the result as PocketArchive/Resources/artwork.sqlite, for catalogs that don't bring these tables. It holds
-ids and numbers only: no pictures, no card text.
+With --into the catalog gets these tables as well, and its discovery sections open: do that for a pack, after enrich_catalog.py.
+The app carries a copy as PocketArchive/Resources/artwork.sqlite, for catalogs that don't bring the tables. It holds ids and
+numbers only: no pictures, no card text.
 """
 import argparse, collections, json, pathlib, sqlite3, sys
 from multiprocessing import Pool
@@ -179,12 +180,32 @@ def scene_rows(derived, kind):
 
 # MARK: All of it
 
+def put_into(catalog, tables):
+    """The tables again, inside the catalog. A section opens only when every picture is covered by what it needs."""
+    db = sqlite3.connect(catalog)
+    db.executescript(''.join(f'DROP TABLE IF EXISTS {t};' for t in ('similar', 'palettes', 'card_colors', 'card_tags', 'tag_info')))   # up to app build 47
+    artwork_tables.write(db, tables)
+    one = lambda q: db.execute(q).fetchone()[0]
+    every, arts = one('SELECT COUNT(*) FROM cards WHERE image_exact=1'), "(SELECT key FROM arts WHERE {} IS NOT NULL)"
+    have = {c: one(f"SELECT COUNT(*) FROM cards WHERE image_exact=1 AND COALESCE(painting_id, 'c:' || id) IN {arts.format(c)}") for c in ('palette', 'near')}
+    worst = one('SELECT MIN(precision) FROM art_scenes')
+    fixture = one("SELECT value FROM meta WHERE key='fixture'") == '1'
+    for section, ok, reason in (
+            ('palette_search', have['palette'] == every, 'The colours of each illustration, measured on the picture alone without the frame.'),
+            ('visual_similarity', have['near'] >= .99 * every, 'Nearest illustrations by SigLIP 2 embedding and colours, one per drawing, never the same drawing.'),
+            ('artwork_explorer', worst >= .8, 'Scenes learned from pictures looked at one by one; each scene keeps only as much of its ranking as was still right on unseen ones.')):
+        db.execute('UPDATE gates SET enabled=?, reason=?, evidence=? WHERE section=?', (int(ok and not fixture), reason, json.dumps({'cards_with_a_picture': every, **have, 'least_precise_scene': worst}), section))
+        print(f"{section}: {'open' if ok and not fixture else 'closed'}")
+    db.commit(); db.execute('VACUUM'); db.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--catalog', required=True, type=pathlib.Path)
     ap.add_argument('--derived', required=True, type=pathlib.Path)
     ap.add_argument('--pictures', required=True, type=pathlib.Path)
     ap.add_argument('--out', required=True, type=pathlib.Path)
+    ap.add_argument('--into', action='store_true', help='put the tables into the catalog too')
     a = ap.parse_args()
     db = sqlite3.connect(f'file:{a.catalog}?mode=ro', uri=True)
     arts = Artworks(a.catalog, a.derived)
@@ -274,6 +295,8 @@ def main():
     for s in SCENES:
         sure = sum(1 for r in rows['art_tags'] if r[0] == s and r[3])
         print(f"  {s:11} {sure:5} sure, {sum(1 for r in rows['art_tags'] if r[0] == s) - sure:5} may fit")
+    db.close()
+    if a.into: put_into(a.catalog, rows)
 
 
 if __name__ == '__main__':

@@ -169,7 +169,7 @@ struct PrintSetupView: View {
                                         Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 19, weight: .semibold)).symbolRenderingMode(.palette)
                                             .foregroundStyle(on ? theme.onInk : Color.secondary, on ? theme.ink : Color.clear).background(theme.surface, in: Circle()).offset(x: 5, y: -5)
                                     }
-                                Text(page.name).font(.caption).lineLimit(1).frame(width: 72)
+                                Text(page.name).font(.caption).lineLimit(1).minimumScaleFactor(0.55).frame(width: 72)
                             }
                             .padding(.top, 6)
                         }
@@ -307,28 +307,27 @@ struct PrintSetupView: View {
     // MARK: Making the PDF
 
     private func action(_ plan: PrintSetup) -> some View {
-        VStack(spacing: 7) {
-            switch making {
-            case .ready(let url):
-                HStack(spacing: 10) {
-                    Button { reading = url } label: { Text("Open").frame(minWidth: 56) }.buttonStyle(PillStyle(kind: .soft, fills: false)).accessibilityIdentifier("open-pdf")
-                    ShareLink(item: url) { Label("Share or print", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
+        ActionBar {
+            VStack(spacing: 7) {
+                switch making {
+                case .ready(let url):
+                    HStack(spacing: 10) {
+                        Button { reading = url } label: { Text("Open").frame(minWidth: 56) }.buttonStyle(PillStyle(kind: .soft, fills: false)).accessibilityIdentifier("open-pdf")
+                        ShareLink(item: url) { Label("Share or print", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
+                    }
+                    Text(plan.sheets.contains { $0.scale < 1 } ? "The overview is not to size." : "Print at 100% or Actual size, never “Fit to page”.").font(.footnote).foregroundStyle(.secondary)
+                case .working(let n):
+                    HStack(spacing: 12) {
+                        ProgressView(value: Double(n), total: Double(max(plan.sheets.count, 1))).tint(theme.accent)
+                        Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
+                    }
+                    Text("Sheet \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                case .no, .failed:
+                    Button { make(plan) } label: { Text("Create PDF") }.buttonStyle(.pill).disabled(plan.sheets.isEmpty).opacity(plan.sheets.isEmpty ? 0.45 : 1).accessibilityIdentifier("create-pdf")
+                    Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
-                Text(plan.sheets.contains { $0.scale < 1 } ? "The overview is not to size." : "Print at 100% or Actual size, never “Fit to page”.").font(.footnote).foregroundStyle(.secondary)
-            case .working(let n):
-                HStack(spacing: 12) {
-                    ProgressView(value: Double(n), total: Double(max(plan.sheets.count, 1))).tint(theme.accent)
-                    Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
-                }
-                Text("Sheet \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-            case .no, .failed:
-                Button { make(plan) } label: { Text("Create PDF") }.buttonStyle(.pill).disabled(plan.sheets.isEmpty).opacity(plan.sheets.isEmpty ? 0.45 : 1).accessibilityIdentifier("create-pdf")
-                Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
         }
-        .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8).frame(maxWidth: .infinity)
-        .background(theme.paper.opacity(0.96).ignoresSafeArea())
-        .overlay(alignment: .top) { Rectangle().fill(theme.hairline).frame(height: 0.5) }
         .animation(.snappy, value: making)
         .sensoryFeedback(trigger: making) { _, m -> SensoryFeedback? in if case .ready = m { .success } else { nil } }
     }

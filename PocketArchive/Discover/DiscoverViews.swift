@@ -141,23 +141,24 @@ struct ArtistTile: View {
 struct ArtistView: View {
     let artistID: String
     @Environment(AppModel.self) private var model
-    @Query private var holdings: [Holding]
-    @State private var created: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         if let catalog = model.catalog, let a = catalog.artist(artistID) {
             let cards = catalog.cards(artist: artistID, scope: model.scope)
-            let owned = holdings.countByCard
             let cover = a.coverCardID.flatMap { catalog.card($0) } ?? cards.first
             PageColumn(light: cover.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 18) {
-                    CardFan(cards: Array(([cover].compactMap { $0 } + cards.filter { $0.id != cover?.id && $0.imageExact == (cover?.imageExact ?? false) }).prefix(3)), width: 108)
-                        .frame(maxWidth: .infinity).padding(.top, 10)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Illustrator").font(.eyebrow).foregroundStyle(.secondary)
-                        Lettering(a.name, .hero).lineLimit(2).minimumScaleFactor(0.6)
+                    let beside = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 18))
+                    beside {
+                        CardFan(cards: Array(([cover].compactMap { $0 } + cards.filter { $0.id != cover?.id && $0.imageExact == (cover?.imageExact ?? false) }).prefix(3)), width: 82)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Illustrator").font(.eyebrow).foregroundStyle(.secondary)
+                            Lettering(a.name, .title).lineLimit(3).minimumScaleFactor(0.6)
+                            if let years = a.years { Text(years).font(.subheadline).foregroundStyle(.secondary) }
+                        }
                     }
-                    StatRow([("\(cards.count)", cards.count == 1 ? "card" : "cards"), ("\(cards.filter { owned[$0.id] != nil }.count)", "in your collection"), (a.years ?? "–", "active")])
-                    MasterSetButtons(name: a.name, cards: cards, source: .init(kind: .artist, parameter: artistID, languages: model.scope.languages.map(\.rawValue)), created: $created)
+                    .padding(.top, 6)
+                    CollectedPanel(name: a.name, cards: cards, source: .init(kind: .artist, parameter: artistID, languages: model.scope.languages.map(\.rawValue)))
                 }
                 FilteredCards(cards: cards)
             }
@@ -169,36 +170,73 @@ struct ArtistView: View {
     }
 }
 
-/// "Master set" (every documented printing) and "Illustration master set" (one pocket per artwork) binders.
-struct MasterSetButtons: View {
+/// How many of these cards are in the collection, and what to make of them: a binder with a pocket for every printing, or
+/// for every artwork.
+struct CollectedPanel: View {
     let name: String
     let cards: [Card]
     let source: BinderSource
-    @Binding var created: String?
+    /// A Pokémon can have a master set list too.
+    var species: Int? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query private var holdings: [Holding]
+    @State private var made: String?
+    @State private var binder: Binder?
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Button { created = make(.printing) } label: { Label("Master set binder", systemImage: "book.closed.fill") }
-                    .buttonStyle(.pill).accessibilityIdentifier("make-master-set")
-                Button { created = make(.artwork) } label: { Label("One per artwork", systemImage: "photo.stack") }
-                    .buttonStyle(.softPill).accessibilityIdentifier("make-illustration-set")
+        if !cards.isEmpty {
+            let owned = holdings.countByCard, have = cards.filter { owned[$0.id] != nil }.count
+            VStack(alignment: .leading, spacing: 12) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { count(have); Spacer(minLength: 0); menu }
+                    VStack(alignment: .leading, spacing: 12) { count(have); menu }
+                }
+                if let made { MadeNote(text: made, binder: binder) }
             }
-            if let created { MadeNote(text: "Created “\(created)” in Binders") }
+            .surface(padding: 14)
+            .animation(.snappy, value: made)
+            .sensoryFeedback(.success, trigger: made) { _, new in new != nil }
         }
-        .animation(.snappy, value: created)
-        .sensoryFeedback(.success, trigger: created) { _, new in new != nil }
     }
-    func make(_ mode: BinderMode) -> String {
-        guard let catalog = model.catalog else { return "" }
-        let title = "\(name) – \(mode == .printing ? "Master set" : "Illustration master set")"
-        let b = Binder(name: title, mode: mode)
+
+    private func count(_ have: Int) -> some View {
+        HStack(spacing: 12) {
+            ProgressRing(value: Double(have) / Double(max(cards.count, 1)))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(have) of \(cards.count)").font(.headline.monospacedDigit())
+                Text("collected").font(.footnote).foregroundStyle(.secondary)
+            }
+            .fixedSize()
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(have) of \(cardCount(cards.count)) collected")
+    }
+
+    private var menu: some View {
+        Menu {
+            Button("Every printing", systemImage: "square.stack.3d.up") { make(.printing) }
+            Button("One per artwork", systemImage: "photo") { make(.artwork) }
+            if let species {
+                Section("Or a list") {
+                    Button("Master set", systemImage: "list.bullet.rectangle") {
+                        let l = UserList(name: "\(name) master set", kind: .masterSet, parameter: String(species))
+                        l.cardIDs = cards.map(\.id)
+                        context.insert(l)
+                        binder = nil; made = "Created “\(l.name)” in Lists"
+                    }
+                }
+            }
+        } label: { Chip(title: "Create binder", symbol: "book.closed.fill", onPanel: true).fixedSize() }
+        .buttonStyle(.pressable).accessibilityLabel("Create binder").accessibilityIdentifier("create-binder-of-these")
+    }
+
+    private func make(_ mode: BinderMode) {
+        guard let catalog = model.catalog else { return }
+        let b = Binder(name: "\(name) \(mode == .printing ? "master set" : "artwork")", mode: mode)
         b.source = source
         b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, ownedKeys: Set(holdings.map(\.targetKey))))
         context.insert(b)
-        return title
+        binder = b; made = "Created “\(b.name)”"
     }
 }
 
@@ -247,7 +285,6 @@ struct CameoIndexView: View {
 struct CameoCardsView: View {
     let dex: Int
     @Environment(AppModel.self) private var model
-    @State private var created: String?
     var body: some View {
         let species = model.catalog?.species(dex)
         let name = species?.nameEN ?? "#\(dex)"
@@ -261,7 +298,7 @@ struct CameoCardsView: View {
                         Text("\(cardCount(cards.count)) where it shows up in another Pokémon's artwork").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                MasterSetButtons(name: "\(name) cameos", cards: cards, source: .init(kind: .cards, parameter: "cameo:\(dex)", languages: model.scope.languages.map(\.rawValue)), created: $created)
+                CollectedPanel(name: "\(name) cameos", cards: cards, source: .init(kind: .cards, parameter: "cameo:\(dex)", languages: model.scope.languages.map(\.rawValue)))
             }
             FilteredCards(cards: cards)
         }
@@ -337,7 +374,6 @@ struct PieceGroupRow: View {
 struct ConnectingGroupView: View {
     let groupKey: String
     @Environment(AppModel.self) private var model
-    @State private var created: String?
     var body: some View {
         let ids = (try? model.catalog?.db.query("SELECT card_id FROM pieces WHERE group_key=? ORDER BY position", [.text(groupKey)]) { $0.text(0) }) ?? []
         let cards = model.catalog?.cards(ids: ids) ?? []
@@ -346,7 +382,7 @@ struct ConnectingGroupView: View {
                 PieceGrid(cards: cards, maxPixel: 900, opens: true).frame(maxWidth: .infinity).shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8)
                 Lettering(cards.first?.title ?? "Connecting cards", .title)
                 Note(cards.count > 2 ? "The \(cards.count) pieces as they lie on the table: two above, two below." : "The two halves side by side. Turn them a quarter to see the picture upright, the way it is played.")
-                MasterSetButtons(name: cards.first?.title ?? "Connecting", cards: cards, source: .init(kind: .cards, parameter: "pieces:\(groupKey)", languages: []), created: $created)
+                CollectedPanel(name: cards.first?.title ?? "Connecting", cards: cards, source: .init(kind: .cards, parameter: "pieces:\(groupKey)", languages: []))
             }
             CardGrid(cards: cards, album: true)
         }

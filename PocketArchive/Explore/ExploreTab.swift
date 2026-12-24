@@ -436,32 +436,25 @@ struct CatalogSetsView: View {
 struct SetGridView: View {
     let setID: String
     @Environment(AppModel.self) private var model
-    @Query private var holdings: [Holding]
-    @State private var created: String?
 
     var body: some View {
         if let catalog = model.catalog, let set = catalog.set(setID) {
-            let owned = holdings.countByCard
             let all = catalog.cards(inSet: setID)
             PageColumn(light: catalog.highlights(set: setID, limit: 1).first.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(spacing: 10) {
                         // The set's own logo is its title; the name in the bar above says it in words.
-                        SetLogo(set: set, height: 128, maxPixel: 1000, name: .hero).padding(.horizontal, 12).padding(.top, 10)
+                        SetLogo(set: set, height: 104, maxPixel: 1000, name: .title).padding(.horizontal, 12).padding(.top, 4)
                             .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
-                        VStack(spacing: 3) {
-                            if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).multilineTextAlignment(.center) }
-                            Text([longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if let era = catalog.era(set.eraID ?? Era.otherID(set.language)) {
-                            NavigationLink(value: Route.era(era.id)) { Chip(title: era.title, symbol: "square.stack.fill") }.buttonStyle(.pressable)
-                                .accessibilityLabel("Era: \(era.title)").accessibilityIdentifier("open-era")
+                        if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).multilineTextAlignment(.center) }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) { facts(set); era(set, catalog) }
+                            VStack(spacing: 8) { facts(set); era(set, catalog) }
                         }
                     }
                     .frame(maxWidth: .infinity)
                     if let d = catalog.setDescription(setID), !d.isEmpty { ExpandableText(text: d, lines: 2) }
-                    ProgressRow(title: "Collected", have: all.filter { owned[$0.id] != nil }.count, total: all.count).surface()
-                    MasterSetButtons(name: set.englishName, cards: all, source: .init(kind: .set, parameter: setID, languages: [set.language.rawValue]), created: $created)
+                    CollectedPanel(name: set.englishName, cards: all, source: .init(kind: .set, parameter: setID, languages: [set.language.rawValue]))
                 }
                 FilteredCards(cards: all, scoped: false)
             }
@@ -470,6 +463,16 @@ struct SetGridView: View {
             .accessibilityIdentifier("set-grid")
         } else {
             EmptyStateView(symbol: "questionmark", title: "Set not found", message: setID)
+        }
+    }
+
+    private func facts(_ set: CardSet) -> some View {
+        Text([longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+    }
+    @ViewBuilder private func era(_ set: CardSet, _ catalog: CatalogStore) -> some View {
+        if let era = catalog.era(set.eraID ?? Era.otherID(set.language)) {
+            NavigationLink(value: Route.era(era.id)) { Chip(title: era.title, symbol: "square.stack.fill") }.buttonStyle(.pressable)
+                .accessibilityLabel("Era: \(era.title)").accessibilityIdentifier("open-era")
         }
     }
 }

@@ -108,7 +108,7 @@ final class ScreenshotTour: TourCase {
         dismissKeyboardTip(app)
         let artist = app.buttons["artist-ken-sugimori"]
         XCTAssertTrue(artist.waitForExistence(timeout: 5)); artist.tap()
-        XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 5), "the illustrator's page opens")
+        XCTAssertTrue(app.buttons["create-binder-of-these"].waitForExistence(timeout: 5), "the illustrator's page opens")
         reach(app, app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'")).firstMatch).tap()
         XCTAssertTrue(app.buttons["add-to-collection"].waitForExistence(timeout: 8), "a card of the illustrator opens")
     }
@@ -120,7 +120,7 @@ final class ScreenshotTour: TourCase {
         XCTAssertTrue(tile.waitForExistence(timeout: 8), "the era lists its sets"); settle()
         shot(app, "02b-era-\(era.replacingOccurrences(of: "/", with: "-"))")
         reach(app, tile).tap()
-        XCTAssertTrue(app.buttons["make-master-set"].waitForExistence(timeout: 8), "the set's page opens"); settle()
+        XCTAssertTrue(app.buttons["create-binder-of-these"].waitForExistence(timeout: 8), "the set's page opens"); settle()
     }
 
     /// Dark mode and a second palette: the paper background and accent must read well in both.
@@ -219,9 +219,13 @@ final class ScreenshotTour: TourCase {
         let app = launch(["-openRoute", "species:6"])
         XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: 10))
         shot(app, "60-species")
-        app.buttons["Create binder"].tap()
-        app.buttons["Unique Artwork"].tap()
-        tab(app, "binders")
+        press(app.buttons["create-binder-of-these"]); press(app.buttons["Master set"])
+        XCTAssertTrue(contains(app, "in Lists").waitForExistence(timeout: 5), "a list with every card")
+        press(app.buttons["create-binder-of-these"]); press(app.buttons["One per artwork"])
+        XCTAssertTrue(app.buttons["open-made-binder"].waitForExistence(timeout: 5)); shot(app, "60a-binder-made")
+        app.buttons["open-made-binder"].tap()
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 8), "straight to the new binder"); settle()
+        app.navigationBars.buttons["Binders"].firstMatch.tap()
         let made = app.buttons["open-binder"].firstMatch
         XCTAssertTrue(made.waitForExistence(timeout: 5), "the new binder is on the shelf")
         shot(app, "60b-binder-shelf")
@@ -269,8 +273,8 @@ final class ScreenshotTour: TourCase {
         let first = a2.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'artist-'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap(); shot(a2, "7b-artist")
-        a2.buttons["make-master-set"].tap()
-        XCTAssertTrue(a2.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Master set'")).firstMatch.waitForExistence(timeout: 5))
+        press(a2.buttons["create-binder-of-these"]); press(a2.buttons["Every printing"])
+        XCTAssertTrue(a2.staticTexts.containing(NSPredicate(format: "label CONTAINS 'master set'")).firstMatch.waitForExistence(timeout: 5))
         shot(a2, "7c-artist-master-set-created")
     }
 

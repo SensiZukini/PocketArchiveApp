@@ -43,7 +43,7 @@ struct SpreadStart: View {
             else if let seed { choosing(seed) }
             else { theme.paper.ignoresSafeArea() }
         }
-        .environment(\.barInset, 0)
+        .environment(\.barInset, 0).tint(theme.ink)
         .onAppear { if let draft, composing == nil, saved == nil { resume(draft) } }
     }
 
@@ -239,7 +239,7 @@ private struct SpreadSaved: View {
                 .frame(maxHeight: 380)
                 if !undone {
                     SideBySide(spacing: 10) {
-                        Button { close(); app.selectedTab = .binders; app.bindersPath = NavigationPath([Screen.binder(binder)]) } label: { Label("Open binder", systemImage: "book.closed") }.buttonStyle(.softPill).accessibilityIdentifier("spread-open-binder")
+                        Button { close(); app.open(binder, page: draft.spread.pages.first ?? 0) } label: { Label("Open binder", systemImage: "book.closed") }.buttonStyle(.softPill).accessibilityIdentifier("spread-open-binder")
                         Button { printing = true } label: { Label("Print inserts", systemImage: "printer") }.buttonStyle(.softPill)
                     }
                     Button { if let before { binder.layout = before } else { context.delete(binder) }; withAnimation { undone = true } } label: { Text("Undo").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).hitTarget() }.accessibilityIdentifier("spread-take-back")
@@ -299,10 +299,12 @@ struct SpreadReview: View {
                 Note("Saving changes only this binder. Your collection stays as it is, and you can take it back afterwards.")
             }
             .navigationTitle(d.isNew ? "New binder" : "What changes").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Go on designing") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                Button { if wishing { wish(need) }; dismiss(); save() } label: { Text(d.isNew ? "Create “\(d.name)”" : "Save to “\(d.name)”").lineLimit(1) }
-                    .buttonStyle(.pill).accessibilityIdentifier("spread-save").padding(.horizontal, Metrics.margin).padding(.vertical, 10).background(theme.paper.opacity(0.96).ignoresSafeArea())
+                ActionBar {
+                    Button { if wishing { wish(need) }; dismiss(); save() } label: { Text(d.isNew ? "Create “\(d.name)”" : "Save to “\(d.name)”").lineLimit(1) }
+                        .buttonStyle(.pill).accessibilityIdentifier("spread-save")
+                }
             }
         }
     }
@@ -455,8 +457,10 @@ struct SpreadSourceSheet: View {
             .safeAreaInset(edge: .bottom) {
                 if !query.isEmpty {
                     let n = app.catalog?.arts(query, scope: app.scope).count ?? 0
-                    Button { pick(.art(query)); dismiss() } label: { Text(n == 0 ? "No artwork has all of that" : "Use \(plural(n, "artwork"))") }.buttonStyle(.pill).disabled(n == 0).opacity(n == 0 ? 0.5 : 1)
-                        .padding(.horizontal, Metrics.margin).padding(.vertical, 10).background(theme.paper.opacity(0.96).ignoresSafeArea()).accessibilityIdentifier("source-use")
+                    ActionBar {
+                        Button { pick(.art(query)); dismiss() } label: { Text(n == 0 ? "No artwork has all of that" : "Use \(plural(n, "artwork"))") }
+                            .buttonStyle(.pill).disabled(n == 0).opacity(n == 0 ? 0.5 : 1).accessibilityIdentifier("source-use")
+                    }
                 }
             }
             .onChange(of: dex) { if let d = Int(dex) { pick(.species(d)); dismiss() } }

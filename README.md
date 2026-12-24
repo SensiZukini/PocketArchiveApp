@@ -11,7 +11,7 @@ have the right to use and copied to your phone.
 1. Download `PocketArchive-unsigned.ipa` from the latest `pocket-archive-build-N` release (it is ad-hoc signed; iOS 17 or later).
 2. Sign and install it with your Apple ID using a sideloading tool such as Sideloadly or AltStore (free Apple ID: re-sign every 7 days).
 
-CI installs and launches every build on an iOS simulator and installs a test pack through the app (the `test` job). That does not cover installing on a real iPhone.
+CI installs and launches every build on an iOS simulator and installs a test pack through the app (the `test (checks)` job). That does not cover installing on a real iPhone.
 
 ## Build and install the catalog pack (Windows)
 
@@ -25,9 +25,11 @@ python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchi
 That is the plain catalog. For everything the app can show, do these between `build_catalog.py` and `build_pack.py`:
 
 1. **Pictures at 960 px**: `fetch_hf_missing.py --missing <csv of image_id>` (needs `pip install pyarrow`), then `fetch_set_marks.py` for logos and symbols.
-2. **Colours and similar cards**: `compute_artwork.py pal`, then `compute_artwork.py emb` with the SigLIP 2 vision model (about an hour on a CPU).
-3. **Artwork tags**: `tag_contact_sheets.py` draws 30 random pictures per tag. Look at them and write down how many are right in `review.json`; only tags at 80% or better are shown.
-4. **All of it into the catalog**: `enrich_catalog.py`, which also adds printed card text, reprint links, distributions and cameos, and opens each section only when its data passed its checks.
+2. **Card text, reprint links, distributions, cameos**: `enrich_catalog.py`. It opens a section only when its data passed its checks.
+3. **What the illustrations show**: `find_artwork.py` finds where the picture sits on every card (about half an hour on 4 cores),
+   `compute_artwork.py pal` measures its colours and `emb` runs the SigLIP 2 vision model on it (over an hour), `scenes.py learn` recognises
+   the scenes from artworks that were looked at one by one, and `build_artwork.py --into` puts scenes, colours and look-alikes into the
+   catalog. The app has a copy of that data for catalogs without it (`PocketArchive/Resources/artwork.sqlite`).
 
 Each script's first lines say how to call it. `--part-size 419400000` makes `build_pack.py` write numbered parts instead of one file of about 5 GB.
 
@@ -45,7 +47,7 @@ Copy the `.papack` file, or its parts, to the iPhone using any of:
 - **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install** button, no file picker needed.
 - **USB drive** attached to the iPhone.
 
-Then in the app: **Profile → Data status → Choose pack files.** You can pick several at once. The import checks free
+Then in the app: **Profile → Settings (the gear) → Data status → Choose pack files.** You can pick several at once. The import checks free
 space, verifies every file's checksum, resumes if interrupted (choose the same file again), and switches catalogs only
 after everything verifies. No server or account is needed.
 
@@ -60,7 +62,7 @@ status says a part is in, its file can be deleted.
 to `main`. Only `main` publishes releases, except that a pull request with the `preview` label publishes a
 `pocket-archive-preview-N` build of its current commit; its screenshots are in the `pr-<number>-screens` release. The slow `scanner` job (the real models inside the app) runs on a pull
 request only when it has the `scanner` label. Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`; Dependabot
-proposes action updates monthly. The IPA's build number is the CI run number (Profile → Data status → App version).
+proposes action updates monthly. The IPA's build number is the CI run number (Profile → Settings → Data status → App version).
 Run `sh scripts/install_hooks.sh` once for the pre-push hygiene check.
 
 Docs: [DATA_AUDIT](DATA_AUDIT.md) · [DATA_PROVENANCE](DATA_PROVENANCE.md) · [FEATURE_VERIFICATION](FEATURE_VERIFICATION.md) ·

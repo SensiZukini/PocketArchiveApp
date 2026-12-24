@@ -64,7 +64,10 @@ struct SceneIndex: View {
                 }
             }
         }
-        if found.isEmpty { EmptyStateView(symbol: "photo.artframe", title: "No scene like that", message: "Try a simpler word, such as sea, forest or night.") }
+        if found.isEmpty {
+            EmptyStateView(symbol: "photo.artframe", title: q.isEmpty ? "Nothing to browse yet" : "No scene like that",
+                           message: q.isEmpty ? "The installed catalog has no pictures to look through." : "Try a simpler word, such as sea, forest or night.")
+        }
         else if q.isEmpty { Note("An image model found these scenes. Each was checked on samples, and its page says how many clearly fit.") }
     }
 }
@@ -194,6 +197,7 @@ struct GalleryWall: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
+    @Environment(\.pageTop) private var top
     @AppStorage("galleryOrder") private var orderRaw = ArtOrder.varied.rawValue
     @AppStorage("galleryShows") private var showsRaw = Shows.artwork.rawValue
     @Query private var holdings: [Holding]
@@ -236,9 +240,12 @@ struct GalleryWall: View {
                     .buttonStyle(.pressable)
                     .contextMenu { ArtMenu(card: a.card, picked: saved.contains(a.key), listing: $listing, pocketing: $pocketing) }
                 }
+                .id(Trial.n == 2 || Trial.n == 4 ? showsRaw : "")
             }
             if found != nil { ending(all) }
         }
+        .onChange(of: showsRaw) { restore() }
+        .onChange(of: found?.count) { restore() }
         .task(id: Ask(query: query, scope: model.scope, order: orderRaw, wider: wider)) { await look() }
         .artSheets(listing: $listing, pocketing: $pocketing)
         .spreadComposer($composing)
@@ -253,13 +260,18 @@ struct GalleryWall: View {
                     }
                 }
             } label: { Image(systemName: "ellipsis.circle") }
-            .accessibilityLabel("More").accessibilityIdentifier("gallery-menu")
-            GridMenu()
+            .tint(theme.ink).accessibilityLabel("More").accessibilityIdentifier("gallery-menu")
+            GridMenu().tint(theme.ink)
         }
         .overlay(alignment: .top) { if let saved = self.saved { MadeNote(text: "Saved the list “\(saved)”").transition(.opacity) } }
     }
 
     private var title: String { query.title { id in model.catalog?.artScenes(.both).first { $0.id == id }?.label } }
+
+    private func restore() {
+        guard Trial.n == 3, top.isThere else { return }
+        Task { @MainActor in top.go(); try? await Task.sleep(for: .milliseconds(120)); top.go() }
+    }
 
     // MARK: Controls
 

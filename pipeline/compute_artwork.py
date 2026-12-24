@@ -7,7 +7,7 @@ clean and largest. Outputs (in --out; pictures already in a file there are skipp
     emb-NNNN.npz   ids (picture ids), emb (N x 1152 float16, unit length)
     pal-NNNN.npz   ids, pal (N x 6 x 4: r, g, b, share), hue (N x len(COLORS): how much of the picture is that colour),
                    look (N x 3: lightness, colourfulness, spread of the hues, each 0...1)
-enrich_catalog.py turns them into similar cards, colours and scenes.
+scenes.py and build_artwork.py turn them into scenes, colours and look-alikes.
 
     pip install torch timm safetensors pillow numpy     (Pillow 11.3 or later reads AVIF)
     python pipeline/compute_artwork.py emb --pictures <folder> --catalog catalog.sqlite --model model.safetensors --out derived

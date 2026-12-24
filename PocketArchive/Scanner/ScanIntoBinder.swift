@@ -129,6 +129,7 @@ struct ScanDestinationSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("scan-destination-done") } }
         }
         .presentationDetents([.large])
+        .sensoryFeedback(.selection, trigger: now)
         .sheet(isPresented: $creating) { NewBinderSheet { b in go(ScanTarget(binder: b.id), b.name) } }
         .confirmationDialog(one ? "Take the card you've scanned along?" : "Take the \(cardCount(session.basket.currentCount)) you've scanned along?", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible, presenting: moving) { m in
             Button("Yes, put \(one ? "it" : "them") into \(m.name)") { aim(m, taking: true) }
@@ -150,7 +151,7 @@ struct ScanDestinationSheet: View {
         let m = Move(target: t, name: name)
         if session.basket.current.isEmpty { aim(m, taking: false) } else { moving = m }
     }
-    private func aim(_ m: Move, taking: Bool) { withAnimation(.snappy) { session.basket.aim(at: m.target, taking: taking) }; if m.target == nil { dismiss() } }
+    private func aim(_ m: Move, taking: Bool) { session.basket.aim(at: m.target, taking: taking); if m.target == nil { dismiss() } }
 
     /// How the chosen binder is filled.
     private func settings(_ b: Binder) -> some View {
@@ -363,9 +364,10 @@ struct ScanBinderReview: View {
         .background(theme.paper.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if let placing, !placing.plan.steps.isEmpty {
-                Button { if basket.unchecked.isEmpty { place() } else { asking = true } } label: { Text(action(placing)) }
-                    .buttonStyle(.pill).accessibilityIdentifier("scan-place")
-                    .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8).background(theme.paper.opacity(0.95).ignoresSafeArea())
+                ActionBar {
+                    Button { if basket.unchecked.isEmpty { place() } else { asking = true } } label: { Text(action(placing)) }
+                        .buttonStyle(.pill).accessibilityIdentifier("scan-place")
+                }
             }
         }
         .navigationTitle(done == nil ? "Review" : "").navigationBarTitleDisplayMode(.inline)
@@ -454,11 +456,11 @@ struct ScanBinderReview: View {
 
     private func place() {
         guard let p = ScanPlacing(session.basket, binders, catalog: model.catalog, owned: Set(holdings.map(\.cardID))) else { return }
-        var d = Done(binder: p.binder, before: p.before, plan: p.plan, taken: ScanBasket.Taking(items: [], photos: [:]), missing: missing)
-        if p.plan.layout != p.before { p.binder.layout = p.plan.layout }
-        if recording { record(&d) }
-        do { try context.save() } catch { p.binder.layout = p.before; d.recorded.forEach(context.delete); d.noted.forEach(context.delete); return }   // the scans stay where they are
-        withAnimation(.snappy) {   // in one step, or the page says "Nothing scanned" in between
+        withAnimation(.snappy) {   // all of it in one step, or the page shows what is true in between
+            var d = Done(binder: p.binder, before: p.before, plan: p.plan, taken: ScanBasket.Taking(items: [], photos: [:]), missing: missing)
+            if p.plan.layout != p.before { p.binder.layout = p.plan.layout }
+            if recording { record(&d) }
+            do { try context.save() } catch { p.binder.layout = p.before; d.recorded.forEach(context.delete); d.noted.forEach(context.delete); return }   // the scans stay where they are
             let taken = session.basket.takeCurrent()
             done = Done(binder: d.binder, before: d.before, plan: d.plan, taken: taken, missing: d.missing, recorded: d.recorded, noted: d.noted)
         }
@@ -498,7 +500,7 @@ struct ScanBinderReview: View {
         VStack(spacing: 10) {
             Button("Open the binder") {
                 onClose()
-                model.selectedTab = .binders; model.bindersPath = NavigationPath([Screen.binder(d.binder)])
+                model.open(d.binder, page: d.plan.steps.compactMap { if case .pocket(let a, _) = $0.place { a.page } else { nil } }.min() ?? d.plan.steps.compactMap(\.place.address?.page).min() ?? 0)
             }
             .buttonStyle(.pill).accessibilityIdentifier("scan-open-binder")
             Button("Scan more") { dismiss() }.buttonStyle(.softPill).accessibilityIdentifier("scan-more")

@@ -60,6 +60,7 @@ final class AppModel {
     var pokedexPath = NavigationPath()
     var artistsPath = NavigationPath()
     var bindersPath = NavigationPath()
+    var pageTurn: PageTurn?        // a binder that is to show a certain page
     var profilePath = NavigationPath()
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
@@ -126,6 +127,16 @@ final class AppModel {
         t.page = page.flatMap { binder.layout.pages[safe: $0]?.id }
         basket.target = t; isScanning = true
     }
+
+    /// Opens a binder where binders are, on the page that matters. One that is open already only turns to that page, so its
+    /// steps can still be undone.
+    func open(_ binder: Binder, page: Int = 0) {
+        try? binder.modelContext?.save()   // a new one gets its lasting identity before the path refers to it
+        pageTurn = PageTurn(binder: binder.id, page: page)
+        selectedTab = .binders
+        bindersPath = NavigationPath([Screen.binder(binder)])
+    }
+    struct PageTurn: Equatable { let binder: UUID, page: Int }
 
     /// Opens a page on the tab the user is looking at.
     func open(_ route: Route) {

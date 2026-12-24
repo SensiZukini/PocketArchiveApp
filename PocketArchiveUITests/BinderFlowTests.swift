@@ -43,7 +43,7 @@ final class BinderFlowTests: DemoCase {
         tap(app, "spread-review"); XCTAssertTrue(app.buttons["spread-save"].waitForExistence(timeout: 5)); pages(app, "l16-review", 1)
         tap(app, "spread-save"); XCTAssertTrue(app.buttons["spread-open-binder"].waitForExistence(timeout: 8)); shot(app, "l17-saved", wait: 1)
         tap(app, "spread-open-binder"); XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 8)); shot(app, "l18-binder", wait: 1.5)
-        XCTAssertTrue(contains(app, "of 18 collected").exists, "both pages are in the binder")
+        XCTAssertTrue(contains(app, "of 12 collected").exists, "all twelve picks are in the binder"); XCTAssertTrue(contains(app, "Page 2 of 3").exists, "it opens on the pages just designed")
     }
 
     /// Pages that are already full: moved about, kept for later, taken up again, saved and taken back.
@@ -58,7 +58,7 @@ final class BinderFlowTests: DemoCase {
         let first = who(a), second = who(b)
         XCTAssertFalse(app.buttons["spread-review"].isEnabled, "nothing to review yet")
         a.tap(); b.tap(); XCTAssertTrue(wait { who(a) == second && who(b) == first }, "the two change places: \(who(a)), \(who(b))")
-        tap(app, "spread-review"); shot(app, "l22-what-changes", wait: 1); tap(app, "Go on designing"); settle()
+        tap(app, "spread-review"); shot(app, "l22-what-changes", wait: 1); tap(app, "Back"); settle()
         tap(app, "spread-close"); shot(app, "l23-close", wait: 0.8); tap(app, "Keep it for later"); settle()
         back(app); XCTAssertTrue(app.buttons["resume-spread"].waitForExistence(timeout: 8), "the binders page offers it"); shot(app, "l24-unfinished", wait: 0.6)
         tap(app, "resume-spread"); XCTAssertTrue(a.waitForExistence(timeout: 10)); XCTAssertTrue(wait { who(a) == second }, "it goes on where it was: \(who(a))")
@@ -89,7 +89,7 @@ final class BinderFlowTests: DemoCase {
         seek(app, app.buttons["style-textOnly"]).tap(); shot(app, "m07-text-only", wait: 1.2)
         app.buttons.matching(NSPredicate(format: "identifier == 'print-sheet' AND label CONTAINS 'actual size'")).firstMatch.tap(); shot(app, "m08-close-up", wait: 2); app.buttons["Close"].firstMatch.tap(); settle()
         tap(app, "create-pdf"); XCTAssertTrue(app.buttons["open-pdf"].waitForExistence(timeout: 60), "the PDF is written"); shot(app, "m09-ready")
-        tap(app, "open-pdf"); shot(app, "m10-pdf", wait: 3)
+        tap(app, "open-pdf"); XCTAssertTrue(wait(40) { drawn(app) }, "the PDF shows its pages"); shot(app, "m10-pdf", wait: 1)
 
         let second = launch()
         openBinder(second, "Charizard")
@@ -134,6 +134,17 @@ final class BinderFlowTests: DemoCase {
         place(); seek(app, app.buttons["scan-open-binder"]).tap()
         XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); shot(app, "n08-binder", wait: 1.2)
         openCollection(app); XCTAssertTrue(total.waitForExistence(timeout: 8)); XCTAssertEqual(total.label, owned, "placing cards isn't owning them")
+    }
+
+    /// Whether there is anything but paper in the middle of the screen.
+    private func drawn(_ app: XCUIApplication) -> Bool {
+        guard let whole = app.screenshot().image.cgImage, let middle = whole.cropping(to: CGRect(x: whole.width / 5, y: whole.height / 4, width: whole.width * 3 / 5, height: whole.height / 2)) else { return false }
+        var dots = [UInt8](repeating: 0, count: 40 * 40)
+        dots.withUnsafeMutableBytes { raw in
+            CGContext(data: raw.baseAddress, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 40, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?
+                .draw(middle, in: CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        return Int(dots.max() ?? 0) - Int(dots.min() ?? 0) > 40
     }
 
     /// From the scanner itself: a binder for what comes, and the scans of each place kept apart.

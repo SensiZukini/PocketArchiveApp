@@ -38,6 +38,32 @@ extension View {
     func pageTitle(_ title: String) -> some View { modifier(PageTitle(title: title)) }
 }
 
+// MARK: The top of a page
+
+/// Which way of keeping a page's top in place is on trial (-trial n). Goes away once the Mac has measured them.
+enum Trial { static let n = UserDefaults.standard.integer(forKey: "trial") }
+
+private struct PageTopKey: EnvironmentKey { static let defaultValue = PageTop() }
+extension EnvironmentValues { var pageTop: PageTop { get { self[PageTopKey.self] } set { self[PageTopKey.self] = newValue } } }
+@MainActor final class PageTop {
+    nonisolated init() {}
+    var isThere = true
+    var go: () -> Void = {}
+    static let mark = "page-top"
+}
+
+struct HoldsTop: ViewModifier {
+    @State private var top = PageTop()
+    @State private var edge: CGFloat = 0
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            Group { if Trial.n == 1 || Trial.n == 4 { content.defaultScrollAnchor(.top) } else { content } }
+                .environment(\.pageTop, top)
+                .onAppear { top.go = { proxy.scrollTo(PageTop.mark, anchor: .top) } }
+        }
+    }
+}
+
 // MARK: Pages with tabs
 
 /// A page whose lower part has tabs. What the page is about stands above them; once they reach the top they stay there, so
@@ -76,7 +102,9 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
+                .modifier(TopMark())
             }
+            .modifier(HoldsTop())
             .scrollDismissesKeyboard(.immediately)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
@@ -93,6 +121,13 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
         }
     }
     private static var mark: String { "page-tabs" }
+}
+
+struct TopMark: ViewModifier {
+    @Environment(\.pageTop) private var top
+    func body(content: Content) -> some View {
+        content.id(PageTop.mark).onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).minY > -12 } action: { top.isThere = $0 }
+    }
 }
 
 /// Two or more things side by side that belong to one row of a page, stacked when the text is very large.

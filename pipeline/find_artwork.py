@@ -22,6 +22,7 @@ AREA = (.05, .07, .95, .72)  # an illustration never reaches beyond this part of
 CENTER = (.5, .33)
 SMALLEST = .17             # of the card's area: less than this is no picture of the picture
 LINE = 70                  # Sobel strength that counts as an edge
+WHOLE = (.07, .10, .93, .56)  # where to look on a card drawn over its whole face
 
 
 def read(path):
@@ -75,6 +76,28 @@ def layout(paths):
     if not box: return None
     x0, y0, x1, y1 = box
     return ((x0 + 1.5) / W, (y0 + 1.5) / H, (x1 - 1.5) / W, (y1 - 1.5) / H)
+
+
+def line(share, a, b, inner):
+    """The row (or column) between `a` and `b` that a line runs along on most cards; of several, the one nearest the picture."""
+    s = np.maximum.reduce([share, np.roll(share, 1), np.roll(share, -1)])[a:b]      # one pixel up or down is the same line
+    if s.max() < .4: return None
+    good = np.flatnonzero(s >= .8 * s.max()) + a
+    return int(good.max() if inner > 0 else good.min())
+
+
+def drawn(paths):
+    """The illustration's rectangle from the long straight lines that cards of one kind share. For kinds whose pictures have
+    more in common than the frame, like the person in the middle of every Supporter, so that `layout` finds no room."""
+    lines = [(gx > LINE, gy > LINE) for gx, gy in (edges(read(p)) for p in paths)]
+    thick = lambda m, kernel: cv2.dilate(m.astype(np.uint8), np.ones(kernel, np.uint8))
+    across = np.mean([thick(gy, (3, 1))[:, round(.14 * W):round(.86 * W)].mean(1) > .65 for _, gy in lines], 0)
+    t, b = line(across, round(.08 * H), round(.32 * H), 1), line(across, round(.38 * H), round(.62 * H), -1)
+    if t is None or b is None: return None
+    down = np.mean([thick(gx, (1, 3))[t + 4:b - 4].mean(0) > .65 for gx, _ in lines], 0)
+    l, r = line(down, round(.02 * W), round(.17 * W), 1), line(down, round(.83 * W), round(.98 * W), -1)
+    if l is None or r is None: return None
+    return ((l + 2.5) / W, (t + 2.5) / H, (r - 1.5) / W, (b - 1.5) / H)
 
 
 def framed(img, box):
@@ -159,6 +182,11 @@ def one_layout(job):
     return key, layout([picture(i) for i in ids]), len(ids)
 
 
+def one_drawing(job):
+    key, ids = job
+    return key, drawn([picture(i) for i in ids]), len(ids)
+
+
 def one_card(job):
     image, options = job
     img = read(picture(image)); h, w = img.shape[:2]
@@ -198,11 +226,22 @@ def main():
         for key, box, n in pool.imap_unordered(one_layout, jobs, chunksize=4):
             if box and (box[2] - box[0]) * (box[3] - box[1]) >= SMALLEST: boxes[key] = box
         print(f'{len(boxes)} layouts from {len(jobs)} kinds of card', flush=True)
+        # Some kinds show no layout. There the frame's own lines are looked for, and where even those are missing, cards choose
+        # among all layouts of their era.
+        lost = {k for *_, keys in cards if not any(k in boxes for k in keys) for k in keys}
+        lines = {key: box for key, box, n in pool.imap_unordered(one_drawing, [j for j in jobs if j[0] in lost], chunksize=4)
+                 if box and (box[2] - box[0]) * (box[3] - box[1]) >= SMALLEST}
+        print(f'{len(lines)} frames for {len(lost)} kinds without a layout', flush=True)
+        era = collections.defaultdict(dict)
+        for *_, keys in cards:
+            for k in keys:
+                if k in boxes: era[keys[2][:2]][tuple(round(v, 2) for v in boxes[k])] = tuple(round(v, 4) for v in boxes[k])
         todo, half = {}, {}
         for cid, image, art, typ, body, keys in cards:
             if a.only and not cid.startswith(a.only): continue
-            options = list(dict.fromkeys(tuple(round(v, 4) for v in boxes[k]) for k in keys if k in boxes))
-            if options: todo.setdefault(image, options)
+            known = boxes if any(k in boxes for k in keys) else lines
+            options = list(dict.fromkeys(tuple(round(v, 4) for v in known[k]) for k in keys if k in known))
+            todo.setdefault(image, options or [*sorted(era[keys[2][:2]].values()), WHOLE])
             if typ == 'energy' or body.get('stage') in ('LEGEND', 'V-UNION', 'BREAK'): half[image] = 1     # a symbol, a part of a picture, a picture on its side
         out = []
         for n, r in enumerate(pool.imap_unordered(one_card, todo.items(), chunksize=16)):

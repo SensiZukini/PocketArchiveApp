@@ -29,7 +29,8 @@ final class BinderEditorModel {
         guard l != layout, !l.pages.isEmpty else { return }
         history.record(layout); layout = l; settle()
     }
-    private func settle() { selected = nil; selectedTray = nil; pageIndex = min(pageIndex, max(layout.pages.count - 1, 0)) }
+    private func settle() { selected = nil; selectedTray = nil; turn(to: pageIndex) }
+    func turn(to page: Int) { pageIndex = min(max(page, 0), max(layout.pages.count - 1, 0)) }
 
     var spread: Spread { BinderEngine.spread(of: pageIndex, count: layout.pages.count, firstLeft: binder.firstPageLeft) }
 
@@ -52,13 +53,22 @@ final class BinderEditorModel {
 
 struct BinderEditorView: View {
     let binder: Binder
+    @Environment(AppModel.self) private var app
     @State private var m: BinderEditorModel?
 
     var body: some View {
         Group {
             if let m { BinderEditorContent(m: m) } else { ProgressView() }
         }
-        .onAppear { if m == nil { m = BinderEditorModel(binder: binder) } }
+        .onAppear { let now = m ?? BinderEditorModel(binder: binder); turn(now); m = now }
+        .onChange(of: app.pageTurn) { if let m { turn(m) } }
+    }
+
+    /// Whoever opened the binder may want a certain page of it.
+    private func turn(_ m: BinderEditorModel) {
+        guard let t = app.pageTurn, t.binder == binder.id else { return }
+        app.pageTurn = nil
+        m.adopt(); m.turn(to: t.page)
     }
 }
 
