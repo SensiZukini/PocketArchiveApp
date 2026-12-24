@@ -20,6 +20,11 @@ actor ScannerHolder {
         return s
     }
     func drop() { kept = nil }
+
+    /// Whether this phone still has to compile the models, which takes much longer than loading them.
+    nonisolated static var isFirstTime: Bool {
+        ((try? FileManager.default.contentsOfDirectory(atPath: compiled.path)) ?? []).filter { $0.hasSuffix(".mlmodelc") }.count < CoreMLScanModels.names.count
+    }
 }
 
 /// Reads frames, one at a time, away from the main thread.
@@ -32,6 +37,9 @@ final class ScanWorker: @unchecked Sendable {
     /// The part of the frame that is on the screen and not under the controls, 0...1 both ways. Set from the main thread.
     private var window = CGRect(x: 0, y: 0, width: 1, height: 1)
     private var paused = false
+    private var last = Date.distantPast
+    /// No more frames than this a second: enough to follow a hand, and the phone stays cool.
+    static let pace = 8.0
     var onPlaces: (([ScanTracker.Place], CGSize) -> Void)?
     var onSeen: (([Seen]) -> Void)?
     var onTrouble: ((Error) -> Void)?
@@ -46,7 +54,9 @@ final class ScanWorker: @unchecked Sendable {
     func handle(_ frame: () -> RGBImage?) { queue.sync { autoreleasepool { step(frame) } } }
 
     private func step(_ frame: () -> RGBImage?) {
-        guard let reader, !paused, let picture = frame() else { return }
+        guard let reader, !paused, Date().timeIntervalSince(last) >= 1 / Self.pace else { return }
+        last = Date()
+        guard let picture = frame() else { return }
         let size = CGSize(width: picture.width, height: picture.height), w = window
         do {
             let finds = try tracker.step(picture, with: reader, isVisible: { w.contains(CGPoint(x: $0.x / size.width, y: $0.y / size.height)) },
@@ -94,6 +104,7 @@ final class ScanSession {
 
     let basket: ScanBasket
     private(set) var phase = Phase.loading
+    private(set) var isFirstTime = false
     private(set) var marks: [Mark] = []
     private(set) var frameSize = CGSize(width: 9, height: 16)
     private(set) var news: News?
@@ -135,6 +146,7 @@ final class ScanSession {
         phase = .loading
         UIApplication.shared.isIdleTimerDisabled = true   // scanning a pile takes no taps
         let folder = ScannerHolder.folder(catalog)
+        isFirstTime = ScannerHolder.isFirstTime
         // The camera comes up first; the models take a second or two behind it.
         var trouble: CameraFeed.Trouble?
         do { try await camera.start(page: page) } catch { trouble = error as? CameraFeed.Trouble ?? .noCamera }
@@ -203,7 +215,7 @@ final class ScanSession {
     /// One short line saying what to do next.
     var hint: String {
         switch phase {
-        case .loading: return "Getting the scanner ready"
+        case .loading: return isFirstTime ? "Setting up the scanner. Only this once" : "Getting the scanner ready"
         case .notAllowed, .noCamera, .failed: return ""
         case .running: break
         }

@@ -133,12 +133,12 @@ final class ScanTracker {
         }
     }
 
-    /// Whether the card in a place was exchanged for another, as when going through a pile: every few frames the cards
+    /// Whether the card in a place was exchanged for another, as when going through a pile: every other frame the cards
     /// already taken are compared with how they looked.
     private func lookForSwaps(_ picture: RGBImage, _ reader: CardReader) throws {
         let taken = places.indices.filter { i in
             guard case .found = places[i].state else { return false }
-            return places[i].missed == 0 && (places[i].changed > 0 || (frame + places[i].id) % 3 == 0)
+            return places[i].missed == 0 && (places[i].changed > 0 || (frame + places[i].id) % 2 == 0)
         }
         guard !taken.isEmpty else { return }
         let some = Array(taken.prefix(4))

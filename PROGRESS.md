@@ -55,3 +55,19 @@ Next:
 1. Install the parts on a real iPhone: time per part, free space, memory while scrolling 960 px pictures.
 2. The 10 artwork tags that missed 80% need better prompts or a stronger model.
 3. The open items of checkpoints 2 and 3 (scanner; trying the redesign on a real iPhone).
+
+## 2026-12-24 checkpoint 5
+
+Done:
+- Card scanner: all of CardCorpus Scanner v1.2.5 in Swift and Core ML (`PocketArchive/Scanner/`, `docs/SCANNER_RESEARCH.md`), a
+  full-screen camera that takes card after card or a whole binder page, and a review before anything joins the collection. It opens
+  from the camera button on Home and from the collection; there is no Scan tab.
+- Prices of the user's cards renew by themselves once a day when the app is opened, and are kept for offline use.
+- A new production pack from CardCorpus `2026-12-23` with the scanner's files: 256 more cards have a picture, 132 still have none.
+  Pack format 3: every part lists all files, so an app that has the pack before needs only the first parts
+  (`build_pack.py --since`). App builds up to preview 37 can't read it.
+
+Next:
+1. Try the scanner with a real iPhone camera: speed, heat, glare, foils. Then the prices and the pack parts on the device.
+2. Prices of eBay sales would need a paid service or eBay's closed Marketplace Insights feed; the app only links to the sold listings.
+3. The open items of checkpoint 4, without the scanner.

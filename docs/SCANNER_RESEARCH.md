@@ -1,92 +1,87 @@
-# Card scanner (gate: closed)
+# Card scanner
 
-Upstream: `cardcorpus/pokemon-card-scanner` v1.2.3, release 2026-12-16, Hugging Face revision `6a315ae6`.
+What the scanner is, why this one, and how well it does. The gate opens when the catalog is built with the scanner's files
+(`enrich_catalog.py --scanner`).
 
-## What the app runs
+## The model
 
-`PocketArchive/Scanner/ScannerEngine.swift`, behind `Feature.scanner`:
+CardCorpus Scanner v1.2.5, release 2026-12-23 (`github.com/cardcorpus/pokemon-card-scanner` at `e30a65f3`, weights at Hugging
+Face revision `a8060e1f`). It is the only open one found that names the exact printing (set, number and language), covers
+Japanese and English back to 1996, runs without a server and may be put on a phone.
 
-1. **Detect**: Vision `VNDetectRectanglesRequest` (aspect 0.5–0.95, the largest card-shaped quad). It replaces
-   upstream's QuadDet detector and its SIFT homography step.
-2. **Straighten**: both portrait turns of the quad are warped to 384 × 536 (projective, bilinear), resized to 224 × 312
-   with a triangle filter, and rows 44–267 are kept. This is upstream's `Resize(224) + CenterCrop(224)`.
-3. **Fingerprint**: the CardCorpus matcher (a DINOv3 ViT-S/16 fine-tune: 4 register tokens, RoPE, LayerScale, mean
-   of the patch tokens, then 384→512) runs in Swift with Accelerate. It reads the release's `matcher.safetensors`
-   unchanged. The turn whose best index match is higher wins, which is upstream's rule when no orientation head is used.
-4. **Retrieve**: cosine similarity against the pack's index, which keeps only English and Japanese rows: 83,494
-   fingerprints covering 51,937 cards, every one of them a catalog card id. The scanner takes the top 20 rows,
-   keeps one entry per card, and returns at most 10.
-5. **Show**: if the best similarity is ≥ 0.70 (upstream's `junk_sim`), the top 5 cards are listed with their
-   similarity, and the user picks one. Below 0.70 the app says "no reliable match" and lists nothing. It never picks a
-   card on its own, and similarity is not shown as a probability.
+Others looked at on 2026-12-24: two CLIP/ViT classifiers on Hugging Face that report 94 to 96% on their own small test sets,
+hash-matching projects that need a clean crop, and Ximilar, a paid online service. None names printings as well or as widely.
 
-Upstream's number reader, print picker, 1st Edition and reverse-holo checks and print verifier are **not** ported.
-Without them, reprints that share one picture tie on similarity. The list shows each one with its set and number,
-so the user can tell them apart.
+It is not one model but five, and the rules between them:
 
-### Why not ONNX Runtime or Core ML
+1. **Detector**: the four corners of every card in the picture, also in sleeves and binder pages.
+2. **Matcher** (a DINOv3 ViT-S/16 fine-tune): a fingerprint of the flattened card, compared with 97,000 reference fingerprints.
+3. **Number reader**: the collector number, read at six places in several crops that vote.
+4. **Language classifier**: which language the card is printed in.
+5. **Picker** (another ViT): tells prints of the same artwork apart, such as Base Set and Base Set 2.
 
-- ONNX Runtime for iOS: Microsoft's Swift package repo (`onnxruntime-swift-package-manager`) has been gone since
-  about 2026-11-18, and only third-party mirrors remain. `download.onnxruntime.ai` fails its TLS certificate check,
-  and the GitHub releases contain no iOS binaries. Building it from source in CI was not attempted.
-- Core ML: coremltools 9 has no Windows wheel and none for Python 3.14, and the owner has no Mac. Converting in CI
-  would publish converted weights from a public repo's runner.
-- A plain Swift forward pass needs no conversion, no third-party code and no derived weights. The numpy version of
-  the same code matches PyTorch exactly (cosine 1.000000 on the same input). With the app's own preprocessing it
-  reaches 0.99999.
+Then the number, the language, the picker and the sets of the cards beside it settle which printing it is.
 
-## Files and where they live
+## In the app
 
-`pipeline/build_scanner.py` downloads the pinned release files, checks each one against its pinned SHA-256, and writes
-`matcher.safetensors`, `index.f16`, `prints.txt`, `config.json` and the licences (LICENSE.md, NOTICE, DINOv3 License,
-Apache-2.0) to a local folder. `build_pack.py --scanner <folder>` adds them to the pack under `scanner/`, about 175 MB.
-None of these files are in the repo: `scripts/check_repo.py` blocks `.safetensors` files and anything over 3 MB.
+`PocketArchive/Scanner/` is a Swift port of all of it, not of a part:
+
+| File | What |
+|---|---|
+| `ScanGeometry`, `CardDetector`, `NumberReader`, `ScanIndex`, `ScanFusion`, `CardScanner` | the scanner itself, in plain Swift; also builds on Linux |
+| `CoreMLScanModels` | the five models as Core ML, compiled once on the phone |
+| `ScanTracker`, `ScannerReader` | follows the cards in the live picture and takes each one once |
+| `CameraFeed`, `ScanSession`, `ScanScreen` | camera, state, the screen |
+| `ScanBasket`, `ScanReview` | the cards scanned so far; nothing joins the collection before the user adds it |
+| `DemoScan` (debug builds) | drawn cards and a stand-in for the models, for screenshots and UI tests |
+
+Two rules are the app's own:
+
+- **Original first.** Some reprints carry the original's picture, name *and* number (World Championship decks, Prize Packs
+  without a stamp). A picture can't tell those apart, so the original is named and the reprints are offered.
+- **Taking a card.** A sure reading whose number was read and agrees is taken at once. Anything less must come out the same
+  twice; what still isn't settled after five readings is taken and marked "Not sure. Have a look".
+
+`pipeline/build_scanner.py` downloads the pinned release, checks every file's SHA-256, keeps the English and Japanese references
+and converts the models to 16-bit Core ML. `build_pack.py --scanner` puts the result into the pack (about 213 MB). None of it is in
+the repo.
+
+## How well it does
+
+**1,290 photos of real cards** nobody trained on for this app: eBay listings, graded slabs, binder pages and single cards taken
+with a phone, from public labelled test sets (CC BY-NC; used here for measuring only, not kept in the repo). Run with the app's own
+Swift code and the original weights through `tools/scanner-check/check.py`. "Right" is the exact printing: set, number, language.
+
+| Photos | | Reference program | App, reference rules | App as it is | Right one among the first five |
+|---|---|---|---|---|---|
+| eBay listings | 169 | 99.4% | 99.4% | 99.4% | 99.4% |
+| Graded slabs | 227 | 98.7% | 98.7% | 98.7% | 98.7% |
+| Single cards, phone | 703 | 98.3% | 98.2% | 99.3% | 100% |
+| Binder pages, phone | 191 | 90.1% | 90.1% | 93.2% | 98.4% |
+| **All** | **1,290** | **97.3%** | **97.2%** | **98.3%** | **99.5%** |
+
+- "97.2%" is the figure to quote. The original-first rule was made after looking at mistakes on these photos, so the higher
+  figure with it is not an independent test of that rule.
+- Most mistakes name the same card in another set, and most of those are marked as unsure. On binder pages the photos are small
+  and glossy; the right card is among the first five 98.4% of the time, and the review shows those.
+- Of the answers it was sure about, 9 were wrong; some of those are labels that name an English card for a Japanese one.
+- No right answer scored below 0.717 similarity. Below 0.70 the app says it can't place the card.
+
+**The real Core ML models inside the app**: the CI job `scanner` scans upstream's six example pages in the iOS simulator, once as
+photos and once as a live picture, and fails unless all 48 English and Japanese cards come out right.
+
+**Not measured:** a real iPhone's camera, its speed, and cards behind strong glare.
+
+## What it can't do
+
+- 1,864 of the 53,855 catalog cards have no reference picture of their own. Most are reprints that carry the original's picture;
+  the review offers every print of the same artwork, and any card can be picked by name or number.
+- Foil patterns, reverse holos and stamps can't be read reliably from one picture. The card's usual version is filled in and shown
+  for the user to change. The 1st Edition stamp of English cards is recognised.
+- Cards in other languages are matched to their English or Japanese print, with a note naming the language.
 
 ## Licences
 
-The matcher is under the DINOv3 License (19 Aug 2025). It grants the rights to "use, reproduce, distribute, copy,
-create derivative works of, and make modifications to" the model. Any distribution must carry the licence text.
-Installing the unchanged weights on the owner's own iPhone is allowed, and the pack includes the licence and NOTICE.
-The model is not converted. The licence's reverse-engineering clause covers discovering the underlying components,
-and running the published architecture on its published weights does not do that. The index is CC BY 4.0, and the
-other models, which are not used, are Apache-2.0. This is not legal advice.
-
-## Evaluation
-
-**There are no real held-out photos.** 50,139 of the 50,179 local 480 px pictures, and 14,366 of the 14,368 960 px ones,
-are in the scanner's own index. The 40 that are not are card backs or cards the index lacks, so they can only serve
-as negatives.
-
-The test set is therefore synthetic (`pipeline/scanner_eval.py`, list in `pipeline/scanner_baseline.json`, seed 20261217):
-
-- 150 random English and Japanese catalog pictures, each composited into a 1200 × 900 photo: a coloured background,
-  ±25° rotation, a quarter of them upside down, perspective jitter, a glare band and blur.
-- 40 negatives: the local pictures the index does not hold.
-
-**Leakage:** the positives are in the index. The numbers below measure the port and its robustness to these
-distortions. **They do not measure accuracy on real photos.**
-
-| Pipeline, same 190 photos | Top-1 | Top-3 | Wrong set | Wrong language | Negatives above the floor |
-|---|---|---|---|---|---|
-| Upstream full Python scanner (QuadDet, number reader, picker, verifier) | 98.0% | 98.0% | n/a | n/a | 1/40 labelled `sure` |
-| App pipeline, numpy reference, known quad (`scanner_ref.py`) | 94.7% (142/150) | 98.0% | 5.3% | 0% | 9/40 (22.5%) |
-| App pipeline, Swift in the iOS simulator: known quad, then the Vision quad | see the parity row in FEATURE_VERIFICATION.md | | | | |
-
-All 8 top-1 misses of the reference picked a card with the **same painting** (the same catalog `painting_id`), such as
-Base Set 2 against Base Set, a starter deck against its booster print, or a Prize Pack against its original. The right
-card came second in 5 of the 8. In the other 3 (two Prize Pack cards and one starter-set card) it fell outside the top 10. The lowest positive similarity was 0.925. The highest negative was 0.935: a Split Earth card the index
-lacks, whose neighbouring card is in the index. Real photos will score lower than these leaked pictures, so the floor
-can't be calibrated without them.
-
-Latency for the numpy reference on the development PC's CPU was 0.95 s per photo (two matcher passes).
-
-## Why the gate stays closed
-
-1. There is no real-photo evaluation. Every number above comes from leaked synthetic photos.
-2. Coverage: 1,918 of the 53,855 catalog cards (1,480 English, 438 Japanese) have no fingerprint in the index. The
-   scanner can never name them. That falls short of the all-or-nothing rule.
-3. Nothing has been tested on an iPhone camera.
-
-To open it: photograph a labelled set of owned cards (EN and JA, vintage and modern, sleeves, glare), score the
-Swift pipeline on those photos, record top-1 and false accepts by language here, and decide how to treat the
-uncovered cards.
+Code and the four smaller models: Apache-2.0. Matcher: DINOv3 License, which allows use, changes and redistribution as long as its text
+goes along; the pack carries it with LICENSE.md and NOTICE ("Built with DINOv3"). Reference fingerprints: CC BY 4.0, © The CardCorpus
+Authors. This is not legal advice.

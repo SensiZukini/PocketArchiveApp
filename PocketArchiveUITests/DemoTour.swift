@@ -76,11 +76,13 @@ final class DemoTour: XCTestCase {
             let app = launch(args), n = dark ? "h1" : "h0"
             shot(app, "\(n)0-home")
             app.buttons["scan-cards"].tap()
-            for i in 1...5 { shot(app, "\(n)\(i)-scan", wait: i == 1 ? 1.5 : 2.5) }
-            app.buttons["scan-review"].tap(); pages(app, "\(n)6-review", 2)
+            let page = app.buttons["Page"].firstMatch
+            if page.waitForExistence(timeout: 10) { shot(app, "\(n)1-empty", wait: 0.3); page.tap(); shot(app, "\(n)1-empty-page", wait: 0.4); app.buttons["Card"].firstMatch.tap() }
+            for i in 2...6 { shot(app, "\(n)\(i)-scan", wait: 2.5) }
+            app.buttons["scan-review"].tap(); pages(app, "\(n)7-review", 2)
             for _ in 0..<3 { app.swipeDown(velocity: 2500) }
             let doubtful = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Is this the one?'")).firstMatch
-            if doubtful.waitForExistence(timeout: 5) { doubtful.tap(); pages(app, "\(n)7-compare", 1) }
+            if doubtful.waitForExistence(timeout: 5) { doubtful.tap(); pages(app, "\(n)8-compare", 1) }
         }
     }
 

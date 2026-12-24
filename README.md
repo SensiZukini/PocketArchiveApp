@@ -31,10 +31,12 @@ That is the plain catalog. For everything the app can show, do these between `bu
 
 Each script's first lines say how to call it. `--part-size 419400000` makes `build_pack.py` write numbered parts instead of one file of about 5 GB.
 
-To include the card scanner's files (about 175 MB; the Scan tab still only appears once its gate opens), first run
-`python -I PocketArchiveApp\pipeline\build_scanner.py --out PocketArchiveWork\scanner-pack --catalog PocketArchiveWork\pack\catalog.sqlite`
-(numpy only; it downloads the pinned CardCorpus scanner release and checks every file) and add `--scanner PocketArchiveWork\scanner-pack`
-to the `build_pack.py` line. See `docs/SCANNER_RESEARCH.md`.
+To include the card scanner (about 213 MB), first run `pipeline/build_scanner.py` on Linux or macOS (it downloads the pinned CardCorpus
+scanner release, checks every file and converts its models to Core ML), then add `--scanner <its folder>` to both the
+`enrich_catalog.py` and the `build_pack.py` line. Without it the app has no camera button. See `docs/SCANNER_RESEARCH.md`.
+
+For an update, `build_pack.py --since <every part of the pack before>` puts everything that pack lacks into the first parts and
+says how many of them an app with that pack needs.
 
 Copy the `.papack` file, or its parts, to the iPhone using any of:
 
@@ -55,8 +57,8 @@ status says a part is in, its file can be deleted.
 `project.yml` (XcodeGen) generates the Xcode project in CI. Workflows: **Build unsigned IPA** and
 **Simulator screenshots** (unit + UI tests on a synthetic fixture). Both run on pushes to `main` and on pull requests
 to `main`. Only `main` publishes releases, except that a pull request with the `preview` label publishes a
-`pocket-archive-preview-N` build of its current commit; its screenshots are in the `pr-<number>-screens` release. The slow scanner-parity job runs on a pull request only when it has the
-`scanner` label. Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`; Dependabot
+`pocket-archive-preview-N` build of its current commit; its screenshots are in the `pr-<number>-screens` release. The slow `scanner` job (the real models inside the app) runs on a pull
+request only when it has the `scanner` label. Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`; Dependabot
 proposes action updates monthly. The IPA's build number is the CI run number (Profile → Data status → App version).
 Run `sh scripts/install_hooks.sh` once for the pre-push hygiene check.
 

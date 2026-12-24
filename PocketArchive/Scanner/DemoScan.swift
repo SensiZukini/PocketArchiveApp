@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 
 /// Stands in for the camera and the models where there are none (`-demoScan`, debug builds only): drawn cards on a desk,
-/// one after the other and then a page of nine. Everything after the reading is the real thing.
+/// none at first, one after the other, then a page of nine. Everything after the reading is the real thing.
 @Observable @MainActor
 final class DemoScanFeed {
     private(set) var picture: UIImage?
@@ -48,7 +48,7 @@ final class DemoScanFeed {
         let page = (0..<min(9, pool.count)).map { i in
             DemoReader.Lying(card: pool[i], others: [], index: i, sure: true, rect: CGRect(x: 48 + Double(i % 3) * (w + 18), y: 210 + Double(i / 3) * (h + 18), width: w, height: h))
         }
-        return [[one(0, sure: true)], [one(1, sure: false)], page]
+        return [[], [one(0, sure: true)], [one(1, sure: false)], page]
     }
 
     private func draw(_ cards: [DemoReader.Lying]) -> UIImage {

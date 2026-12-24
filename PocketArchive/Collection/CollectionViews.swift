@@ -66,7 +66,7 @@ struct CollectionHome: View {
                     }
                     LevelBar(targets: targets).surface()
                     if let value, let total = value.text {
-                        NavigationLink(value: Route.page(.stats)) { RowLabel(title: total, detail: "Market value, prices of \(longDate(value.day))", symbol: "dollarsign", energy: .grass) }
+                        NavigationLink(value: Route.page(.stats)) { RowLabel(title: total, detail: "Market value on \(longDate(value.day))", symbol: "dollarsign", energy: .grass) }
                             .buttonStyle(.plain).surface(padding: 0).accessibilityIdentifier("collection-worth")
                     }
                     if model.gates.isOpen(.scanner) {

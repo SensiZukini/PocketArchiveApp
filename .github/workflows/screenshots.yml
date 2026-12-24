@@ -197,16 +197,14 @@ jobs:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')
     # The card scanner with its real models inside the app, on upstream's labelled photos of binder pages. The models come
     # from the pinned Hugging Face release, code and photos from the pinned commit of its repository. None of it is uploaded.
-    runs-on: macos-15
-    timeout-minutes: 60
+    # Intel for the same reason as above. PyTorch has no Intel Mac wheels any more, so it comes from conda-forge.
+    runs-on: macos-15-intel
+    timeout-minutes: 100
     env:
       CODE: e30a65f3f28e8b11aa3baff370ce0ef3fe1da4ef   # the same as in pipeline/build_scanner.py
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-toolchain
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
       - name: Build for testing
         # Optimised, as on the iPhone: the scanner's own arithmetic is many times slower without.
         run: |
@@ -217,16 +215,20 @@ jobs:
         run: |
           set -o pipefail
           grep -q "CODE = '$CODE'" pipeline/build_scanner.py || { echo "the workflow and build_scanner.py name different commits"; exit 1; }
-          python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -q numpy==2.5.5 torch==2.7.0 torchvision==0.22.0 timm==1.0.30 coremltools==9.0 \
-            onnx==1.24.0 onnxruntime==1.32.0 opencv-python-headless==5.1.0.95 safetensors==0.8.0
+          mkdir "$RUNNER_TEMP/mamba" && cd "$RUNNER_TEMP/mamba"
+          curl -sSfL --retry 5 --retry-all-errors -o mamba.tar.bz2 https://conda.anaconda.org/conda-forge/osx-64/micromamba-2.10.0-1.tar.bz2
+          echo "535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf  mamba.tar.bz2" | shasum -a 256 -c -
+          tar xjf mamba.tar.bz2 bin/micromamba
+          ./bin/micromamba create -q -y -r "$PWD" -p "$RUNNER_TEMP/venv" -c conda-forge --override-channels \
+            python=3.13 pytorch=2.7.0 torchvision=0.22.0 timm=1.0.32 numpy=2.5.5 safetensors=0.8.0 pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install -q coremltools==9.0 onnx==1.24.0 onnxruntime==1.23.2 opencv-python-headless==5.1.0.95
           git init -q "$RUNNER_TEMP/code" && cd "$RUNNER_TEMP/code"
           git fetch -q --depth 1 https://github.com/cardcorpus/pokemon-card-scanner "$CODE" && git checkout -q FETCH_HEAD
           cd "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
           python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
       - name: Scan the photos in the app
-        timeout-minutes: 35
+        timeout-minutes: 50
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")

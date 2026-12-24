@@ -33,7 +33,7 @@ struct ScanScreen: View {
                 }
                 .background(.black).ignoresSafeArea()
                 VStack(spacing: 14) {
-                    top.environment(\.theme, overCamera)
+                    top.environment(\.theme, overCamera).environment(\.colorScheme, .dark)
                     Spacer(minLength: 0)
                     trouble
                     if !session.hint.isEmpty { hint }
