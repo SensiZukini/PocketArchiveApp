@@ -251,7 +251,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           # The finish model's own weights are only in the owner's pack: the same network with made-up answers shows that it arrives whole.
           "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py finish "$RUNNER_TEMP/finish" 2>&1 | tee -a scanner.log
-          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" \
+          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" --simulator \
             --finish resnet10t "$RUNNER_TEMP/finish/weights.pt" 2>&1 | tee -a scanner.log
           "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/expected.py answers "$RUNNER_TEMP/finish" "$RUNNER_TEMP/scanner-download" "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
           python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
@@ -270,6 +270,33 @@ jobs:
             $(for t in ${{ matrix.tests }}; do echo "-only-testing:PocketArchiveTests/ScannerModelsTests/$t"; done) 2>&1 | tee -a scanner.log
           grep "SCANNER" scanner.log
           grep -Eq "Executed $(echo ${{ matrix.tests }} | wc -w | tr -d ' ') tests?, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
+      - name: Variants of the matcher straight on the Mac (temporary)
+        if: always() && matrix.mac == 'macos-15-intel' && startsWith(matrix.tests, 'testEachModel')
+        timeout-minutes: 20
+        run: |
+          cat > "$RUNNER_TEMP/variants.py" <<'E'
+          import json, pathlib, sys, warnings
+          warnings.filterwarnings('ignore')
+          import coremltools as ct, numpy as np, torch
+          tmp = pathlib.Path(sys.argv[1]); sys.path[:0] = [str(tmp / 'code'), 'pipeline']
+          import build_scanner
+          from cardcorpus_scanner import tower
+          from cardcorpus_scanner.scanner import load_config
+          w = tmp / 'scanner-download'; spec = load_config(w)['embedder']
+          net = tower.load(w / 'models/matcher.safetensors', spec).eval()
+          x = (torch.arange(4 * 3 * 224 * 224) % 251 / 250).float().view(4, 3, 224, 224); x = (x - 0.45) / 0.226
+          with torch.no_grad(): want = net(x).numpy().reshape(-1)
+          old = tower.clamped_attention
+          for form, attention in (('old', old), ('from zero', build_scanner.attention_from_zero)):
+              tower.clamped_attention = attention
+              with torch.no_grad(): traced = torch.jit.trace(net, x, check_trace=False)
+              for bits, precision in ((16, ct.precision.FLOAT16), (32, ct.precision.FLOAT32)):
+                  m = ct.convert(traced, inputs=[ct.TensorType(name='x', shape=x.shape, dtype=np.float32)], outputs=[ct.TensorType(name='y', dtype=np.float32)],
+                                 convert_to='mlprogram', minimum_deployment_target=ct.target.iOS17, compute_precision=precision, compute_units=ct.ComputeUnit.CPU_ONLY)
+                  got = m.predict({'x': x.numpy()})['y'].reshape(-1)
+                  print('SCANNER_VARIANT', form, bits, 'alike', float(np.corrcoef(got, want)[0, 1]), got[:3].tolist(), want[:3].tolist(), flush=True)
+          E
+          "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/variants.py" "$RUNNER_TEMP" 2>&1 | grep -v "%\|Running" | tail -20
       - name: What it was busy with
         if: failure()
         run: tail -400 busy.log || true

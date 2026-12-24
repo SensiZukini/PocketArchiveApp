@@ -172,7 +172,29 @@ def write_index(get, out, keep):
 
 # ---- models ------------------------------------------------------------------------------------------------------
 
-def convert_models(get, out, code, finish):
+def attention_from_zero(limit):
+    """The matcher's and picker's attention (upstream's clamped_attention) for the Intel iOS simulator, whose Core ML
+    answers softmax over numbers up to 64,000 with zeros or nonsense: every row's largest number is taken off first, which
+    leaves the softmax as it was, and what is then below -256 counts nothing either way. Not needed on an iPhone."""
+    import contextlib, math
+    import torch.nn.functional as F
+
+    def attention(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
+        s = scale if scale is not None else 1 / math.sqrt(q.shape[-1])
+        x = ((q * (s / 16)) @ (k / 16).transpose(-2, -1)).clamp(-limit / 256, limit / 256)
+        return ((x - x.amax(-1, keepdim=True)).clamp(min=-1.0) * 256).softmax(dim=-1) @ v
+
+    @contextlib.contextmanager
+    def use():
+        original, F.scaled_dot_product_attention = F.scaled_dot_product_attention, attention
+        try:
+            yield
+        finally:
+            F.scaled_dot_product_attention = original
+    return use()
+
+
+def convert_models(get, out, code, finish, simulator=False):
     warnings.filterwarnings('ignore')
     sys.path.insert(0, str(code))
     import coremltools as ct, onnx, onnxruntime, torch
@@ -180,6 +202,8 @@ def convert_models(get, out, code, finish):
     from cardcorpus_scanner import detector, number_reader, tower
     from cardcorpus_scanner.scanner import load_config
     cfg = load_config(get('pipeline.json').parent)
+    if simulator:
+        tower.clamped_attention = attention_from_zero
     F = torch.nn.functional
 
     class Normalised(torch.nn.Module):
@@ -339,6 +363,7 @@ def main():
     ap.add_argument('--snapshot', type=pathlib.Path, help='a local Hugging Face snapshot of the release')
     ap.add_argument('--cache', type=pathlib.Path, help='download folder (default: <out>/../scanner-download)')
     ap.add_argument('--finish', nargs=2, metavar=('ARCH', 'WEIGHTS'), help='the finish model: its timm architecture and trained weights')
+    ap.add_argument('--simulator', action='store_true', help='write the matcher and the picker so that an Intel iOS simulator runs them right too (CI)')
     ap.add_argument('--no-models', action='store_true', help='leave the Core ML models as they are')
     a = ap.parse_args()
     head = subprocess.run(['git', '-C', str(a.code), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
@@ -355,7 +380,7 @@ def main():
     rows, prints, picker = write_index(get, a.out, keep)
     stamps = write_heads(get, a.out, a.code)
     if not a.no_models:
-        convert_models(get, a.out, a.code, a.finish)
+        convert_models(get, a.out, a.code, a.finish, a.simulator)
     for src, dst in (('LICENSE.md', 'LICENSE.md'), ('NOTICE', 'NOTICE'), ('LICENSES/DINOv3-License.md', 'LICENSE-DINOv3.md'),
                      ('LICENSES/Apache-2.0.txt', 'LICENSE-Apache-2.0.txt')):
         shutil.copyfile(get(src), a.out / dst)

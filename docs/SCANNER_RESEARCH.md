@@ -106,7 +106,12 @@ Italian or English, 1999 to 2026; no Japanese ones). One look each, through the 
 - Comparing the card with its reference pictures as well was tried and left out: it added little.
 
 **The real Core ML models inside the app**: the CI job `scanner` scans upstream's six example pages in the iOS simulator, once as
-photos and once as a live picture, and fails unless all 48 English and Japanese cards come out right.
+photos and once as a live picture, and fails unless all 48 English and Japanese cards come out right. It also compares each model's
+answers in the app with PyTorch's. The detector, the number reader (with the app's own half), the finish model and the language model
+agree (correlation 0.998 and more). The matcher and the picker don't in this simulator as they are in the pack: Core ML on an Intel
+processor answers their attention, a softmax over numbers up to 64,000, with zeros or nonsense. On an iPhone the same files work (see
+below), and PyTorch in 16 bits agrees with 32 (cosine 0.9998 and more on 24 cards). For this test `build_scanner.py --simulator` writes
+that softmax in another way that gives the same answers.
 
 **On a real iPhone:** the owner tried preview 42 on 2026-12-24. Single cards came out right within 3 to 5 seconds, also ones with the same
 artwork and different numbers, without freezing or noticeable heat. That is a first impression by one person, not a measurement.
