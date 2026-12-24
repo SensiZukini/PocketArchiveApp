@@ -5,7 +5,7 @@ import XCTest
 final class ScanTrackerTests: XCTestCase {
     /// A card lying in the picture: what the reader makes of it, one answer per reading (the last one repeats).
     final class Scripted: CardReader {
-        struct Lying { var quad: Quad; var look: Float; var answers: [Answer] }
+        struct Lying { var quad: Quad; var look: Float; var answers: [Answer]; var finish: CardFinish? }
         struct Answer { var id: String; var similarity = 0.95, quality = ScanQuality.sure, settled = true, number = true }
         var cards: [Lying] = []
         var readings = 0
@@ -16,10 +16,10 @@ final class ScanTrackerTests: XCTestCase {
             if cards[i].answers.count > 1 { cards[i].answers.removeFirst() }
             readings += 1
             return CardReading(quad: quad, matches: [.init(cardID: a.id, similarity: a.similarity)], quality: a.quality, isSettled: a.settled, numberAgrees: a.number,
-                               otherLanguage: nil, isFirstEdition: false, picture: ScanTrackerTests.blank, fingerprint: [cards[i].look, (1 - cards[i].look * cards[i].look).squareRoot()])
+                               otherLanguage: nil, isFirstEdition: false, finish: cards[i].finish, picture: ScanTrackerTests.blank, fingerprint: [cards[i].look, (1 - cards[i].look * cards[i].look).squareRoot()])
         }
-        func fingerprints(_ upright: [Quad], in picture: RGBImage) -> [[Float]] {
-            upright.map { let c = cards[at($0)]; return [c.look, (1 - c.look * c.look).squareRoot()] }
+        func look(_ upright: [Quad], finishes: [Bool], in picture: RGBImage) -> [CardLook] {
+            zip(upright, finishes).map { q, f in let c = cards[at(q)]; return CardLook(fingerprint: [c.look, (1 - c.look * c.look).squareRoot()], finish: f ? c.finish : nil) }
         }
         private func at(_ q: Quad) -> Int { cards.indices.max { ScanGeometry.overlap(cards[$0].quad, q) < ScanGeometry.overlap(cards[$1].quad, q) }! }
     }
@@ -109,5 +109,19 @@ final class ScanTrackerTests: XCTestCase {
         r.cards = [.init(quad: box(500), look: 1, answers: [.init(id: "a")])]
         for _ in 0..<5 { XCTAssertTrue(try t.step(Self.blank, with: r, isVisible: { $0.x < 400 }).isEmpty) }
         XCTAssertEqual(r.readings, 0)
+    }
+
+    /// Foil shows at one angle and not at another: a card already taken is looked at a few more times.
+    func testTheFoilOfATakenCardIsLookedAtAgain() throws {
+        let t = ScanTracker(), r = Scripted()
+        r.cards = [.init(quad: box(0), look: 1, answers: [.init(id: "a")], finish: CardFinish(logits: [2, 0, 0, 0, 0, 0]))]
+        var finds: [ScanTracker.Find] = [], seen = 0
+        for _ in 0..<40 {
+            finds += try t.step(Self.blank, with: r)
+            for s in t.seen { XCTAssertEqual(s.place, finds.first?.place); seen += 1 }
+        }
+        XCTAssertEqual(finds.count, 1)
+        XCTAssertEqual(finds.first?.reading.finish?.looks, 1)
+        XCTAssertEqual(seen, ScanTracker.glances, "not for ever: that would only warm the phone")
     }
 }

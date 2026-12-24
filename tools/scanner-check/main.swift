@@ -19,7 +19,9 @@ func readExactly(_ n: Int) -> [UInt8] {
 }
 
 final class PipedModels: ScanModels {
+    private let turn = NSLock()   // the scanner asks for several things at once; there is one pipe
     private func ask<T>(_ line: String, _ payload: [T]) -> [Float] {
+        turn.lock(); defer { turn.unlock() }
         fputs(line + "\n", stdout)
         payload.withUnsafeBytes { _ = fwrite($0.baseAddress!, 1, $0.count, stdout) }
         fflush(stdout)
@@ -32,6 +34,7 @@ final class PipedModels: ScanModels {
     func printFingerprint(_ x: [Float]) -> [Float] { ask("print \(x.count)", x) }
     func characters(_ x: [Float]) -> [Float] { ask("characters \(x.count)", x) }
     func languages(_ x: [Float]) -> [Float] { ask("languages \(x.count)", x) }
+    func finish(_ x: [Float]) -> [Float]? { let a = ask("finish \(x.count)", x); return a.isEmpty ? nil : a }
 }
 
 let scanner = CardScanner(index: try ScanIndex(folder: URL(fileURLWithPath: CommandLine.arguments[1])), models: PipedModels())
@@ -41,7 +44,7 @@ while let line = readLine() {
     let start = Date()
     let cards = try scanner.scan(photo, languages: ["en", "ja"]).map { c -> [String: Any] in
         ["quad": c.quad.map { [$0.x, $0.y] }, "candidates": c.candidates.prefix(5).map { ["print": $0.id, "sim": $0.similarity] }, "quality": c.quality.rawValue,
-         "settled": c.isSettled, "number": c.number?.text ?? "", "votes": c.number?.votes ?? 0, "other": c.otherLanguage ?? "", "stamp": c.stamp]
+         "settled": c.isSettled, "number": c.number?.text ?? "", "votes": c.number?.votes ?? 0, "other": c.otherLanguage ?? "", "stamp": c.stamp, "finish": c.finish?.scores ?? []]
     }
     let json = try JSONSerialization.data(withJSONObject: ["cards": cards, "seconds": Date().timeIntervalSince(start)])
     fputs("result " + String(data: json, encoding: .utf8)! + "\n", stdout)

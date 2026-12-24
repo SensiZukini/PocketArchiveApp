@@ -13,6 +13,8 @@ struct CardReading {
     /// A language the card seems to be printed in that isn't its match's ("it").
     var otherLanguage: String?
     var isFirstEdition: Bool
+    /// Where it shines; nil when the installed scanner can't say.
+    var finish: CardFinish?
     var picture: RGBImage             // the card flattened
     var fingerprint: [Float]
     var best: Match? { matches.first }
@@ -28,8 +30,8 @@ protocol CardReader: AnyObject {
     func places(in picture: RGBImage) throws -> [Quad]
     /// Reads the card in one place. `beside`: the cards already recognised next to it, which tend to share its set.
     func read(_ quad: Quad, in picture: RGBImage, beside: [String]) throws -> CardReading
-    /// Fingerprints of up to four cards whose upright corners are known.
-    func fingerprints(_ upright: [Quad], in picture: RGBImage) throws -> [[Float]]
+    /// Another look at up to four cards whose upright corners are known; at the foil only of those `finishes` marks.
+    func look(_ upright: [Quad], finishes: [Bool], in picture: RGBImage) throws -> [CardLook]
 }
 
 /// Follows the cards in the live picture and takes each one once, as soon as its reading can be trusted.
@@ -52,9 +54,11 @@ final class ScanTracker {
         fileprivate(set) var turn = 0         // which corner of the box is the card's own top left
         fileprivate(set) var rest = 0         // frames to leave it alone
         fileprivate(set) var changed = 0
+        fileprivate(set) var glances = 0
         fileprivate var votes: [String: Int] = [:]
         fileprivate var reads = 0
         fileprivate var fingerprint: [Float] = []
+        fileprivate var finish: CardFinish?
         static func == (a: Place, b: Place) -> Bool { a.id == b.id && a.quad == b.quad && a.state == b.state }
     }
     struct Find {
@@ -66,10 +70,14 @@ final class ScanTracker {
     }
 
     static let patience = 5
+    /// How often the foil of a card already taken is looked at again: it shines differently as the hand moves.
+    static let glances = 8
     /// How alike two views of one card are at least; two cards are less.
     static let sameCard: Float = 0.85
 
     private(set) var places: [Place] = []
+    /// What this frame said about the foil of cards taken before.
+    private(set) var seen: [(place: Int, finish: CardFinish)] = []
     private var next = 0, frame = 0
     private var bestReading: [Int: CardReading] = [:]
 
@@ -79,7 +87,7 @@ final class ScanTracker {
     /// One frame. `isVisible` says whether a point of it is on the screen; `onPlaces` hears where the cards are before they
     /// are read. At most `readings` cards are read.
     func step(_ picture: RGBImage, with reader: CardReader, readings: Int = 2, isVisible: (ScanPoint) -> Bool = { _ in true }, onPlaces: ([Place]) -> Void = { _ in }) throws -> [Find] {
-        frame += 1
+        frame += 1; seen = []
         follow(try reader.places(in: picture).filter { isVisible(ScanGeometry.centre($0)) })
         try lookForSwaps(picture, reader)
         onPlaces(places)
@@ -143,9 +151,11 @@ final class ScanTracker {
         guard !taken.isEmpty else { return }
         let some = Array(taken.prefix(4))
         let upright = some.map { i in (0..<4).map { places[i].quad[($0 + places[i].turn) % 4] } }
-        for (i, f) in zip(some, try reader.fingerprints(upright, in: picture)) {
-            let alike = zip(f, places[i].fingerprint).reduce(0) { $0 + $1.0 * $1.1 }
+        let steady = some.map { places[$0].still >= 1 && places[$0].glances < Self.glances }
+        for (i, look) in zip(some, try reader.look(upright, finishes: steady, in: picture)) {
+            let alike = zip(look.fingerprint, places[i].fingerprint).reduce(0) { $0 + $1.0 * $1.1 }
             places[i].changed = alike < Self.sameCard ? places[i].changed + 1 : 0
+            if places[i].changed == 0, let f = look.finish { places[i].glances += 1; seen.append((places[i].id, f)) }
             if places[i].changed >= 2 {
                 bestReading[places[i].id] = nil
                 places[i] = Place(id: next, quad: places[i].quad); next += 1
@@ -165,6 +175,7 @@ final class ScanTracker {
             }
             return nil
         }
+        if let f = r.finish { if places[i].finish == nil { places[i].finish = f } else { places[i].finish?.add(f) } }
         let id = places[i].id
         places[i].votes[best.cardID, default: 0] += 1
         if (bestReading[id]?.best?.similarity ?? 0) <= best.similarity || r.isSettled { bestReading[id] = r }
@@ -187,6 +198,8 @@ final class ScanTracker {
         places[i].fingerprint = r.fingerprint
         places[i].changed = 0
         bestReading[places[i].id] = nil
+        var r = r
+        r.finish = places[i].finish   // of every reading, not only this one
         return Find(place: places[i].id, reading: r, check: check, isSecondCopy: second)
     }
 }

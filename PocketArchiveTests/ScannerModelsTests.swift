@@ -57,6 +57,7 @@ final class ScannerModelsTests: XCTestCase {
             ("matcher", { try m.fingerprints(gray(4 * 3 * 224 * 224)) }),
             ("picker", { try m.printFingerprint(gray(3 * 448 * 320)) }),
             ("number-reader", { try m.characters(gray(180 * 48 * 384)) }),
+            ("finish", { try XCTUnwrap(m.finish(gray(3 * 320 * 224))) }),
             ("language", { try m.languages(gray(3 * 336 * 448)) }),
         ]
         for (name, run) in runs {
@@ -67,6 +68,17 @@ final class ScannerModelsTests: XCTestCase {
                 XCTAssertTrue(out.allSatisfy(\.isFinite), name)
             }
         }
+    }
+
+    /// The finish model on its way through Core ML: the same answers as PyTorch's (tools/scanner-check/stand_in_finish.py).
+    func testTheFinishModelAnswersAsPyTorchDoes() async throws {
+        let want = try JSONDecoder().decode([Float].self, from: Data(contentsOf: setting("SCANNER_FINISH").appendingPathComponent("finish-check.json")))
+        let m = try await scanner().models, picture = (0..<3 * 320 * 224).map { Float($0 % 251) / 250 }
+        let got = try await work { try XCTUnwrap(m.finish(picture)) }
+        print("SCANNER_FINISH got \(got)")
+        XCTAssertEqual(got.count, want.count)
+        let range = want.max()! - want.min()!
+        for (g, w) in zip(got, want) { XCTAssertEqual(g, w, accuracy: range * 0.02) }
     }
 
     /// As from the photo library: whole pages at once.

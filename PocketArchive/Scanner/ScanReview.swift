@@ -36,8 +36,8 @@ struct ScanReview: View {
                     if !doubtful.isEmpty {
                         list("Have a look", "The scanner wasn't certain about \(doubtful.count == 1 ? "this one" : "these").", doubtful)
                     }
-                    let sure = items.filter { !$0.check }
-                    if !sure.isEmpty { list(doubtful.isEmpty ? "Your scans" : "The rest", "Foils and stamps can't be told from a picture, so check the version.", sure) }
+                    let sure = items.filter { i in !doubtful.contains { $0.id == i.id } }
+                    if !sure.isEmpty { list(doubtful.isEmpty ? "Your scans" : "The rest", "Stamps are easy to miss in a picture, so check the versions.", sure) }
                 }
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
@@ -157,7 +157,9 @@ private struct ScanRow: View {
                             ScanPrice(cardID: item.cardID, variantID: item.variantID)
                         }
                         Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                        if item.check { Label("Is this the one?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
+                        if item.check || item.askVersion == true {
+                            Label(item.check ? "Is this the one?" : "Which version is it?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText)
+                        }
                         else if let l = item.otherLanguage, let name = CardLanguage.names[l] { Text("Printed in \(name)").font(.footnote).foregroundStyle(.secondary) }
                     }
                     .contentShape(Rectangle())
@@ -167,7 +169,7 @@ private struct ScanRow: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if variants.count > 1 {
                             Menu {
-                                Picker("Version", selection: bind(\.variantID)) { ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) } }
+                                Picker("Version", selection: Binding(get: { item.variantID }, set: { basket.chooseVersion($0, for: item.id) })) { ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) } }
                             } label: { choice(variants.first { $0.variantID == item.variantID }?.name ?? "Choose version") }
                             .accessibilityIdentifier("scan-version")
                         } else if let only = variants.first { Text(only.name).font(.footnote.weight(.medium)).foregroundStyle(.secondary).frame(minHeight: 30) }
@@ -190,6 +192,51 @@ private struct ScanRow: View {
     }
     private func bind<T>(_ key: WritableKeyPath<ScanItem, T>) -> Binding<T> {
         Binding(get: { item[keyPath: key] }, set: { var i = item; i[keyPath: key] = $0; basket.update(i) })
+    }
+}
+
+/// The finishes a scanned card comes in, one tap apart, with the one it was taken for filled in.
+struct ScanVersions: View {
+    let item: ScanItem
+    let basket: ScanBasket
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+
+    /// One version per finish, of the edition the scan is recorded as.
+    static func choices(_ item: ScanItem, _ catalog: CatalogStore) -> [ScanVersion.Choice] {
+        let all = catalog.variants(card: item.cardID), own = all.first { $0.variantID == item.variantID }
+        return ScanVersion.choices(all.filter { $0.edition == own?.edition }, usual: item.variantID)
+    }
+
+    var body: some View {
+        let choices = model.catalog.map { Self.choices(item, $0) } ?? []
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(choices) { c in
+                    let own = c.variant.variantID == item.variantID, on = own && item.askVersion != true
+                    Button { basket.chooseVersion(c.variant.variantID, for: item.id) } label: {
+                        Text(Self.name(c.kind, c.variant)).font(.footnote.weight(.semibold)).foregroundStyle(on ? theme.onInk : Color.primary)
+                            .padding(.horizontal, 14).frame(minHeight: 34).background(on ? theme.ink : theme.well, in: Capsule())
+                            .overlay { if own && !on { Capsule().strokeBorder(theme.gold, lineWidth: 2) } }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("scan-finish-\(c.kind)")
+                }
+            }
+        }
+        .scrollClipDisabled()
+        .sensoryFeedback(.selection, trigger: item.variantID)
+    }
+
+    private static func name(_ k: CardFinish.Kind, _ v: CardVariant) -> String {
+        switch k {
+        case .plain: "Normal"
+        case .artwork: "Holo"
+        case .reverse: "Reverse holo"
+        case .pokeBall: "Poké Ball"
+        case .masterBall: "Master Ball"
+        case .symbols: v.name.replacingOccurrences(of: " pattern", with: "")
+        }
     }
 }
 
@@ -229,6 +276,12 @@ struct ScanItemSheet: View {
                             Text([card.subtitle, catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
                             if let l = item.otherLanguage, let name = CardLanguage.names[l] {
                                 Text("Your card looks \(name). It is recorded as its \(card.language.label) print, with a note.").font(.subheadline).foregroundStyle(.secondary).padding(.top, 6)
+                            }
+                        }
+                        if ScanVersions.choices(item, catalog).count > 1 {
+                            VStack(alignment: .leading, spacing: 12) {
+                                SectionHeader(title: "Which version is it?", subtitle: "A holo shines in the picture, a reverse holo everywhere else.")
+                                ScanVersions(item: item, basket: session.basket)
                             }
                         }
                         let others = choices(item, card, catalog)

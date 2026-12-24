@@ -3,6 +3,10 @@
 
 Writes into --out (never into the repo):
     detector, matcher, picker, number-reader, language .mlpackage   the release's five models as Core ML, 16-bit
+    number-strips.mlpackage, number-layers.f32   the number reader again in two halves: its picture layers as Core ML,
+                   and the weights of the rest, which the app works out itself, much faster (NumberLayers.swift)
+    finish.mlpackage   which finish a card has, with --finish: weights trained by pipeline/train_finish.py
+    index.u8       row -> the finish its picture shows (FINISHES), 255 unknown; with --catalog
     index.f16      rows x 512 little-endian float16: a fingerprint of every English and Japanese reference picture
     index.u32      row -> line of prints.tsv
     picker.f16     rows x 512 float16, the print picker's gallery (English and Japanese prints)
@@ -52,6 +56,11 @@ PRINT_COLUMNS = ['id', 'same_name', 'number', 'language', 'release', 'artwork', 
 STAMP_REGIONS = ((0, 110, 355, 510, (0.9, 1.0, 1.1)), (60, 180, 700, 800, (0.6, 0.7, 0.8, 0.9)),
                  (450, 595, 15, 125, (0.6, 0.7, 0.8, 0.9, 1.0)))
 STRIPS = 180   # number strips per card: 6 places x 5 x 3 offsets x 2 scales
+# The finish model's answers, in order (CardFinish.Kind in the app), and the catalog's finishes each stands for.
+FINISHES = (('non_holo',), ('holo', 'cosmos_holo', 'pixel_cosmos_holo', 'cracked_ice_holo', 'mirror_holo', 'tinsel_holo', 'crosshatch_holo', 'confetti_holo', 'mirage_holo'),
+            ('reverse_holo', 'reverse_cosmos_holo'), ('poke_ball',), ('master_ball',),
+            ('energy_symbol', 'dusk_ball', 'love_ball', 'friend_ball', 'quick_ball', 'team_rocket_logo_mirror_holo'))
+FINISH_SIZE = (320, 224)
 
 
 def sha256(p):
@@ -136,8 +145,16 @@ def originals(prints):
     return out
 
 
-def write_index(get, out, keep):
+def write_index(get, out, keep, catalog):
     rows, prints = rows_and_cards(get, keep)
+    if catalog:   # the same picture may stand for several versions: only those of one kind count
+        db = sqlite3.connect(f'file:{catalog}?mode=ro', uri=True)
+        kind, shows = {f: n for n, fs in enumerate(FINISHES) for f in fs}, collections.defaultdict(set)
+        for image, finish in db.execute('SELECT image_id, finish FROM variants WHERE image_exact=1 AND image_id IS NOT NULL'):
+            shows[image].add(kind.get(finish, 255))
+        db.close()
+        handles = json.loads(get('index/rows.json').read_text())
+        np.array([next(iter(s)) if len(s := shows.get(handles[i], {255})) == 1 else 255 for i, _ in rows], dtype='u1').tofile(out / 'index.u8')
     order = {p: n for n, p in enumerate(prints)}
 
     def gallery(name, kept, file):
@@ -164,7 +181,7 @@ def write_index(get, out, keep):
 
 # ---- models ------------------------------------------------------------------------------------------------------
 
-def convert_models(get, out, code):
+def convert_models(get, out, code, finish):
     warnings.filterwarnings('ignore')
     sys.path.insert(0, str(code))
     import coremltools as ct, onnx, onnxruntime, torch
@@ -203,6 +220,18 @@ def convert_models(get, out, code):
             f = self.model.conv(x).permute(0, 3, 1, 2).flatten(2)
             f, _ = self.model.rnn(self.model.proj(f))
             return self.model.head(f)
+
+    class StripPictures(torch.nn.Module):
+        """The number reader's first half, its last step written as a convolution: strips -> 192 numbers per frame."""
+        def __init__(self, model):
+            super().__init__()
+            w = model.proj.weight.detach()   # 192 x (128 channels x 3 rows)
+            self.conv, self.proj = model.conv, torch.nn.Conv2d(w.shape[1] // 3, w.shape[0], (3, 1))
+            self.proj.weight.data = w.view(w.shape[0], -1, 3, 1).clone()
+            self.proj.bias.data = model.proj.bias.detach().clone()
+
+        def forward(self, x):
+            return self.proj(self.conv(x))
 
     class Graph(torch.nn.Module):
         """The language model's ONNX graph run with PyTorch's operators, so the same converter can take it."""
@@ -263,6 +292,26 @@ def convert_models(get, out, code):
     m = number_reader.build(settings['charset'])
     m.load_state_dict(tower.state_dict(get('models/number-reader.safetensors')))
     save(Strips(m.eval()), 'number-reader', tensor('strips', STRIPS, 1, *settings['strip']), 'logits', torch.rand(STRIPS, 1, *settings['strip']))
+    m = number_reader.build(settings['charset'])
+    m.load_state_dict(tower.state_dict(get('models/number-reader.safetensors')))
+    half, x = StripPictures(m.eval()).eval(), torch.rand(2, 1, *settings['strip'])
+    with torch.no_grad():
+        if (m.head(m.rnn(half(x)[:, :, 0].permute(0, 2, 1))[0]) - m(x)).abs().max() > 1e-3:
+            raise SystemExit("the number reader's two halves do not make up the whole")
+    save(half, 'number-strips', tensor('strips', STRIPS // 3, 1, *settings['strip']), 'features', torch.rand(STRIPS // 3, 1, *settings['strip']))
+    way = lambda name, layer, back: getattr(m.rnn, f'{name}_l{layer}{"_reverse" if back else ""}').detach()
+    parts = []
+    for layer in range(m.rnn.num_layers):
+        for back in (False, True):
+            parts += [way('weight_ih', layer, back).T, way('weight_hh', layer, back).T, way('bias_ih', layer, back) + way('bias_hh', layer, back)]
+    np.concatenate([p.contiguous().numpy().astype('<f4').reshape(-1) for p in parts + [m.head.weight.detach().T, m.head.bias.detach()]]).tofile(out / 'number-layers.f32')
+    if finish:
+        import timm
+        arch, weights = finish
+        m = timm.create_model(arch, pretrained=False, num_classes=len(FINISHES))
+        m.load_state_dict(torch.load(weights, map_location='cpu', weights_only=True))
+        spec = {'mean': [0.485, 0.456, 0.406], 'std': [0.229, 0.224, 0.225]}
+        save(Normalised(m, spec), 'finish', tensor('card', 1, 3, *FINISH_SIZE), 'logits', torch.rand(1, 3, *FINISH_SIZE))
     graph, x = Graph(get('models/language-classifier.onnx')), torch.randn(1, 3, 336, 448)
     want = onnxruntime.InferenceSession(str(get('models/language-classifier.onnx')), providers=['CPUExecutionProvider']).run(None, {'image': x.numpy()})[0]
     if np.abs(graph(x).numpy() - want).max() > 1e-3:
@@ -298,6 +347,7 @@ def main():
     ap.add_argument('--catalog', type=pathlib.Path, help='keep only rows whose card is in this catalog.sqlite')
     ap.add_argument('--snapshot', type=pathlib.Path, help='a local Hugging Face snapshot of the release')
     ap.add_argument('--cache', type=pathlib.Path, help='download folder (default: <out>/../scanner-download)')
+    ap.add_argument('--finish', nargs=2, metavar=('ARCH', 'WEIGHTS'), help='the finish model: its timm architecture and trained weights')
     ap.add_argument('--no-models', action='store_true', help='leave the Core ML models as they are')
     a = ap.parse_args()
     head = subprocess.run(['git', '-C', str(a.code), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
@@ -311,10 +361,10 @@ def main():
         keep = {r[0] for r in db.execute('SELECT id FROM cards')}.__contains__
         db.close()
     a.out.mkdir(parents=True, exist_ok=True)
-    rows, prints, picker = write_index(get, a.out, keep)
+    rows, prints, picker = write_index(get, a.out, keep, a.catalog)
     stamps = write_heads(get, a.out, a.code)
     if not a.no_models:
-        convert_models(get, a.out, a.code)
+        convert_models(get, a.out, a.code, a.finish)
     for src, dst in (('LICENSE.md', 'LICENSE.md'), ('NOTICE', 'NOTICE'), ('LICENSES/DINOv3-License.md', 'LICENSE-DINOv3.md'),
                      ('LICENSES/Apache-2.0.txt', 'LICENSE-Apache-2.0.txt')):
         shutil.copyfile(get(src), a.out / dst)

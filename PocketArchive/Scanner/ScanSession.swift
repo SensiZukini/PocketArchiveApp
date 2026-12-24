@@ -22,8 +22,8 @@ actor ScannerHolder {
     func drop() { kept = nil }
 
     /// Whether this phone still has to compile the models, which takes much longer than loading them.
-    nonisolated static var isFirstTime: Bool {
-        ((try? FileManager.default.contentsOfDirectory(atPath: compiled.path)) ?? []).filter { $0.hasSuffix(".mlmodelc") }.count < CoreMLScanModels.names.count
+    nonisolated static func isFirstTime(_ folder: URL) -> Bool {
+        ((try? CoreMLScanModels.needed(in: folder)) ?? []).contains { !FileManager.default.fileExists(atPath: compiled.appendingPathComponent($0.copy).path) }
     }
 }
 
@@ -42,6 +42,8 @@ final class ScanWorker: @unchecked Sendable {
     static let pace = 8.0
     var onPlaces: (([ScanTracker.Place], CGSize) -> Void)?
     var onSeen: (([Seen]) -> Void)?
+    /// Later looks at the foil of cards already taken, by place.
+    var onLook: (([(place: Int, finish: CardFinish)]) -> Void)?
     var onTrouble: ((Error) -> Void)?
 
     func use(_ r: CardReader?) { queue.async { self.reader = r; self.tracker.reset() } }
@@ -63,6 +65,7 @@ final class ScanWorker: @unchecked Sendable {
                                          onPlaces: { self.onPlaces?($0, size) })
             errors = 0
             onPlaces?(tracker.places, size)
+            if !tracker.seen.isEmpty { onLook?(tracker.seen) }
             if !finds.isEmpty { onSeen?(finds.map { Seen(place: $0.place, reading: $0.reading, check: $0.check, another: $0.isSecondCopy, photo: Self.photo($0.reading)) }) }
         } catch {
             errors += 1
@@ -121,6 +124,7 @@ final class ScanSession {
     @ObservationIgnored private var reader: ScannerReader?
     @ObservationIgnored private let catalog: CatalogStore
     @ObservationIgnored private var takes = 0
+    @ObservationIgnored private var placed: [Int: UUID] = [:]   // the scans of the cards in view
     #if DEBUG
     let demo: DemoScanFeed?
     #endif
@@ -135,6 +139,7 @@ final class ScanSession {
             DispatchQueue.main.async { self?.show(marks, size) }
         }
         worker.onSeen = { [weak self] seen in DispatchQueue.main.async { self?.take(seen) } }
+        worker.onLook = { [weak self] looks in DispatchQueue.main.async { self?.look(looks) } }
         worker.onTrouble = { [weak self] e in DispatchQueue.main.async { self?.phase = .failed(e.localizedDescription) } }
         camera.onFrame = { [worker] f in worker.handle { RGBImage(f) } }
     }
@@ -148,7 +153,7 @@ final class ScanSession {
         phase = .loading
         UIApplication.shared.isIdleTimerDisabled = true   // scanning a pile takes no taps
         let folder = ScannerHolder.folder(catalog)
-        isFirstTime = ScannerHolder.isFirstTime
+        isFirstTime = ScannerHolder.isFirstTime(folder)
         // The camera comes up first; the models take a second or two behind it.
         var trouble: CameraFeed.Trouble?
         do { try await camera.start(page: page) } catch { trouble = error as? CameraFeed.Trouble ?? .noCamera }
@@ -183,10 +188,15 @@ final class ScanSession {
         for s in seen {
             guard let t = basket.take(s.reading, check: s.check, another: s.another, condition: condition, photo: s.photo, catalog: catalog) else { continue }
             takes += 1
+            if s.place >= 0 { placed[s.place] = t.id }
             var again = false
             if case .again = t { again = true }
             news = News(item: t.id, isAgain: again, number: takes)
         }
+    }
+
+    private func look(_ looks: [(place: Int, finish: CardFinish)]) {
+        for l in looks { if let id = placed[l.place] { basket.look(id, l.finish, catalog: catalog) } }
     }
 
     /// One more of a card that was seen again.

@@ -16,6 +16,12 @@ struct ScanItem: Identifiable, Codable, Hashable {
     /// The language it seems to be printed in, when that is neither English nor Japanese ("it").
     var otherLanguage: String?
     var firstEdition = false
+    /// Where it shone when the camera saw it.
+    var finish: CardFinish?
+    /// Which of the card's versions it is couldn't be told: the user should say.
+    var askVersion: Bool?
+    /// The user chose the version, so the scanner leaves it alone.
+    var versionChosen: Bool?
 }
 
 /// The cards scanned so far. They wait here until they are added to the collection, also when the app is closed.
@@ -32,7 +38,7 @@ final class ScanBasket {
     static var defaultFolder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Scans", isDirectory: true) }
 
     var count: Int { items.reduce(0) { $0 + $1.quantity } }
-    var unchecked: [ScanItem] { items.filter(\.check) }
+    var unchecked: [ScanItem] { items.filter { $0.check || $0.askVersion == true } }
 
     enum Taken: Equatable {
         case new(UUID)
@@ -47,28 +53,43 @@ final class ScanBasket {
     @discardableResult
     func take(_ r: CardReading, check: Bool, another: Bool, condition: CardCondition, photo: UIImage?, catalog: CatalogStore) -> Taken? {
         guard let id = r.matches.first(where: { catalog.card($0.cardID) != nil })?.cardID else { return nil }
-        if let i = items.firstIndex(where: { $0.cardID == id && $0.firstEdition == r.isFirstEdition }) {
+        let version = ScanVersion.pick(catalog.variants(card: id), usual: catalog.card(id)?.defaultVariant, firstEdition: r.isFirstEdition, finish: r.finish)
+        // Its normal and its reverse holo are two cards to a collector, once that is certain.
+        let own = items.indices.filter { items[$0].cardID == id && items[$0].firstEdition == r.isFirstEdition }
+        let same = own.first { items[$0].variantID == version.id }
+            ?? (version.share < ScanVersion.apart ? own.first : own.first { items[$0].askVersion == true || items[$0].finish == nil })
+        if let i = same {
             guard another else { return .again(items[i].id) }
             var item = items.remove(at: i)
             item.quantity += 1
             items.insert(item, at: 0); save()
             return .copy(item.id)
         }
-        let item = ScanItem(cardID: id, variantID: Self.version(of: id, firstEdition: r.isFirstEdition, catalog: catalog), condition: condition,
-                            alternatives: r.matches.map(\.cardID).filter { $0 != id }, check: check, otherLanguage: r.otherLanguage, firstEdition: r.isFirstEdition)
+        let item = ScanItem(cardID: id, variantID: version.id, condition: condition,
+                            alternatives: r.matches.map(\.cardID).filter { $0 != id }, check: check, otherLanguage: r.otherLanguage, firstEdition: r.isFirstEdition,
+                            finish: r.finish, askVersion: version.ask)
         items.insert(item, at: 0)
         if let photo { keep(photo, for: item.id) }
         save()
         return .new(item.id)
     }
 
-    /// The version a scanned card is taken for: the 1st Edition when its stamp was seen, else the card's usual one.
-    /// Foils and stamps can't be told from a picture, so the review shows the version for the user to change.
-    static func version(of cardID: String, firstEdition: Bool, catalog: CatalogStore) -> String? {
-        let all = catalog.variants(card: cardID), usual = all.first { $0.variantID == catalog.card(cardID)?.defaultVariant } ?? all.first
-        guard firstEdition else { return usual?.variantID }
-        let first = all.filter { $0.edition?.hasPrefix("first_edition") == true }
-        return (first.first { $0.finish == usual?.finish } ?? first.first ?? usual)?.variantID
+    /// Another look at the foil of a card taken a moment ago. A version the user chose stays.
+    func look(_ id: UUID, _ finish: CardFinish, catalog: CatalogStore) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].versionChosen != true else { return }
+        var item = items[i]
+        if item.finish == nil { item.finish = finish } else { item.finish?.add(finish) }
+        decideVersion(&item, catalog)
+        items[i] = item; save()
+    }
+    private func decideVersion(_ item: inout ScanItem, _ catalog: CatalogStore) {
+        let v = ScanVersion.pick(catalog.variants(card: item.cardID), usual: catalog.card(item.cardID)?.defaultVariant, firstEdition: item.firstEdition, finish: item.finish)
+        item.variantID = v.id; item.askVersion = v.ask
+    }
+    func chooseVersion(_ variantID: String?, for id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].variantID = variantID; items[i].askVersion = false; items[i].versionChosen = true
+        save()
     }
 
     func update(_ item: ScanItem) {
@@ -85,8 +106,10 @@ final class ScanBasket {
         if items[i].cardID != cardID {
             items[i].alternatives = [items[i].cardID] + items[i].alternatives.filter { $0 != cardID }
             items[i].cardID = cardID
-            items[i].variantID = version ?? Self.version(of: cardID, firstEdition: items[i].firstEdition, catalog: catalog)
-        } else if let version { items[i].variantID = version }
+            items[i].versionChosen = nil
+            decideVersion(&items[i], catalog)
+        } else { items[i].versionChosen = true; items[i].askVersion = false }   // looked at and found right
+        if let version { items[i].variantID = version; items[i].versionChosen = true; items[i].askVersion = false }
         items[i].check = false
         save()
     }

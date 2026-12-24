@@ -44,11 +44,14 @@ struct NumberReader {
         var p = logits
         let c = classes
         p.withUnsafeMutableBufferPointer { p in
-            for i in Swift.stride(from: 0, to: p.count, by: c) {
-                var top = -Float.infinity, sum: Float = 0
-                for k in i..<i + c { top = max(top, p[k]) }
-                for k in i..<i + c { p[k] = exp(p[k] - top); sum += p[k] }
-                for k in i..<i + c { p[k] /= sum }
+            let p = UncheckedBuffer(p), rows = logits.count / c
+            ScanGeometry.inBands(rows, of: c * 8) { mine in
+                for i in Swift.stride(from: mine.lowerBound * c, to: mine.upperBound * c, by: c) {
+                    var top = -Float.infinity, sum: Float = 0
+                    for k in i..<i + c { top = max(top, p.base[k]) }
+                    for k in i..<i + c { p.base[k] = exp(p.base[k] - top); sum += p.base[k] }
+                    for k in i..<i + c { p.base[k] /= sum }
+                }
             }
         }
         return p
@@ -89,10 +92,17 @@ struct NumberReader {
         for number in numbers {
             let spelled = spellings(number)
             if spelled.isEmpty { continue }
-            var best = -Double.infinity
-            probs.withUnsafeBufferPointer { p in
-                for s in 0..<strips { for t in spelled { best = max(best, Self.logLikelihood(p, at: s * per, classes: c, text: t, atLeast: best)) } }
-            }
+            // Every core tries its own strips; which finds the best one first makes no difference to how good it is.
+            var found = [Double](repeating: -.infinity, count: 8)
+            probs.withUnsafeBufferPointer { p in found.withUnsafeMutableBufferPointer { found in
+                let found = UncheckedBuffer(found)
+                DispatchQueue.concurrentPerform(iterations: 8) { b in
+                    var best = -Double.infinity
+                    for s in strips * b / 8..<strips * (b + 1) / 8 { for t in spelled { best = max(best, Self.logLikelihood(p, at: s * per, classes: c, text: t, atLeast: best)) } }
+                    found.base[b] = best
+                }
+            } }
+            let best = found.max()!
             out[number] = (best * 1000).rounded() / 1000
         }
         return out

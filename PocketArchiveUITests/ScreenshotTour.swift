@@ -194,6 +194,8 @@ final class ScreenshotTour: XCTestCase {
         shot(app, "90-home-with-scanner")
         scan.tap()
         XCTAssertTrue(app.descendants(matching: .any)["scan-latest"].firstMatch.waitForExistence(timeout: 30), "the first card is taken by itself")
+        XCTAssertTrue(app.buttons["scan-finish-reverse"].waitForExistence(timeout: 5), "its finishes are one tap apart")
+        XCTAssertTrue(app.buttons["scan-finish-reverse"].isSelected, "the finish the scanner saw is filled in")
         shot(app, "91-scan-first")
         let review = app.buttons["scan-review"]
         let enough = NSPredicate(format: "label MATCHES 'Review ([3-9]|[1-9][0-9]+) cards.*'")

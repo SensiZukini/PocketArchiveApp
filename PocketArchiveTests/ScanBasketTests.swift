@@ -14,9 +14,9 @@ final class ScanBasketTests: XCTestCase {
     }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
 
-    private func reading(_ ids: String..., firstEdition: Bool = false, language: String? = nil) -> CardReading {
+    private func reading(_ ids: String..., firstEdition: Bool = false, language: String? = nil, finish: CardFinish? = nil) -> CardReading {
         CardReading(quad: [], matches: ids.enumerated().map { .init(cardID: $0.element, similarity: 0.95 - Double($0.offset) * 0.01) }, quality: .sure, isSettled: true, numberAgrees: true,
-                    otherLanguage: language, isFirstEdition: firstEdition, picture: RGBImage(width: 1, height: 1, pixels: [0, 0, 0]), fingerprint: [])
+                    otherLanguage: language, isFirstEdition: firstEdition, finish: finish, picture: RGBImage(width: 1, height: 1, pixels: [0, 0, 0]), fingerprint: [])
     }
     @discardableResult
     private func take(_ b: ScanBasket, _ r: CardReading, check: Bool = false, another: Bool = false, photo: UIImage? = nil) -> ScanBasket.Taken? {
@@ -57,6 +57,43 @@ final class ScanBasketTests: XCTestCase {
         XCTAssertEqual(i.alternatives, ["english/base-set/4"], "the first answer can be taken back")
         XCTAssertTrue(catalog.variants(card: i.cardID).contains { $0.variantID == i.variantID }, "the version belongs to the new card")
         XCTAssertTrue(b.unchecked.isEmpty)
+    }
+
+    private func seen(_ k: CardFinish.Kind, _ by: Float = 6) -> CardFinish { CardFinish(logits: CardFinish.Kind.allCases.map { $0 == k ? by : 0 })! }
+    private func finish(_ i: ScanItem) -> String? { catalog.variants(card: i.cardID).first { $0.variantID == i.variantID }?.finish }
+
+    func testAReverseHoloIsNotItsNormalCard() throws {
+        let b = ScanBasket(folder: nil), id = "english/legendary-treasures/1"
+        take(b, reading(id, finish: seen(.plain)))
+        XCTAssertEqual(finish(b.items[0]), "non_holo"); XCTAssertEqual(b.items[0].askVersion, false)
+        take(b, reading(id, finish: seen(.reverse)))
+        XCTAssertEqual(b.items.map(finish), ["reverse_holo", "non_holo"], "two cards to a collector")
+        let reverse = b.items[0].id, normal = b.items[1].id
+        XCTAssertEqual(take(b, reading(id, finish: seen(.reverse))), .again(reverse))
+        XCTAssertEqual(take(b, reading(id, finish: seen(.plain)), another: true), .copy(normal))
+        let one = ScanBasket(folder: nil)
+        take(one, reading(id, finish: seen(.reverse)))
+        XCTAssertEqual(take(one, reading(id, finish: seen(.plain, 2))), .again(one.items[0].id), "a doubtful look is no second card")
+    }
+
+    func testMoreLooksSettleTheVersionUntilTheUserDoes() throws {
+        let b = ScanBasket(folder: nil), id = "english/legendary-treasures/1"
+        take(b, reading(id, finish: seen(.plain, 0.4)))
+        let item = b.items[0].id
+        XCTAssertEqual(b.unchecked.count, 1, "too close to call")
+        for _ in 0..<3 { b.look(item, seen(.reverse), catalog: catalog) }
+        XCTAssertEqual(finish(b.items[0]), "reverse_holo"); XCTAssertTrue(b.unchecked.isEmpty)
+        b.chooseVersion(catalog.card(id)?.defaultVariant, for: item)
+        for _ in 0..<5 { b.look(item, seen(.reverse), catalog: catalog) }
+        XCTAssertEqual(finish(b.items[0]), "non_holo", "what the user says stays")
+    }
+
+    /// Scans kept by an earlier build know nothing of finishes.
+    func testScansOfAnEarlierBuildAreKept() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let old = #"[{"id":"6B29FC40-CA47-1067-B31D-00DD010662DA","cardID":"english/base-set/4","variantID":"unlimited-holo","condition":"\#(CardCondition.nm.rawValue)","quantity":2,"alternatives":[],"check":false,"firstEdition":false}]"#
+        try Data(old.utf8).write(to: folder.appendingPathComponent("items.json"))
+        XCTAssertEqual(ScanBasket(folder: folder).count, 2)
     }
 
     func testScansWaitWhileTheAppIsClosed() async throws {

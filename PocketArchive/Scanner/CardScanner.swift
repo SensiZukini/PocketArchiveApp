@@ -1,6 +1,6 @@
 import Foundation
 
-/// The five models, however they run: Core ML on the iPhone, anything else in a test. Pictures go in as 0...1.
+/// The models, however they run (each on one thread at a time, but several of them at once): Core ML on the iPhone, anything else in a test. Pictures go in as 0...1.
 protocol ScanModels: AnyObject {
     /// A canvas (960 x 1280, 1280 x 960 or 1280 x 1280) -> 15 planes of a quarter of its size.
     func cells(_ canvas: RGBImage) throws -> [Float]
@@ -12,7 +12,10 @@ protocol ScanModels: AnyObject {
     func characters(_ strips: [Float]) throws -> [Float]
     /// 3 x 336 x 448 -> 12
     func languages(_ card: [Float]) throws -> [Float]
+    /// 3 x 320 x 224 -> 6 (`CardFinish.Kind`); nil when the installed pack came before this model.
+    func finish(_ card: [Float]) throws -> [Float]?
 }
+extension ScanModels { func finish(_ card: [Float]) throws -> [Float]? { nil } }
 
 /// A card found in a photo and where it stands, before its details are read.
 struct SpottedCard {
@@ -35,6 +38,8 @@ struct ScannedCard {
     let otherLanguage: String?
     /// How much like a 1st Edition stamp the best place for one looks (0.6 or more is one).
     let stamp: Double
+    /// Where it shines; nil without the finish model.
+    let finish: CardFinish?
     /// The card flattened, 960 x 1340.
     let picture: RGBImage
     let fingerprint: [Float]
@@ -108,35 +113,45 @@ final class CardScanner {
                            candidates: candidates(sims[best * n..<(best + 1) * n], languages: languages))
     }
 
-    /// Up to four cards, already upright, fingerprinted at once: to see whether the card in a place is still the same one.
-    func fingerprints(_ img: RGBImage, upright quads: [Quad]) throws -> [[Float]] {
+    /// Another look at up to four cards, already upright: to see whether the card in a place is still the same one, and,
+    /// where `finishes` says so, how its foil catches the light now.
+    func look(_ img: RGBImage, upright quads: [Quad], finishes: [Bool]) throws -> [CardLook] {
         var input = [Float](repeating: 0, count: 4 * 3 * 224 * 224)
-        for (k, q) in quads.prefix(4).enumerated() { Self.prepare(ScanGeometry.straighten(img, q, width: 384, height: 536), into: &input, at: k) }
+        let cards = quads.prefix(4).map { ScanGeometry.straighten(img, $0, width: 384, height: 536) }
+        for (k, c) in cards.enumerated() { Self.prepare(c, into: &input, at: k) }
         let f = Self.unit(try models.fingerprints(input))
-        return quads.prefix(4).indices.map { Array(f[$0 * 512..<($0 + 1) * 512]) }
+        return try cards.indices.map { CardLook(fingerprint: Array(f[$0 * 512..<($0 + 1) * 512]), finish: finishes[$0] ? try finish(cards[$0]) : nil) }
     }
+
+    func finish(_ card: RGBImage) throws -> CardFinish? { try models.finish(CardFinish.input(card)).flatMap(CardFinish.init) }
 
     /// Stages 4 to 8: the card at full size, its number, its printing, its language, and the order all of that supports.
     func name(_ c: SpottedCard, in img: RGBImage, page: [String: Int] = [:], languages: Set<String>? = nil) throws -> ScannedCard {
         let card = ScanGeometry.straighten(img, c.quad, width: 960, height: 1340), s = index.settings
-        let probs = numbers.probabilities(try models.characters(numbers.strips(card)))
-        let read = numbers.read(probs)
-        var wanted = Set(c.candidates.compactMap { NumberReader.printed(index.prints[$0.print].number) })
-        var fit: [String: Double] = [:]
-        if wanted.count >= 2 {
-            if let read, let n = read.n, let d = read.d { wanted.insert("\(n)/\(d)") }
-            fit = numbers.fit(probs, numbers: wanted.sorted())
-        }
-        var pick: [Int: Double]?
-        if let top = c.candidates.first, let members = index.rivals(of: top.print) {
-            var input = [Float](repeating: 0, count: 3 * 448 * 320)
-            ScanGeometry.planes(ScanGeometry.resize(card, to: 320, 448, .bicubic).pixels[...], into: &input, at: 0)
-            pick = index.pick(Self.unit(try models.printFingerprint(input)), among: members)
-        }
+        // Five looks at the same card, each with a model of its own (or none), at the same time.
+        var read: NumberReader.Read?, fit: [String: Double] = [:], pick: [Int: Double]?, guess = (language: "", confidence: 0.0), stamp = 0.0, finish: CardFinish?
+        try ScanGeometry.atOnce([
+            { [self] in
+                let probs = numbers.probabilities(try models.characters(numbers.strips(card)))
+                read = numbers.read(probs)
+                var wanted = Set(c.candidates.compactMap { NumberReader.printed(index.prints[$0.print].number) })
+                guard wanted.count >= 2 else { return }
+                if let read, let n = read.n, let d = read.d { wanted.insert("\(n)/\(d)") }
+                fit = numbers.fit(probs, numbers: wanted.sorted())
+            },
+            { [self] in
+                guard let top = c.candidates.first, let members = index.rivals(of: top.print) else { return }
+                var input = [Float](repeating: 0, count: 3 * 448 * 320)
+                ScanGeometry.planes(ScanGeometry.resize(card, to: 320, 448, .bicubic).pixels[...], into: &input, at: 0)
+                pick = index.pick(Self.unit(try models.printFingerprint(input)), among: members)
+            },
+            { [self] in guess = CardLanguage.guess(try models.languages(CardLanguage.input(card))) },
+            { [self] in stamp = EditionStamp.score(card, index: index) },
+            { [self] in finish = try self.finish(card) },
+        ])
         let own = c.candidates.first.map { index.prints[$0.print].release }
         let e = ScanFusion.evidence(c.candidates, index: index, read: read, fit: fit, pick: pick, page: page, own: own)
         var order = ScanFusion.originalFirst(ScanFusion.order(c.candidates, e, s.fusion), index: index)
-        let guess = CardLanguage.guess(try models.languages(CardLanguage.input(card)))
         var other: String?
         if let best = order.first, guess.confidence >= CardLanguage.sure, guess.language != index.prints[best.candidate.print].language {
             // Printed in the other of the two languages kept here: that language's print of the same card, when the picture agrees.
@@ -149,7 +164,7 @@ final class CardScanner {
         let quality = ScanFusion.quality(order, index: index, back: c.isBack)
         return ScannedCard(quad: c.quad, candidates: order.map(\.candidate), quality: quality,
                            isSettled: quality == .sure || ScanFusion.isDecided(quality, order, index: index),
-                           number: read, otherLanguage: other, stamp: EditionStamp.score(card, index: index), picture: card, fingerprint: c.fingerprint)
+                           number: read, otherLanguage: other, stamp: stamp, finish: finish, picture: card, fingerprint: c.fingerprint)
     }
 
     // MARK: Helpers

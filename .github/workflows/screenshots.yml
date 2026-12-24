@@ -237,7 +237,10 @@ jobs:
           git init -q "$RUNNER_TEMP/code" && cd "$RUNNER_TEMP/code"
           git fetch -q --depth 1 https://github.com/cardcorpus/pokemon-card-scanner "$CODE" && git checkout -q FETCH_HEAD
           cd "$GITHUB_WORKSPACE"
-          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
+          # The finish model's own weights are only in the owner's pack: the same network with made-up answers shows that it arrives whole.
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/stand_in_finish.py "$RUNNER_TEMP/finish" 2>&1 | tee -a scanner.log
+          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" \
+            --finish resnet10t "$RUNNER_TEMP/finish/weights.pt" 2>&1 | tee -a scanner.log
           python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
       - name: Scan the photos in the app
         timeout-minutes: 50
@@ -249,11 +252,11 @@ jobs:
             { date; ps -o pid,rss,%cpu,etime -p "$P"; sample "$P" 2 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Total number/p' | cut -c1-200 | head -150; } >> busy.log; done ) > /dev/null 2>&1 &
           WATCH=$!; trap 'kill $WATCH' EXIT
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
-          TEST_RUNNER_SCANNER_FILES="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_EXAMPLES="$RUNNER_TEMP/code/examples" \
+          TEST_RUNNER_SCANNER_FILES="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_EXAMPLES="$RUNNER_TEMP/code/examples" TEST_RUNNER_SCANNER_FINISH="$RUNNER_TEMP/finish" \
             xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive -destination "id=$UDID" -derivedDataPath build \
             -only-testing:PocketArchiveTests/ScannerModelsTests 2>&1 | tee -a scanner.log
           grep "SCANNER" scanner.log
-          grep -q "Executed 3 tests, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
+          grep -q "Executed 4 tests, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
       - name: What it was busy with
         if: failure()
         run: tail -400 busy.log || true

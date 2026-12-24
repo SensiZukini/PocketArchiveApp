@@ -22,7 +22,7 @@ final class ScannerReader: CardReader {
         return reading(try scanner.name(spotted, in: picture, page: page, languages: languages))
     }
 
-    func fingerprints(_ upright: [Quad], in picture: RGBImage) throws -> [[Float]] { try scanner.fingerprints(picture, upright: upright) }
+    func look(_ upright: [Quad], finishes: [Bool], in picture: RGBImage) throws -> [CardLook] { try scanner.look(picture, upright: upright, finishes: finishes) }
 
     /// Every card in a still photo.
     func readAll(in photo: RGBImage) throws -> [CardReading] { try scanner.scan(photo, languages: languages).map(reading) }
@@ -33,6 +33,6 @@ final class ScannerReader: CardReader {
             agrees = own == (n, d) && read.votes >= scanner.index.settings.number.votes_gate
         }
         return CardReading(quad: c.quad, matches: c.candidates.map { .init(cardID: $0.id, similarity: $0.similarity) }, quality: c.quality, isSettled: c.isSettled,
-                           numberAgrees: agrees, otherLanguage: c.otherLanguage, isFirstEdition: c.stamp >= EditionStamp.threshold, picture: c.picture, fingerprint: c.fingerprint)
+                           numberAgrees: agrees, otherLanguage: c.otherLanguage, isFirstEdition: c.stamp >= EditionStamp.threshold, finish: c.finish, picture: c.picture, fingerprint: c.fingerprint)
     }
 }

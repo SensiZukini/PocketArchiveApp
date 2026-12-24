@@ -174,13 +174,15 @@ enum ScanGeometry {
             let k = weights(iw, w, filter)
             across = filled(w * ih * n) { dst in
                 pixels.withUnsafeBufferPointer { src in k.weights.withUnsafeBufferPointer { ws in
-                    for y in 0..<ih {
-                        for x in 0..<w {
-                            let from = (y * iw + k.first[x]) * n, at = x * k.stride
-                            for c in 0..<n {
-                                var s: Int32 = 2_097_152
-                                for j in 0..<k.count[x] { s &+= Int32(src[from + j * n + c]) &* ws[at + j] }
-                                dst[(y * w + x) * n + c] = UInt8(min(max(s >> 22, 0), 255))
+                    inBands(ih, of: iw * n) { rows in
+                        for y in rows {
+                            for x in 0..<w {
+                                let from = (y * iw + k.first[x]) * n, at = x * k.stride
+                                for c in 0..<n {
+                                    var s: Int32 = 2_097_152
+                                    for j in 0..<k.count[x] { s &+= Int32(src[from + j * n + c]) &* ws[at + j] }
+                                    dst[(y * w + x) * n + c] = UInt8(min(max(s >> 22, 0), 255))
+                                }
                             }
                         }
                     }
@@ -191,15 +193,17 @@ enum ScanGeometry {
         let k = weights(ih, h, filter), row = w * n
         return filled(row * h) { dst in
             across.withUnsafeBufferPointer { src in k.weights.withUnsafeBufferPointer { ws in
-                var sum = [Int32](repeating: 0, count: row)
-                sum.withUnsafeMutableBufferPointer { sum in
-                    for y in 0..<h {
-                        for i in 0..<row { sum[i] = 2_097_152 }
-                        for j in 0..<k.count[y] {
-                            let f = ws[y * k.stride + j], from = (k.first[y] + j) * row
-                            for i in 0..<row { sum[i] &+= Int32(src[from + i]) &* f }
+                inBands(h, of: row * k.stride) { rows in
+                    var sum = [Int32](repeating: 0, count: row)
+                    sum.withUnsafeMutableBufferPointer { sum in
+                        for y in rows {
+                            for i in 0..<row { sum[i] = 2_097_152 }
+                            for j in 0..<k.count[y] {
+                                let f = ws[y * k.stride + j], from = (k.first[y] + j) * row
+                                for i in 0..<row { sum[i] &+= Int32(src[from + i]) &* f }
+                            }
+                            for i in 0..<row { dst[y * row + i] = UInt8(min(max(sum[i] >> 22, 0), 255)) }
                         }
-                        for i in 0..<row { dst[y * row + i] = UInt8(min(max(sum[i] >> 22, 0), 255)) }
                     }
                 }
             } }
@@ -261,11 +265,13 @@ enum ScanGeometry {
         GreyImage(width: img.width, height: img.height, pixels: filled(img.width * img.height) { dst in
             img.pixels.withUnsafeBufferPointer { s in
                 let half = 1 << (shift - 1)
-                for i in 0..<dst.count {
-                    var v = Int(s[i * 3]) * r
-                    v += Int(s[i * 3 + 1]) * g
-                    v += Int(s[i * 3 + 2]) * b + half
-                    dst[i] = UInt8(v >> shift)
+                inBands(img.height, of: img.width) { rows in
+                    for i in rows.lowerBound * img.width..<rows.upperBound * img.width {
+                        var v = Int(s[i * 3]) * r
+                        v += Int(s[i * 3 + 1]) * g
+                        v += Int(s[i * 3 + 2]) * b + half
+                        dst[i] = UInt8(v >> shift)
+                    }
                 }
             }
         })
@@ -286,7 +292,12 @@ enum ScanGeometry {
         let xs = cover(g.width, w), ys = cover(g.height, h)
         var across = [Float](repeating: 0, count: w * g.height)
         g.pixels.withUnsafeBufferPointer { src in
-            for y in 0..<g.height { for x in 0..<w { var s: Float = 0; for (k, f) in xs[x] { s += Float(src[y * g.width + k]) * f }; across[y * w + x] = s } }
+            across.withUnsafeMutableBufferPointer { across in
+                let across = UncheckedBuffer(across)
+                inBands(g.height) { rows in
+                    for y in rows { for x in 0..<w { var s: Float = 0; for (k, f) in xs[x] { s += Float(src[y * g.width + k]) * f }; across.base[y * w + x] = s } }
+                }
+            }
         }
         var out = [Float](repeating: 0, count: w * h)
         for y in 0..<h {
@@ -305,19 +316,33 @@ enum ScanGeometry {
         return out
     }
 
-    /// The rows 0..<n shared out among the processor's cores.
-    static func inBands(_ n: Int, _ body: (Range<Int>) -> Void) {
+    /// The rows 0..<n shared out among the processor's cores. Little work (`of`: how much a row is) stays on this one.
+    static func inBands(_ n: Int, of work: Int = 1 << 20, _ body: (Range<Int>) -> Void) {
         let bands = min(n, 8)
+        if bands < 2 || n * work < 100_000 { return body(0..<n) }
         DispatchQueue.concurrentPerform(iterations: bands) { b in body(n * b / bands..<n * (b + 1) / bands) }
     }
 
     /// Interleaved bytes as the models want them: a plane per colour, 0...1.
     static func planes(_ pixels: ArraySlice<UInt8>, into out: inout [Float], at start: Int) {
-        let n = pixels.count / 3, base = pixels.startIndex
-        for i in 0..<n {
-            out[start + i] = Float(pixels[base + i * 3]) / 255
-            out[start + n + i] = Float(pixels[base + i * 3 + 1]) / 255
-            out[start + 2 * n + i] = Float(pixels[base + i * 3 + 2]) / 255
+        let n = pixels.count / 3
+        precondition(start >= 0 && start + 3 * n <= out.count)
+        out.withUnsafeMutableBufferPointer { out in pixels.withUnsafeBufferPointer { src in
+            for i in 0..<n {
+                out[start + i] = Float(src[i * 3]) / 255
+                out[start + n + i] = Float(src[i * 3 + 1]) / 255
+                out[start + 2 * n + i] = Float(src[i * 3 + 2]) / 255
+            }
+        } }
+    }
+
+    /// Jobs that don't need each other, at the same time.
+    static func atOnce(_ jobs: [() throws -> Void]) throws {
+        var errors = [Error?](repeating: nil, count: jobs.count)
+        errors.withUnsafeMutableBufferPointer { e in
+            let e = UncheckedBuffer(e)
+            DispatchQueue.concurrentPerform(iterations: jobs.count) { i in do { try jobs[i]() } catch { e.base[i] = error } }
         }
+        if let first = errors.compactMap({ $0 }).first { throw first }
     }
 }

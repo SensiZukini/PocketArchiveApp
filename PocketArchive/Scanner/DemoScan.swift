@@ -40,13 +40,20 @@ final class DemoScanFeed {
         for s in ["english/base-set", "english/scarlet-violet-151", "japanese/pokemon-card-151"] { pool += catalog.cards(inSet: s).filter { !catalog.variants(card: $0.id).isEmpty }.prefix(9) }
         if pool.count < 3 { pool = catalog.sets(language: .en).flatMap { catalog.cards(inSet: $0.id) } }
         guard pool.count >= 3 else { return [] }
+        // The first one is a reverse holo, if any card here comes as one.
+        let reverse = catalog.sets(language: .en).lazy.flatMap { self.catalog.cards(inSet: $0.id) }.first { c in
+            let kinds = self.catalog.variants(card: c.id).map { CardFinish.Kind(finish: $0.finish) }
+            return kinds.contains(.plain) && kinds.contains(.reverse)
+        }
+        if let reverse { pool.removeAll { $0.id == reverse.id }; pool.insert(reverse, at: 0) }
+        let shine = reverse == nil ? nil : CardFinish(logits: [0, 0, 6, 0, 0, 0])
         func one(_ i: Int, sure: Bool) -> DemoReader.Lying {
             let w = 400.0, h = w * 88 / 63, x = (Self.size.width - w) / 2, y = 330.0
-            return .init(card: pool[i], others: Array(pool[(i + 1)...].prefix(4)).map(\.id), index: i, sure: sure, rect: CGRect(x: x, y: y, width: w, height: h))
+            return .init(card: pool[i], others: Array(pool[(i + 1)...].prefix(4)).map(\.id), index: i, sure: sure, rect: CGRect(x: x, y: y, width: w, height: h), finish: i == 0 ? shine : nil)
         }
         let w = 196.0, h = w * 88 / 63
         let page = (0..<min(9, pool.count)).map { i in
-            DemoReader.Lying(card: pool[i], others: [], index: i, sure: true, rect: CGRect(x: 48 + Double(i % 3) * (w + 18), y: 210 + Double(i / 3) * (h + 18), width: w, height: h))
+            DemoReader.Lying(card: pool[i], others: [], index: i, sure: true, rect: CGRect(x: 48 + Double(i % 3) * (w + 18), y: 210 + Double(i / 3) * (h + 18), width: w, height: h), finish: i == 0 ? shine : nil)
         }
         return [[], [one(0, sure: true)], [one(1, sure: false)], page]
     }
@@ -76,7 +83,7 @@ final class DemoScanFeed {
 }
 
 final class DemoReader: CardReader {
-    struct Lying: Sendable { let card: Card; let others: [String]; let index: Int; let sure: Bool; let rect: CGRect }
+    struct Lying: Sendable { let card: Card; let others: [String]; let index: Int; let sure: Bool; let rect: CGRect; var finish: CardFinish? }
     var lying: [Lying] = []
 
     private static func quad(_ r: CGRect) -> Quad { [ScanPoint(x: r.minX, y: r.minY), ScanPoint(x: r.maxX, y: r.minY), ScanPoint(x: r.maxX, y: r.maxY), ScanPoint(x: r.minX, y: r.maxY)] }
@@ -84,11 +91,11 @@ final class DemoReader: CardReader {
     private func at(_ q: Quad) -> Lying { lying.max { ScanGeometry.overlap(Self.quad($0.rect), q) < ScanGeometry.overlap(Self.quad($1.rect), q) }! }
 
     func places(in picture: RGBImage) -> [Quad] { lying.map { Self.quad($0.rect) } }
-    func fingerprints(_ upright: [Quad], in picture: RGBImage) -> [[Float]] { upright.map { Self.look(at($0).index) } }
+    func look(_ upright: [Quad], finishes: [Bool], in picture: RGBImage) -> [CardLook] { upright.map { CardLook(fingerprint: Self.look(at($0).index), finish: nil) } }
     func read(_ quad: Quad, in picture: RGBImage, beside: [String]) -> CardReading {
         let c = at(quad), others = c.others.enumerated().map { CardReading.Match(cardID: $0.element, similarity: 0.9 - Double($0.offset) * 0.02) }
         return CardReading(quad: quad, matches: [.init(cardID: c.card.id, similarity: 0.95)] + others, quality: c.sure ? .sure : .printingUnclear, isSettled: c.sure, numberAgrees: c.sure,
-                           otherLanguage: nil, isFirstEdition: false, picture: ScanGeometry.straighten(picture, quad, width: 400, height: 558), fingerprint: Self.look(c.index))
+                           otherLanguage: nil, isFirstEdition: false, finish: c.finish, picture: ScanGeometry.straighten(picture, quad, width: 400, height: 558), fingerprint: Self.look(c.index))
     }
 }
 

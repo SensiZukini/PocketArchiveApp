@@ -273,6 +273,7 @@ private struct ScanTray: View {
         VStack(alignment: .leading, spacing: 14) {
             if let latest = items.first(where: { $0.id == session.news?.item }) ?? items.first, let card = model.catalog?.card(latest.cardID) {
                 row(latest, card)
+                if let c = model.catalog, ScanVersions.choices(latest, c).count > 1 { ScanVersions(item: latest, basket: session.basket).padding(.vertical, -6) }
                 if items.count > 1 { strip(items) }
             } else {
                 HStack(spacing: 14) {
@@ -314,6 +315,7 @@ private struct ScanTray: View {
                         Lettering(card.title, .row).lineLimit(1)
                         Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                         if again { Text("Already scanned").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
+                        else if item.askVersion == true && !item.check { Text("Which version is it?").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.check { Text("Not sure. Have a look").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else { ScanPrice(cardID: item.cardID, variantID: item.variantID) }
                     }
@@ -341,7 +343,7 @@ private struct ScanTray: View {
                         Button { onOpen(item) } label: {
                             CardPicture(card: card, maxPixel: 130).frame(width: 40)
                                 .overlay(alignment: .bottomTrailing) {
-                                    if item.check { ScanBadge(text: "?", colour: theme.gold) } else if item.quantity > 1 { ScanBadge(text: "\(item.quantity)", colour: theme.ink, on: theme.onInk) }
+                                    if item.check || item.askVersion == true { ScanBadge(text: "?", colour: theme.gold) } else if item.quantity > 1 { ScanBadge(text: "\(item.quantity)", colour: theme.ink, on: theme.onInk) }
                                 }
                         }
                         .buttonStyle(.pressable).accessibilityLabel(card.title)

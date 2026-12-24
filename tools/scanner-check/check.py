@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The app's own scanner code against labelled photos, on Linux or macOS, with the release's original weights.
 
-    swiftc -O -o scanner-check tools/scanner-check/main.swift PocketArchive/Scanner/{ScanGeometry,CardDetector,NumberReader,ScanIndex,ScanFusion,CardScanner}.swift
+    swiftc -O -o scanner-check tools/scanner-check/main.swift PocketArchive/Scanner/{ScanGeometry,CardDetector,NumberReader,ScanIndex,ScanFusion,CardFinish,CardScanner}.swift
     python tools/scanner-check/check.py --runner ./scanner-check --pack <build_scanner.py folder> --code <pokemon-card-scanner checkout> \\
         --weights <hf snapshot> --photos photos.json --out results.jsonl [--shard 0/4]
 
@@ -17,7 +17,7 @@ import numpy as np
 class Models:
     """The release's PyTorch models through ONNX Runtime, exported once by the release's own code."""
 
-    def __init__(self, weights, code, threads):
+    def __init__(self, weights, code, threads, finish=None):
         sys.path.insert(0, str(code))
         import onnxruntime, torch
         from cardcorpus_scanner import detector, number_reader, runtime, tower
@@ -36,6 +36,12 @@ class Models:
         self.reader = go(crnn.eval(), 'number-reader', torch.rand(64, 1, 48, 384), {0: 'batch'})
         o = onnxruntime.SessionOptions(); o.intra_op_num_threads = threads
         self.language = onnxruntime.InferenceSession(str(m / 'language-classifier.onnx'), o, providers=['CPUExecutionProvider'])
+        self.finish = None
+        if finish:
+            import timm
+            net = timm.create_model(finish[0], pretrained=False, num_classes=6)
+            net.load_state_dict(torch.load(finish[1], map_location='cpu', weights_only=True))
+            self.finish = go(net.eval(), 'finish', torch.rand(1, 3, 320, 224), {0: 'batch'})
         norm = lambda s: (torch.tensor(s['mean']).view(1, 3, 1, 1), torch.tensor(s['std']).view(1, 3, 1, 1))
         self.norm, self.pick_norm = norm(spec), norm(pick)
 
@@ -50,6 +56,8 @@ class Models:
             return self.matcher((x.view(-1, 3, 224, 224) - self.norm[0]) / self.norm[1]).numpy()
         if op == 'print':
             return self.picker((x.view(1, 3, 448, 320) - self.pick_norm[0]) / self.pick_norm[1]).numpy()
+        if op == 'finish':
+            return np.zeros(0) if self.finish is None else self.finish((x.view(1, 3, 320, 224) - self.norm[0]) / self.norm[1]).numpy()
         if op == 'characters':
             return np.concatenate([self.reader(b).numpy() for b in x.view(-1, 1, 48, 384).split(60)])
         return self.language.run(None, {'image': ((x.view(1, 3, 336, 448) - self.norm[0]) / self.norm[1]).numpy()})[0]
