@@ -257,13 +257,21 @@ jobs:
               import platform
               units = ['CPU_ONLY', 'CPU_AND_GPU', 'CPU_AND_NE', 'ALL'] if platform.machine() == 'arm64' else ['CPU_ONLY']
               jobs = [(n, f, u) for n in FORMS if n != 'detector' for f in FORMS[n] for u in units]
+              broken = []
               for j in jobs:
                   try:
                       r = subprocess.run([sys.executable, __file__, str(tmp), *j], capture_output=True, text=True, timeout=150)
                       said = [l for l in r.stdout.splitlines() if l.startswith('SCANNER_VARIANT')]
+                      if said and 'shipped' in j and 'not a number 0 of' not in said[0]:
+                          broken.append(j)
                       print(said[0] if said else f'SCANNER_VARIANT {" ".join(j)}: exit {r.returncode} {(r.stderr.strip().splitlines() or [""])[-1][:300]}', flush=True)
                   except subprocess.TimeoutExpired:
                       print(f'SCANNER_VARIANT {" ".join(j)}: over 150 s', flush=True)
+              for n, f, u in broken:
+                  try:
+                      subprocess.run([sys.executable, __file__, str(tmp), n, 'walk', u], stderr=subprocess.DEVNULL, timeout=300)
+                  except subprocess.TimeoutExpired:
+                      print(f'SCANNER_WALK {n} {u}: over 300 s', flush=True)
               sys.exit()
           warnings.filterwarnings('ignore')
           name, form, unit = sys.argv[2:5]
@@ -273,6 +281,34 @@ jobs:
           x = (np.arange(math.prod(shape)) % 251 / 250).astype(np.float32).reshape(shape)
           kept = tmp / 'variants' / f'{name}-{form}.mlpackage'
           want_ = tmp / 'variants' / f'{name}.npy'
+          if form == 'walk':
+              # Step by step from the start, until one gives something that is not a number.
+              import asyncio
+              from coremltools.models.ml_program.experimental.debugging_utils import MLModelInspector
+              m = ct.models.MLModel(str(tmp / 'scanner' / f'{name}.mlpackage'), compute_units=unit_, skip_model_load=True)
+              look = MLModelInspector(m, compute_units=unit_)
+              block = list(m.get_spec().mlProgram.functions['main'].block_specializations.values())[0]
+              ops = [o for o in block.operations if o.type != 'const']
+              async def walk():
+                  size, given = {}, {m.get_spec().description.input[0].name: x}
+                  for i in range(0, len(ops), 30):
+                      part = [o.name for op in ops[i:i + 30] for o in op.outputs]
+                      size.update({k: v for k, v in (await look.retrieve_outputs(inputs=given, output_names=part, num_predict_intermediate_outputs=40)).items() if v is not None})
+                      look.clear_cached_models()
+                      for op in ops[i:i + 30]:
+                          for o in op.outputs:
+                              v = size.get(o.name)
+                              if v is not None and v.dtype.kind == 'f' and not np.isfinite(v).all():
+                                  print(f'SCANNER_WALK {name} {unit}: {op.type} {o.name} {v.shape} has {int(np.isnan(v).sum())} not a number, {int(np.isinf(v).sum())} infinite of {v.size}', flush=True)
+                                  for k, a in op.inputs.items():
+                                      for g in a.arguments:
+                                          w = size.get(g.name)
+                                          if w is not None: print(f'SCANNER_WALK    given {k} {g.name} {w.shape} from {w.min()} to {w.max()}', flush=True)
+                                  return
+                      worst = max(((float(np.abs(size[k]).max()), k) for k in part if k in size and size[k].dtype.kind == 'f'), default=None)
+                      print(f'SCANNER_WALK {name} {unit}: steps to {i + 30} fine, largest {worst}, not read {sum(k not in size for k in part)}', flush=True)
+              asyncio.run(walk())
+              sys.exit()
           if form != 'shipped' and not kept.exists():
               import torch
               sys.path[:0] = [str(tmp / 'code'), 'pipeline']
