@@ -33,10 +33,11 @@ Each script's first lines say how to call it. `--part-size 419400000` makes `bui
 
 To include the card scanner (about 213 MB), first run `pipeline/build_scanner.py` on Linux or macOS (it downloads the pinned CardCorpus
 scanner release, checks every file and converts its models to Core ML), then add `--scanner <its folder>` to both the
-`enrich_catalog.py` and the `build_pack.py` line. Without it the app has no camera button. See `docs/SCANNER_RESEARCH.md`.
+`enrich_catalog.py` and the `build_pack.py` line. Without it the app has no camera button. To have it tell normal, holo and reverse holo
+cards apart, train that model with `pipeline/train_finish.py` first and hand it to `build_scanner.py --finish`. See `docs/SCANNER_RESEARCH.md`.
 
 For an update, `build_pack.py --since <every part of the pack before>` puts everything that pack lacks into the first parts and
-says how many of them an app with that pack needs.
+says how many of them an app with that pack needs; `--only-new` writes just those.
 
 Copy the `.papack` file, or its parts, to the iPhone using any of:
 

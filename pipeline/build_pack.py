@@ -15,8 +15,8 @@ Format v3 is the same file, split: every part is a .papack of its own with forma
 its manifest and the same catalog_sha256. --part-size writes <out>-NN-of-MM.papack files no larger than that many bytes.
 Part 1 holds the catalog; images.part and pack_files (every other file) say which part holds what, so the app can tell
 which parts it still needs and take the files it already has from the installed catalog. --since names the parts of the
-pack people have now: whatever is new since then goes first, so an update takes only the first few parts. (Format v2, the
-packs of 2026-12-23, had the artwork and logos in part 1 and no pack_files.)
+pack people have now: whatever is new since then goes first, into parts that hold nothing else, so an update takes only those;
+--only-new writes no others. (Format v2, the packs of 2026-12-23, had the artwork and logos in part 1 and no pack_files.)
 --scanner adds what build_scanner.py wrote, under scanner/ (models, index of card fingerprints, licences).
 """
 import argparse, datetime, hashlib, json, pathlib, shutil, sqlite3, struct, sys
@@ -64,8 +64,11 @@ def main():
     ap.add_argument('--scanner', type=pathlib.Path, help='folder written by build_scanner.py')
     ap.add_argument('--part-size', type=int, help='split into parts no larger than this many bytes')
     ap.add_argument('--since', type=pathlib.Path, nargs='+', default=[], help='every part of the previous pack: files it lacks go into the first parts')
+    ap.add_argument('--only-new', action='store_true', help='with --since: write only the parts an app with the previous pack needs')
     ap.add_argument('--reserve', type=int, default=8 << 20, help='room left in part 1 for the catalog to grow when the part numbers go in')
     a = ap.parse_args()
+    if a.only_new and not (a.since and a.part_size):
+        raise SystemExit('--only-new needs --since and --part-size')
     root = a.root.resolve()
     catalog = a.catalog
     if a.part_size:   # the part numbers go into a copy: the catalog itself is packed, so they must be in it before it is hashed
@@ -114,12 +117,15 @@ def main():
             installed.update({e['path']: e['sha256'] for e in json.loads(f.read(struct.unpack('<Q', f.read(8))[0]))['entries']})
     pictures.sort(key=lambda x: order.get(x[0], 1 << 40))
     rest = [(None, f) for f in sorted(base, key=lambda f: not f[0].startswith('scanner/'))] + pictures
-    rest.sort(key=lambda x: installed.get(x[1][0]) == x[1][2])
-    parts, room = [[]], a.part_size - packed_size([('catalog.sqlite', catalog, '')]) - a.reserve
-    for iid, f in rest:
+    has = lambda f: installed.get(f[0]) == f[2]
+    rest.sort(key=lambda x: has(x[1]))
+    parts, room, new = [[]], a.part_size - packed_size([('catalog.sqlite', catalog, '')]) - a.reserve, 1
+    for n, (iid, f) in enumerate(rest):
         need = packed_size([f]) - 4096
-        if need > room:
+        if need > room or (a.since and has(f) and (n == 0 or not has(rest[n - 1][1]))):
             parts.append([]); room = a.part_size - 4096
+        if not has(f):
+            new = len(parts)
         parts[-1].append((iid, f)); room -= need
     w = sqlite3.connect(catalog)
     w.executemany('UPDATE images SET part=? WHERE image_id=?', [(n, iid) for n, part in enumerate(parts, 1) for iid, _ in part if iid])
@@ -128,12 +134,13 @@ def main():
     digest = sha256(catalog)
     total = catalog.stat().st_size + sum(f[1].stat().st_size for _, f in rest)
     for n, part in enumerate(parts, 1):
+        if a.only_new and n > new:
+            break
         files = ([('catalog.sqlite', catalog, digest)] if n == 1 else []) + [f for _, f in part]
         out = a.out.with_name(f'{a.out.stem}-{n:02d}-of-{len(parts):02d}.papack')
         write_pack(out, files, {'part': n, 'parts': len(parts), 'pack_total_bytes': total}, fixture, digest)
         if out.stat().st_size > a.part_size:
             raise SystemExit(f'{out.name} is larger than --part-size')
-    new = max((n for n, part in enumerate(parts, 1) if any(installed.get(f[0]) != f[2] for _, f in part)), default=1)
     if a.since:
         print(f'an app with the previous pack needs parts 1 to {new}')
     catalog.unlink()

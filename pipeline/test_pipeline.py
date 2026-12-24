@@ -149,7 +149,14 @@ class SplitPackTests(unittest.TestCase):
                                  check=True, capture_output=True, text=True).stdout
             self.assertIn('needs parts 1 to 1\n', out)
             first = [e['path'] for e in read_pack(sorted(t.glob('y-*.papack'))[0])['entries']]
-            self.assertEqual(first[:3], ['catalog.sqlite', 'images/p3.avif', 'images/p10.avif'])
+            self.assertEqual(first, ['catalog.sqlite', 'images/p3.avif', 'images/p10.avif'], 'nothing the app already has')
+            every = [e['path'] for f in sorted(t.glob('y-*.papack')) for e in read_pack(f)['entries']]
+            self.assertEqual(len(every), len(set(every)))
+            subprocess.run(build + ['--out', str(t / 'z.papack'), '--part-size', str(size), '--scanner', str(scanner), '--only-new', '--since', *map(str, files)],
+                           check=True, capture_output=True)
+            update = sorted(t.glob('z-*.papack'))
+            self.assertEqual([f.name for f in update], [f.name.replace('y-', 'z-') for f in sorted(t.glob('y-*.papack'))[:1]])
+            self.assertEqual([e['path'] for e in read_pack(update[0])['entries']], first)
             self.assertEqual(cat.read_bytes(), before, 'the source catalog is left alone')
 
 
