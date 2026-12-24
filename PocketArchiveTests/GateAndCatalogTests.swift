@@ -255,6 +255,12 @@ final class CollectorLevelTests: XCTestCase {
 }
 
 final class ArtworkOwnershipTests: XCTestCase {
+    func testAnAnswerIsKeptUntilTheQuestionChanges() {
+        let last = LastAnswer<String, Int>(); var worked = 0
+        for q in ["a", "a", "bb", "bb", "a"] { XCTAssertEqual(last.to(q) { worked += 1; return q.count }, q.count) }
+        XCTAssertEqual(worked, 3)
+    }
+
     func testAnyPrintingOfThePaintingOwnsTheArtworkPocket() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite"))
         let store = try CatalogStore(root: url.deletingLastPathComponent())

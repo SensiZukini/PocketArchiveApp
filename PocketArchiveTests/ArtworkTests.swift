@@ -208,6 +208,28 @@ final class ArtStoreTests: XCTestCase {
         XCTAssertEqual(s.arts(ArtQuery(names: ["beach"]), scope: .both).map(\.id), [1])
     }
 
+    /// A page with a whole collection on it asks for the same cards every time it is drawn.
+    func testCardsComeOnceAndInTheOrderAskedForAlsoWhenTheyAreRemembered() throws {
+        let s = try store(), ids = ["japanese/a/1", "gone", "english/a/5", "japanese/a/1", "english/a/1"], first = s.cards(ids: ids)
+        XCTAssertEqual(first.map(\.id), ["japanese/a/1", "english/a/5", "english/a/1"])
+        XCTAssertEqual(s.cards(ids: ids), first)
+        XCTAssertEqual(s.cards(ids: ["english/a/2"] + ids).map(\.id), ["english/a/2"] + first.map(\.id), "known and new ones together")
+        XCTAssertEqual(s.card("english/a/1"), first.last); XCTAssertNil(s.card("gone")); XCTAssertEqual(s.cards(ids: []), [])
+        XCTAssertEqual(s.cards(inSet: "english/a").first { $0.id == "english/a/1" }, first.last)
+    }
+
+    /// Drawing a page has its own way into the catalog.
+    func testALongQuestionInTheBackgroundHoldsUpNoPage() throws {
+        let s = try store(), begun = DispatchSemaphore(value: 0), go = DispatchSemaphore(value: 0), over = expectation(description: "the long question is over")
+        DispatchQueue.global().async {
+            _ = try? s.db.query("SELECT 1") { _ in begun.signal(); XCTAssertEqual(go.wait(timeout: .now() + 10), .success, "the page waited for it") }
+            over.fulfill()
+        }
+        begun.wait()
+        XCTAssertTrue(Thread.isMainThread); XCTAssertEqual(s.card("english/a/1")?.id, "english/a/1")
+        go.signal(); wait(for: [over], timeout: 20)
+    }
+
     func testNamesOfWhatWasAskedFor() {
         XCTAssertEqual(ArtQuery(names: ["beach", "sky", "moon"]), ArtQuery(scenes: ["beach", "moon"], colors: ["sky"]))
         XCTAssertEqual(ArtQuery(scenes: ["beach"], colors: ["blue"], tone: .vivid).title { _ in "Beach" }, "Beach, blue, vivid"); XCTAssertEqual(ArtQuery().title { _ in nil }, "All artwork")

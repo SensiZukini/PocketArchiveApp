@@ -70,19 +70,37 @@ final class CatalogStore: @unchecked Sendable {
                        [.text(id), .int(limit), .int(offset)], map: mapCard)) ?? []
     }
 
-    func card(_ id: String) -> Card? {
-        try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id=?", [.text(id)], map: mapCard).first
-    }
+    func card(_ id: String) -> Card? { cards(ids: [id]).first }
 
+    private let shelfLock = NSLock()
+    private var shelf: [String: Card] = [:]
+    static let shelfRoom = 20_000
+
+    /// Cards by their id, in the order asked for, each once. They are remembered: a page with a whole collection on it asks for
+    /// the same thousands every time it is drawn.
     func cards(ids: [String]) -> [Card] {
         guard !ids.isEmpty else { return [] }
-        var out: [Card] = []
-        for chunk in stride(from: 0, to: ids.count, by: 500).map({ Array(ids[$0..<min($0 + 500, ids.count)]) }) {
-            let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
-            out += (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id IN (\(marks))", chunk.map { .text($0) }, map: mapCard)) ?? []
+        var found: [String: Card] = [:], missing: [String] = [], order: [String] = [], seen = Set<String>()
+        shelfLock.lock()
+        for id in ids where seen.insert(id).inserted {
+            order.append(id)
+            if let c = shelf[id] { found[id] = c } else { missing.append(id) }
         }
-        let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-        return out.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
+        shelfLock.unlock()
+        if !missing.isEmpty {
+            var fresh: [Card] = []
+            for i in stride(from: 0, to: missing.count, by: 500) {
+                let chunk = missing[i..<min(i + 500, missing.count)]
+                let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                fresh += (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id IN (\(marks))", chunk.map { .text($0) }, map: mapCard)) ?? []
+            }
+            for c in fresh { found[c.id] = c }
+            shelfLock.lock()
+            if shelf.count + fresh.count > Self.shelfRoom { shelf = [:] }
+            for c in fresh { shelf[c.id] = c }
+            shelfLock.unlock()
+        }
+        return order.compactMap { found[$0] }
     }
 
     func cards(species dex: Int, scope: LanguageScope) -> [Card] {

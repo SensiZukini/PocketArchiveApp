@@ -790,6 +790,18 @@ struct FilteredCards: View {
     }
 }
 
+/// Keeps the last answer, so that a page drawn again for another reason, such as typing in its search field, doesn't work it
+/// out anew.
+final class LastAnswer<Question: Equatable, Answer> {
+    private var last: (question: Question, answer: Answer)?
+    func to(_ question: Question, _ work: () -> Answer) -> Answer {
+        if let last, last.question == question { return last.answer }
+        let answer = work()
+        last = (question, answer)
+        return answer
+    }
+}
+
 // MARK: Empty states and notices
 
 struct EmptyStateView: View {

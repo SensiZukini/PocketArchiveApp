@@ -24,9 +24,8 @@ extension CardCondition {
 struct OwnedCard: Identifiable {
     let card: Card
     let holdings: [Holding]
+    let copies: Int
     var id: String { card.id }
-    var copies: Int { holdings.reduce(0) { $0 + $1.quantity } }
-    var changed: Date { holdings.map(\.updatedAt).max() ?? .distantPast }
 }
 
 /// Your cards, straight away. The sets they belong to and what they add up to are each a tab beside them.
@@ -39,6 +38,10 @@ struct CollectionHome: View {
     @State private var tab = Part.cards
     @State private var query = ""
     @State private var value: CollectionValue?
+    @State private var shelf = LastAnswer<Shelf, [OwnedCard]>()
+
+    /// What the list of owned cards depends on.
+    private struct Shelf: Equatable { let records: [ObjectIdentifier], changed: Date?, order: String, catalog: ObjectIdentifier? }
 
     enum Part: String, CaseIterable { case cards, sets, insights }
     enum Sorting: String, CaseIterable, Identifiable {
@@ -49,7 +52,7 @@ struct CollectionHome: View {
     }
 
     var body: some View {
-        let owned = ownedCards()
+        let owned = shelf.to(Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init))) { ownedCards() }
         let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         Group {
             if holdings.isEmpty {
@@ -218,10 +221,11 @@ struct CollectionHome: View {
 
     private func ownedCards() -> [OwnedCard] {
         guard let catalog = model.catalog, !holdings.isEmpty else { return [] }
-        let byCard = Dictionary(grouping: holdings, by: \.cardID)
-        let list = catalog.cards(ids: Array(byCard.keys)).compactMap { c in byCard[c.id].map { OwnedCard(card: c, holdings: $0) } }
+        let pairs = holdings.map { ($0.cardID, $0) }                      // last changed first, as they come
+        let byCard = Dictionary(grouping: pairs) { $0.0 }.mapValues { $0.map(\.1) }
+        let list = catalog.cards(ids: pairs.map(\.0)).map { c in OwnedCard(card: c, holdings: byCard[c.id] ?? [], copies: (byCard[c.id] ?? []).reduce(0) { $0 + $1.quantity }) }
         switch Sorting(rawValue: sortRaw) ?? .recent {
-        case .recent: return list.sorted { $0.changed > $1.changed }
+        case .recent: return list
         case .name: return list.sorted { $0.card.title.localizedStandardCompare($1.card.title) == .orderedAscending }
         case .copies: return list.sorted { ($0.copies, $1.card.title) > ($1.copies, $0.card.title) }
         case .set:
@@ -494,6 +498,7 @@ struct HoldingEditor: View {
         .navigationTitle("Copy").navigationBarTitleDisplayMode(.inline)
         .toolbar { NavigationLink("Open card", value: Route.card(holding.cardID)) }
         .onChange(of: holding.quantity) { holding.updatedAt = Date() }
+        .onChange(of: holding.variantID) { holding.updatedAt = Date() }      // another version has another price
         .confirmationDialog("Remove this copy from your collection?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 context.insert(ActivityEvent(kind: "remove", summary: "Removed \(model.catalog?.card(holding.cardID)?.title ?? holding.cardID)", cardID: holding.cardID))
