@@ -24,6 +24,7 @@ fetch_set_marks.py   set logos (960 px) and symbols (480 px)
 compute_artwork.py   colours of every illustration, SigLIP 2 embedding of every painting
 tag_contact_sheets.py  random samples per artwork tag, for the check by eye
 build_scanner.py     the scanner's models as Core ML, its index and settings (Linux or macOS)
+train_finish.py      the scanner's finish model (normal, holo, reverse holo), from the pack's own pictures
 enrich_catalog.py    card text, links, distributions, cameos, similar cards, colours, tags -> catalog.sqlite
 build_pack.py        catalog.sqlite + images + species art + scanner -> .papack, or numbered parts with --part-size;
                      --since <previous parts> puts what that pack lacks first

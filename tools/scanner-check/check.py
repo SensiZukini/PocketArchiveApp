@@ -3,13 +3,15 @@
 
     swiftc -O -o scanner-check tools/scanner-check/main.swift PocketArchive/Scanner/{ScanGeometry,CardDetector,NumberReader,ScanIndex,ScanFusion,CardFinish,NumberLayers,CardScanner}.swift
     python tools/scanner-check/check.py --runner ./scanner-check --pack <build_scanner.py folder> --code <pokemon-card-scanner checkout> \\
-        --weights <hf snapshot> --photos photos.json --out results.jsonl [--shard 0/4]
+        --weights <hf snapshot> --photos photos.json --out results.jsonl [--shard 0/4] \\
+        [--finish resnet10t finish.pt --catalog catalog.sqlite]
 
 photos.json: [{"file": path, "truth": "<set>/<card>", "guide": [l, t, r, b] as shares of the photo or null, "group": name}].
 In a photo with several cards the one nearest the guide's middle counts, or without a guide the largest.
 Prints how often the first answer, and one of the first five, is the labelled printing; and how often it was sure and wrong.
+A photo with a "finish" (normal, holo or reverse) also counts how often that one is picked of those the card comes in.
 """
-import argparse, collections, json, pathlib, struct, subprocess, sys, time
+import argparse, collections, json, pathlib, sqlite3, struct, subprocess, sys, time
 
 import numpy as np
 
@@ -131,17 +133,42 @@ def report(rows):
         print(f"{g:22} {n:5} photos | first answer right {first / n:6.1%} | among five {five / n:6.1%} | sure {len(sure) / n:6.1%}, of those wrong {wrong} ({wrong / max(1, len(sure)):.1%})")
 
 
+def report_finishes(rows, catalog):
+    """The version is picked as the app does (ScanVersion.swift): the likeliest of the card's own, asked for below 0.80."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'pipeline'))
+    from build_scanner import FINISHES
+    kind = {f: n for n, group in enumerate(FINISHES) for f in group}
+    db = sqlite3.connect(f'file:{catalog}?mode=ro', uri=True)
+    counts = collections.defaultdict(collections.Counter)
+    for r in rows:
+        if not r.get('finish') or not r['card'] or not r['card']['finish']:
+            continue
+        kinds = sorted({kind[f] for f, in db.execute('SELECT finish FROM variants WHERE card_id=?', (r['truth'],)) if f in kind})
+        want = {'normal': 0, 'holo': 1, 'reverse': 2}[r['finish']]
+        if want == 0 and 0 not in kinds:   # marked "no reverse", and the card is always a holo
+            want = 1
+        if len(kinds) < 2 or want not in kinds:
+            continue
+        p = np.exp([r['card']['finish'][k] for k in kinds]); p /= p.sum()
+        right, sure = kinds[int(p.argmax())] == want, p.max() >= 0.80
+        for group in (r['finish'], 'all finishes'):
+            counts[group].update(photos=1, right=right, sure=sure, sure_right=sure and right)
+    for group, c in sorted(counts.items(), key=lambda x: x[1]['photos']):
+        print(f"{group:14s} {c['photos']:5d}  right {c['right'] / c['photos']:.1%}  not asked {c['sure'] / c['photos']:.1%}, of those right {c['sure_right'] / max(1, c['sure']):.1%}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     for k in ('runner', 'pack', 'code', 'weights', 'photos', 'out'):
         ap.add_argument('--' + k, required=True, type=pathlib.Path)
     ap.add_argument('--shard', default='0/1'); ap.add_argument('--limit', type=int); ap.add_argument('--threads', type=int, default=1)
+    ap.add_argument('--finish', nargs=2, metavar=('ARCH', 'WEIGHTS')); ap.add_argument('--catalog', type=pathlib.Path)
     a = ap.parse_args()
     k, n = map(int, a.shard.split('/'))
     photos = json.loads(a.photos.read_text())[k::n][:a.limit]
     key = lambda p: (p['file'], str(p.get('guide')))   # a photo of a page is listed once for every card in it
     done = {key(r): r for r in map(json.loads, a.out.open())} if a.out.exists() else {}
-    runner = Runner(a.runner, a.pack, Models(a.weights, a.code, a.threads))
+    runner = Runner(a.runner, a.pack, Models(a.weights, a.code, a.threads, a.finish))
     with a.out.open('a') as f:
         last = None
         for p in photos:
@@ -154,7 +181,10 @@ def main():
             row = {**p, 'cards': len(r['cards']), 'sec': round(time.time() - t, 2), 'card': labelled(r['cards'], p.get('guide'), rgb.shape[1], rgb.shape[0])}
             f.write(json.dumps(row) + '\n'); f.flush()
             done[key(p)] = row
-    report([done[key(p)] for p in photos])
+    rows = [done[key(p)] for p in photos]
+    report(rows)
+    if a.catalog:
+        report_finishes(rows, a.catalog)
 
 
 if __name__ == '__main__':

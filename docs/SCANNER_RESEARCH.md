@@ -29,7 +29,9 @@ Then the number, the language, the picker and the sets of the cards beside it se
 | File | What |
 |---|---|
 | `ScanGeometry`, `CardDetector`, `NumberReader`, `ScanIndex`, `ScanFusion`, `CardScanner` | the scanner itself, in plain Swift; also builds on Linux |
-| `CoreMLScanModels` | the five models as Core ML, compiled once on the phone |
+| `CoreMLScanModels` | the models as Core ML, compiled once on the phone |
+| `NumberLayers` | the number reader's last layers (an LSTM), worked out with Accelerate: Core ML is very slow at them |
+| `CardFinish`, `ScanVersion` | what the finish model saw, and which of the card's versions that makes it |
 | `ScanTracker`, `ScannerReader` | follows the cards in the live picture and takes each one once |
 | `CameraFeed`, `ScanSession`, `ScanScreen` | camera, state, the screen |
 | `ScanBasket`, `ScanReview` | the cards scanned so far; nothing joins the collection before the user adds it |
