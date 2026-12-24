@@ -172,6 +172,29 @@ def write_index(get, out, keep):
 
 # ---- models ------------------------------------------------------------------------------------------------------
 
+def attention_from_zero(limit):
+    """Upstream's clamped_attention for the matcher and the picker, with every row's largest number taken off before the
+    softmax. That leaves the softmax as it is, and what is then below -256 counts nothing either way. Without it, Core ML
+    on an Apple chip's processor (macOS 15) answers softmax over 16-bit numbers up to 64,000 with "not a number"."""
+    import contextlib, math
+    import torch.nn.functional as F
+
+    def attention(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
+        assert attn_mask is None and not is_causal and dropout_p == 0.0
+        s = scale if scale is not None else 1 / math.sqrt(q.shape[-1])
+        x = ((q * (s / 16)) @ (k / 16).transpose(-2, -1)).clamp(-limit / 256, limit / 256)
+        return ((x - x.amax(-1, keepdim=True)).clamp(min=-1.0) * 256).softmax(dim=-1) @ v
+
+    @contextlib.contextmanager
+    def use():
+        original, F.scaled_dot_product_attention = F.scaled_dot_product_attention, attention
+        try:
+            yield
+        finally:
+            F.scaled_dot_product_attention = original
+    return use()
+
+
 def convert_models(get, out, code, finish):
     warnings.filterwarnings('ignore')
     sys.path.insert(0, str(code))
@@ -180,6 +203,7 @@ def convert_models(get, out, code, finish):
     from cardcorpus_scanner import detector, number_reader, tower
     from cardcorpus_scanner.scanner import load_config
     cfg = load_config(get('pipeline.json').parent)
+    tower.clamped_attention = attention_from_zero
     F = torch.nn.functional
 
     class Normalised(torch.nn.Module):
@@ -257,12 +281,12 @@ def convert_models(get, out, code, finish):
                                'GlobalAveragePool': lambda: t[0].mean((2, 3), keepdim=True)}[op]()
             return v[self.output]
 
-    def save(model, name, given, gives, example):
+    def save(model, name, given, gives, example, precision=ct.precision.FLOAT16):
         model = model.eval()
         with torch.no_grad():
             traced = torch.jit.trace(model, example, check_trace=False)
         ml = ct.convert(traced, inputs=[given], outputs=[ct.TensorType(name=gives, dtype=np.float32)], convert_to='mlprogram',
-                        minimum_deployment_target=ct.target.iOS17, compute_precision=ct.precision.FLOAT16, skip_model_load=True)
+                        minimum_deployment_target=ct.target.iOS17, compute_precision=precision, skip_model_load=True)
         ml.author = 'CardCorpus (cardcorpus/pokemon-card-scanner), converted for Pocket Archive'
         p = out / f'{name}.mlpackage'
         shutil.rmtree(p, ignore_errors=True)
@@ -307,7 +331,8 @@ def convert_models(get, out, code, finish):
     want = onnxruntime.InferenceSession(str(get('models/language-classifier.onnx')), providers=['CPUExecutionProvider']).run(None, {'image': x.numpy()})[0]
     if np.abs(graph(x).numpy() - want).max() > 1e-3:
         raise SystemExit('the language model does not match its ONNX file')
-    save(Normalised(graph, cfg['embedder']), 'language', tensor('card', 1, 3, 336, 448), 'logits', torch.rand(1, 3, 336, 448))
+    # In 32 bits: small enough, closer to the original, and Core ML on an Intel Mac (macOS 15) can't run it in 16.
+    save(Normalised(graph, cfg['embedder']), 'language', tensor('card', 1, 3, 336, 448), 'logits', torch.rand(1, 3, 336, 448), ct.precision.FLOAT32)
 
 
 def write_heads(get, out, code):

@@ -5,12 +5,12 @@ import Foundation
 /// The scanner's models on the iPhone's own chip. The pack brings them as Core ML packages; they are compiled for
 /// this phone once and the result is kept.
 final class CoreMLScanModels: ScanModels {
-    private let detector: SafeModel<MLModel>, matcher: SafeModel<MLModel>, picker: SafeModel<MLModel>, language: SafeModel<MLModel>, finish: SafeModel<MLModel>?
+    private let detector: MLModel, matcher: MLModel, picker: MLModel, language: MLModel, finish: MLModel?
     /// The number reader: whole in the first packs; since then its first half, with the second in `layers`.
-    private let reader: SafeModel<MLModel>, layers: NumberLayers?
+    private let reader: MLModel, layers: NumberLayers?
     private static let halfBatch = 60
-    /// The models that this phone's fast chips got wrong and its processor took over.
-    var moved: [String] { [("detector", detector), ("matcher", matcher), ("picker", picker), ("language", language), ("number-reader", reader)].filter(\.1.moved).map(\.0) + (finish?.moved == true ? ["finish"] : []) }
+    /// Whether the matcher has given a proper answer yet.
+    private var matches = false
 
     /// The models a scanner folder brings that this app runs, and what their compiled copies are called.
     static func needed(in folder: URL) throws -> [(name: String, copy: String)] {
@@ -25,9 +25,8 @@ final class CoreMLScanModels: ScanModels {
 
     /// The models in `folder` (a scanner folder from a pack), compiled into `cache` unless they already are.
     init(folder: URL, cache: URL, units: MLComputeUnits = .all) async throws {
-        var loaded: [String: SafeModel<MLModel>] = [:]
-        let config = MLModelConfiguration(), processor = MLModelConfiguration()
-        processor.computeUnits = .cpuOnly
+        var loaded: [String: MLModel] = [:]
+        let config = MLModelConfiguration()
         #if targetEnvironment(simulator)
         config.computeUnits = .cpuOnly
         #else
@@ -35,10 +34,7 @@ final class CoreMLScanModels: ScanModels {
         #endif
         let needed = try Self.needed(in: folder)
         for (name, copy) in needed {
-            do {
-                let file = try await Self.compiled(name, copy, folder, cache)
-                loaded[name] = SafeModel(try await MLModel.load(contentsOf: file, configuration: config)) { try MLModel(contentsOf: file, configuration: processor) }
-            }
+            do { loaded[name] = try await MLModel.load(contentsOf: Self.compiled(name, copy, folder, cache), configuration: config) }
             catch let e as ScannerError { throw e }
             catch { throw ScannerError.model("\(name): \(error.localizedDescription)") }
         }
@@ -71,7 +67,13 @@ final class CoreMLScanModels: ScanModels {
         c.write(to: made)
         return try run(detector, "image", MLFeatureValue(pixelBuffer: made), "cells", count: 15 * (c.width / 4) * (c.height / 4))
     }
-    func fingerprints(_ x: [Float]) throws -> [Float] { try run(matcher, "cards", array(x, [4, 3, 224, 224]), "fingerprints", count: 4 * 512) }
+    func fingerprints(_ x: [Float]) throws -> [Float] {
+        let f = try run(matcher, "cards", array(x, [4, 3, 224, 224]), "fingerprints", count: 4 * 512)
+        // An older pack's matcher on the processor of iOS 17 or 18 (docs/SCANNER_RESEARCH.md): nothing would ever be found, so say why.
+        matches = matches || f.allSatisfy(\.isFinite)
+        guard matches else { throw ScannerError.model("the card matcher of the installed pack gives no answers on this iPhone") }
+        return f
+    }
     func printFingerprint(_ x: [Float]) throws -> [Float] { try run(picker, "card", array(x, [1, 3, 448, 320]), "fingerprint", count: 512) }
     func characters(_ x: [Float]) throws -> [Float] {
         guard let layers else { return try run(reader, "strips", array(x, [180, 1, 48, 384]), "logits", count: nil) }
@@ -92,10 +94,7 @@ final class CoreMLScanModels: ScanModels {
         MLFeatureValue(shapedArray: MLShapedArray<Float>(scalars: x, shape: shape))
     }
 
-    private func run(_ model: SafeModel<MLModel>, _ input: String, _ value: MLFeatureValue, _ output: String, count: Int?) throws -> [Float] {
-        try model.answer { try Self.ask($0, input, value, output, count: count) }
-    }
-    private static func ask(_ model: MLModel, _ input: String, _ value: MLFeatureValue, _ output: String, count: Int?) throws -> [Float] {
+    private func run(_ model: MLModel, _ input: String, _ value: MLFeatureValue, _ output: String, count: Int?) throws -> [Float] {
         let out = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: [input: value]))
         guard let a = out.featureValue(for: output)?.multiArrayValue else { throw ScannerError.model("no \(output)") }
         let numbers = MLShapedArray<Float>(converting: a).scalars   // in order, whatever padding the chip left between rows

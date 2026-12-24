@@ -101,7 +101,6 @@ final class ScannerModelsTests: XCTestCase {
                 XCTAssertGreaterThan(agree, 0.99, name)
             }
         }
-        print("SCANNER_MOVED to the processor: \((m as? CoreMLScanModels)?.moved ?? [])")
     }
     /// How far two rows of numbers rise and fall together, 1 when they are the same.
     private static func alike(_ a: [Float], _ b: [Float]) -> Double {

@@ -6,7 +6,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); app=$(cd "$here/../../PocketArchive/Scanner" && pwd); package=$2
 if [ "$1" = build ]; then
   mkdir -p "$package/Sources/PocketArchive" "$package/Tests/PocketArchiveTests"
-  for f in ScanGeometry CardDetector NumberReader ScanIndex ScanFusion CardFinish NumberLayers CardScanner ScanTracker ScannerReader SafeModel CoreMLScanModels RGBImage+CoreVideo; do
+  for f in ScanGeometry CardDetector NumberReader ScanIndex ScanFusion CardFinish NumberLayers CardScanner ScanTracker ScannerReader CoreMLScanModels RGBImage+CoreVideo; do
     cp "$app/$f.swift" "$package/Sources/PocketArchive/"
   done
   cp "$here/ScannerModelsTests.swift" "$package/Tests/PocketArchiveTests/"

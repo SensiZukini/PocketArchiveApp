@@ -57,7 +57,7 @@ halves: the picture layers as Core ML, and the rest as plain numbers that `Numbe
 printing, language, stamp and finish are looked at in parallel. How much that saves on an iPhone is for the owner to say.
 
 `pipeline/build_scanner.py` downloads the pinned release, checks every file's SHA-256, keeps the English and Japanese references
-and converts the models to 16-bit Core ML. `build_pack.py --scanner` puts the result into the pack (about 213 MB). None of it is in
+and converts the models to Core ML, all but the language model in 16 bits. `build_pack.py --scanner` puts the result into the pack (about 213 MB). None of it is in
 the repo.
 
 ## How well it does
@@ -107,13 +107,18 @@ Italian or English, 1999 to 2026; no Japanese ones). One look each, through the 
 
 **The real Core ML models with the app's code**: the CI job `scanner` compares each model's answers with PyTorch's, then scans upstream's
 six example pages, once as photos and once as a live picture, and fails unless all 48 English and Japanese cards come out right. It runs
-straight on a Mac (`tools/scanner-check/mac-tests.sh`), not in the iOS simulator: there, on an Intel Mac, Core ML answers the matcher with
-zeros and the picker with nonsense, while the same matcher file on the same Mac outside the simulator agrees with PyTorch (correlation
-0.999999). Why the simulator fails is not known. The other models agree in the simulator too.
+straight on Macs (`tools/scanner-check/mac-tests.sh`), not in the iOS simulator: there, on an Intel Mac, Core ML answers the matcher with
+zeros and the picker with nonsense, while the same files are right on that Mac outside the simulator. Why is not known.
 
-**When a chip gets a model wrong:** on GitHub's Apple-silicon Mac (macOS 15) the matcher answers "not a number" with every chip allowed.
-On the owner's iPhone the same file finds the right cards. In case another iPhone behaves like that Mac, `SafeModel.swift` looks at every
-answer: where one holds something that is no number, the processor is asked the same, and once that does better, that model stays there.
+What older Core ML gets wrong. macOS 26 does all of it right, and the models are now written so that macOS 15 does too:
+
+- On an Apple chip's processor the matcher answered "not a number": a softmax over 16-bit numbers up to 64,000. `build_scanner.py` takes
+  every row's largest number off first. On 54 real cards that changes nothing (cosine 1.0000; in 16 bits as close to the original as before).
+- On an Intel Mac the language model doesn't run in 16 bits, so it is kept in 32. That is also closer to the original: in 16 bits the app
+  would have treated 10 of the 1,290 photographed cards differently.
+
+Packs up to 2026-12-24 have both models in their old form, which finds the right cards on the owner's iPhone. An iPhone that runs that matcher
+on its processor under iOS 17 or 18 would find nothing; the app then says so. The new forms have not been on an iPhone yet.
 
 **On a real iPhone:** the owner tried preview 42 on 2026-12-24. Single cards came out right within 3 to 5 seconds, also ones with the same
 artwork and different numbers, without freezing or noticeable heat. That is a first impression by one person, not a measurement.
