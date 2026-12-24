@@ -106,6 +106,9 @@ struct SpreadCard: Hashable, Identifiable {
 
     /// How much of the picture is close to a colour, 0...1.
     func covers(_ c: Lab) -> Double { tones.reduce(0) { $0 + $1.share * max(0, 1 - $1.lab.distance(c) / 0.24) } }
+    /// What it costs to stand where a colour is wanted: how little of it there is, and how far off the rest is. Far off costs
+    /// much more than a little off, so no pocket pays for all the others.
+    func misses(_ c: Lab) -> Double { tones.reduce(1 - covers(c)) { let d = $1.lab.distance(c) / 0.24; return $0 + 0.35 * $1.share * d * d } }
     /// How different two pictures' colours are: 0 for the same, about 0.3 and up for nothing in common.
     func difference(_ o: SpreadCard) -> Double {
         func way(_ x: [Tone], _ y: [Tone]) -> Double { x.reduce(0) { s, t in s + t.share * (y.lazy.map { $0.lab.distance(t.lab) }.min() ?? 0.4) } }
@@ -239,13 +242,13 @@ enum SpreadPlanner {
             let columns = Dictionary(grouping: open, by: shape.across)
             let rated = ways.enumerated().map { i, ramp -> (Int, Double) in
                 var cost = 0.0
-                for (x, spots) in columns { let t = aim(ramp, x); cost += board.pool.map { 1 - $0.covers(t) }.sorted().prefix(spots.count).reduce(0, +) }
-                for (a, c) in kept { cost += 2 * (1 - c.covers(aim(ramp, shape.across(a)))) }
+                for (x, spots) in columns { let t = aim(ramp, x); cost += board.pool.map { $0.misses(t) }.sorted().prefix(spots.count).reduce(0, +) }
+                for (a, c) in kept { cost += 2 * c.misses(aim(ramp, shape.across(a))) }
                 return (i, cost / Double(open.count + kept.count))
             }.sorted { $0.1 < $1.1 }
             let good = rated.filter { $0.1 <= rated[0].1 + 0.12 }.prefix(8)
             let ramp = ways[good[good.startIndex + variation % good.count].0]
-            board.solve(own: { a, c in 1 - c.covers(aim(ramp, shape.across(a))) }, beside: 0.35, mirrored: 0)
+            board.solve(own: { a, c in c.misses(aim(ramp, shape.across(a))) }, beside: 0.35, mirrored: 0)
             let fit = open.compactMap { a in board.at[a].map { $0.covers(aim(ramp, shape.across(a))) } }
             let words = ramp.map { $0.title.lowercased() }
             let way = "\(words.first!) on the left to \(words.last!) on the right"
@@ -255,10 +258,12 @@ enum SpreadPlanner {
             guard !measured.isEmpty else { return nil }
             let themes = NamedColor.allCases.map { c -> (NamedColor, Double) in
                 let lab = Lab(hex: c.hex)
-                return (c, board.pool.map { $0.covers(lab) }.sorted(by: >).prefix(open.count).reduce(0, +) + 3 * kept.values.reduce(0) { $0 + $1.covers(lab) })
+                let could: Double = board.pool.map { $0.covers(lab) }.sorted(by: >).prefix(open.count).reduce(0, +)
+                let has: Double = kept.values.reduce(0) { $0 + $1.covers(lab) }
+                return (c, could + 3 * has)
             }.sorted { $0.1 > $1.1 }
             let theme = themes[variation % min(5, themes.count)].0, lab = Lab(hex: theme.hex)
-            board.solve(own: { a, c in 0.45 * (1 - c.covers(lab)) + 0.12 * abs(c.vivid - (1 - abs(shape.across(a) - 0.5) * 1.2)) }, beside: 0.08, mirrored: 1.6)
+            board.solve(own: { a, c in 0.45 * c.misses(lab) + 0.12 * abs(c.vivid - (1 - abs(shape.across(a) - 0.5) * 1.2)) }, beside: 0.08, mirrored: 1.6)
             let pairs = open.compactMap { a -> Double? in
                 guard let m = shape.mirror(a), let x = board.at[a], let y = board.at[m], a.page < m.page || (a.page == m.page && a.slot < m.slot) || kept[m] != nil else { return nil }
                 return x.difference(y)
@@ -424,40 +429,68 @@ enum SpreadPlanner {
         mutating func solve(own: (SlotAddress, SpreadCard) -> Double, beside: Double, mirrored: Double) {
             let spots = open.filter { !fixed.contains($0) }
             guard !spots.isEmpty, !pool.isEmpty else { return }
-            var spare = pool
-            func cost(_ a: SlotAddress, _ c: SpreadCard, ignoring b: SlotAddress? = nil) -> Double {
-                var sum = own(a, c)
-                for n in shape.neighbours(a) where n.at != b {
-                    guard let o = at[n.at] else { continue }
-                    sum += beside * (n.seam ? 0.6 : 1) * c.difference(o)
-                    if c.dex != 0 && c.dex == o.dex { sum += 0.5 }
-                    if let x = c.card.credit, x == o.card.credit { sum += 0.03 }
+            // Pockets and cards by number, so that two pictures are compared once at most and the rest is looked up.
+            let there = at.sorted { ($0.key.page, $0.key.slot) < ($1.key.page, $1.key.slot) }
+            let places = spots + there.map(\.key), cards = pool + there.map(\.value), n = cards.count
+            let number = Dictionary(uniqueKeysWithValues: places.enumerated().map { ($1, $0) })
+            let near = spots.map { a in shape.neighbours(a).compactMap { x in number[x.at].map { (at: $0, weight: beside * (x.seam ? 0.6 : 1)) } } }
+            let facing = spots.map { a in mirrored > 0 ? shape.mirror(a).flatMap { number[$0] } ?? -1 : -1 }
+            let alone = spots.map { a in pool.map { own(a, $0) + ($0.owned ? 0 : 0.02) } }
+            let look = cards.map(\.look), dex = cards.map(\.dex), light = cards.map(\.light)
+            var artists: [String: Int] = [:]
+            let artist = cards.map { c in c.card.credit.map { x in artists[x] ?? { artists[x] = artists.count; return artists[x]! }() } ?? -1 }
+            var apart = [Double](repeating: -1, count: n * n)
+            func difference(_ i: Int, _ j: Int) -> Double {
+                let k = i < j ? i * n + j : j * n + i
+                if apart[k] < 0 { apart[k] = cards[i].difference(cards[j]) }
+                return apart[k]
+            }
+            var on = Array(repeating: -1, count: spots.count) + there.indices.map { pool.count + $0 }   // the card in each place
+            func cost(_ a: Int, _ c: Int, ignoring b: Int = -1) -> Double {
+                var sum = alone[a][c]
+                for (k, weight) in near[a] where k != b && on[k] >= 0 {
+                    let o = on[k]
+                    sum += weight * difference(c, o)
+                    if dex[c] != 0 && dex[c] == dex[o] { sum += 0.5 }
+                    if artist[c] >= 0 && artist[c] == artist[o] { sum += 0.03 }
                 }
-                if mirrored > 0, let m = shape.mirror(a), m != b, let o = at[m] { sum += mirrored * (c.difference(o) + 0.3 * abs(c.light - o.light)); if c.dex != 0 && c.dex == o.dex { sum += 0.1 } }
-                for (k, o) in at where k != a && k != b && (o.look != 0 && o.look == c.look || o.dex != 0 && o.dex == c.dex) { sum += o.look == c.look && c.look != 0 ? 0.8 : 0.12 }
-                return sum + (c.owned ? 0 : 0.02)
+                let m = facing[a]
+                if m >= 0 && m != b && on[m] >= 0 { sum += mirrored * (difference(c, on[m]) + 0.3 * abs(light[c] - light[on[m]])); if dex[c] != 0 && dex[c] == dex[on[m]] { sum += 0.1 } }
+                if look[c] != 0 || dex[c] != 0 {
+                    for k in on.indices where k != a && k != b && on[k] >= 0 {
+                        let o = on[k]
+                        if look[c] != 0 && look[c] == look[o] { sum += 0.8 } else if dex[c] != 0 && dex[c] == dex[o] { sum += 0.12 }
+                    }
+                }
+                return sum
+            }
+            var spare = Array(pool.indices)
+            func best(_ a: Int) -> (index: Int, cost: Double)? {
+                var out: (index: Int, cost: Double)?
+                for (i, c) in spare.enumerated() where alone[a][c] < out?.cost ?? .infinity {   // it can only get dearer than it is alone
+                    let x = cost(a, c)
+                    if x < out?.cost ?? .infinity { out = (i, x) }
+                }
+                return out
             }
             // The middle first: it matters most and has the most neighbours.
-            for a in spots.sorted(by: { (abs(shape.across($0) - 0.5), $0.page, $0.slot) < (abs(shape.across($1) - 0.5), $1.page, $1.slot) }) {
-                guard let i = spare.indices.min(by: { cost(a, spare[$0]) < cost(a, spare[$1]) }) else { break }
-                at[a] = spare.remove(at: i)
+            for a in spots.indices.sorted(by: { (abs(shape.across(spots[$0]) - 0.5), $0) < (abs(shape.across(spots[$1]) - 0.5), $1) }) {
+                guard let b = best(a) else { break }
+                on[a] = spare.remove(at: b.index)
             }
-            for _ in 0..<4 {
+            for _ in 0..<6 {
                 var better = false
-                for a in spots {
-                    guard let now = at[a] else { continue }
-                    let have = cost(a, now)
-                    if let i = spare.indices.min(by: { cost(a, spare[$0]) < cost(a, spare[$1]) }), cost(a, spare[i]) < have - 1e-6 { at[a] = spare[i]; spare[i] = now; better = true }
-                    for b in spots where b != a {
-                        guard let x = at[a], let y = at[b] else { continue }
-                        let before = cost(a, x, ignoring: b) + cost(b, y, ignoring: a)
-                        let after = cost(a, y, ignoring: b) + cost(b, x, ignoring: a)
-                        if after < before - 1e-6 { at[a] = y; at[b] = x; better = true }
+                for a in spots.indices where on[a] >= 0 {
+                    if let b = best(a), b.cost < cost(a, on[a]) - 1e-6 { swap(&on[a], &spare[b.index]); better = true }
+                    for b in spots.indices where b != a && on[b] >= 0 {
+                        let before = cost(a, on[a], ignoring: b) + cost(b, on[b], ignoring: a)
+                        if cost(a, on[b], ignoring: b) + cost(b, on[a], ignoring: a) < before - 1e-6 { on.swapAt(a, b); better = true }
                     }
                 }
                 if !better { break }
             }
-            pool = spare
+            for (a, place) in spots.enumerated() where on[a] >= 0 { at[place] = pool[on[a]] }
+            pool = spare.map { pool[$0] }
         }
     }
 }

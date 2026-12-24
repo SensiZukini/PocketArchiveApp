@@ -472,17 +472,18 @@ private struct SheetSketch: View {
     @Environment(\.theme) private var theme
     var body: some View {
         Canvas { ctx, size in
-            let gap = 5.0, h = 431.8, w = sheets.reduce(0) { $0 + $1.size.width }
-            let k = min(size.height / max(sheets.map(\.size.height).max() ?? h, 300), (size.width - gap * Double(max(sheets.count - 1, 0))) / max(w, 1))
-            var x = (size.width - w * k - gap * Double(max(sheets.count - 1, 0))) / 2
+            let gaps: CGFloat = 5 * CGFloat(max(sheets.count - 1, 0))
+            let wide: CGFloat = sheets.reduce(0) { $0 + $1.size.width }, tall: CGFloat = sheets.map(\.size.height).max() ?? 431.8
+            let k: CGFloat = min(size.height / max(tall, 300), (size.width - gaps) / max(wide, 1))
+            var x: CGFloat = (size.width - wide * k - gaps) / 2
             for s in sheets {
-                let r = CGRect(x: x, y: (size.height - s.size.height * k), width: s.size.width * k, height: s.size.height * k)
+                let r = CGRect(x: x, y: size.height - s.size.height * k, width: s.size.width * k, height: s.size.height * k)
                 ctx.fill(Path(r), with: .color(.white)); ctx.stroke(Path(r), with: .color(.secondary), lineWidth: 0.8)
                 for c in s.cells {
                     let q = planner.rect(c, on: s)
                     ctx.fill(Path(roundedRect: CGRect(x: r.minX + q.minX * k, y: r.minY + q.minY * k, width: q.width * k, height: q.height * k), cornerRadius: 1), with: .color(theme.accent.opacity(s.scale < 1 ? 0.4 : 0.85)))
                 }
-                x += r.width + gap
+                x += r.width + 5
             }
         }
         .accessibilityHidden(true)

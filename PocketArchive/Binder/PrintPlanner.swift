@@ -109,7 +109,8 @@ struct PrintPlanner: Hashable {
     /// Max columns/rows of actual-size cards one sheet holds.
     func capacity(_ lie: Lie) -> (columns: Int, rows: Int) {
         let r = room(lie)
-        return (max(0, Int(floor((r.width + gapMM + 0.001) / (Self.cardW + gapMM)))), max(0, Int(floor((r.height + gapMM + 0.001) / (Self.cardH + gapMM)))))
+        func fit(_ room: Double, _ card: Double) -> Int { max(0, Int(floor((room + gapMM + 0.001) / (card + gapMM)))) }
+        return (fit(Double(r.width), Self.cardW), fit(Double(r.height), Self.cardH))
     }
     /// The way to lay a sheet that holds most cards.
     var fullest: Lie { Lie.all.reduce(Lie()) { let a = capacity($0), b = capacity($1); return b.columns * b.rows > a.columns * a.rows ? $1 : $0 } }

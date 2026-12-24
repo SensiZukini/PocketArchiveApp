@@ -533,6 +533,7 @@ struct SearchView: View {
     private func remember(_ q: String) {
         let t = q.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        recents = ([t] + recents.split(separator: "\n").map(String.init).filter { $0 != t }).prefix(8).joined(separator: "\n")
+        let before = recents.split(separator: "\n").map(String.init).filter { $0 != t }
+        recents = ([t] + before.prefix(7)).joined(separator: "\n")
     }
 }

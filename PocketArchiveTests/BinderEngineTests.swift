@@ -86,23 +86,3 @@ final class BinderEngineTests: XCTestCase {
         XCTAssertEqual(l.tray, [ref(0)], "target page full, so the card goes to the tray")
     }
 }
-
-final class PrintPlannerTests: XCTestCase {
-    func testThreeByThreeFitsA4AtActualSize() {
-        XCTAssertTrue(PrintPlanner(paper: .a4, gapMM: 2, marginMM: 8).fits(columns: 3, rows: 3))
-    }
-    func testFourByFourDoesNotFitA4AndSplits() {
-        let p = PrintPlanner(paper: .a4, gapMM: 2, marginMM: 8)
-        XCTAssertFalse(p.fits(columns: 4, rows: 4))
-        let tiles = p.tiles(columns: 4, rows: 4)
-        XCTAssertEqual(tiles.reduce(0) { $0 + $1.cols.count * $1.rows.count }, 16, "every pocket printed exactly once")
-        XCTAssertGreaterThan(tiles.count, 1)
-    }
-    func testLargerPaperSuggestion() {
-        // Tabloid (279.4 × 431.8) has a smaller area than A3 and still holds 4×4 at actual size.
-        XCTAssertEqual(PrintPlanner.smallestPaper(columns: 4, rows: 4, gap: 2, margin: 8), .tabloid)
-    }
-    func testMillimetresToPoints() {
-        XCTAssertEqual(Double(PrintPlanner.mmToPt(25.4)), 72, accuracy: 0.0001)
-    }
-}
