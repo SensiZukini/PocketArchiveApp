@@ -111,6 +111,10 @@ straight on a Mac (`tools/scanner-check/mac-tests.sh`), not in the iOS simulator
 zeros and the picker with nonsense, while the same matcher file on the same Mac outside the simulator agrees with PyTorch (correlation
 0.999999). Why the simulator fails is not known. The other models agree in the simulator too.
 
+**When a chip gets a model wrong:** on GitHub's Apple-silicon Mac (macOS 15) the matcher answers "not a number" with every chip allowed.
+On the owner's iPhone the same file finds the right cards. In case another iPhone behaves like that Mac, `SafeModel.swift` looks at every
+answer: where one holds something that is no number, the processor is asked the same, and once that does better, that model stays there.
+
 **On a real iPhone:** the owner tried preview 42 on 2026-12-24. Single cards came out right within 3 to 5 seconds, also ones with the same
 artwork and different numbers, without freezing or noticeable heat. That is a first impression by one person, not a measurement.
 

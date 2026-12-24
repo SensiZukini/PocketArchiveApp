@@ -199,10 +199,10 @@ jobs:
     # The app's scanner with its real models, on upstream's labelled photos of binder pages. The models come from the pinned
     # Hugging Face release, code and photos from the pinned commit of its repository. None of it is uploaded.
     # Straight on the Mac: the iOS simulator on Intel answers two of the models with nonsense (docs/SCANNER_RESEARCH.md).
-    # On Intel for the same reason as above, and on an arm64 Mac, whose chip is like the iPhone's, whenever one is free.
+    # On Intel for the same reason as above, and on arm64 Macs, whose chips are like the iPhone's, whenever one is free.
     # PyTorch has no Intel Mac wheels any more, so it comes from conda-forge.
     runs-on: ${{ matrix.mac }}
-    continue-on-error: ${{ matrix.mac == 'macos-15' }}
+    continue-on-error: ${{ matrix.mac != 'macos-15-intel' }}
     timeout-minutes: 100
     strategy:
       fail-fast: false
@@ -216,11 +216,18 @@ jobs:
             units: all
             conda: osx-arm64
             sha256: 9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f
+          - mac: macos-26-intel
+            units: cpu
+            conda: osx-64
+            sha256: 535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf
+          - mac: macos-26
+            units: all
+            conda: osx-arm64
+            sha256: 9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f
     env:
       CODE: e30a65f3f28e8b11aa3baff370ce0ef3fe1da4ef   # the same as in pipeline/build_scanner.py
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-toolchain
       - name: Build for testing
         # Optimised, as on the iPhone: the scanner's own arithmetic is many times slower without.
         run: tools/scanner-check/mac-tests.sh build "$RUNNER_TEMP/package"
@@ -377,5 +384,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: scanner-log-${{ matrix.conda }}
+          name: scanner-log-${{ matrix.mac }}
           path: scanner.log
