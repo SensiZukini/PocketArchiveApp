@@ -186,6 +186,41 @@ final class ScreenshotTour: XCTestCase {
         shot(app, "53-collection-with-card")
     }
 
+    /// Scanning with drawn cards and a stand-in for the models: three cards are taken, one gets a look, all are added.
+    func testScanReviewAndAdd() {
+        let app = launch(["-demoScan"])
+        let scan = app.buttons["scan-cards"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 20)); settle()
+        shot(app, "90-home-with-scanner")
+        scan.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["scan-latest"].firstMatch.waitForExistence(timeout: 30), "the first card is taken by itself")
+        shot(app, "91-scan-first")
+        let review = app.buttons["scan-review"]
+        let enough = NSPredicate(format: "label MATCHES 'Review ([3-9]|[1-9][0-9]+) cards.*'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enough, object: review)], timeout: 60), .completed, "a page of cards joins the others: \(review.label)")
+        shot(app, "92-scan-page")
+        review.tap()
+        XCTAssertTrue(contains(app, "Is this the one?").waitForExistence(timeout: 10), "the doubtful one comes first")
+        shot(app, "93-scan-review")
+        contains(app, "Is this the one?").tap()
+        XCTAssertTrue(app.buttons["scan-confirm"].waitForExistence(timeout: 5)); settle()
+        shot(app, "94-scan-compare")
+        app.buttons["scan-confirm"].tap()
+        let add = app.buttons["scan-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5)); settle()
+        XCTAssertFalse(contains(app, "Is this the one?").exists, "it is settled")
+        let count = add.label.filter(\.isNumber)
+        add.tap()
+        XCTAssertTrue(app.buttons["scan-see-collection"].waitForExistence(timeout: 5)); settle()
+        shot(app, "95-scan-added")
+        app.buttons["scan-see-collection"].tap()
+        let total = contains(app, "cards in your collection")
+        XCTAssertTrue(total.waitForExistence(timeout: 10)); settle()
+        XCTAssertEqual(total.label.filter(\.isNumber), count, "every scanned card joined the collection")
+        shot(app, "96-collection-after-scan")
+        XCTAssertTrue(app.buttons["collection-scan"].exists, "more cards can be scanned from the collection")
+    }
+
     func contains(_ app: XCUIApplication, _ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }

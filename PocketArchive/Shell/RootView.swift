@@ -1,8 +1,11 @@
+import SwiftData
 import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.scenePhase) private var scene
+    @Environment(\.modelContext) private var context
     @AppStorage("palette") private var palette = Palette.gallery.rawValue
     @AppStorage("density") private var density = Density.regular.rawValue
     @AppStorage("style") private var style = ThemeStyle.colorful.rawValue
@@ -51,11 +54,18 @@ struct RootView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .background(theme.paper.ignoresSafeArea())
+        .fullScreenCover(isPresented: Binding(get: { model.isScanning }, set: { model.isScanning = $0 })) {
+            if let c = model.catalog { ScanScreen(catalog: c, basket: model.basket, demo: model.isScanDemo) }
+        }
         .environment(\.theme, theme)
         .tint(theme.ink)   // bars and back buttons sit on artwork light of any colour, where only ink always reads; pages tint their own links
         .preferredColorScheme(mode.scheme)
         .onAppear { opened.insert(model.selectedTab) }
         .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
+        .task(id: scene) {
+            guard scene == .active, let owned = try? context.fetch(FetchDescriptor<Holding>()) else { return }
+            await model.renewPrices(cards: Set(owned.map(\.cardID)))
+        }
     }
 
     @ViewBuilder private func root(_ tab: AppTab) -> some View {
@@ -63,7 +73,6 @@ struct RootView: View {
         case .explore: ExploreTab()
         case .pokedex: PokedexTab()
         case .artists: ArtistsTab()
-        case .scan: ScanTab()
         case .binders: BindersTab()
         case .profile: ProfileTab()
         }

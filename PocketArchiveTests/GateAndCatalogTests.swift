@@ -27,7 +27,7 @@ final class GateTests: XCTestCase {
 
     func testClosedScannerAndArtistsRemoveEntryPoints() {
         let g = FeatureGates(catalogGates: [gate("catalog", true)])
-        XCTAssertFalse(AppTab.visible(g).contains(.scan))
+        XCTAssertFalse(g.isOpen(.scanner), "no camera button on Home or in the collection")
         XCTAssertTrue(AppTab.visible(g).contains(.binders), "Binder Studio always keeps its tab")
         XCTAssertFalse(AppTab.visible(g).contains(.artists))
         XCTAssertFalse(AppTab.visible(g).contains(.pokedex))

@@ -98,7 +98,14 @@ struct ScopeButton: View {
 
 private struct SearchPrompt: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     var body: some View {
+        HStack(spacing: 10) {
+            field
+            if model.gates.isOpen(.scanner) { ScanCardsButton() }
+        }
+    }
+    private var field: some View {
         NavigationLink(value: Route.search) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.body.weight(.semibold))
@@ -111,6 +118,28 @@ private struct SearchPrompt: View {
         }
         .buttonStyle(.pressable)
         .accessibilityIdentifier("explore-search")
+    }
+}
+
+/// Opens the scanner; beside the search field, as another way to say which card. Cards still waiting to be added show as a count.
+struct ScanCardsButton: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Button { model.isScanning = true } label: {
+            Image(systemName: "camera.viewfinder").font(.system(size: 21, weight: .semibold)).foregroundStyle(theme.onInk)
+                .frame(width: 50, height: 50).background(theme.ink, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if model.basket.count > 0 {
+                        Text("\(model.basket.count)").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(Color(hex: "14121F"))
+                            .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20).background(theme.gold, in: Capsule()).offset(x: 3, y: -3)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Scan cards").accessibilityValue(model.basket.count > 0 ? "\(cardCount(model.basket.count)) waiting" : "")
+        .accessibilityIdentifier("scan-cards")
     }
 }
 

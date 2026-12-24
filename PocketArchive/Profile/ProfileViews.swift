@@ -256,7 +256,7 @@ struct SettingsView: View {
                 RowPanel {
                     NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }.buttonStyle(.plain)
                 }
-                if !app.gates.isOpen(.scanner) { Note("The scanner is not part of this build: it hasn't passed validation on iPhone.") }
+                if !app.gates.isOpen(.scanner) { Note("The card scanner comes with the catalog pack of 24 December 2026 or later.") }
             }
         }
         .sensoryFeedback(.selection, trigger: palette)

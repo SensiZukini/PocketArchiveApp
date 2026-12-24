@@ -26,7 +26,7 @@
 		<string>ja</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Pocket Archive uses the camera to photograph a card and find it in your catalog. Photos stay on this iPhone.</string>
+	<string>Pocket Archive uses the camera to recognise your cards. The pictures are read on this iPhone and never leave it.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIFileSharingEnabled</key>

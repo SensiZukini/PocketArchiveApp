@@ -70,6 +70,20 @@ final class DemoTour: XCTestCase {
         app = launch(["-appearance", "dark", "-openRoute", "era:english/scarlet-violet"]); shot(app, "f20-dark-era")
     }
 
+    /// The scanner over drawn cards: one card, a doubtful one, a page of nine, then the review.
+    func testScanner() {
+        for (dark, args) in [(false, ["-demoScan"]), (true, ["-demoScan", "-appearance", "dark"])] {
+            let app = launch(args), n = dark ? "h1" : "h0"
+            shot(app, "\(n)0-home")
+            app.buttons["scan-cards"].tap()
+            for i in 1...5 { shot(app, "\(n)\(i)-scan", wait: i == 1 ? 1.5 : 2.5) }
+            app.buttons["scan-review"].tap(); pages(app, "\(n)6-review", 2)
+            for _ in 0..<3 { app.swipeDown(velocity: 2500) }
+            let doubtful = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Is this the one?'")).firstMatch
+            if doubtful.waitForExistence(timeout: 5) { doubtful.tap(); pages(app, "\(n)7-compare", 1) }
+        }
+    }
+
     func testCollectionBindersLists() {
         let app = launch()
         openCollection(app); pages(app, "b01-collection", 2)

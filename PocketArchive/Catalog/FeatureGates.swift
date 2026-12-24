@@ -29,22 +29,27 @@ struct FeatureGates: Equatable {
     }
 
     func isOpen(_ f: Feature) -> Bool { open.contains(f) }
+
+    #if DEBUG
+    /// Screenshots of the scanner run on drawn cards with a stand-in for the models.
+    func opening(_ f: Feature) -> FeatureGates { var g = self; g.open.insert(f); return g }
+    #endif
 }
 
 /// Every navigation entry point is derived here, so tests can prove closed gates remove them.
 enum AppTab: String, CaseIterable, Identifiable {
-    case explore, pokedex, artists, scan, binders, profile
+    case explore, pokedex, artists, binders, profile
     var id: String { rawValue }
     var title: String {
         switch self {
         case .explore: "Home"; case .pokedex: "Pokédex"; case .artists: "Artists"
-        case .scan: "Scan"; case .binders: "Binders"; case .profile: "Profile"
+        case .binders: "Binders"; case .profile: "Profile"
         }
     }
     var symbol: String {
         switch self {
         case .explore: "house"; case .pokedex: "circle.circle"; case .artists: "paintbrush.pointed"
-        case .scan: "viewfinder"; case .binders: "book.closed"; case .profile: "person.crop.circle"
+        case .binders: "book.closed"; case .profile: "person.crop.circle"
         }
     }
 
@@ -54,7 +59,6 @@ enum AppTab: String, CaseIterable, Identifiable {
             case .explore, .binders, .profile: true   // the collection and the lists live in Profile
             case .pokedex: g.isOpen(.pokedex)
             case .artists: g.isOpen(.artists)
-            case .scan: g.isOpen(.scanner)
             }
         }
     }

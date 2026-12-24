@@ -11,6 +11,7 @@ struct LaunchOptions {
     #if DEBUG
     var demoCatalog: String?      // folder made by scripts/make_demo_pack.py (screenshots only)
     var demoCollection = false
+    var demoScan = false          // the scanner on drawn cards, with a stand-in for the camera and the models
     #endif
 
     /// Runs that must leave the real collection alone.
@@ -36,6 +37,7 @@ struct LaunchOptions {
         #if DEBUG
         o.demoCatalog = value(after: "-demoCatalog")
         o.demoCollection = args.contains("-demoCollection")
+        o.demoScan = args.contains("-demoScan")
         #endif
         return o
     }
@@ -49,6 +51,9 @@ final class AppModel {
     var pendingPacks: [URL] = []   // packs handed over by Files / Share; Data status imports them in turn
     let installer = PackInstaller()
     var selectedTab: AppTab = .explore
+    var isScanning = false         // the scanner covers the whole screen, whatever tab it was opened from
+    let basket: ScanBasket
+    var pricesRenewed = 0          // goes up when newer prices came in, so totals on screen follow
     var explorePath = NavigationPath()
     var pokedexPath = NavigationPath()
     var artistsPath = NavigationPath()
@@ -62,6 +67,7 @@ final class AppModel {
     init(launch: LaunchOptions = .parse()) {
         self.launch = launch
         scope = LanguageScope(rawValue: UserDefaults.standard.string(forKey: "languageScope") ?? "") ?? .both
+        basket = ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
         installer.onInstalled = { [weak self] in self?.reloadCatalog() }
         reloadCatalog()
     }
@@ -75,6 +81,7 @@ final class AppModel {
                 let store = try CatalogStore(root: URL(fileURLWithPath: demo, isDirectory: true))
                 catalog = store
                 gates = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture)
+                if launch.demoScan { gates = gates.opening(.scanner) }
                 return
             }
             #endif
@@ -91,13 +98,23 @@ final class AppModel {
         } catch {
             catalogError = error.localizedDescription
         }
+        #if DEBUG
+        if launch.demoScan { gates = gates.opening(.scanner) }
+        #endif
         if !AppTab.visible(gates).contains(selectedTab) { selectedTab = .explore }
+        Task { await ScannerHolder.shared.drop() }   // it belongs to the catalog that was in use
+    }
+
+    /// Once a day the prices of everything in the collection are renewed, when the app is opened or come back to.
+    func renewPrices(cards: Set<String>) async {
+        guard gates.isOpen(.prices), !launch.inMemory else { return }
+        if await PriceService.shared.refresh(sets: Set(cards.compactMap { PriceService.split($0)?.set })) { pricesRenewed += 1 }
     }
 
     /// Opens a page on the tab the user is looking at.
     func open(_ route: Route) {
         switch selectedTab {
-        case .explore, .scan: explorePath.append(route)
+        case .explore: explorePath.append(route)
         case .pokedex: pokedexPath.append(route)
         case .artists: artistsPath.append(route)
         case .binders: bindersPath.append(route)
@@ -112,7 +129,6 @@ final class AppModel {
         case .artists: artistsPath = NavigationPath()
         case .binders: bindersPath = NavigationPath()
         case .profile: profilePath = NavigationPath()
-        case .scan: break
         }
     }
 
@@ -133,5 +149,12 @@ final class AppModel {
         }
     }
 
+    var isScanDemo: Bool {
+        #if DEBUG
+        return launch.demoScan
+        #else
+        return false
+        #endif
+    }
     var isFixturePreview: Bool { catalog?.isFixture == true }
 }

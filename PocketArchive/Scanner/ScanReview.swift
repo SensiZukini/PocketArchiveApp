@@ -1,0 +1,299 @@
+import SwiftData
+import SwiftUI
+
+/// The scanned cards before they join the collection: the doubtful ones first, each with its version, condition and count.
+struct ScanReview: View {
+    let session: ScanSession
+    /// Closes the scanner.
+    let onClose: () -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: ScanItem?
+    @State private var asking = false
+    @State private var clearing = false
+    @State private var added: Int?
+    @State private var value: CollectionValue?
+
+    var body: some View {
+        let basket = session.basket, items = basket.items
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                if let added {
+                    done(added)
+                } else if items.isEmpty {
+                    EmptyStateView(symbol: "viewfinder", title: "Nothing scanned", message: "Go back and hold a card in front of the camera.", action: "Scan cards") { dismiss() }
+                } else {
+                    if let value, let total = value.text {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(total).font(.system(size: 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text("market value of \(cardCount(basket.count))\(value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    let doubtful = basket.unchecked
+                    if !doubtful.isEmpty {
+                        list("Have a look", "The scanner wasn't certain about \(doubtful.count == 1 ? "this one" : "these").", doubtful)
+                    }
+                    let sure = items.filter { !$0.check }
+                    if !sure.isEmpty { list(doubtful.isEmpty ? "Your scans" : "The rest", "Foils and stamps can't be told from a picture, so check the version.", sure) }
+                }
+            }
+            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+        }
+        .tint(theme.accent)
+        .background(theme.paper.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            if !items.isEmpty && added == nil {
+                Button { if basket.unchecked.isEmpty { add() } else { asking = true } } label: { Text("Add \(cardCount(basket.count))") }
+                    .buttonStyle(.pill).accessibilityIdentifier("scan-add")
+                    .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8)
+                    .background(theme.paper.opacity(0.95).ignoresSafeArea())
+            }
+        }
+        .navigationTitle(added == nil ? "Review" : "").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            if !items.isEmpty && added == nil {
+                Menu {
+                    Menu("Condition of all") { ForEach(CardCondition.allCases) { c in Button(c.title) { basket.setCondition(c) } } }
+                    Button("Remove all scans", systemImage: "trash", role: .destructive) { clearing = true }
+                } label: { Image(systemName: "ellipsis.circle").hitTarget() }
+                .accessibilityLabel("More")
+            }
+        }
+        .confirmationDialog("\(cardCount(basket.unchecked.count)) still need a look", isPresented: $asking, titleVisibility: .visible) {
+            Button("Look at them first") { editing = basket.unchecked.first }
+            Button("Add all anyway") { add() }
+        }
+        .confirmationDialog("Remove all scans?", isPresented: $clearing, titleVisibility: .visible) {
+            Button("Remove \(cardCount(basket.count))", role: .destructive) { basket.removeAll() }
+        }
+        .sheet(item: $editing) { ScanItemSheet(session: session, id: $0.id) }
+        .task(id: items) {
+            guard model.gates.isOpen(.prices), !items.isEmpty else { return }
+            value = await CollectionValue.compute(items.map { ($0.cardID, $0.variantID, $0.quantity) })
+        }
+        .sensoryFeedback(.success, trigger: added)
+    }
+
+    private func list(_ title: String, _ note: String, _ items: [ScanItem]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: title, subtitle: note)
+            RowPanel(long: true) {
+                ForEach(items) { item in
+                    if let card = model.catalog?.card(item.cardID) {
+                        ScanRow(item: item, card: card, basket: session.basket) { editing = item }
+                        if item.id != items.last?.id { RowDivider(inset: 16) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func done(_ n: Int) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color(hex: "14121F"))
+                .frame(width: 84, height: 84).background(theme.gold, in: Circle())
+            Lettering("\(cardCount(n)) added", .title)
+            Text("They're in your collection now.").font(.subheadline).foregroundStyle(.secondary)
+            VStack(spacing: 10) {
+                Button("See my collection") {
+                    onClose()
+                    model.selectedTab = .profile; model.profilePath = NavigationPath([Route.collection])
+                }
+                .buttonStyle(.pill).accessibilityIdentifier("scan-see-collection")
+                Button("Scan more") { dismiss() }.buttonStyle(.softPill)
+            }
+            .padding(.top, 10)
+        }
+        .frame(maxWidth: .infinity).padding(.top, 90)
+    }
+
+    private func add() {
+        let basket = session.basket, n = basket.count
+        let currency = UserDefaults.standard.string(forKey: "currency") ?? "USD"
+        for item in basket.items.reversed() {   // so the last one scanned is the last one added
+            guard let card = model.catalog?.card(item.cardID) else { continue }
+            let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: item.quantity)
+            h.currency = currency
+            if let l = item.otherLanguage, let name = CardLanguage.names[l] { h.notes = "Printed in \(name)" }
+            context.insert(h)
+            let version = model.catalog?.variants(card: item.cardID).first { $0.variantID == item.variantID }?.name
+            context.insert(ActivityEvent(kind: "add", summary: "Added \(item.quantity)× \(card.title)\(version.map { " (\($0))" } ?? "")", cardID: card.id))
+        }
+        do { try context.save() } catch { return }   // the scans stay where they are
+        basket.removeAll()
+        withAnimation(.snappy) { added = n }
+    }
+}
+
+/// A scanned card: your photo beside the card it was matched with, and what will be recorded.
+private struct ScanRow: View {
+    let item: ScanItem
+    let card: Card
+    let basket: ScanBasket
+    let onOpen: () -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let variants = model.catalog?.variants(card: card.id) ?? []
+        HStack(alignment: .top, spacing: 14) {
+            Button(action: onOpen) {
+                ZStack(alignment: .topLeading) {
+                    ScanPhoto(image: basket.photo(item.id)).frame(width: 52).rotationEffect(.degrees(-5)).opacity(0.9)
+                    CardPicture(card: card, maxPixel: 200).frame(width: 58).shadow(color: theme.shadow, radius: 5, y: 3).padding(.leading, 20).padding(.top, 8)
+                }
+            }
+            .buttonStyle(.pressable).accessibilityLabel("Compare your photo with \(card.title)")
+            VStack(alignment: .leading, spacing: 6) {
+                Button(action: onOpen) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Lettering(card.title, .row).lineLimit(1)
+                            Spacer(minLength: 4)
+                            ScanPrice(cardID: item.cardID, variantID: item.variantID)
+                        }
+                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        if item.check { Label("Is this the one?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
+                        else if let l = item.otherLanguage, let name = CardLanguage.names[l] { Text("Printed in \(name)").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if variants.count > 1 {
+                            Menu {
+                                Picker("Version", selection: bind(\.variantID)) { ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) } }
+                            } label: { choice(variants.first { $0.variantID == item.variantID }?.name ?? "Choose version") }
+                            .accessibilityIdentifier("scan-version")
+                        } else if let only = variants.first { Text(only.name).font(.footnote.weight(.medium)).foregroundStyle(.secondary).frame(minHeight: 30) }
+                        Menu {
+                            Picker("Condition", selection: bind(\.condition)) { ForEach(CardCondition.allCases) { Text($0.title).tag($0) } }
+                        } label: { choice(item.condition.title) }
+                    }
+                    Spacer(minLength: 0)
+                    ScanCount(item: item, basket: basket)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func choice(_ t: String) -> some View {
+        HStack(spacing: 4) { Text(t).lineLimit(1); Image(systemName: "chevron.up.chevron.down").imageScale(.small) }
+            .font(.footnote.weight(.semibold)).foregroundStyle(theme.accent).frame(minHeight: 30).contentShape(Rectangle())
+    }
+    private func bind<T>(_ key: WritableKeyPath<ScanItem, T>) -> Binding<T> {
+        Binding(get: { item[keyPath: key] }, set: { var i = item; i[keyPath: key] = $0; basket.update(i) })
+    }
+}
+
+/// The photo of a scanned card, cut out and flattened.
+struct ScanPhoto: View {
+    let image: UIImage?
+    @Environment(\.theme) private var theme
+    var body: some View {
+        ZStack {
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { theme.well.overlay { Image(systemName: "photo").foregroundStyle(.secondary) } }
+        }
+        .aspectRatio(63.0 / 88.0, contentMode: .fit).clipShape(CardShape())
+        .overlay(CardShape().strokeBorder(theme.hairline, lineWidth: 0.5))
+    }
+}
+
+/// Your photo and the match side by side, and the other cards it could be.
+struct ScanItemSheet: View {
+    let session: ScanSession
+    let id: UUID
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var searching = false
+
+    var body: some View {
+        PaperNavigationStack {
+            ScrollView {
+                if let item = session.basket.items.first(where: { $0.id == id }), let catalog = model.catalog, let card = catalog.card(item.cardID) {
+                    VStack(alignment: .leading, spacing: 26) {
+                        HStack(alignment: .top, spacing: 16) {
+                            side("Your photo") { ScanPhoto(image: session.basket.photo(id)) }
+                            side("The match") { CardPicture(card: card, maxPixel: 700) }
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7)
+                            Text([card.subtitle, catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                            if let l = item.otherLanguage, let name = CardLanguage.names[l] {
+                                Text("Your card looks \(name). It is recorded as its \(card.language.label) print, with a note.").font(.subheadline).foregroundStyle(.secondary).padding(.top, 6)
+                            }
+                        }
+                        let others = choices(item, card, catalog)
+                        if !others.isEmpty {
+                            VStack(alignment: .leading, spacing: 14) {
+                                SectionHeader(title: "Is it one of these?", subtitle: "Check the set and the number at the foot of your card.")
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 18) {
+                                    ForEach(others) { c in
+                                        Button { withAnimation(.snappy) { session.basket.choose(c.id, for: id, catalog: catalog) } } label: {
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                CardPicture(card: c, maxPixel: 320)
+                                                Text(catalog.set(c.setID)?.englishName ?? "").font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                                                Text(c.number ?? "").font(.caption).foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .buttonStyle(.pressable).accessibilityLabel([c.title, catalog.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: ", "))
+                                        .accessibilityIdentifier("scan-choice")
+                                    }
+                                }
+                            }
+                        }
+                        VStack(spacing: 10) {
+                            Button("Find it by name or number") { searching = true }.buttonStyle(.softPill)
+                            Button("Remove this scan", role: .destructive) { dismiss(); session.basket.remove(id) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .padding(Metrics.margin)
+                }
+            }
+            .tint(theme.accent)
+            .navigationTitle("Compare").navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) {
+                Button("That's the one") {
+                    if let item = session.basket.items.first(where: { $0.id == id }), let c = model.catalog { session.basket.choose(item.cardID, for: id, catalog: c) }
+                    dismiss()
+                }
+                .buttonStyle(.pill).accessibilityIdentifier("scan-confirm")
+                .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, 8).background(theme.paper.opacity(0.95).ignoresSafeArea())
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .sheet(isPresented: $searching) {
+                CardPickerSheet { ref in
+                    if let c = model.catalog { session.basket.choose(ref.cardID, version: ref.variantID, for: id, catalog: c) }
+                }
+            }
+        }
+    }
+
+    private func side(_ title: String, @ViewBuilder _ picture: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            picture().shadow(color: theme.shadow, radius: 8, y: 5)
+        }
+    }
+
+    /// What the scanner also thought of, then every other print of the same artwork: some reprints carry the original's
+    /// picture and number, and only the owner knows which box theirs came from.
+    private func choices(_ item: ScanItem, _ card: Card, _ catalog: CatalogStore) -> [Card] {
+        let prints: [Card] = card.paintingID.map { catalog.cards(painting: $0) } ?? []
+        var all: [Card] = item.alternatives.prefix(5).compactMap { catalog.card($0) }
+        all += prints.filter { $0.language == card.language }
+        all += prints
+        var seen: Set<String> = [card.id], out: [Card] = []
+        for c in all where out.count < 12 && seen.insert(c.id).inserted { out.append(c) }
+        return out
+    }
+}

@@ -36,6 +36,7 @@ struct CollectionHome: View {
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
     @AppStorage("collectionAsList") private var asList = false
     @State private var query = ""
+    @State private var value: CollectionValue?
 
     enum Sorting: String, CaseIterable, Identifiable {
         case recent, name, set, copies
@@ -64,6 +65,14 @@ struct CollectionHome: View {
                         CardFan(cards: owned.prefix(3).map(\.card), width: 74)
                     }
                     LevelBar(targets: targets).surface()
+                    if let value, let total = value.text {
+                        NavigationLink(value: Route.page(.stats)) { RowLabel(title: total, detail: "Market value, prices of \(longDate(value.day))", symbol: "dollarsign", energy: .grass) }
+                            .buttonStyle(.plain).surface(padding: 0).accessibilityIdentifier("collection-worth")
+                    }
+                    if model.gates.isOpen(.scanner) {
+                        Button { model.isScanning = true } label: { Label(model.basket.count > 0 ? "Scan cards · \(model.basket.count) waiting" : "Scan cards", systemImage: "camera.viewfinder") }
+                            .buttonStyle(.softPill).accessibilityIdentifier("collection-scan")
+                    }
                 }
                 attention
                 let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
@@ -85,16 +94,23 @@ struct CollectionHome: View {
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find in your collection")   // a page opened from Profile would hide the field until pulled
         .navigationTitle("Collection").navigationBarTitleDisplayMode(.large)
+        .task(id: "\(holdings.count) \(holdings.first?.updatedAt.timeIntervalSince1970 ?? 0) \(model.pricesRenewed)") {
+            guard model.gates.isOpen(.prices) else { return }
+            value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) })
+        }
         .toolbar { GridMenu() }
         .accessibilityIdentifier("collection-list")
     }
 
     private var empty: some View {
-        let open = model.gates.isOpen(.catalog)
-        return EmptyStateView(symbol: "square.stack.fill", title: "Your collection starts here",
-                              message: open ? "Find a card you own, pick its version, and it takes its place here." : "Install the catalog pack to add cards.",
-                              action: open ? "Find a card" : "Install catalog pack") {
-            model.open(open ? .search : .dataStatus)
+        let open = model.gates.isOpen(.catalog), scans = model.gates.isOpen(.scanner)
+        return VStack(spacing: 10) {
+            EmptyStateView(symbol: "square.stack.fill", title: "Your collection starts here",
+                           message: scans ? "Hold your cards in front of the camera and they take their place here." : open ? "Find a card you own, pick its version, and it takes its place here." : "Install the catalog pack to add cards.",
+                           action: scans ? "Scan cards" : open ? "Find a card" : "Install catalog pack") {
+                if scans { model.isScanning = true } else { model.open(open ? .search : .dataStatus) }
+            }
+            if scans { Button("Find a card by name") { model.open(.search) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
         }
     }
 

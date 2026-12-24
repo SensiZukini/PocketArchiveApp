@@ -192,53 +192,52 @@ jobs:
             [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ]
           fi
 
-  scanner-parity:
-    # Slow (about an hour of macOS time), so on pull requests it runs only when the PR has the "scanner" label.
+  scanner:
+    # On a pull request only with the "scanner" label: it converts the models first, which takes a while.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')
-    # The Swift scanner against the numpy reference (pipeline/scanner_ref.py) on the committed synthetic sample list.
-    # The scanner files are built on the runner from the pinned Hugging Face release, the photos from the public
-    # CardCorpus mirror (both checked by SHA-256). Neither is uploaded: only the log is kept.
+    # The card scanner with its real models inside the app, on upstream's labelled photos of binder pages. The models come
+    # from the pinned Hugging Face release, code and photos from the pinned commit of its repository. None of it is uploaded.
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 60
+    env:
+      CODE: e30a65f3f28e8b11aa3baff370ce0ef3fe1da4ef   # the same as in pipeline/build_scanner.py
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-toolchain
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/scanner-cache
-          key: scanner-${{ hashFiles('pipeline/build_scanner.py', 'pipeline/scanner_baseline.json') }}
-      - name: Scanner files and evaluation photos (numpy reference run)
+      - name: Build for testing
+        # Optimised, as on the iPhone: the scanner's own arithmetic is many times slower without.
         run: |
           set -o pipefail
-          python -m pip install -q numpy==2.5.5 pillow==13.0.0
-          python -I pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --cache "$RUNNER_TEMP/scanner-cache/hf" 2>&1 | tee scanner-parity.log
-          python -I pipeline/scanner_eval.py run --baseline pipeline/scanner_baseline.json --scanner "$RUNNER_TEMP/scanner" \
-            --cache "$RUNNER_TEMP/scanner-cache/pictures" --out "$RUNNER_TEMP/scanfix" --compare \
-            --device "GitHub macos-15 runner, numpy" 2>&1 | tee -a scanner-parity.log
-      - uses: ./.github/actions/setup-toolchain
-      - name: Pick simulator
-        id: sim
+          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O ENABLE_TESTABILITY=YES 2>&1 | tee scanner.log
+      - name: Scanner files
         run: |
+          set -o pipefail
+          grep -q "CODE = '$CODE'" pipeline/build_scanner.py || { echo "the workflow and build_scanner.py name different commits"; exit 1; }
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q numpy==2.5.5 torch==2.7.0 torchvision==0.22.0 timm==1.0.30 coremltools==9.0 \
+            onnx==1.24.0 onnxruntime==1.32.0 opencv-python-headless==5.1.0.95 safetensors==0.8.0
+          git init -q "$RUNNER_TEMP/code" && cd "$RUNNER_TEMP/code"
+          git fetch -q --depth 1 https://github.com/cardcorpus/pokemon-card-scanner "$CODE" && git checkout -q FETCH_HEAD
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/venv/bin/python" pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --code "$RUNNER_TEMP/code" 2>&1 | tee -a scanner.log
+          python3 -c "import json,sys; print('SCANNER_MODELS', json.load(open(sys.argv[1]))['models'])" "$RUNNER_TEMP/scanner/config.json" | tee -a scanner.log
+      - name: Scan the photos in the app
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-      - name: Swift scanner vs reference (simulator)
-        timeout-minutes: 40
-        run: |
-          set -o pipefail
           # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
-          # Optimised build: the matcher runs ~760 ViT forward passes, which at -Onone outlasted the job timeout.
-          TEST_RUNNER_SCANNER_PACK="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_FIXTURES="$RUNNER_TEMP/scanfix" \
-            xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-            SWIFT_OPTIMIZATION_LEVEL=-O ENABLE_TESTABILITY=YES \
-            -only-testing:PocketArchiveTests/ScannerParityTests -only-testing:PocketArchiveTests/ScannerGeometryTests 2>&1 | tee -a scanner-parity.log
-          grep -q "testSwiftMatchesNumpyReference\]' passed" scanner-parity.log || { echo "parity test did not run and pass"; exit 1; }
-          grep "SCANNER_PARITY" scanner-parity.log | tail -1
+          TEST_RUNNER_SCANNER_FILES="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_EXAMPLES="$RUNNER_TEMP/code/examples" \
+            xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive -destination "id=$UDID" -derivedDataPath build \
+            -only-testing:PocketArchiveTests/ScannerModelsTests 2>&1 | tee -a scanner.log
+          grep "SCANNER" scanner.log
+          grep -q "Executed 2 tests, with 0 failures" scanner.log || { echo "the scanner tests did not run and pass"; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: scanner-parity
-          path: scanner-parity.log
+          name: scanner-log
+          path: scanner.log
