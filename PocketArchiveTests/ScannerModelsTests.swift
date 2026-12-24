@@ -5,10 +5,14 @@ import XCTest
 /// names what pipeline/build_scanner.py wrote and SCANNER_EXAMPLES the photos: the CI job "scanner". Neither is in the repo.
 final class ScannerModelsTests: XCTestCase {
     private struct Page: Decodable {
-        struct Card: Decodable { let quad: [[Double]]; let label: String }
+        struct Label: Decodable { let print: String }   // what the card really is, checked by eye by upstream
+        struct Card: Decodable {
+            let quad: [[Double]], label: Label
+            var id: String { label.print }
+        }
         let file: String, width: Int, height: Int, cards: [Card]
         /// The app looks for English and Japanese cards.
-        var known: [Card] { cards.filter { $0.label.hasPrefix("english/") || $0.label.hasPrefix("japanese/") } }
+        var known: [Card] { cards.filter { $0.id.hasPrefix("english/") || $0.id.hasPrefix("japanese/") } }
     }
 
     private func setting(_ name: String) throws -> URL {
@@ -47,7 +51,7 @@ final class ScannerModelsTests: XCTestCase {
             for c in page.known {
                 all += 1
                 let r = match(found, c, page, photo)
-                if r?.best?.cardID == c.label { right += 1 } else { wrong.append("\(page.file): \(c.label) read as \(r?.best?.cardID ?? "nothing")") }
+                if r?.best?.cardID == c.id { right += 1 } else { wrong.append("\(page.file): \(c.id) read as \(r?.best?.cardID ?? "nothing")") }
             }
         }
         print("SCANNER_PHOTOS right=\(right) of \(all) \(wrong)")
@@ -71,7 +75,7 @@ final class ScannerModelsTests: XCTestCase {
             var wrong: [String] = []
             for c in page.known {
                 let f = finds.filter { f in match([f.reading], c, page, photo) != nil }
-                if f.count != 1 || f.first?.reading.best?.cardID != c.label { wrong.append("\(c.label) taken as \(f.map { $0.reading.best?.cardID ?? "?" })") }
+                if f.count != 1 || f.first?.reading.best?.cardID != c.id { wrong.append("\(c.id) taken as \(f.map { $0.reading.best?.cardID ?? "?" })") }
             }
             let median = times[times.count / 2], last = times.last ?? 0
             print("SCANNER_LIVE \(page.file) frames=\(times.count) taken=\(finds.count) to_check=\(finds.filter(\.check).count) frame_s median=\(String(format: "%.2f", median)) max=\(String(format: "%.2f", last)) \(wrong)")
