@@ -10,8 +10,10 @@ No photo of a real card is used for training; labelled photos only measure it. S
         --out ../PocketArchiveWork/finish [--steps 1500] [--start round1.pt]
     python pipeline/build_scanner.py ... --finish resnet10t ../PocketArchiveWork/finish/finish.pt
 
-The weights in the pack took two rounds: 1,500 steps, then 1,300 more with --start and --rate 0.0007, on a CPU in
-about 35 minutes. Needs numpy, opencv-python-headless, pillow with AVIF, torch and timm.
+The weights in the pack took three rounds, about 50 minutes on a CPU: 1,500 steps, 1,300 more with --start and --rate
+0.0007, 900 more with --rate 0.0005. After each, the mistakes on the test photos showed what the made-up photos lacked:
+mirror() came in with the second round, dull_logo() and slow rainbows with the third. A single run is a round of all of it.
+Needs numpy, opencv-python-headless, pillow with AVIF, torch and timm.
 """
 import argparse, collections, concurrent.futures, os, pathlib, pickle, random, sqlite3, time
 

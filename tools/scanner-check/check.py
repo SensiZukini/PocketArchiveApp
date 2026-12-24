@@ -150,9 +150,9 @@ def report_finishes(rows, catalog):
         if len(kinds) < 2 or want not in kinds:
             continue
         p = np.exp([r['card']['finish'][k] for k in kinds]); p /= p.sum()
-        right, sure = kinds[int(p.argmax())] == want, p.max() >= 0.80
+        right, sure = int(kinds[int(p.argmax())] == want), int(p.max() >= 0.80)
         for group in (r['finish'], 'all finishes'):
-            counts[group].update(photos=1, right=right, sure=sure, sure_right=sure and right)
+            counts[group].update(photos=1, right=right, sure=sure, sure_right=sure * right)
     for group, c in sorted(counts.items(), key=lambda x: x[1]['photos']):
         print(f"{group:14s} {c['photos']:5d}  right {c['right'] / c['photos']:.1%}  not asked {c['sure'] / c['photos']:.1%}, of those right {c['sure_right'] / max(1, c['sure']):.1%}")
 

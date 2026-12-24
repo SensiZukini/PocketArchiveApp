@@ -72,3 +72,18 @@ Next:
    the daily prices.
 2. Prices of eBay sales would need a paid service or eBay's closed Marketplace Insights feed; the app only links to the sold listings.
 3. The open items of checkpoint 4, without the scanner.
+
+## 2026-12-24 checkpoint 6
+
+The owner found the scanner right about cards but wrong about reverse holos, which it always took for the usual version.
+
+Done:
+- A finish model of the app's own (`pipeline/train_finish.py`): normal, holo, reverse holo, Poké Ball, Master Ball or symbol pattern,
+  weighed only among the versions the card has, over several looks. When it can't tell, the app asks, one tap apart.
+- The number reader's slow half moved from Core ML to Accelerate, and a card's checks run in parallel.
+- Pack updates hold only what is new (`build_pack.py --only-new`): this one is a single file.
+
+Next:
+1. The owner tries both on their iPhone: reverse holos in different light, and how long a scan takes now.
+2. Ball and symbol patterns have no real test photos yet; their accuracy is not known.
+3. The open items of checkpoint 5.
