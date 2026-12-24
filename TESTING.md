@@ -23,7 +23,7 @@ Tests fail the workflow. Logs and screenshots are uploaded even on failure. The 
   on a device have not been checked by the project; only the user can.
 - The simulator runs the **synthetic fixture** (5 sets, metadata only, no card images). It is not the production catalog.
   The production catalog import path is covered only by the format tests and the Python round trip.
-- Scanner: never tried with a real iPhone camera. Accuracy was measured on photos other people took.
+- Scanner: with a real iPhone camera only tried out by the owner, not counted. Accuracy was measured on photos other people took.
 
 ## Local commands
 

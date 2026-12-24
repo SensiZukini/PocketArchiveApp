@@ -68,6 +68,7 @@ Done:
   (`build_pack.py --since`). App builds up to preview 37 can't read it.
 
 Next:
-1. Try the scanner with a real iPhone camera: speed, heat, glare, foils. Then the prices and the pack parts on the device.
+1. The scanner works on the owner's iPhone (single cards, 3 to 5 seconds each). Still to try there: binder pages, glare, long piles, and
+   the daily prices.
 2. Prices of eBay sales would need a paid service or eBay's closed Marketplace Insights feed; the app only links to the sold listings.
 3. The open items of checkpoint 4, without the scanner.

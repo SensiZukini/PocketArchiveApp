@@ -70,7 +70,10 @@ Swift code and the original weights through `tools/scanner-check/check.py`. "Rig
 **The real Core ML models inside the app**: the CI job `scanner` scans upstream's six example pages in the iOS simulator, once as
 photos and once as a live picture, and fails unless all 48 English and Japanese cards come out right.
 
-**Not measured:** a real iPhone's camera, its speed, and cards behind strong glare.
+**On a real iPhone:** the owner tried preview 42 on 2026-12-24. Single cards came out right within 3 to 5 seconds, also ones with the same
+artwork and different numbers, without freezing or noticeable heat. That is a first impression by one person, not a measurement.
+
+**Not measured:** accuracy through an iPhone's camera over many cards, binder pages in the hand, foils, and cards behind strong glare.
 
 ## What it can't do
 
