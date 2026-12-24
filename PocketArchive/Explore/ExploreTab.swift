@@ -31,7 +31,7 @@ struct ExploreHome: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var model
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
     @AppStorage("browseLanguage") private var browse = ""
@@ -49,7 +49,7 @@ struct ExploreHome: View {
                         if !featured.isEmpty { Showcase(cards: featured).id(featured.first?.id).zIndex(-1) }   // its light reaches up behind the search field
                     }
                     ArtDoors(entries: entries, day: day, picks: picks.count)
-                    let started = catalog.progress(owned: Set(holdings.map(\.cardID)))
+                    let started = catalog.progress(owned: Set(copies.keys))
                     if !started.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader(title: "Sets in progress")
@@ -371,13 +371,13 @@ struct CatalogSetsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @AppStorage("setsNewestFirst") private var newestFirst = true
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
     @State private var query = ""
 
     struct Series: Identifiable { let id: String; let name: String; let sets: [CardSet] }
 
     var body: some View {
-        let progress = Dictionary((model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let progress = Dictionary((model.catalog?.progress(owned: Set(copies.keys)) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let groups = series()
         ScrollViewReader { proxy in
             ScrollView {

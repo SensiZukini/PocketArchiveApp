@@ -61,9 +61,8 @@ struct PageColumn<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
-                .modifier(TopMark())
+                .holdsTop()
         }
-        .modifier(HoldsTop())
         .scrollDismissesKeyboard(.immediately)
     }
 }
@@ -315,10 +314,9 @@ struct CardGrid: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("ghostMissing") private var ghostMissing = true
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var owned
 
     var body: some View {
-        let owned = holdings.countByCard
         let ghosting = album && ghostMissing && cards.contains { owned[$0.id] != nil }
         let n = typeSize.isAccessibilitySize ? max(1, theme.density.columns - 1) : theme.density.columns
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: theme.density.spacing, alignment: .top), count: n), spacing: theme.density.spacing + 6) {
@@ -328,6 +326,7 @@ struct CardGrid: View {
             }
         }
         .animation(.snappy, value: theme.density)
+        .holdsPage(when: [cards.count, n])
     }
 }
 
@@ -349,9 +348,8 @@ struct Carousel<Content: View>: View {
 struct CardStrip: View {
     let cards: [Card]
     var width: CGFloat = 116
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var owned
     var body: some View {
-        let owned = holdings.countByCard
         Carousel(spacing: 12) { ForEach(cards) { c in CardButton(card: c, owned: owned[c.id] ?? 0).frame(width: width) } }
     }
 }
@@ -533,17 +531,21 @@ struct SectionHeader<Trailing: View>: View {
     let title: String
     var subtitle: String?
     let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
     init(title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) { self.title = title; self.subtitle = subtitle; self.trailing = trailing() }
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Lettering(title, .section)
-                if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            trailing
+        if typeSize.isAccessibilitySize {   // a long title next to a button would stand in a column of single words
+            ViewThatFits(in: .horizontal) { beside; VStack(alignment: .leading, spacing: 4) { heading; trailing } }
+        } else { beside }
+    }
+    private var beside: some View { HStack(alignment: .firstTextBaseline) { heading; trailing } }
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Lettering(title, .section)
+            if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 }
 extension SectionHeader where Trailing == EmptyView {
@@ -766,9 +768,8 @@ struct FilteredCards: View {
     var scoped = true
     var filters: [OwnershipFilter] = [.all, .have, .need]
     @State private var filter = OwnershipFilter.all
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var owned
     var body: some View {
-        let owned = holdings.countByCard
         let shown = filter == .all ? cards : cards.filter { filter.matches(owned[$0.id] ?? 0) }
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 8) {
@@ -874,4 +875,16 @@ extension Collection where Element == Holding {
     }
     /// Copies owned, by card id. A card that is not a key is not owned.
     var countByCard: [String: Int] { reduce(into: [:]) { $0[$1.cardID, default: 0] += $1.quantity } }
+}
+
+/// Counts the collection once for the whole app. A page can have many rows of cards on it, and each would otherwise read the
+/// whole collection for itself.
+struct CountsCollection: ViewModifier {
+    @Query private var holdings: [Holding]
+    func body(content: Content) -> some View { content.environment(\.ownedCopies, holdings.countByCard) }
+}
+private struct OwnedCopiesKey: EnvironmentKey { static let defaultValue: [String: Int] = [:] }
+extension EnvironmentValues {
+    /// Copies owned, by card id. A card that is not a key is not owned.
+    var ownedCopies: [String: Int] { get { self[OwnedCopiesKey.self] } set { self[OwnedCopiesKey.self] = newValue } }
 }

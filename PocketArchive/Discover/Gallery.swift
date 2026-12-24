@@ -48,6 +48,10 @@ struct SceneIndex: View {
         let all = model.catalog?.artScenes(model.scope) ?? []
         let q = words.trimmingCharacters(in: .whitespaces)
         let found = q.isEmpty ? all : all.filter { $0.label.localizedCaseInsensitiveContains(q) || SceneWords.of($0.id).contains { $0.hasPrefix(q.lowercased()) } }
+        VStack(alignment: .leading, spacing: 28) { groups(found); ending(found, searching: !q.isEmpty) }.holdsPage(when: found.count)
+    }
+
+    private func groups(_ found: [ArtScene]) -> some View {
         ForEach(Self.groups, id: \.0) { id, title in
             let scenes = found.filter { $0.group == id }
             if !scenes.isEmpty {
@@ -64,11 +68,14 @@ struct SceneIndex: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private func ending(_ found: [ArtScene], searching: Bool) -> some View {
         if found.isEmpty {
-            EmptyStateView(symbol: "photo.artframe", title: q.isEmpty ? "Nothing to browse yet" : "No scene like that",
-                           message: q.isEmpty ? "The installed catalog has no pictures to look through." : "Try a simpler word, such as sea, forest or night.")
+            EmptyStateView(symbol: "photo.artframe", title: searching ? "No scene like that" : "Nothing to browse yet",
+                           message: searching ? "Try a simpler word, such as sea, forest or night." : "The installed catalog has no pictures to look through.")
         }
-        else if q.isEmpty { Note("An image model found these scenes. Each was checked on samples, and its page says how many clearly fit.") }
+        else if !searching { Note("An image model found these scenes. Each was checked on samples, and its page says how many clearly fit.") }
     }
 }
 
@@ -197,10 +204,9 @@ struct GalleryWall: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
-    @Environment(\.pageTop) private var top
     @AppStorage("galleryOrder") private var orderRaw = ArtOrder.varied.rawValue
     @AppStorage("galleryShows") private var showsRaw = Shows.artwork.rawValue
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     @State private var owned = OwnershipFilter.all
     @State private var found: [Art]?
@@ -225,14 +231,13 @@ struct GalleryWall: View {
     private struct Each: Hashable { let asked: Bool, looked: Int }
 
     var body: some View {
-        let copies = holdings.countByCard
         let saved = Set(picks.lazy.filter { !$0.isSecret }.map(\.artKey))
         let shows = Shows(rawValue: showsRaw) ?? .artwork
-        let all = found ?? []
+        let there = found ?? atOnce, all = there ?? []
         let arts = owned == .all ? all : all.filter { owned.matches(copies[$0.card.id] ?? 0) }
         VStack(alignment: .leading, spacing: 14) {
-            controls(count: found == nil ? nil : arts.count)
-            if found == nil {
+            controls(count: there == nil ? nil : arts.count)
+            if there == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 220)
             } else if arts.isEmpty {
                 EmptyStateView(symbol: "photo.artframe", title: "Nothing with all of that", message: "Take something out of the filter, or choose another language.", action: canReset ? "Clear filters" : nil) { reset() }
@@ -246,12 +251,9 @@ struct GalleryWall: View {
                     .buttonStyle(.pressable)
                     .contextMenu { ArtMenu(card: a.card, picked: saved.contains(a.key), listing: $listing, pocketing: $pocketing) }
                 }
-                .id(Trial.n == 2 || Trial.n == 4 ? showsRaw : "")
             }
             if found != nil { ending }
         }
-        .onChange(of: showsRaw) { restore() }
-        .onChange(of: found?.count) { restore() }
         .task(id: Ask(query: query, scope: model.scope, order: orderRaw, wider: wider)) { await look() }
         .task(id: Each(asked: shows == .printings, looked: looked)) { await lookAtEach(shows == .printings) }
         .artSheets(listing: $listing, pocketing: $pocketing)
@@ -274,11 +276,6 @@ struct GalleryWall: View {
     }
 
     private var title: String { query.title { id in model.catalog?.artScenes(.both).first { $0.id == id }?.label } }
-
-    private func restore() {
-        guard Trial.n == 3, top.isThere else { return }
-        Task { @MainActor in top.go(); try? await Task.sleep(for: .milliseconds(120)); top.go() }
-    }
 
     // MARK: Controls
 
@@ -378,7 +375,12 @@ struct GalleryWall: View {
 
     private func energy(_ q: ArtQuery) -> ArtQuery { var e = q; e.kind = .energy; return e }
 
-    /// Everything is looked up and counted off the main thread: a broad question takes a tenth of a second.
+    /// What a scene or a color finds is there from the first frame on.
+    private var atOnce: [Art]? {
+        query.scenes.isEmpty && query.colors.isEmpty ? nil : model.catalog?.gallery(query, scope: model.scope, order: ArtOrder(rawValue: orderRaw) ?? .varied)
+    }
+
+    /// Everything after that is looked up and counted off the main thread: a broad question takes a tenth of a second.
     private func look() async {
         guard let catalog = model.catalog else { found = []; return }
         let q = query, scope = model.scope, order = ArtOrder(rawValue: orderRaw) ?? .varied, wide = wider && foundFor?.scenes == query.scenes

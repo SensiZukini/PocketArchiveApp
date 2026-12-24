@@ -35,6 +35,7 @@ struct BinderListView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 28) {
                     ForEach(binders) { b in shelfItem(b, status) }
                 }
+                .holdsPage(when: binders.count)
                 .padding(.top, 6)
             }
         }

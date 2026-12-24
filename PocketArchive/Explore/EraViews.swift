@@ -87,12 +87,12 @@ struct ErasView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("browseLanguage") private var browse = ""
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
 
     var body: some View {
         let eras = Array((model.catalog?.eras(language) ?? []).reversed())   // newest first
-        let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+        let started = model.catalog?.progress(owned: Set(copies.keys)) ?? []
         let have = Dictionary(grouping: started, by: { $0.set.eraID ?? Era.otherID($0.set.language) }).mapValues { $0.reduce(0) { $0 + $1.have } }
         PageColumn(spacing: 16) {
             SegmentBar(selection: Binding(get: { language }, set: { browse = $0.rawValue }), segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
@@ -175,12 +175,12 @@ struct EraView: View {
     let eraID: String
     @Environment(AppModel.self) private var model
     @AppStorage("setsNewestFirst") private var newestFirst = true
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
 
     var body: some View {
         if let catalog = model.catalog, let era = catalog.era(eraID) {
             let sets = catalog.sets(era: eraID)
-            let progress = Dictionary(catalog.progress(owned: Set(holdings.map(\.cardID))).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let progress = Dictionary(catalog.progress(owned: Set(copies.keys)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let groups = Dictionary(grouping: newestFirst ? sets.reversed() : sets) { SetGroup(type: $0.type) }
             let logos = model.gates.isOpen(.setLogos) ? catalog.setsWithLogo() : []
             let without = sets.filter { !logos.contains($0.id) }.count
@@ -236,6 +236,7 @@ struct SetGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
             ForEach(sets) { s in SetTile(set: s, have: progress[s.id]?.have ?? 0, total: progress[s.id]?.total ?? 0) }
         }
+        .holdsPage(when: sets.count)
     }
 }
 

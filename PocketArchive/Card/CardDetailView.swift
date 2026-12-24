@@ -19,6 +19,7 @@ struct CardDetailView: View {
     @State private var prices: [String: [MarketPrice]]?
     @State private var history: PriceHistory?
     @State private var added = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(cardID: String) {
         self.cardID = cardID
@@ -39,7 +40,7 @@ struct CardDetailView: View {
             let tabs = CardTab.allCases.filter { $0 != .text || catalog.hasText(card) }
             TabbedPage(light: .card(card, catalog, height: 500), tab: $tab, segments: tabs.map { Segment(value: $0, title: $0.title) }) {
                 CardPlate(card: card, set: set, version: version, pictured: pictured, versions: variants.count, prices: prices, still: viewing) { viewing = true }
-                CardHeading(card: card)
+                if !typeSize.isAccessibilitySize { CardHeading(card: card) }   // with large text it comes right under the picture
                 VersionPicker(card: card, variants: variants, holdings: holdings, chosen: version?.variantID) { chosen = $0 }
                 CardActions(card: card, version: version, variants: variants, owned: holdings.reduce(0) { $0 + $1.quantity }) { adding = version }
             } content: { tab in
@@ -117,7 +118,7 @@ private struct CardPlate: View {
         let label = CardLabel(card: card, set: set, version: version, versions: versions, prices: prices,
                               shows: own == nil && card.imageExact && version != pictured ? pictured?.name : nil)
         if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 18) { held.frame(maxWidth: 260).frame(maxWidth: .infinity); label }.padding(.top, 8)
+            VStack(alignment: .leading, spacing: 18) { held.frame(maxWidth: 260).frame(maxWidth: .infinity); CardHeading(card: card); label }.padding(.top, 8)
         } else {
             HStack(alignment: .top, spacing: 18) {
                 held.containerRelativeFrame(.horizontal) { w, _ in min(260, w * 0.535) }

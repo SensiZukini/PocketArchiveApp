@@ -88,7 +88,7 @@ struct PicksView: View {
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Query(sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
     @State private var showing = ArtPickState.saved
     @State private var composing: BinderSeed?
     @State private var listing: Card?
@@ -154,8 +154,7 @@ struct PicksView: View {
     }
 
     private func wall(_ open: [ArtPick]) -> some View {
-        let copies = holdings.countByCard
-        return ArtWall(arts: Picks.arts(open, model.catalog)) { a in
+        ArtWall(arts: Picks.arts(open, model.catalog)) { a in
             NavigationLink(value: Route.card(a.card.id)) { ArtTile(art: a, owned: copies[a.card.id] ?? 0) }.buttonStyle(.pressable)
                 .contextMenu { ArtMenu(card: a.card, picked: true, listing: $listing, pocketing: $pocketing) }
         }

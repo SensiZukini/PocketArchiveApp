@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // How a page behaves as a whole: its big title gives way to the small one in the bar, and tabs stay in reach.
 
@@ -40,28 +41,77 @@ extension View {
 
 // MARK: The top of a page
 
-/// Which way of keeping a page's top in place is on trial (-trial n). Goes away once the Mac has measured them.
-enum Trial { static let n = UserDefaults.standard.integer(forKey: "trial") }
+/// Keeps a page at its top while the rows on it change. SwiftUI's lazy stacks move the whole page then, by up to 60 points and
+/// also when nobody has scrolled: the heading ends up under the bar, or a gap opens above it.
+@MainActor final class PageTop {
+    private weak var page: UIScrollView?
+    private var watch: NSKeyValueObservation?
+    private var until = Date.distantPast
+    private var wasThere = true
+    /// When something other than a finger last moved the page away from its top.
+    private var slipped = Date.distantPast
+
+    nonisolated init() {}
+
+    /// The rows have changed or are about to. If the page was at its top, only a finger moves it for the next second.
+    func hold() {
+        guard page == nil || isThere || slipped.timeIntervalSinceNow > -0.3 else { return }
+        until = Date(timeIntervalSinceNow: 1)
+        for t in [0, 0.1, 0.4] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in self?.moved() } }
+    }
+
+    private var isThere: Bool { page.map { abs($0.contentOffset.y + $0.adjustedContentInset.top) < 1 } ?? true }
+    private func moved() {
+        guard let page else { return }
+        if page.isDragging || page.isDecelerating { until = .distantPast }
+        else if isThere { }
+        else if Date() < until { page.contentOffset.y = -page.adjustedContentInset.top }
+        else if wasThere { slipped = Date() }
+        wasThere = isThere
+    }
+
+    fileprivate func found(_ scroll: UIScrollView?) {
+        guard let scroll, scroll !== page else { return }
+        page = scroll
+        watch = scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.moved() } }
+    }
+}
 
 private struct PageTopKey: EnvironmentKey { static let defaultValue = PageTop() }
 extension EnvironmentValues { var pageTop: PageTop { get { self[PageTopKey.self] } set { self[PageTopKey.self] = newValue } } }
-@MainActor final class PageTop {
-    nonisolated init() {}
-    var isThere = true
-    var go: () -> Void = {}
-    static let mark = "page-top"
-}
 
-struct HoldsTop: ViewModifier {
-    @State private var top = PageTop()
-    @State private var edge: CGFloat = 0
-    func body(content: Content) -> some View {
-        ScrollViewReader { proxy in
-            Group { if Trial.n == 1 || Trial.n == 4 { content.defaultScrollAnchor(.top) } else { content } }
-                .environment(\.pageTop, top)
-                .onAppear { top.go = { proxy.scrollTo(PageTop.mark, anchor: .top) } }
+/// Looks for the scroll view it is in.
+private struct FindsPage: UIViewRepresentable {
+    let top: PageTop
+    func makeUIView(context: Context) -> Finder { let v = Finder(); v.top = top; v.isUserInteractionEnabled = false; return v }
+    func updateUIView(_ v: Finder, context: Context) {}
+    final class Finder: UIView {
+        var top: PageTop?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var v = superview
+            while let s = v, !(s is UIScrollView) { v = s.superview }
+            top?.found(v as? UIScrollView)
         }
     }
+}
+private struct HoldsTop: ViewModifier {
+    @State private var top = PageTop()
+    func body(content: Content) -> some View {
+        content.environment(\.pageTop, top).background(alignment: .top) { FindsPage(top: top).frame(width: 1, height: 1).accessibilityHidden(true) }
+    }
+}
+private struct HoldsPage<Rows: Equatable>: ViewModifier {
+    let rows: Rows
+    @Environment(\.pageTop) private var top
+    func body(content: Content) -> some View { content.onChange(of: rows, initial: true) { top.hold() } }
+}
+extension View {
+    /// Goes on what a page scrolls, so that the lazy stacks in it can hold the page at its top.
+    func holdsTop() -> some View { modifier(HoldsTop()) }
+    /// Goes on a lazy stack. `rows` is anything that is different when its rows are; their number will do where all are one size.
+    func holdsPage(when rows: some Equatable) -> some View { modifier(HoldsPage(rows: rows)) }
 }
 
 // MARK: Pages with tabs
@@ -102,9 +152,8 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
-                .modifier(TopMark())
+                .holdsTop()
             }
-            .modifier(HoldsTop())
             .scrollDismissesKeyboard(.immediately)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
@@ -121,13 +170,6 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
         }
     }
     private static var mark: String { "page-tabs" }
-}
-
-struct TopMark: ViewModifier {
-    @Environment(\.pageTop) private var top
-    func body(content: Content) -> some View {
-        content.id(PageTop.mark).onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).minY > -12 } action: { top.isThere = $0 }
-    }
 }
 
 /// Two or more things side by side that belong to one row of a page, stacked when the text is very large.

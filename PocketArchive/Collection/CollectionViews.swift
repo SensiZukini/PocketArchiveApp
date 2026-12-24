@@ -169,6 +169,7 @@ struct CollectionHome: View {
                         }
                     }
                 }
+                .holdsPage(when: owned.count)
             } else {
                 CardGrid(cards: owned.map(\.card))
             }

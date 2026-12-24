@@ -14,7 +14,7 @@ struct PokedexTab: View {
 struct PokedexView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Query private var holdings: [Holding]
+    @Environment(\.ownedCopies) private var copies
     @State private var query = ""
     @State private var region = 0            // 0 = every region, else the generation
     @State private var type: Energy?
@@ -24,7 +24,7 @@ struct PokedexView: View {
 
     var body: some View {
         let all = model.catalog?.allSpecies() ?? []
-        let have = model.catalog?.species(ownedCards: Set(holdings.map(\.cardID))) ?? []
+        let have = model.catalog?.species(ownedCards: Set(copies.keys)) ?? []
         let q = query.trimmingCharacters(in: .whitespaces)
         let shown = all.filter { s in
             (q.isEmpty || s.nameEN.localizedCaseInsensitiveContains(q) || s.nameJA.contains(q) || String(s.dex) == q)
@@ -50,6 +50,7 @@ struct PokedexView: View {
                         .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
                 }
             }
+            .holdsPage(when: [shown.count, shown.first?.dex ?? 0])
             if shown.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
                     query = ""; region = 0; type = nil; collectedOnly = false

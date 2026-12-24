@@ -76,6 +76,7 @@ struct ArtistDirectoryView: View {
                             .accessibilityIdentifier("artist-\(a.id)")
                     }
                 }
+                .holdsPage(when: [shown.first?.id, String(shown.count)])
             }
             if loaded && shown.isEmpty { EmptyStateView(symbol: "paintbrush.pointed.fill", title: "No illustrator found", message: "Try part of the name, or another language.") }
         }
@@ -250,32 +251,29 @@ struct CameoIndexView: View {
     @State private var loaded = false
     var body: some View {
         let shown = query.isEmpty ? rows : rows.filter { $0.name.localizedCaseInsensitiveContains(query) || String($0.dex) == query }
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
-                ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
-                HStack { Text(plural(rows.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.secondary); Spacer(); ScopePicker() }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    ForEach(shown) { r in
-                        NavigationLink(value: Route.cameos(r.dex)) {
-                            HStack(spacing: 11) {
-                                if let s = model.catalog?.species(r.dex) { SpeciesThumb(species: s, size: 46) }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Lettering(r.name, .card).lineLimit(1).minimumScaleFactor(0.75)
-                                    Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 0)
+        PageColumn(spacing: 18) {
+            ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
+            HStack { Text(plural(rows.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.secondary); Spacer(); ScopePicker() }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                ForEach(shown) { r in
+                    NavigationLink(value: Route.cameos(r.dex)) {
+                        HStack(spacing: 11) {
+                            if let s = model.catalog?.species(r.dex) { SpeciesThumb(species: s, size: 46) }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Lettering(r.name, .card).lineLimit(1).minimumScaleFactor(0.75)
+                                Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.secondary)
                             }
-                            .surface(padding: 11).contentShape(Rectangle())
-                            .accessibilityElement(children: .combine)
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.pressable).accessibilityIdentifier("cameo-\(r.dex)")
+                        .surface(padding: 11).contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }
+                    .buttonStyle(.pressable).accessibilityIdentifier("cameo-\(r.dex)")
                 }
-                if loaded && shown.isEmpty { EmptyStateView(symbol: "eye.fill", title: "No cameos found", message: "None recorded for that Pokémon in this language.") }
             }
-            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+            .holdsPage(when: shown.count)
+            if loaded && shown.isEmpty { EmptyStateView(symbol: "eye.fill", title: "No cameos found", message: "None recorded for that Pokémon in this language.") }
         }
-        .tint(theme.accent)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pokémon or number")
         .navigationTitle("Hidden Pokémon").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { rows = model.catalog?.cameoSpecies(scope: model.scope) ?? []; loaded = true }
@@ -315,19 +313,18 @@ struct ConnectingIndexView: View {
     @State private var groups: [PieceGroup] = []
     @State private var loaded = false
     var body: some View {
-        ScrollView {
+        PageColumn(spacing: 18) {
+            HStack(alignment: .top, spacing: 12) {
+                Text("Cards designed to sit side by side and form one larger picture: LEGEND, V-UNION and others. Every group listed is complete.")
+                    .font(.callout).foregroundStyle(.secondary)
+                ScopePicker()
+            }
+            if loaded && groups.isEmpty { EmptyStateView(symbol: "puzzlepiece.fill", title: "No connecting cards", message: "None in this language in the installed catalog.") }
             LazyVStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .top, spacing: 12) {
-                    Text("Cards designed to sit side by side and form one larger picture: LEGEND, V-UNION and others. Every group listed is complete.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    ScopePicker()
-                }
-                if loaded && groups.isEmpty { EmptyStateView(symbol: "puzzlepiece.fill", title: "No connecting cards", message: "None in this language in the installed catalog.") }
                 ForEach(groups) { g in NavigationLink(value: Route.connecting(g.id)) { PieceGroupRow(group: g) }.buttonStyle(.pressable) }
             }
-            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+            .holdsPage(when: groups.count)
         }
-        .tint(theme.accent)
         .navigationTitle("Connecting cards").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { groups = model.catalog?.pieceGroups(scope: model.scope) ?? []; loaded = true }
     }

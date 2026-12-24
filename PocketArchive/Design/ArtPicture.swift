@@ -148,11 +148,13 @@ struct ArtWall<Tile: View>: View {
         // How wide a row is for its height: two wide pictures, or three upright ones, at the medium card size.
         let goal = typeSize.isAccessibilitySize ? 1.2 : theme.density == .large ? 1.55 : theme.density == .regular ? 2.35 : 3.1
         let rows = Self.rows(arts, goal: goal) { wholeCards ? 63.0 / 88 : $0.crop?.aspect ?? 63.0 / 88 }
+        let full = wholeCards ? rows.first?.aspects ?? [] : []        // cards are all one size, also in a short last row
         LazyVStack(alignment: .leading, spacing: 14) {
             ForEach(rows) { row in
-                JustifiedRow(aspects: row.aspects, goal: goal) { ForEach(row.arts) { tile($0) } }
+                JustifiedRow(aspects: row.aspects, like: full.count > row.aspects.count ? full : row.aspects, goal: goal) { ForEach(row.arts) { tile($0) } }
             }
         }
+        .holdsPage(when: [Double(arts.count), Double(arts.first?.id ?? 0), wholeCards ? -goal : goal])
     }
 
     struct Line: Identifiable { let arts: [Art]; let aspects: [Double]; var id: Int { arts[0].id } }
@@ -175,12 +177,13 @@ struct ArtWall<Tile: View>: View {
 /// Pictures side by side at one height, together exactly as wide as the page. A row that isn't full keeps to its size.
 struct JustifiedRow: Layout {
     let aspects: [Double]
+    /// The row it is as tall as: itself, or a full one.
+    let like: [Double]
     var goal: Double
     var spacing: CGFloat = 8
 
     private func height(_ width: CGFloat) -> CGFloat {
-        let sum = aspects.reduce(0, +)
-        return (width - spacing * CGFloat(max(aspects.count - 1, 0))) / max(sum, goal * 0.72)
+        (width - spacing * CGFloat(max(like.count - 1, 0))) / max(like.reduce(0, +), goal * 0.72)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 360, h = height(width)
