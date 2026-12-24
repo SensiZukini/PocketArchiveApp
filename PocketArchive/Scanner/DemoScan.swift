@@ -49,12 +49,15 @@ final class DemoScanFeed {
         let shine = reverse == nil ? nil : CardFinish(logits: [0, 0, 6, 0, 0, 0])
         func one(_ i: Int, sure: Bool) -> DemoReader.Lying {
             let w = 400.0, h = w * 88 / 63, x = (Self.size.width - w) / 2, y = 330.0
-            return .init(card: pool[i], others: Array(pool[(i + 1)...].prefix(4)).map(\.id), index: i, sure: sure, rect: CGRect(x: x, y: y, width: w, height: h), finish: i == 0 ? shine : nil)
+            let others: [String] = pool[(i + 1)...].prefix(4).map(\.id)
+            return .init(card: pool[i], others: others, index: i, sure: sure, rect: CGRect(x: x, y: y, width: w, height: h), finish: i == 0 ? shine : nil)
         }
         let w = 196.0, h = w * 88 / 63
-        let page = (0..<min(9, pool.count)).map { i in
-            DemoReader.Lying(card: pool[i], others: [], index: i, sure: true, rect: CGRect(x: 48 + Double(i % 3) * (w + 18), y: 210 + Double(i / 3) * (h + 18), width: w, height: h), finish: i == 0 ? shine : nil)
+        func onPage(_ i: Int) -> DemoReader.Lying {
+            let x = 48 + Double(i % 3) * (w + 18), y = 210 + Double(i / 3) * (h + 18)
+            return .init(card: pool[i], others: [], index: i, sure: true, rect: CGRect(x: x, y: y, width: w, height: h), finish: i == 0 ? shine : nil)
         }
+        let page: [DemoReader.Lying] = (0..<min(9, pool.count)).map(onPage)
         return [[], [one(0, sure: true)], [one(1, sure: false)], page]
     }
 

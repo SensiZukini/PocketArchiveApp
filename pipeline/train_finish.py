@@ -85,13 +85,14 @@ def around_artwork(p, soft=3):
     return cv2.GaussianBlur(m, (0, 0), soft)
 
 
-def shine(r, image, where, strong=1.0):
+def shine(r, image, where, strong=1.0, slow=0.25):
     """Foil: brighter and darker patches, rainbow colours, streaks."""
     f = field(r, r.uniform(0.05, 0.55) * strong) + r.normal(0, 0.3) * (X - 0.5) * 2 + r.normal(0, 0.35) * (Y - 0.5) * 2 + r.normal(0, 0.15)
     out = image * np.exp(f)[:, :, None]
-    if r.random() < 0.55:
-        t, s = r.uniform(0, 2 * np.pi), r.uniform(0.05, 0.4)
-        phase = (X * np.cos(t) + Y * 1.4 * np.sin(t)) * r.uniform(1, 9) + field(r, r.uniform(0, 0.6)) + r.uniform(0, 6)
+    if r.random() < 0.55:   # in bands, or one slow rainbow over all of it
+        t, s, bands = r.uniform(0, 2 * np.pi), r.uniform(0.05, 0.4), r.uniform(1, 9)
+        if r.random() < slow: s, bands = r.uniform(0.12, 0.5), r.uniform(1, 4)
+        phase = (X * np.cos(t) + Y * 1.4 * np.sin(t)) * bands + field(r, r.uniform(0, 0.6)) + r.uniform(0, 6)
         out = out * np.stack([1 + s * np.sin(phase + o) for o in (0, 2.1, 4.2)], 2)
     if r.random() < 0.35:
         t = r.choice([0, r.uniform(0, np.pi)])
@@ -117,6 +118,15 @@ def mirror(r, image, where, p):
     light = np.exp(f)[:, :, None] * (1 + r.normal(0, 0.05, 3).astype('f4'))
     image = image + (np.minimum(image * light, 1.1) - image) * m[:, :, None]
     return shine(r, image, m, 0.6 if level < 0.72 else 1.2) if level >= 0.72 or r.random() < 0.3 else image
+
+
+def dull_logo(r, image, base, where):
+    """The set's logo on the picture of a reverse holo is bright in a scan; on a real card it is a metal that shines or doesn't."""
+    d = cv2.GaussianBlur(np.abs(image - base).mean(2), (0, 0), 1.2) * (1 - where)
+    d[:int(0.3 * H)] = 0
+    m = (np.clip((d - 0.06) / 0.1, 0, 1) * r.uniform(0.5, 1))[:, :, None]
+    metal = grey(image) * r.uniform(0.5, 1.2) * np.array([r.uniform(0.75, 1.15), r.uniform(0.75, 1.05), r.uniform(0.6, 1.15)], 'f4') + r.uniform(0, 0.25)
+    return image + (metal - image) * m
 
 
 def photograph(r, image):
@@ -182,15 +192,15 @@ class Examples:
         u, made = rnd.random(), None
         if u < 0.30:
             v = rnd.random()
-            kind, p = PLAIN, rnd.choice(self.plain if v < 0.64 else self.by[PLAIN]) if v < 0.75 else new() if v < 0.91 else rnd.choice(self.lacking)
+            kind, p = PLAIN, rnd.choice(self.plain if v < 0.64 else self.by[PLAIN]) if v < 0.75 else new() if v < 0.89 else rnd.choice(self.lacking)
         elif u < 0.44: kind, p = HOLO, rnd.choice(self.by[HOLO])
         elif u < 0.70:
             v = rnd.random()
             kind, p = REVERSE, rnd.choice(self.new_reverse if v < 0.06 else self.stamped if v < 0.28 else self.by[REVERSE])
         elif u < 0.80: kind, p, made = REVERSE, new(), 'new'
-        elif u < 0.85: kind, p, made = REVERSE, rnd.choice(self.lacking), 'old'
+        elif u < 0.89: kind, p, made = REVERSE, rnd.choice(self.lacking), 'old'
         else:
-            kind = 3 if u < 0.90 else 4 if u < 0.96 else 5
+            kind = 3 if u < 0.925 else 4 if u < 0.965 else 5
             p = rnd.choice(self.by[kind])
         return self.make(np.random.default_rng(rnd.getrandbits(40)), p, kind, made), kind
 
@@ -205,7 +215,10 @@ class Examples:
             image = shine(r, image * np.exp(np.clip(change, -1.6, 0.8) * r.uniform(0.4, 1.15) * where[:, :, None]), where)
         elif made == 'old':
             g, u = grey(image), r.uniform(0, 0.5)
-            image = shine(r, image + (image * (1 - u) + g * u * r.uniform(0.7, 1.1) - image) * where[:, :, None], where, 1.4)
+            image = shine(r, image + (image * (1 - u) + g * u * r.uniform(0.7, 1.1) - image) * where[:, :, None], where, 1.4, slow=0.6)
+        elif kind == REVERSE and p.era == STAMPED and self.base(p) and r.random() < 0.6:
+            image = dull_logo(r, image, self.load(self.base(p)), where)
+            image = shine(r, image, where, slow=0.6) if r.random() < 0.6 else image
         elif kind >= REVERSE and r.random() < (0.45 if p.era == STAMPED else 0.8):   # the EX sets print their logo on it: that shows without any shine
             base = self.base(p)
             if base and r.random() < 0.7:   # where the two pictures of the card differ is where the foil is

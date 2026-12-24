@@ -22,6 +22,9 @@ It is not one model but five, and the rules between them:
 
 Then the number, the language, the picker and the sets of the cards beside it settle which printing it is.
 
+A sixth model is this app's own, because the release has none for it: **finish**, whether the card is plain, a holo, a reverse holo,
+or one with a Poké Ball, Master Ball or symbol pattern. See "Normal, holo or reverse holo" below.
+
 ## In the app
 
 `PocketArchive/Scanner/` is a Swift port of all of it, not of a part:
@@ -37,12 +40,21 @@ Then the number, the language, the picker and the sets of the cards beside it se
 | `ScanBasket`, `ScanReview` | the cards scanned so far; nothing joins the collection before the user adds it |
 | `DemoScan` (debug builds) | drawn cards and a stand-in for the models, for screenshots and UI tests |
 
-Two rules are the app's own:
+Three rules are the app's own:
 
 - **Original first.** Some reprints carry the original's picture, name *and* number (World Championship decks, Prize Packs
   without a stamp). A picture can't tell those apart, so the original is named and the reprints are offered.
 - **Taking a card.** A sure reading whose number was read and agrees is taken at once. Anything less must come out the same
   twice; what still isn't settled after five readings is taken and marked "Not sure. Have a look".
+- **Which version.** Only the finishes the card was printed in are weighed against each other, so a card with one version is never
+  asked about. Up to eight looks at the foil are averaged while the card lies still, since foil changes with the light. Below 80% the app
+  fills in the likelier one and asks "Which version is it?"; the versions are one tap apart under the scanned card. What the user
+  picks stays. A normal and a reverse holo of the same card are counted as two cards.
+
+**Speed.** Core ML can't run the number reader's last layers (a two-way LSTM) on the Neural Engine, and is slow at them elsewhere: in the
+simulator they took over 400 seconds a card, everything else together about 30. `build_scanner.py` therefore also writes the reader in two
+halves: the picture layers as Core ML, and the rest as plain numbers that `NumberLayers.swift` works out with Accelerate. Number,
+printing, language, stamp and finish are looked at in parallel. How much that saves on an iPhone is for the owner to say.
 
 `pipeline/build_scanner.py` downloads the pinned release, checks every file's SHA-256, keeps the English and Japanese references
 and converts the models to 16-bit Core ML. `build_pack.py --scanner` puts the result into the pack (about 213 MB). None of it is in
@@ -81,8 +93,9 @@ artwork and different numbers, without freezing or noticeable heat. That is a fi
 
 - 1,864 of the 53,855 catalog cards have no reference picture of their own. Most are reprints that carry the original's picture;
   the review offers every print of the same artwork, and any card can be picked by name or number.
-- Foil patterns, reverse holos and stamps can't be read reliably from one picture. The card's usual version is filled in and shown
-  for the user to change. The 1st Edition stamp of English cards is recognised.
+- Foil needs light: a reverse holo that shines nowhere in the picture looks like a normal card. The app asks when it can't tell.
+- Different foils of one kind (cosmos, cracked ice, mirror) and promo stamps are not told apart; the version can be changed by hand. The
+  1st Edition stamp of English cards is recognised.
 - Cards in other languages are matched to their English or Japanese print, with a note naming the language.
 
 ## Licences
