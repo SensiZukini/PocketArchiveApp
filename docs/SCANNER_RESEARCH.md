@@ -81,6 +81,30 @@ Swift code and the original weights through `tools/scanner-check/check.py`. "Rig
 - Of the answers it was sure about, 9 were wrong; some of those are labels that name an English card for a Japanese one.
 - No right answer scored below 0.717 similarity. Below 0.70 the app says it can't place the card.
 
+### Normal, holo or reverse holo
+
+The finish model is a small ResNet (resnet10t, 10 MB) trained by `pipeline/train_finish.py` on 29,062 of the pack's own reference pictures.
+Those are flat scans, so the script makes phone photos of them: foil that shines where that finish has it, uneven light, glare,
+sleeves, blur. No photo of a real card was trained on.
+
+Measured on the 514 phone photos above that carry a label for the finish, of cards that come in more than one (nearly all
+Italian or English, 1999 to 2026; no Japanese ones). One look each, through the app's own code:
+
+| Card is a | Photos | Right | Before (always the usual version) | App doesn't ask | Right when it doesn't ask |
+|---|---|---|---|---|---|
+| Normal | 397 | 98.2% | 99.0% | 98.0% | 99.2% |
+| Reverse holo | 83 | 88.0% | 0% | 78.3% | 92.3% |
+| Holo | 34 | 88.2% | 91.2% | 73.5% | 100% |
+| **All** | **514** | **95.9%** | **82.5%** | **93.2%** | **98.3%** |
+
+- These photos are not an independent test of it: mistakes on them showed what the made-up photos lacked, and 8 labels of 2004 to 2006 cards
+  were corrected because the photo shows the set logo only reverse holos carry.
+- The live camera averages up to eight looks in changing light, which should do better than one. That has not been measured.
+- What it still misses is mostly reverse holos photographed without any shine, and sets of 2003 and 2004 that no reference picture
+  shows as a reverse holo.
+- Poké Ball, Master Ball and energy symbol patterns are trained, but there were no photos of real ones to measure.
+- Comparing the card with its reference pictures as well was tried and left out: it added little.
+
 **The real Core ML models inside the app**: the CI job `scanner` scans upstream's six example pages in the iOS simulator, once as
 photos and once as a live picture, and fails unless all 48 English and Japanese cards come out right.
 
