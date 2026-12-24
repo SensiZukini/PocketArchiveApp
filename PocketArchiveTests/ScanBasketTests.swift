@@ -114,6 +114,76 @@ final class ScanBasketTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "no photo stays behind")
     }
 
+    // MARK: For the collection and for binders
+
+    private let a = UUID(), b = UUID()
+    private func aim(_ basket: ScanBasket, _ binder: UUID?, taking: Bool = false) { basket.aim(at: binder.map { ScanTarget(binder: $0) }, taking: taking) }
+
+    func testScansForEachPlaceWaitApart() throws {
+        let k = ScanBasket(folder: nil)
+        take(k, reading("english/base-set/4"))
+        aim(k, a)
+        guard case .new = try XCTUnwrap(take(k, reading("english/base-set/4"))) else { return XCTFail("the same card may be meant for a binder as well") }
+        take(k, reading("english/base-set/1"))
+        aim(k, b); XCTAssertTrue(k.current.isEmpty)
+        take(k, reading("english/base-set/2"))
+        XCTAssertEqual([k.count(for: nil), k.count(for: a), k.count(for: b)], [1, 2, 1]); XCTAssertEqual(k.count, 4)
+        k.setCondition(.damaged)
+        XCTAssertEqual(k.items.filter { $0.condition == .damaged }.map(\.cardID), ["english/base-set/2"], "only where scans go now")
+        aim(k, a); XCTAssertEqual(k.current.map(\.cardID), ["english/base-set/1", "english/base-set/4"])
+        aim(k, nil, taking: true)
+        XCTAssertEqual([k.count(for: nil), k.count(for: a), k.count(for: b)], [3, 0, 1], "they came along")
+    }
+
+    func testPlacedScansAreGoneAndUndoBringsThemBack() throws {
+        let k = ScanBasket(folder: nil)
+        take(k, reading("english/base-set/4")); aim(k, a); take(k, reading("english/base-set/1")); aim(k, nil); take(k, reading("english/base-set/2")); aim(k, a); take(k, reading("english/base-set/3"))
+        let before = k.items, taken = k.takeCurrent()
+        XCTAssertEqual(Set(taken.items.map(\.item.cardID)), ["english/base-set/1", "english/base-set/3"]); XCTAssertEqual(k.items.map(\.cardID), ["english/base-set/2", "english/base-set/4"])
+        k.putBack(taken)
+        XCTAssertEqual(k.items, before, "in the same order, with everything decided about them")
+    }
+
+    func testAChosenPocketBelongsToOneCard() throws {
+        let k = ScanBasket(folder: nil), page = UUID(), pocket = ScanPocket(page: page, slot: 4)
+        aim(k, a); take(k, reading("english/base-set/4")); take(k, reading("english/base-set/4"), another: true); take(k, reading("english/base-set/1"))
+        let charizard = k.items[1].id, alakazam = k.items[0].id
+        k.choose(pocket, for: .init(item: charizard, number: 1)); XCTAssertEqual(k.items[1].pockets, [1: pocket])
+        k.choose(pocket, for: .init(item: alakazam)); XCTAssertEqual(k.items[0].pockets, [0: pocket]); XCTAssertEqual(k.items[1].pockets ?? [:], [:], "the other one finds a new place")
+        k.setAnother(true, for: .init(item: charizard, number: 1)); k.lay(.init(item: charizard, number: 1), ScanSpot(shot: 0, column: 2, row: 1))
+        k.remove(.init(item: charizard, number: 0))
+        XCTAssertEqual(k.items[1].quantity, 1); XCTAssertEqual(k.items[1].another, [0], "the second copy is the only one now"); XCTAssertEqual(k.items[1].spots, [0: ScanSpot(shot: 0, column: 2, row: 1)])
+        k.remove(.init(item: charizard, number: 0)); XCTAssertEqual(k.items.map(\.id), [alakazam])
+    }
+
+    /// A binder can be deleted while cards wait for it. They are not lost with it.
+    func testCardsForADeletedBinderWaitForTheCollection() throws {
+        let k = ScanBasket(folder: nil)
+        aim(k, a); take(k, reading("english/base-set/4")); k.choose(ScanPocket(page: UUID(), slot: 0), for: .init(item: k.items[0].id)); aim(k, b); take(k, reading("english/base-set/1"))
+        k.keep(binders: [b]); XCTAssertEqual([k.count(for: nil), k.count(for: b)], [1, 1]); XCTAssertNil(k.items[1].pockets); XCTAssertEqual(k.target?.binder, b)
+        k.keep(binders: []); XCTAssertEqual(k.count(for: nil), 2); XCTAssertNil(k.target)
+    }
+
+    func testThePlaceAndEveryChoiceAreThereAfterARestart() throws {
+        let k = ScanBasket(folder: folder), page = UUID()
+        var t = ScanTarget(binder: a, page: page); t.asTheyLie = false; t.overflow = .tray
+        k.aim(at: t); take(k, reading("english/base-set/4")); take(k, reading("english/base-set/4"), another: true)
+        let id = k.items[0].id
+        k.choose(ScanPocket(page: page, slot: 3), for: .init(item: id)); k.setAnother(true, for: .init(item: id, number: 1)); k.lay(.init(item: id), ScanSpot(shot: 2, column: 1, row: 0))
+        let again = ScanBasket(folder: folder)
+        XCTAssertEqual(again.target, t); XCTAssertEqual(again.items, k.items); XCTAssertEqual(again.items[0].pockets, [0: ScanPocket(page: page, slot: 3)]); XCTAssertEqual(again.nextShot, 3)
+        again.aim(at: nil); XCTAssertNil(ScanBasket(folder: folder).target)
+        let third = ScanBasket(folder: folder); third.resume(); XCTAssertEqual(third.target?.binder, a, "it goes on where cards are waiting")
+    }
+
+    /// Scanning for a binder says nothing about owning a card. Only what the user asks for is recorded, and only what is missing.
+    func testOnlyCopiesTheCollectionLacksAreRecorded() throws {
+        let two = ScanItem(cardID: "english/base-set/4", variantID: "unlimited-holo", quantity: 2), one = ScanItem(cardID: "english/base-set/4", variantID: "unlimited-holo"), other = ScanItem(cardID: "english/base-set/1", variantID: nil)
+        XCTAssertEqual(ScanPlacing.missing([two, other], have: [:]).map(\.count), [2, 1])
+        XCTAssertEqual(ScanPlacing.missing([two, one, other], have: ["english/base-set/4#unlimited-holo": 2]).map(\.count), [1, 1], "each copy at home stands for one scan")
+        XCTAssertTrue(ScanPlacing.missing([two], have: ["english/base-set/4#unlimited-holo": 5]).isEmpty)
+    }
+
     /// The picture fills the screen and is cut off at two sides; the outlines have to land on the cards all the same.
     func testOutlinesLandOnTheCards() {
         let f = ScanFit(frame: CGSize(width: 2160, height: 3840), view: CGSize(width: 393, height: 852))   // taller than the frame: cut off left and right
