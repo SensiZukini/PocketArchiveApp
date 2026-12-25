@@ -182,7 +182,7 @@ struct CaptionLines: DynamicProperty {
 
 extension LetterWidths {
     /// Drawn names come out a hair wider than their letters added up. Where it is that close, a wall leaves room for one more line.
-    static let spare = 1.02
+    static let spare = 1.01
     @MainActor private static var known: [String: LetterWidths] = [:]
     @MainActor private static func at(_ key: String, _ font: @escaping (Unicode.Scalar) -> UIFont) -> LetterWidths {
         if let there = known[key] { return there }
@@ -190,11 +190,12 @@ extension LetterWidths {
         known[key] = new
         return new
     }
-    /// In the lettering of card names, whose figures come from another font than its letters.
+    /// In the lettering of card names, whose figures come from another font than its letters. In whole points: at 15.5 the names
+    /// were drawn some three percent wider than such letters add up to.
     @MainActor static func names(_ size: CGFloat) -> LetterWidths {
-        let faces = LetteringStyle.card.faces
-        let letters = UIFont(name: faces.letters, size: size) ?? .systemFont(ofSize: size, weight: .semibold)
-        let figures = UIFont(name: faces.figures, size: size * LetteringStyle.figureScale) ?? letters
+        let faces = LetteringStyle.card.faces, whole = size.rounded(.up)
+        let letters = UIFont(name: faces.letters, size: whole) ?? .systemFont(ofSize: whole, weight: .semibold)
+        let figures = UIFont(name: faces.figures, size: (size * LetteringStyle.figureScale).rounded(.up)) ?? letters
         return at("names \(size)") { ("0"..."9").contains($0) ? figures : letters }
     }
     /// In the small letters under a gallery's pictures.

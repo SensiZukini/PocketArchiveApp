@@ -32,6 +32,11 @@ final class NameWidthTests: XCTestCase {
         let style = LetteringStyle.card, widths = LetterWidths.names(style.size), labels = LetterWidths.labels(12)
         let one = height(Lettering("Ag", style), 1000), two = height(Lettering("Ag\nAg", style), 1000), small = height(Text("Ag").font(.caption.weight(.semibold)), 1000)
         print("TOP lines of a name: one \(one), two \(two), with figures \(height(Lettering("20", style), 1000)) and \(height(Lettering("20\n26", style), 1000)), label \(small)")
+        for n in ["Energy Removal", "Energy Retrieval", "M Charizard-EX", "Dark Dragonite", "Iono's Kilowattrel", "Porygon2"] {
+            let drawn = { (v: AnyView) in UIHostingController(rootView: v).sizeThatFits(in: CGSize(width: 1000, height: 1000)).width }
+            let sizes = [15, 15.5, 16].map { drawn(AnyView(Text(n).font(.custom(style.faces.letters, size: $0, relativeTo: style.relativeTo)))) }
+            print("TOP \(n) is \(drawn(AnyView(Lettering(n, style)))) wide, counted \(widths.needs(n).one); in letters of 15, 15.5 and 16 points \(sizes)")
+        }
         for width in [112.6, 175, 241] {
             var more = 0
             for n in names {
