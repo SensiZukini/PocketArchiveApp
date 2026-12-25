@@ -55,6 +55,7 @@ jobs:
               "https://raw.githubusercontent.com/cardcorpus/pokemon-card-dataset/2026-12-16/v1/$f"
           done
           "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
+          ${{ matrix.part == 'photos' && 'python3 scripts/make_big_catalog.py --demo /tmp/demo --out /tmp/big' || '' }}
       - name: Build
         run: |
           set -o pipefail
@@ -109,6 +110,15 @@ jobs:
             tail -20 "$OUT/first-draw-errors.txt" || true
             python3 scripts/crash_reports.py "$OUT" 5
           fi
+      - name: Walk through the app with a catalog and a collection of full size
+        # On the optimised build. What it prints is for a person to read; it only fails when the app doesn't get to the end.
+        id: speed
+        if: ${{ !cancelled() && matrix.part == 'photos' }}
+        timeout-minutes: 25
+        run: |
+          scripts/speed_tour.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/PocketArchive.app /tmp/demo /tmp/big \
+            ${{ matrix.shots }}/speed 2>&1 | tee speed.log
+          exit "${PIPESTATUS[0]}"
       - name: Install a pack through the app (UI test, production mode)
         id: pack
         if: matrix.part == 'checks'
@@ -196,7 +206,11 @@ jobs:
         if: always()
         run: |
           case "${{ matrix.part }}" in
-            photos|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
+            photos)
+              echo "With a full catalog: ${{ steps.speed.outcome }}"
+              echo "On the demo catalog: ${{ steps.demo.outcome }}"
+              [ "${{ steps.speed.outcome }} ${{ steps.demo.outcome }}" = "success success" ] ;;
+            binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
             *)
               echo "Install and launch: ${{ steps.install.outcome }}"
               echo "Pack through the app: ${{ steps.pack.outcome }}"

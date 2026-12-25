@@ -29,7 +29,8 @@ struct PocketArchiveApp: App {
                 .modelContainer(container)
                 .onAppear {
                     #if DEBUG
-                    if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c) }
+                    if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c, pile: model.launch.demoPile) }
+                    SpeedTour.start(model, container.mainContext)
                     #endif
                     model.applyLaunchRoutes()
                     // iOS only lists the app under Files → On My iPhone once its Documents folder has something in it.

@@ -12,7 +12,8 @@ import SwiftData
         #endif
     }
 
-    static func fill(_ context: ModelContext, from c: CatalogStore) {
+    /// `pile`: as much as someone may have after many years, for `SpeedTour`.
+    static func fill(_ context: ModelContext, from c: CatalogStore, pile: Bool = false) {
         guard ((try? context.fetchCount(FetchDescriptor<Holding>())) ?? 0) == 0 else { return }
         let day: TimeInterval = 86_400
         func hold(_ card: Card, _ n: Int, _ when: Int) {
@@ -59,6 +60,19 @@ import SwiftData
         for (n, card) in modern.prefix(4).enumerated() { let e = ActivityEvent(kind: "add", summary: "Added \(card.title)", cardID: card.id); e.date = Date(timeIntervalSinceNow: -Double(n) * day); context.insert(e) }
         let p = UserProfile(); p.name = "Robin"; p.bio = "Base Set holos and anything with a Charizard on it."
         context.insert(p)
+        if pile {
+            var cards: [Card] = []
+            for set in CatalogLanguage.allCases.flatMap(c.sets(language:)) where cards.count < 9_000 { cards += c.cards(inSet: set.id) }
+            for (n, card) in cards.enumerated() {
+                if n % 3 == 0 { hold(card, n, n / 5) }
+                if n % 30 == 1 { context.insert(WishlistEntry(printing: card.id, variantID: card.defaultVariant, name: card.title)) }
+                if n % 15 == 2 { let e = ActivityEvent(kind: "add", summary: "Added \(card.title)", cardID: card.id); e.date = Date(timeIntervalSinceNow: -Double(n) * 3_600); context.insert(e) }
+            }
+            let long = UserList(name: "A thousand cards", kind: .manual); long.cardIDs = cards.enumerated().filter { $0.offset % 9 == 4 }.map(\.element.id); context.insert(long)
+            for k in 0..<20 { let l = UserList(name: "List \(k + 1)", kind: .manual); l.cardIDs = cards.dropFirst(k * 60).prefix(40).map(\.id); context.insert(l) }
+            binder("A hundred pages", Array(cards.prefix(900)))
+            for k in 0..<11 { binder("Binder \(k + 1)", Array(cards.dropFirst(900 + k * 160).prefix(160))) }
+        }
         try? context.save()
     }
 }
