@@ -30,12 +30,12 @@ struct ScanReview: View {
                 } else if items.isEmpty {
                     EmptyStateView(symbol: "viewfinder", title: "Nothing scanned", message: "Go back and hold a card in front of the camera.", action: "Scan cards") { dismiss() }
                 } else {
-                    if let value, let total = value.text {
+                    if model.gates.isOpen(.prices) {   // its place is kept while the prices are on their way
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(total).font(.system(size: 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
-                            Text("market value of \(cardCount(basket.currentCount))\(value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")").font(.subheadline).foregroundStyle(.quiet)
+                            Text(value.map { $0.text ?? "No prices" } ?? "…").font(.system(size: 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text(covered).font(.subheadline).foregroundStyle(.quiet)
                         }
-                        .accessibilityElement(children: .combine)
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("scan-worth")
                     }
                     let doubtful = basket.unchecked
                     if !doubtful.isEmpty {
@@ -81,6 +81,14 @@ struct ScanReview: View {
             value = await CollectionValue.compute(items.map { ($0.cardID, $0.variantID, $0.quantity) })
         }
         .sensoryFeedback(.success, trigger: added)
+    }
+
+    /// Which cards the sum is of: always the ones it was worked out from.
+    private var covered: String {
+        guard let value else { return "market value" }
+        let cards = cardCount(value.copies)
+        if value.totals.isEmpty { return "found for \(cards)" }
+        return "market value of \(cards)" + (value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")
     }
 
     private func list(_ title: String, _ note: String, _ items: [ScanItem]) -> some View {

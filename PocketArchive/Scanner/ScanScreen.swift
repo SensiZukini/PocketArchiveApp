@@ -320,7 +320,7 @@ private struct ScanTray: View {
                 Button(action: onReview) {
                     HStack(spacing: 8) {
                         Text(items.isEmpty ? "Review" : "Review \(cardCount(session.basket.currentCount))")
-                        if let total = value?.text { Text(total).opacity(0.7) }
+                        if let value, value.copies == session.basket.currentCount, let total = value.text { Text(total).opacity(0.7) }
                     }
                 }
                 .buttonStyle(.pill).disabled(items.isEmpty).accessibilityIdentifier("scan-review")

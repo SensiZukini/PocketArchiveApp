@@ -110,7 +110,9 @@ struct CollectionHome: View {
             figure(copies.formatted(), copies == 1 ? "card" : "cards").accessibilityLabel("\(cardCount(copies)) in your collection")
             figure(owned.count.formatted(), "different")
             if let value, let total = value.text {
-                Button { withAnimation(.snappy) { tab = .insights } } label: { figure(total, "market value") }.buttonStyle(.pressable).accessibilityIdentifier("collection-worth")
+                // A sum that leaves some copies out says so; Insights has the whole count.
+                Button { withAnimation(.snappy) { tab = .insights } } label: { figure(total, value.unpriced > 0 ? "value of \(cardCount(value.priced))" : "market value") }
+                    .buttonStyle(.pressable).accessibilityIdentifier("collection-worth")
             } else if model.gates.isOpen(.prices) && value == nil { figure("…", "market value").accessibilityLabel("Market value, loading") }
             else if model.gates.isOpen(.catalog) {
                 let sets = Set(owned.map(\.card.setID)).count

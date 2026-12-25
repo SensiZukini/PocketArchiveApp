@@ -183,6 +183,7 @@ final class ScreenshotTour: TourCase {
         review.tap()
         XCTAssertTrue(contains(app, "Is this the one?").waitForExistence(timeout: 10), "the doubtful one comes first")
         shot(app, "93-scan-review")
+        XCTAssertTrue(any(app, "scan-worth").exists, "the sum has its place from the start")
         contains(app, "Is this the one?").tap()
         XCTAssertTrue(app.buttons["scan-confirm"].waitForExistence(timeout: 5)); settle()
         shot(app, "94-scan-compare")

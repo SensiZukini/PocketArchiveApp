@@ -105,6 +105,8 @@ struct CollectionValue: Equatable {
     var priced: Int
     var unpriced: Int
     var day: String
+    /// The copies it was worked out from. While the prices of new ones are on their way, that is fewer than there are.
+    var copies: Int { priced + unpriced }
 
     /// "$34.20", or two amounts when some cards only have a price in euros.
     var text: String? {
