@@ -54,13 +54,15 @@ final class ListFlowTests: DemoCase {
         let dragged = order()
         press(app.buttons["list-sort"]); shot(app, "s06-sort", wait: 0.6); press(app.buttons["The other way round"])
         XCTAssertTrue(wait { order() == dragged.reversed() }, "\(order())")
+        let title = app.textFields["list-name"]; title.tap(); title.typeText(" 2")
         tap(app, "list-save"); XCTAssertTrue(wait { onPage() == dragged.reversed() }, "the page follows: \(onPage())")
+        XCTAssertTrue(contains(app, "Sunday trades 2").exists, "so does its name")
 
         // A binder from it.
         press(app.buttons["list-menu"]); press(app.buttons["Make a binder"])
         let made = app.buttons["open-made-binder"]
         XCTAssertTrue(made.waitForExistence(timeout: 5)); shot(app, "s07-binder-made", wait: 0.6); made.tap()
-        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); XCTAssertTrue(app.navigationBars["Sunday trades"].exists); shot(app, "s08-binder", wait: 1)
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); XCTAssertTrue(app.navigationBars["Sunday trades 2"].exists); shot(app, "s08-binder", wait: 1)
 
         // The list goes, the binder stays.
         tab(app, "profile"); press(app.buttons["list-menu"]); press(app.buttons["Delete list…"]); press(app.buttons["Delete list"])
