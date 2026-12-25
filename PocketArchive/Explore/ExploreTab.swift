@@ -515,11 +515,20 @@ struct SearchView: View {
             results = model.catalog?.search(query, scope: model.scope) ?? []
             let q = query.trimmingCharacters(in: .whitespaces)
             guard q.count >= 2 else { species = []; sets = []; return }
-            species = model.gates.isOpen(.pokedex) ? Array((model.catalog?.allSpecies() ?? []).filter { $0.nameEN.localizedCaseInsensitiveContains(q) || $0.nameJA.contains(q) }.prefix(6)) : []
-            sets = Array(model.scope.languages.flatMap { model.catalog?.sets(language: $0) ?? [] }.filter { $0.englishName.localizedCaseInsensitiveContains(q) || $0.name.contains(q) }.prefix(6))
+            species = model.gates.isOpen(.pokedex) ? Self.named(q, model.catalog?.allSpecies() ?? []) { [$0.nameEN, $0.nameJA] } : []
+            sets = Self.named(q, model.scope.languages.flatMap { model.catalog?.sets(language: $0) ?? [] }) { [$0.englishName, $0.name] }
         }
         .navigationTitle("Search").navigationBarTitleDisplayMode(.inline)
         .toolbar { GridMenu() }
+    }
+
+    /// What goes by this name. Of several words that aren't a name together, such as “pikachu 151”, what goes by one of them.
+    private static func named<T: Identifiable>(_ q: String, _ all: [T], _ names: (T) -> [String]) -> [T] {
+        func fits(_ w: String) -> [T] { all.filter { names($0).contains { $0.localizedCaseInsensitiveContains(w) } } }
+        let whole = fits(q), words = q.split(separator: " ").map(String.init)
+        guard whole.isEmpty && words.count > 1 else { return Array(whole.prefix(6)) }
+        var seen = Set<T.ID>()
+        return Array(words.filter { $0.count >= 3 }.flatMap(fits).filter { seen.insert($0.id).inserted }.prefix(6))
     }
 
     @ViewBuilder private var recentList: some View {

@@ -344,7 +344,7 @@ struct SpreadReview: View {
         if m.added > 0 && !m.draft.isNew { out.append(Line(symbol: "doc.badge.plus", color: theme.accent, title: "\(plural(m.added, "page")) added",
                                                                       detail: m.added == 1 ? "So that two pages face each other." : "At the end of the binder." + (m.added > 2 ? " One stays empty, so that the two you designed lie side by side." : ""))) }
         let refs = m.refs, have = refs.filter(status.isOwned).count
-        out.append(Line(symbol: "checkmark.seal.fill", color: theme.gold, title: refs.isEmpty ? "Both pages are empty" : have == refs.count ? "All \(refs.count) cards are yours" : "\(have) of \(refs.count) cards are yours", detail: have < refs.count ? "\(refs.count - have) still to find" : nil))
+        out.append(Line(symbol: "checkmark.seal.fill", color: theme.gold, title: refs.isEmpty ? "Both pages are empty" : have == refs.count ? (have == 1 ? "The card is yours" : "All \(refs.count) cards are yours") : "\(have) of \(refs.count) cards are yours", detail: have < refs.count ? "\(refs.count - have) still to find" : nil))
         return out
     }
 
@@ -498,10 +498,14 @@ struct SpreadSourceSheet: View {
         var out: [Own] = []
         if let seed { out.append(Own(source: .seed, title: seed.title, detail: "What you started from, \(cardCount(seed.count))", symbol: "sparkles", energy: .fire)) }
         out.append(Own(source: .collection, title: "My collection", detail: holdings.isEmpty ? "Nothing in it yet" : cardCount(Set(holdings.map(\.cardID)).count), symbol: "square.stack.3d.up.fill", energy: .electric))
-        out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill", energy: .water))
+        // What you started from isn't named a second time, unless there is more to it by now.
+        func twice(_ title: String, _ n: Int?) -> Bool { seed.map { $0.title == title && (n ?? $0.count) == $0.count } ?? false }
+        if !twice("Wishlist", wishes.count) { out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill", energy: .water)) }
         let open = picks.filter { !$0.isSecret }.count
-        out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill", energy: .fairy))
-        for l in lists { out.append(Own(source: .list(l.id), title: l.name, detail: l.kind.title, symbol: "list.bullet.rectangle.fill", energy: .normal)) }
+        if !twice("Art picks", open) { out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill", energy: .fairy)) }
+        for l in lists where !twice(l.name, l.holdsCards ? Set(l.cardIDs).count : nil) {
+            out.append(Own(source: .list(l.id), title: l.name, detail: l.kind.title, symbol: "list.bullet.rectangle.fill", energy: .normal))
+        }
         if filled { out.append(Own(source: .pages, title: "These pages", detail: "Rearrange the cards already on them", symbol: "rectangle.2.swap", energy: .steel)) }
         return out
     }

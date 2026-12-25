@@ -19,7 +19,7 @@ final class BinderFlowTests: DemoCase {
         let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'spread-card-'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         let name = title(card.label)
-        card.tap(); XCTAssertTrue(wait { middle.label.contains(name) }, "\(name) is in the middle: \(middle.label)"); shot(app, "l04-placed")
+        card.tap(); XCTAssertTrue(wait { middle.label.contains(name) }, "\(name) is in the middle: \(middle.label)"); shot(app, "l04-placed", wait: 1)
         middle.tap(); tap(app, "Pin in place"); XCTAssertTrue(wait { middle.label.contains("pinned") }, middle.label); shot(app, "l05-pinned")
         tap(app, "Done with this pocket")
         // Suggestions work around it.
@@ -61,7 +61,7 @@ final class BinderFlowTests: DemoCase {
         a.tap(); b.tap(); XCTAssertTrue(wait { who(a) == second && who(b) == first }, "the two change places: \(who(a)), \(who(b))")
         tap(app, "spread-review"); shot(app, "l22-what-changes", wait: 1); tap(app, "Back"); settle()
         tap(app, "spread-close"); shot(app, "l23-close", wait: 0.8); tap(app, "Keep it for later"); settle()
-        back(app); XCTAssertTrue(app.buttons["resume-spread"].waitForExistence(timeout: 8), "the binders page offers it"); shot(app, "l24-unfinished", wait: 0.6)
+        back(app); XCTAssertTrue(app.buttons["resume-spread"].waitForExistence(timeout: 8), "the binders page offers it"); seek(app, app.buttons["resume-spread"], down: false); shot(app, "l24-unfinished", wait: 0.8)
         tap(app, "resume-spread"); XCTAssertTrue(a.waitForExistence(timeout: 10)); XCTAssertTrue(wait { who(a) == second }, "it goes on where it was: \(who(a))")
         tap(app, "Suggestions"); tap(app, "spread-source")
         tap(app, "These pages, Rearrange the cards already on them"); shot(app, "l25-rearrange", wait: 1.5)

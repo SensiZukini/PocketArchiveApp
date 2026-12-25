@@ -243,7 +243,7 @@ struct SpreadComposer: View {
             HStack(spacing: 2) {
                 tool("arrow.uturn.backward", "Undo") { m.undo() }.disabled(!m.history.canUndo).accessibilityIdentifier("spread-undo")
                 tool("arrow.uturn.forward", "Redo") { m.redo() }.disabled(!m.history.canRedo)
-                Text(refs.isEmpty ? "\(BinderEngine.addresses(m.layout).count) free pockets" : have == refs.count ? "All \(refs.count) are yours" : "\(have) of \(refs.count) yours").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet)
+                Text(refs.isEmpty ? "\(BinderEngine.addresses(m.layout).count) free pockets" : have == refs.count ? (have == 1 ? "It's yours" : "All \(refs.count) are yours") : "\(have) of \(refs.count) yours").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet)
                     .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).accessibilityIdentifier("spread-owned")
                 if m.layout.pages.count == 2 {
                     HStack(spacing: 0) {
@@ -481,7 +481,7 @@ private struct SpreadIdeas: View {
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(said.reasons, id: \.self) { Label($0, systemImage: said.idea == .connected ? "puzzlepiece.fill" : "sparkle").labelStyle(ReasonLabel()) }
-                Label(need == 0 ? "All \(cardCount(refs.count)) are yours." : "\(refs.count - need) of \(cardCount(refs.count)) are yours, \(need) you still need.", systemImage: "checkmark.seal.fill").labelStyle(ReasonLabel())
+                Label(need == 0 ? (refs.count == 1 ? "The card is yours." : "All \(cardCount(refs.count)) are yours.") : "\(refs.count - need) of \(cardCount(refs.count)) are yours, \(need) you still need.", systemImage: "checkmark.seal.fill").labelStyle(ReasonLabel())
                 if free { Label("There weren't enough cards that fit to fill every pocket.", systemImage: "square.dashed").labelStyle(ReasonLabel()) }
                 if m.onlyWay { Label("These cards allow no other way for this idea. Try another idea or more cards.", systemImage: "arrow.clockwise").labelStyle(ReasonLabel()) }
             }

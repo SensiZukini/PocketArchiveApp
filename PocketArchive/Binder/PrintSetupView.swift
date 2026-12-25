@@ -392,14 +392,18 @@ struct PrintSetup: Equatable {
         let one = large.count == 1
         let title = one ? "\(pages[large[0]].title(at: large[0])) is larger than \(planner.paper.title)" : "\(large.count) pages are larger than \(planner.paper.title)"
         let reason = "\(page.columns) × \(page.rows) cards at actual size take \(mm(g.width)) × \(mm(g.height)) mm, and margins around that. \(planner.paper.title) is \(mm(s.w)) × \(mm(s.h)) mm."
-        func sheets(_ p: PrintPlanner, _ c: OversizeChoice) -> [PrintSheet] { p.sheets(pages, chosen: [worst], choice: c) { _ in true } }
+        func sheets(_ p: PrintPlanner, _ c: OversizeChoice) -> [PrintSheet] { p.sheets(pages, chosen: [worst], choice: c, wanted: wanted) }
         var ways: [Way] = []
         if let t = planner.tighter(columns: page.columns, rows: page.rows), large.allSatisfy({ t.fits(columns: pages[$0].columns, rows: pages[$0].rows) }) {
             let what = [t.marginMM != planner.marginMM ? "\(Int(t.marginMM)) mm margins" : nil, t.gapMM != planner.gapMM ? "\(Int(t.gapMM)) mm gap" : nil].compactMap { $0 }.joined(separator: ", ")
             ways.append(Way(id: "tighter", title: "Less margin", detail: "Actual size, in one piece, with \(what).", tighter: t, sheets: sheets(t, .split), planner: t))
         }
-        let split = sheets(planner, .split)
-        ways.append(Way(id: "split", title: "\(split.count) sheets", detail: "Actual size, divided between pockets, never through a card.", choice: .split, sheets: split, planner: planner))
+        // As many sheets as have cards on them: half a page may be all there is to print.
+        let split = sheets(planner, .split), n = one ? split.count : planner.sheets(pages, chosen: large, choice: .split, wanted: wanted).count
+        ways.append(Way(id: "split", title: n == 1 ? "1 sheet is enough" : "\(n) sheets",
+                        detail: !one ? "\(large.count) pages at actual size, divided between pockets, never through a card."
+                            : n < planner.tiles(columns: page.columns, rows: page.rows).count ? "Actual size, divided between pockets. Parts without cards aren't printed." : "Actual size, divided between pockets, never through a card.",
+                        choice: .split, sheets: split, planner: planner))
         if let big = planner.largerPaper(columns: page.columns, rows: page.rows) {
             ways.append(Way(id: "larger", title: "On \(big.title)", detail: "Actual size, in one piece, if your printer takes \(big.measure).", choice: .largerPaper, sheets: sheets(planner, .largerPaper), planner: planner))
         }
@@ -475,7 +479,10 @@ private struct SheetMeasures: View {
                     tag(sheet.scale < 1 ? "\(Int((sheet.scale * 100).rounded(.down)))%" : "63 × 88").position(x: c.midX, y: c.midY)
                 }
                 tag("margin \(Int(planner.marginMM))").position(x: g.size.width / 2, y: g.size.height - max(m / 2, 7))
-                if sheet.columns > 1, planner.gapMM > 0, let c = cells.first { tag("gap \(Int(planner.gapMM))").position(x: c.maxX + planner.gapMM * k / 2, y: c.maxY - 9) }
+                if sheet.columns > 1, planner.gapMM > 0, let c = cells.first {
+                    // Beside a small card there is no room for both figures, so this one goes a card further.
+                    tag("gap \(Int(planner.gapMM))").position(x: c.maxX + planner.gapMM * k / 2 + (sheet.columns > 2 && c.height < 60 ? c.width + planner.gapMM * k : 0), y: c.maxY - 9)
+                }
             }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
