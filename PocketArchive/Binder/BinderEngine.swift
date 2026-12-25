@@ -55,7 +55,6 @@ struct BinderLayout: Codable, Hashable {
     var tray: [PocketRef] = []      // Unplaced: nothing is ever silently deleted
 
     var placedRefs: [PocketRef] { pages.flatMap { $0.slots.compactMap(\.ref) } }
-    var pocketCount: Int { pages.reduce(0) { $0 + $1.capacity } }
 
     func title(_ page: Int) -> String { pages[safe: page]?.title(at: page) ?? "Page \(page + 1)" }
 }

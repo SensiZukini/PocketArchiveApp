@@ -14,8 +14,6 @@ enum ScanQuality: String {
     case printingUnclear = "printing_unclear"
     case unsure
     case back
-
-    var isSure: Bool { self == .sure }
 }
 
 /// Stage 7: the candidates in the order everything read off the card supports. Similarity decides, and the number, the

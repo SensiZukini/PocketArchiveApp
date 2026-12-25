@@ -293,7 +293,4 @@ extension CatalogStore {
     func cardCount(set id: String) -> Int {
         (try? db.query("SELECT COUNT(*) FROM cards WHERE set_id=?", [.text(id)]) { $0.int(0) ?? 0 })?.first ?? 0
     }
-    func setIDs(ofCards ids: [String]) -> [String: String] {
-        Dictionary(cards(ids: ids).map { ($0.id, $0.setID) }, uniquingKeysWith: { a, _ in a })
-    }
 }

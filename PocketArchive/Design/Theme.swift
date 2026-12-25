@@ -73,7 +73,6 @@ struct Theme {
     /// Solid buttons and selected segments.
     var ink: Color { isDark ? Color(hex: "F4F3FA") : Color(hex: "1A1830") }
     var onInk: Color { isDark ? Color(hex: "14121F") : .white }
-    var onAccent: Color { isDark ? Color(hex: "14121F") : .white }
     /// Collected: seals, progress, level.
     var gold: Color { isDark ? Color(hex: "FFC940") : Color(hex: "F2AE00") }
     var goldText: Color { isDark ? Color(hex: "FFD364") : Color(hex: "8A5F00") }

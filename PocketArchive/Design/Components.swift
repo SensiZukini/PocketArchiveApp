@@ -343,15 +343,6 @@ struct Carousel<Content: View>: View {
     }
 }
 
-struct CardStrip: View {
-    let cards: [Card]
-    var width: CGFloat = 116
-    @Environment(\.ownedCopies) private var owned
-    var body: some View {
-        Carousel(spacing: 12) { ForEach(cards) { c in CardButton(card: c, owned: owned[c.id] ?? 0).frame(width: width) } }
-    }
-}
-
 /// A hand of up to three cards. Illustrates a group: a set, a list, the wishlist.
 struct CardFan: View {
     let cards: [Card]
