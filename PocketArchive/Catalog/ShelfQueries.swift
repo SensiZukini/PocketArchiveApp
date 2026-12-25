@@ -35,6 +35,19 @@ extension CatalogStore {
         return sets
     }
 
+    /// Where cards stand on a collector's shelf: sets by their release, in each the cards as on the set's page. Places compare as text.
+    func shelfPlaces(_ ids: [String]) -> [String: String] {
+        var out: [String: String] = [:]
+        for i in stride(from: 0, to: ids.count, by: 500) {
+            let chunk = ids[i..<min(i + 500, ids.count)]
+            let marks = chunk.map { _ in "?" }.joined(separator: ",")
+            let rows = try? db.query("SELECT c.id, printf('%s %05d %05d', COALESCE(s.released, '9999'), s.sort, c.sort) FROM cards c JOIN sets s ON s.id=c.set_id WHERE c.id IN (\(marks))",
+                                     chunk.map { .text($0) }) { ($0.text(0), $0.text(1)) }
+            for (id, place) in rows ?? [] { out[id] = place }
+        }
+        return out
+    }
+
     /// The Pokémon you have at least one card of.
     func species(ownedCards: Set<String>) -> Set<Int> {
         var out = Set<Int>()

@@ -368,50 +368,92 @@ struct PieceChooser: View {
     }
 }
 
+/// One card into one of your binders, and then where it is now.
 struct AddToBinderSheet: View {
     let ref: PocketRef
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var naming = false
     @State private var name = ""
-    @State private var placed = 0
+    @State private var done: Done?
+
+    /// The binder with the card in it. A binder made for the card has no layout from before.
+    private struct Done { let binder: Binder, before: BinderLayout?, after: BinderLayout, at: SlotAddress }
+
     var body: some View {
         PaperNavigationStack {
-            PageColumn(spacing: 18) {
-                if binders.isEmpty { Note("You have no binders yet. Start one with this card.") }
-                else {
-                    RowPanel {
-                        ForEach(binders) { b in
-                            Button { put(in: b) } label: {
-                                RowLabel(title: b.name, detail: "\(plural(b.layout.pages.count, "page")) · \(cardCount(b.layout.placedRefs.count))", symbol: "book.closed.fill",
-                                         energy: b.layout.placedRefs.first.flatMap { model.catalog?.card($0.cardID) }.flatMap { model.catalog?.energy(of: $0) } ?? .normal, chevron: false)
-                            }
-                            .buttonStyle(.plain)
-                            if b != binders.last { RowDivider() }
-                        }
-                    }
+            PageColumn(spacing: 18) { if let done { placed(done) } else { choice } }
+                .navigationTitle(done == nil ? "Add to binder" : "").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if done == nil { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                    else { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("binder-added") } }
                 }
-                Button { name = ""; naming = true } label: { Label("New binder with this card", systemImage: "plus") }.buttonStyle(.softPill)
-            }
-            .navigationTitle("Add to binder").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .alert("New binder", isPresented: $naming) {
-                TextField("Name", text: $name)
-                Button("Create") { let b = Binder(name: name.isEmpty ? "My binder" : name, mode: .custom); context.insert(b); put(in: b) }
-                Button("Cancel", role: .cancel) {}
-            }
+                .alert("New binder", isPresented: $naming) {
+                    TextField("Name", text: $name)
+                    Button("Create") { let b = Binder(name: name.isEmpty ? "My binder" : name, mode: .custom); context.insert(b); put(in: b, new: true) }
+                    Button("Cancel", role: .cancel) {}
+                }
         }
         .presentationDetents([.medium, .large])
-        .sensoryFeedback(.success, trigger: placed)
+        .sensoryFeedback(.success, trigger: done?.after)
     }
-    private func put(in b: Binder) {
-        var l = b.layout
-        if l.pages.isEmpty { BinderEngine.addPage(&l) }
-        BinderEngine.fill(&l, refs: [ref])
+
+    @ViewBuilder private var choice: some View {
+        if binders.isEmpty { Note("You have no binders yet. Start one with this card.") }
+        else {
+            RowPanel {
+                ForEach(binders) { b in
+                    let l = b.layout
+                    Button { put(in: b) } label: {
+                        RowLabel(title: b.name, detail: place(in: l) ?? "\(plural(l.pages.count, "page")), \(cardCount(l.placedRefs.count))", symbol: "book.closed.fill",
+                                 energy: l.placedRefs.first.flatMap { model.catalog?.card($0.cardID) }.flatMap { model.catalog?.energy(of: $0) } ?? .normal, chevron: false)
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("add-to-binder")
+                    if b != binders.last { RowDivider() }
+                }
+            }
+        }
+        Button { name = ""; naming = true } label: { Label("New binder with this card", systemImage: "plus") }.buttonStyle(.softPill)
+    }
+    /// Where a binder has this card already.
+    private func place(in l: BinderLayout) -> String? {
+        if let a = BinderEngine.addresses(l).first(where: { BinderEngine.slot(l, $0)?.ref?.cardID == ref.cardID }) { return "Has it already: \(l.title(a.page)), pocket \(a.slot + 1)" }
+        return l.tray.contains { $0.cardID == ref.cardID } ? "Has it already, in its tray" : nil
+    }
+
+    private func put(in b: Binder, new: Bool = false) {
+        let before = b.layout
+        var l = before; let at = BinderEngine.add(ref, to: &l)
         b.layout = l
-        placed += 1
-        dismiss()
+        withAnimation(.snappy) { done = Done(binder: b, before: new ? nil : before, after: l, at: at) }
+    }
+
+    @ViewBuilder private func placed(_ d: Done) -> some View {
+        let left = BinderEngine.spread(of: d.at.page, count: d.after.pages.count, firstLeft: d.binder.firstPageLeft).left == d.at.page
+        let beside = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+        beside {
+            OpenBinder(pages: [d.after.pages[d.at.page]], spread: Spread(left: left ? 0 : nil, right: left ? nil : 0), only: 0, small: true) { a, slot in
+                SpreadPocket(slot: slot, card: slot.ref.flatMap { model.catalog?.card($0.cardID) }, selected: a.slot == d.at.slot, plain: true, maxPixel: 160).opacity(slot.ref == nil || a.slot == d.at.slot ? 1 : 0.45)
+            }
+            .frame(height: 176).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Lettering("It's in", .title)
+                Text("\(d.after.title(d.at.page)), pocket \(d.at.slot + 1) of “\(d.binder.name)”").font(.body.weight(.medium))
+                Note("Your collection hasn't changed.")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        }
+        .padding(.top, 4)
+        SideBySide(spacing: 10) {
+            Button { dismiss(); model.open(d.binder, page: d.at.page) } label: { Label("Open binder", systemImage: "book.closed") }.buttonStyle(.softPill).accessibilityIdentifier("binder-added-open")
+            Button { takeBack(d) } label: { Label("Undo", systemImage: "arrow.uturn.backward") }.buttonStyle(.softPill).accessibilityIdentifier("binder-added-undo")
+        }
+    }
+    private func takeBack(_ d: Done) {
+        if let before = d.before { d.binder.layout = before } else { context.delete(d.binder) }
+        withAnimation(.snappy) { done = nil }
     }
 }

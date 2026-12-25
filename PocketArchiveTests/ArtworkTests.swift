@@ -109,7 +109,7 @@ final class ArtStoreTests: XCTestCase {
         INSERT INTO card_colors VALUES('english/a/1','pink',0.9);
         INSERT INTO palettes VALUES('english/a/1',0,'FF00AA',0.9);
         """ + [("english/a/1", "surf"), ("english/a/2", "dive"), ("english/a/4", "water"), ("english/a/5", nil), ("english/a/6", "surf"), ("japanese/a/1", "surf"), ("japanese/a/3", "shore")].map { id, painting in
-            "INSERT INTO cards VALUES('\(id)','\(id.dropLast(2))','\(id.hasPrefix("e") ? "en" : "ja")','N\(id.last!)','N\(id.last!)','\(id.last!)','Common','pokemon','Artist',\(painting.map { "'\($0)'" } ?? "NULL"),'normal','2020','img-\(id)','normal',1,1);"
+            "INSERT INTO cards VALUES('\(id)','\(id.dropLast(2))','\(id.hasPrefix("e") ? "en" : "ja")','N\(id.last!)','N\(id.last!)','\(id.last!)','Common','pokemon','Artist',\(painting.map { "'\($0)'" } ?? "NULL"),'normal','2020','img-\(id)','normal',1,\(id.last!));"
         }.joined()
 
     private func file(_ name: String, _ sql: String) throws -> URL {
@@ -209,6 +209,13 @@ final class ArtStoreTests: XCTestCase {
     }
 
     /// A page with a whole collection on it asks for the same cards every time it is drawn.
+    func testSetsByReleaseAndCardsAsOnTheSetsPage() throws {
+        let s = try store(), ids = ["english/a/6", "english/a/2", "japanese/a/3", "english/a/1", "nobody/knows/1", "japanese/a/1"]
+        let places = s.shelfPlaces(ids)
+        XCTAssertNil(places["nobody/knows/1"]); XCTAssertEqual(places.count, 5)
+        XCTAssertEqual(places.keys.sorted { places[$0]! < places[$1]! }, s.cards(inSet: "japanese/a").map(\.id) + s.cards(inSet: "english/a").map(\.id).filter(ids.contains), "the Japanese set came out first")
+    }
+
     func testCardsComeOnceAndInTheOrderAskedForAlsoWhenTheyAreRemembered() throws {
         let s = try store(), ids = ["japanese/a/1", "gone", "english/a/5", "japanese/a/1", "english/a/1"], first = s.cards(ids: ids)
         XCTAssertEqual(first.map(\.id), ["japanese/a/1", "english/a/5", "english/a/1"])

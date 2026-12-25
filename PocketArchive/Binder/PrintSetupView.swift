@@ -169,11 +169,11 @@ struct PrintSetupView: View {
                                         Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 19, weight: .semibold)).symbolRenderingMode(.palette)
                                             .foregroundStyle(on ? theme.onInk : Color.secondary, on ? theme.ink : Color.clear).background(theme.surface, in: Circle()).offset(x: 5, y: -5)
                                     }
-                                Text(page.name).font(.caption).lineLimit(1).minimumScaleFactor(0.55).frame(width: 72)
+                                Text(page.title(at: i)).font(.caption).lineLimit(1).minimumScaleFactor(0.55).frame(width: 72)
                             }
                             .padding(.top, 6)
                         }
-                        .buttonStyle(.pressable).id(i).accessibilityLabel("\(page.name), \(page.columns) by \(page.rows)").accessibilityAddTraits(on ? .isSelected : [])
+                        .buttonStyle(.pressable).id(i).accessibilityLabel("\(page.title(at: i)), \(page.columns) by \(page.rows)").accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
                 .onAppear { if let first = preselected.first { proxy.scrollTo(first, anchor: .center) } }
@@ -390,7 +390,7 @@ struct PrintSetup: Equatable {
         let g = planner.grid(columns: page.columns, rows: page.rows), s = planner.paper.sizeMM
         func mm(_ v: Double) -> String { "\(Int(v.rounded(.up)))" }
         let one = large.count == 1
-        let title = one ? "\(pages[large[0]].name) is larger than \(planner.paper.title)" : "\(large.count) pages are larger than \(planner.paper.title)"
+        let title = one ? "\(pages[large[0]].title(at: large[0])) is larger than \(planner.paper.title)" : "\(large.count) pages are larger than \(planner.paper.title)"
         let reason = "\(page.columns) × \(page.rows) cards at actual size take \(mm(g.width)) × \(mm(g.height)) mm, and margins around that. \(planner.paper.title) is \(mm(s.w)) × \(mm(s.h)) mm."
         func sheets(_ p: PrintPlanner, _ c: OversizeChoice) -> [PrintSheet] { p.sheets(pages, chosen: [worst], choice: c) { _ in true } }
         var ways: [Way] = []
@@ -436,7 +436,7 @@ struct PrintSetup: Equatable {
         if s.isCalibration { return "Checks that your printer is true to size · \(paper)" }
         if !s.list.isEmpty { return "\(cardCount(s.list.compactMap(\.address).count)) · \(paper)" }
         guard let p = s.page else { return "\(cardCount(s.cells.count)) from \(plural(Set(s.cells.map(\.address.page)).count, "page")) · actual size · \(paper)" }
-        let name = layout.pages[p].name + (s.parts > 1 ? ", part \(s.part) of \(s.parts)" : "")
+        let name = layout.title(p) + (s.parts > 1 ? ", part \(s.part) of \(s.parts)" : "")
         return "\(name) · \(s.scale < 1 ? "\(Int((s.scale * 100).rounded(.down)))%, not actual size" : "actual size") · \(paper)"
     }
 }

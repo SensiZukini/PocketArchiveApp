@@ -408,7 +408,7 @@ final class SpreadDraftTests: XCTestCase {
         now = l; BinderEngine.deletePage(&now, 2)
         (here, added) = kept.onto(now); saved = here.saved(into: now)
         XCTAssertEqual(here.spread, Spread(left: 1, right: 4)); XCTAssertEqual(added, 1)
-        XCTAssertEqual(Array(saved.pages[2...3]), Array(now.pages[2...3])); XCTAssertEqual(saved.tray, [], "its cards leave the tray again"); XCTAssertEqual(saved.pages[4].name, "Page 5")
+        XCTAssertEqual(Array(saved.pages[2...3]), Array(now.pages[2...3])); XCTAssertEqual(saved.tray, [], "its cards leave the tray again"); XCTAssertEqual(saved.title(4), "Page 5")
         XCTAssertEqual(Set(saved.placedRefs.map(\.key)), Set(l.placedRefs.map(\.key)))
     }
 
@@ -426,7 +426,7 @@ final class SpreadDraftTests: XCTestCase {
             let (here, added) = d.onto(now), saved = here.saved(into: now)
             XCTAssertEqual(added, 2 + extra); XCTAssertEqual(Array(saved.pages.prefix(pages)), now.pages, "what is there stays")
             XCTAssertTrue(BinderEngine.spreads(saved.pages.count, firstLeft: false).contains(here.spread), "they face each other"); XCTAssertEqual(here.spread.left, pages + extra)
-            XCTAssertEqual(saved.pages[pages + extra].slots[0].ref, ref(60)); XCTAssertEqual(saved.pages[pages + extra].name, "Page \(pages + extra + 1)"); XCTAssertEqual(saved.pages[pages + extra].capacity, 4)
+            XCTAssertEqual(saved.pages[pages + extra].slots[0].ref, ref(60)); XCTAssertEqual(saved.title(pages + extra), "Page \(pages + extra + 1)"); XCTAssertEqual(saved.pages[pages + extra].capacity, 4)
         }
     }
 

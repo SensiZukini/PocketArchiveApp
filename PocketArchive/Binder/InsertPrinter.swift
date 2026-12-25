@@ -44,7 +44,7 @@ extension PrintJob {
                                                             lines: [card.title, card.subtitle, place, version, owned ? "✓ in collection" : "○ not in collection"].compactMap { $0 }.filter { !$0.isEmpty }, isOwned: owned)
             }
         }
-        self.init(title: title, pageNames: layout.pages.map(\.name), inserts: all, planner: planner)
+        self.init(title: title, pageNames: layout.pages.indices.map(layout.title), inserts: all, planner: planner)
     }
 
     /// Whether a pocket has a card on it that the user wants printed.

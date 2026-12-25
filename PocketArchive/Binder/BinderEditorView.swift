@@ -15,8 +15,9 @@ final class BinderEditorModel {
     init(binder: Binder) { self.binder = binder; layout = binder.layout; if layout.pages.isEmpty { BinderEngine.addPage(&layout) } }
 
     func edit(_ f: (inout BinderLayout) -> Void) {
-        history.record(layout)
-        f(&layout)
+        var l = layout; f(&l)
+        guard l != layout else { return }
+        history.record(layout); layout = l
         binder.layout = layout     // autosave
         pageIndex = min(pageIndex, max(layout.pages.count - 1, 0))
     }
@@ -214,7 +215,7 @@ struct BinderEditorContent: View {
                     Button("Add page") { m.edit { BinderEngine.addPage(&$0) }; m.pageIndex = m.layout.pages.count - 1 }
                     Button("Insert page here") { m.edit { BinderEngine.addPage(&$0, at: m.pageIndex) } }
                     Button("Duplicate page") { m.edit { BinderEngine.duplicatePage(&$0, m.pageIndex) } }
-                    Button("Rename page") { newName = m.layout.pages[safe: m.pageIndex]?.name ?? ""; renaming = true }
+                    Button("Rename page") { newName = m.layout.title(m.pageIndex); renaming = true }
                     Button("Move page left") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex - 1) }; m.pageIndex = max(0, m.pageIndex - 1) }
                     Button("Move page right") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex + 1) }; m.pageIndex = min(m.layout.pages.count - 1, m.pageIndex + 1) }
                     Button("Delete page (cards go to tray)", role: .destructive) { m.edit { BinderEngine.deletePage(&$0, m.pageIndex) } }
@@ -229,7 +230,10 @@ struct BinderEditorContent: View {
                     }
                 }
                 Button("Change mode…", systemImage: "rectangle.2.swap") { modeSheet = true }
-                Button("Sort by number", systemImage: "arrow.up.arrow.down") { m.edit { BinderEngine.sort(&$0) { $0.cardID } } }
+                Button("Sort by set and number", systemImage: "arrow.up.arrow.down") {
+                    let places = app.catalog?.shelfPlaces(m.layout.placedRefs.map(\.cardID)) ?? [:]
+                    m.edit { BinderEngine.sort(&$0) { places[$0.cardID] ?? "9999 " + $0.cardID } }
+                }
                 Picker("First page", selection: Binding(get: { m.binder.firstPageLeft }, set: { m.binder.firstPageLeft = $0 })) { Text("On the right, facing the cover").tag(false); Text("On the left, beside page 2").tag(true) }.pickerStyle(.menu)
                 Picker("When a pocket is taken", selection: $m.placeMode) { ForEach(PlaceMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu)
             } label: { Image(systemName: "ellipsis.circle") }
@@ -246,9 +250,9 @@ struct PageStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 8) {
                     ForEach(Array(m.layout.pages.enumerated()), id: \.element.id) { i, p in
-                        Button { m.pageIndex = i } label: { Chip(title: p.name, selected: i == m.pageIndex) }
+                        Button { m.pageIndex = i } label: { Chip(title: m.layout.title(i), selected: i == m.pageIndex) }
                             .buttonStyle(.pressable).id(p.id)
-                            .accessibilityLabel("\(p.name), \(p.columns) by \(p.rows)")
+                            .accessibilityLabel("\(m.layout.title(i)), \(p.columns) by \(p.rows)")
                             .dropDestination(for: String.self) { items, _ in
                                 guard let a = DragPayload.address(items.first) else { return false }
                                 m.edit { BinderEngine.move(&$0, from: a, toPage: i) }; return true
@@ -358,8 +362,8 @@ struct BinderSheetView: View {
         Button(slot.locked ? "Unlock pocket" : "Lock pocket", systemImage: slot.locked ? "lock.open" : "lock") { m.edit { BinderEngine.toggleLock(&$0, a) } }
         if slot.ref != nil && !slot.locked {
             Menu("Move to…") {
-                ForEach(Array(m.layout.pages.enumerated()), id: \.element.id) { i, p in
-                    Button(p.name) { m.edit { BinderEngine.move(&$0, from: a, toPage: i) } }
+                ForEach(Array(m.layout.pages.enumerated()), id: \.element.id) { i, _ in
+                    Button(m.layout.title(i)) { m.edit { BinderEngine.move(&$0, from: a, toPage: i) } }
                 }
             }
             Button("Remove from binder (collection unchanged)", systemImage: "minus.circle", role: .destructive) { m.edit { BinderEngine.remove(&$0, a) } }
@@ -438,6 +442,7 @@ struct PocketActionBar: View {
                     action(slot.locked ? "Unlock" : "Lock", slot.locked ? "lock.open" : "lock") { m.edit { BinderEngine.toggleLock(&$0, a) } }
                     if !slot.locked { action("Remove", "minus.circle") { m.edit { BinderEngine.remove(&$0, a) }; m.selected = nil } }
                 }
+                if let t = m.selectedTray, m.layout.tray.indices.contains(t) { action("Remove", "minus.circle") { m.edit { $0.tray.remove(at: t) }; m.selectedTray = nil } }
             }
         }
         .foregroundStyle(.primary)
@@ -458,7 +463,15 @@ struct TrayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: m.layout.tray.isEmpty ? "Tray" : "Tray (\(m.layout.tray.count))",
-                          subtitle: m.layout.tray.isEmpty ? "Drop a card here to take it off its page. Cards that no longer fit land here too." : "Off the page, still in this binder. Tap one, then a pocket.")
+                          subtitle: m.layout.tray.isEmpty ? "Drop a card here to take it off its page. Cards that no longer fit land here too." : "Off the page, still in this binder. Tap one, then a pocket.") {
+                if !m.layout.tray.isEmpty {
+                    Menu {
+                        Button("Put them into free pockets", systemImage: "square.grid.3x3") { m.selectedTray = nil; m.edit { let cards = $0.tray; $0.tray = []; BinderEngine.fill(&$0, refs: cards) } }
+                        Button("Take them out of the binder", systemImage: "minus.circle", role: .destructive) { m.selectedTray = nil; m.edit { $0.tray = [] } }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
+                    .padding(.trailing, -10).accessibilityLabel("Options for the tray").accessibilityIdentifier("tray-menu")
+                }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     if m.layout.tray.isEmpty {
@@ -575,8 +588,8 @@ struct CardPickerSheet: View {
     let onPick: (PocketRef) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Query private var holdings: [Holding]
-    @Query private var wishes: [WishlistEntry]
+    @Query(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
+    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wishes: [WishlistEntry]
     @State private var source = PickSource.catalog
     @State private var query = ""
     @State private var notOwned = false
@@ -636,7 +649,7 @@ struct CardPickerSheet: View {
         var list: [Card]
         switch source {
         case .catalog: list = cat.search(query, scope: app.scope, limit: 100)
-        case .owned: list = cat.cards(ids: Array(owned))
+        case .owned: list = cat.cards(ids: holdings.map(\.cardID))   // the latest first
         case .wishlist: list = cat.cards(ids: wishes.compactMap(\.cardID))
         }
         list = list.filter { app.scope.includes($0.language) }

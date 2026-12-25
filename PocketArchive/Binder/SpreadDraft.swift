@@ -155,10 +155,9 @@ struct SpreadDraft: Codable, Identifiable {
         // Two new pages only face each other if the first of them is a left-hand one.
         if old.count == 2, at.allSatisfy({ $0 == nil }), (now.pages.count % 2 == 0) != firstLeft { BinderEngine.addPage(&d.whole, columns: old[0].columns, rows: old[0].rows) }
         for i in at.indices where at[i] == nil {
-            BinderEngine.addPage(&d.whole, columns: old[i].columns, rows: old[i].rows)
-            let n = d.whole.pages.count - 1
-            d.whole.pages[n].id = old[i].id; at[i] = n
-            if old[i].name.hasPrefix("Page ") { d.state.layout.pages[i].name = d.whole.pages[n].name } else { d.whole.pages[n].name = old[i].name }
+            var page = BinderPage(name: old[i].name, columns: old[i].columns, rows: old[i].rows)
+            page.id = old[i].id; at[i] = d.whole.pages.count
+            d.whole.pages.append(page)
         }
         if left == nil { d.right = at.first ?? nil } else { d.left = at.first ?? nil; d.right = at.count > 1 ? at[1] : nil }
         return (d, d.whole.pages.count - now.pages.count)

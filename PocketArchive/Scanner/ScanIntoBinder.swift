@@ -154,17 +154,17 @@ struct ScanDestinationSheet: View {
 
     /// How the chosen binder is filled.
     private func settings(_ b: Binder) -> some View {
-        let l = b.layout, first = l.pages.first { $0.id == session.basket.target?.page } ?? l.pages.first
+        let l = b.layout, first = l.pages.firstIndex { $0.id == session.basket.target?.page } ?? 0
         return VStack(alignment: .leading, spacing: 0) {
             line("Begin on") {
                 Menu {
                     Picker("Begin on", selection: bind(\.page)) {
-                        ForEach(l.pages) { p in
+                        ForEach(Array(l.pages.enumerated()), id: \.element.id) { i, p in
                             let free = p.slots.filter { $0.ref == nil && !$0.locked }.count
-                            Text(free == 0 ? "\(p.name), full" : "\(p.name), \(free) free").tag(p.id == l.pages.first?.id ? nil : Optional(p.id))
+                            Text(free == 0 ? "\(p.title(at: i)), full" : "\(p.title(at: i)), \(free) free").tag(p.id == l.pages.first?.id ? nil : Optional(p.id))
                         }
                     }
-                } label: { MenuPill(title: first?.name ?? "Page 1") }
+                } label: { MenuPill(title: l.title(first)) }
                 .accessibilityIdentifier("scan-first-page")
             }
             line("When it's full") {
@@ -211,7 +211,7 @@ struct PocketSheet: View {
     }
 
     private func content(_ placing: ScanPlacing, _ step: ScanPlan.Step) -> some View {
-        let pages = pages(placing), shown = pages.first { $0.id == page } ?? pages.first
+        let pages = pages(placing), open = pages.firstIndex { $0.id == page } ?? 0
         let title = model.catalog?.card(step.ref.cardID)?.title ?? "this card"
         return VStack(spacing: 14) {
             VStack(spacing: 2) {
@@ -233,13 +233,13 @@ struct PocketSheet: View {
             HStack(spacing: 10) {
                 arrow("chevron.left", "Previous page", pages, -1)
                 Menu {
-                    Picker("Page", selection: Binding(get: { shown?.id }, set: { p in withAnimation(.snappy) { page = p } })) {
-                        ForEach(pages) { p in
+                    Picker("Page", selection: Binding(get: { pages[safe: open]?.id }, set: { p in withAnimation(.snappy) { page = p } })) {
+                        ForEach(Array(pages.enumerated()), id: \.element.id) { i, p in
                             let free = p.slots.filter { $0.ref == nil && !$0.locked }.count
-                            Text(free == 0 ? "\(p.name), full" : "\(p.name), \(free) free").tag(Optional(p.id))
+                            Text(free == 0 ? "\(p.title(at: i)), full" : "\(p.title(at: i)), \(free) free").tag(Optional(p.id))
                         }
                     }
-                } label: { MenuPill(title: shown?.name ?? "") }
+                } label: { MenuPill(title: pages[safe: open]?.title(at: open) ?? "") }
                 arrow("chevron.right", "Next page", pages, 1)
             }
             if case .waiting = step.place {
@@ -526,9 +526,9 @@ private struct ScanPages: View {
                             .opacity(slot.ref == nil || new.contains(a.slot) ? 1 : 0.4)
                     }
                     .frame(height: 196)
-                    Text(page.name).font(.footnote.weight(.semibold)).lineLimit(1)
+                    Text(page.title(at: i)).font(.footnote.weight(.semibold)).lineLimit(1)
                 }
-                .accessibilityElement(children: .ignore).accessibilityLabel("\(page.name): \(cardCount(new.count)) from this scan")
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(page.title(at: i)): \(cardCount(new.count)) from this scan")
             }
         }
     }

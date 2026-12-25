@@ -153,7 +153,7 @@ struct ScanPlan: Equatable {
     var pages: [Int] { Set(steps.compactMap { $0.place.address?.page }).sorted() }
 
     /// "Page 3, pocket 5", with the page's own name.
-    func name(_ a: SlotAddress) -> String { "\(layout.pages[safe: a.page]?.name ?? "Page \(a.page + 1)"), pocket \(a.slot + 1)" }
+    func name(_ a: SlotAddress) -> String { "\(layout.title(a.page)), pocket \(a.slot + 1)" }
 }
 
 /// Reads off a picture of a binder page which pocket each card is in.

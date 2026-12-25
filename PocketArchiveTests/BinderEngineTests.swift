@@ -72,6 +72,48 @@ final class BinderEngineTests: XCTestCase {
         XCTAssertEqual(l.pages[0].slots.map(\.ref), [ref(3), ref(1), ref(2)])
     }
 
+    func testCardsWithTheSameKeyKeepTheirOrder() {
+        let refs = (0..<30).map { PocketRef(kind: .printing, cardID: "c\($0 % 3)", variantID: "v\($0)") }
+        var l = BinderEngine.build(refs: refs)
+        BinderEngine.sort(&l) { $0.cardID }
+        XCTAssertEqual(l.placedRefs, (0..<3).flatMap { c in refs.filter { $0.cardID == "c\(c)" } })
+    }
+
+    /// "Page 3" is the third page, whatever was moved, added or taken away since. A name of your own stays with its page.
+    func testPagesAreNumberedByTheirPlace() {
+        func titles(_ l: BinderLayout) -> [String] { l.pages.indices.map(l.title) }
+        var l = BinderEngine.build(refs: (0..<4).map(ref), columns: 1, rows: 1)
+        BinderEngine.renamePage(&l, 1, "Starters")
+        BinderEngine.movePage(&l, from: 3, to: 0)
+        XCTAssertEqual(titles(l), ["Page 1", "Page 2", "Starters", "Page 4"]); XCTAssertEqual(l.pages[0].slots[0].ref, ref(3))
+        BinderEngine.deletePage(&l, 0); BinderEngine.addPage(&l, at: 0); BinderEngine.addPage(&l)
+        XCTAssertEqual(titles(l), ["Page 1", "Page 2", "Starters", "Page 4", "Page 5"])
+        BinderEngine.duplicatePage(&l, 2); BinderEngine.duplicatePage(&l, 0)
+        XCTAssertEqual(titles(l), ["Page 1", "Page 2", "Page 3", "Starters", "Starters copy", "Page 6", "Page 7"])
+        BinderEngine.renamePage(&l, 3, "  "); XCTAssertEqual(l.title(3), "Page 4", "without a name it is numbered again")
+        for name in ["Page", "Page two", "Page 2b", "My page 2"] { BinderEngine.renamePage(&l, 0, name); XCTAssertEqual(l.title(0), name) }
+        XCTAssertEqual(l.title(40), "Page 41", "a page that is still to come")
+    }
+
+    func testANewPageHasThePocketsOfTheOneBeforeIt() {
+        var l = BinderLayout(); BinderEngine.addPage(&l); XCTAssertEqual(l.pages[0].capacity, 9)
+        l = BinderEngine.build(refs: (0..<4).map(ref), columns: 2, rows: 2)
+        BinderEngine.fill(&l, refs: [ref(4)])
+        XCTAssertEqual([l.pages.count, l.pages[1].columns, l.pages[1].rows], [2, 2, 2]); XCTAssertEqual(l.pages[1].slots[0].ref, ref(4))
+        BinderEngine.setLayout(&l, page: 1, columns: 4, rows: 3); BinderEngine.addPage(&l, at: 1); BinderEngine.addPage(&l); BinderEngine.addPage(&l, at: 0)
+        XCTAssertEqual(l.pages.map(\.capacity), [4, 4, 4, 12, 12])
+        BinderEngine.addPage(&l, columns: 1, rows: 2); XCTAssertEqual(l.pages.last?.capacity, 2)
+    }
+
+    func testOneCardGoesIntoTheFirstFreePocket() {
+        var l = BinderLayout(); XCTAssertEqual(BinderEngine.add(ref(0), to: &l), SlotAddress(page: 0, slot: 0)); XCTAssertEqual(l.pages.count, 1)
+        l = BinderEngine.build(refs: (0..<8).map(ref), columns: 2, rows: 2)
+        BinderEngine.remove(&l, SlotAddress(page: 0, slot: 1)); BinderEngine.remove(&l, SlotAddress(page: 1, slot: 2)); BinderEngine.toggleLock(&l, SlotAddress(page: 0, slot: 1))
+        XCTAssertEqual(BinderEngine.add(ref(20), to: &l), SlotAddress(page: 1, slot: 2), "a pocket you locked stays empty")
+        XCTAssertEqual(BinderEngine.add(ref(21), to: &l), SlotAddress(page: 2, slot: 0)); XCTAssertEqual(l.pages[2].capacity, 4)
+        XCTAssertEqual(l.pages[1].slots[2].ref, ref(20)); XCTAssertEqual(l.pages[2].slots[0].ref, ref(21)); XCTAssertEqual(l.placedRefs.count, 8)
+    }
+
     func testUndoRedo() {
         var h = UndoHistory()
         let a = BinderEngine.build(refs: [ref(0)]), b = BinderEngine.build(refs: [ref(1)])

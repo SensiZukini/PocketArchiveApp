@@ -76,6 +76,28 @@ final class BinderFlowTests: DemoCase {
         XCTAssertTrue(a.waitForExistence(timeout: 10)); XCTAssertTrue(wait { who(a) == first && who(b) == second }, "the binder is as it was: \(who(a)), \(who(b))")
     }
 
+    // MARK: One card, and the tray
+
+    func testACardIntoABinder() {
+        let app = launch(["-openCard", "english/base-set/4"])
+        tap(app, "Add to binder"); XCTAssertTrue(app.navigationBars["Add to binder"].waitForExistence(timeout: 8)); shot(app, "j01-which-binder", wait: 1)
+        func binder(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == 'add-to-binder' AND label CONTAINS %@", name)).firstMatch }
+        let into = binder("Eevee and friends")
+        XCTAssertTrue(seek(app, binder("Charizard")).label.contains("Has it already"), binder("Charizard").label)
+        seek(app, into).tap(); XCTAssertTrue(app.buttons["binder-added"].waitForExistence(timeout: 8)); shot(app, "j02-it-is-in", wait: 1)
+        tap(app, "binder-added-undo"); XCTAssertTrue(into.waitForExistence(timeout: 5)); XCTAssertFalse(into.label.contains("Has it already"), "taken back: \(into.label)")
+        seek(app, into).tap(); tap(app, "binder-added-open")
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); XCTAssertTrue(app.navigationBars["Eevee and friends"].exists, "it opens where the card went"); shot(app, "j03-binder", wait: 1.2)
+        // Its page goes and the cards on it lie in the tray. From there they go back into pockets, or out of the binder.
+        let menu = app.buttons["tray-menu"]
+        press(app.buttons["binder-menu"]); press(app.buttons["Page"]); press(app.buttons["Delete page (cards go to tray)"])
+        reach(app, menu); shot(app, "j04-tray", wait: 0.8); let lying = contains(app, "Tray (").label
+        press(menu); press(app.buttons["Take them out of the binder"]); XCTAssertTrue(wait { !menu.exists }, "the tray is empty")
+        for _ in 0..<3 { app.swipeDown(velocity: 2500) }
+        settle(); app.buttons["Undo"].firstMatch.tap(); reach(app, menu); XCTAssertEqual(contains(app, "Tray (").label, lying, "undone")
+        press(menu); press(app.buttons["Put them into free pockets"]); XCTAssertTrue(wait { !menu.exists }, "they are on pages again")
+    }
+
     // MARK: Printing
 
     func testPrinting() {
