@@ -12,10 +12,10 @@ struct ScreenView: View {
     let screen: Screen
     var body: some View {
         switch screen {
-        case .holding(let h): HoldingEditor(holding: h)
-        case .binder(let b): BinderEditorView(binder: b)
-        case .list(let l): ListDetailView(list: l)
-        case .wish(let w): WishEditor(entry: w)
+        case .holding(let h): RecordPage(record: h) { HoldingEditor(holding: h) }
+        case .binder(let b): RecordPage(record: b) { BinderEditorView(binder: b) }
+        case .list(let l): RecordPage(record: l) { ListDetailView(list: l) }
+        case .wish(let w): RecordPage(record: w) { WishEditor(entry: w) }
         case .editProfile(let p): ProfileEditor(profile: p)
         case .quality: QualityCenterView()
         case .recordedValue: ValueChartView()

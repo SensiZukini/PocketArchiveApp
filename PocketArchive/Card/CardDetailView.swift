@@ -311,6 +311,7 @@ struct CardActions: View {
     let variants: [CardVariant]
     let owned: Int
     let onAdd: () -> Void
+    @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
     @State private var listPicker = false
@@ -328,7 +329,7 @@ struct CardActions: View {
             .disabled(version == nil)
             .accessibilityLabel(owned > 0 ? "Add another copy, \(owned) in your collection" : "Add to collection").accessibilityIdentifier("add-to-collection")
             Menu {
-                if let w = printingWish { Button("Remove this card", systemImage: "star.slash", role: .destructive) { context.delete(w) } }
+                if let w = printingWish { Button("Remove this card", systemImage: "star.slash", role: .destructive) { app.remove(w) } }
                 else {
                     Button("This card", systemImage: "star") { context.insert(WishlistEntry(printing: card.id, variantID: nil, name: card.title)) }.accessibilityIdentifier("wishlist-printing")
                     if variants.count > 1, let version {
@@ -336,7 +337,7 @@ struct CardActions: View {
                     }
                 }
                 if let p = card.paintingID {
-                    if let w = artWish { Button("Remove any printing of this artwork", systemImage: "star.slash", role: .destructive) { context.delete(w) } }
+                    if let w = artWish { Button("Remove any printing of this artwork", systemImage: "star.slash", role: .destructive) { app.remove(w) } }
                     else {
                         Button("Any printing of this artwork", systemImage: "paintpalette") {
                             context.insert(WishlistEntry(artwork: p, language: nil, name: card.title + " (any printing)", sampleCardID: card.id))

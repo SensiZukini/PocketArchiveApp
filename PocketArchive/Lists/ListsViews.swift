@@ -52,7 +52,7 @@ struct ListsHome: View {
         .sheet(isPresented: $creating) { NewListSheet { model.open($0) } }
         .sheet(item: $editing) { EditListSheet(list: $0) }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { l in
-            Button("Delete list", role: .destructive) { withAnimation { context.delete(l) } }
+            Button("Delete list", role: .destructive) { model.remove(l) }
         } message: { _ in Text("The cards stay in your collection and binders.") }
     }
 
@@ -220,7 +220,7 @@ struct ListDetailView: View {
         .sheet(isPresented: $editing) { EditListSheet(list: list) }
         .spreadComposer($composing)
         .confirmationDialog("Delete “\(list.name)”?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete list", role: .destructive) { context.delete(list, leaving: dismiss) }
+            Button("Delete list", role: .destructive) { app.remove(list, leaving: dismiss) }
         } message: { Text("The cards stay in your collection and binders.") }
     }
 

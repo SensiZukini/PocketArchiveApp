@@ -269,7 +269,7 @@ private struct SpreadSaved: View {
     /// The binder is as it was, and the design is unfinished again.
     private func takeBack() {
         SpreadDrafts.standard.keep(draft)
-        if let before { binder.layout = before } else { context.delete(binder) }
+        if let before { binder.layout = before } else { app.remove(binder) }
         try? context.save()
         withAnimation { undone = true }
     }

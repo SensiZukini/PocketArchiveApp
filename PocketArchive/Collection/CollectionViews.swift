@@ -501,7 +501,7 @@ struct HoldingEditor: View {
         .confirmationDialog("Remove this copy from your collection?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 context.insert(ActivityEvent(kind: "remove", summary: "Removed \(model.catalog?.card(holding.cardID)?.title ?? holding.cardID)", cardID: holding.cardID))
-                context.delete(holding, leaving: dismiss)
+                model.remove(holding, leaving: dismiss)
             }
         }
     }

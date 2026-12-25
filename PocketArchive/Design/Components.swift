@@ -870,14 +870,6 @@ struct MadeBar: View {
     }
 }
 
-extension ModelContext {
-    /// Takes out a record once the page that shows it has gone: a page must never read a record that isn't there any more.
-    @MainActor func delete<Record: PersistentModel>(_ record: Record, leaving page: DismissAction) {
-        page()
-        Task { try? await Task.sleep(for: .seconds(0.6)); withAnimation { delete(record) } }
-    }
-}
-
 struct FixtureBanner: View {
     var body: some View {
         Label("FIXTURE DATA: synthetic test catalog, not the production catalog", systemImage: "testtube.2")

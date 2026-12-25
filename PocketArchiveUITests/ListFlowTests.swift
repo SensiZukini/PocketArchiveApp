@@ -104,4 +104,33 @@ final class ListFlowTests: DemoCase {
         seek(app, remove).tap(); press(app.buttons["Remove"])
         XCTAssertTrue(app.buttons["wish-menu"].waitForExistence(timeout: 8), "back on the wishlist"); XCTAssertTrue(wait { row.count == 0 }, "and it's gone")
     }
+
+    // MARK: Taken out behind its own page
+
+    /// From a wish or a copy one can go to its card, and take it out there. The page left behind must not outlive its record.
+    func testAPageClosesWithItsRecord() {
+        var app = launch(["-openRoute", "wishlist"])
+        let wishes = app.buttons.matching(identifier: "wish-row")
+        XCTAssertTrue(wishes.firstMatch.waitForExistence(timeout: 20)); settle()
+        let before = wishes.count
+        wishes.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Wishlist target"].waitForExistence(timeout: 8)); tap(app, "Open card")
+        XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 10)); settle()
+        press(app.buttons["wishlist-menu"]); press(app.buttons["Remove this card"]); settle(); settle()
+        XCTAssertTrue(app.buttons["open-viewer"].exists, "the card's page stays")
+        back(app)
+        XCTAssertTrue(app.navigationBars["Wishlist"].waitForExistence(timeout: 8), "past the wish, which is gone, to the wishlist")
+        XCTAssertTrue(wait { wishes.count == before - 1 }, "\(wishes.count) of \(before)"); shot(app, "t10-wish-gone", wait: 0.6)
+
+        app = launch(["-openCard", "english/base-set/1"])
+        let copy = app.buttons["copy-row"], page = app.navigationBars["Copy"]
+        seek(app, copy).tap(); XCTAssertTrue(page.waitForExistence(timeout: 8)); tap(app, "Open card")
+        XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 10)); settle()
+        seek(app, copy).tap(); XCTAssertTrue(page.waitForExistence(timeout: 8))
+        seek(app, app.buttons["Remove from collection"]).tap(); press(app.buttons["Remove"])
+        XCTAssertTrue(wait { !page.exists }, "back on the card"); sleep(2)
+        XCTAssertFalse(copy.exists, "no copy left")
+        back(app); sleep(2)
+        XCTAssertEqual(app.state, .runningForeground); XCTAssertFalse(page.exists, "the page of the copy closed too"); shot(app, "t11-copy-gone", wait: 0.6)
+    }
 }

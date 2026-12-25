@@ -85,7 +85,7 @@ struct CompareView: View {
     private func actions(_ c: Card) -> some View {
         let wish = wanted.first { $0.kind == .printing && $0.cardID == c.id }
         return HStack(spacing: 2) {
-                Button { if let wish { context.delete(wish) } else { context.insert(WishlistEntry(printing: c.id, variantID: nil, name: c.title)) } } label: {
+                Button { if let wish { app.remove(wish) } else { context.insert(WishlistEntry(printing: c.id, variantID: nil, name: c.title)) } } label: {
                     Image(systemName: wish == nil ? "star" : "star.fill").foregroundStyle(wish == nil ? Color.primary : theme.goldText)
                 }
                 .hitTarget().accessibilityLabel("\(wish == nil ? "Wishlist this exact printing" : "Remove from wishlist"), \(place(c))")

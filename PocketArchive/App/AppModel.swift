@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import SwiftUI
 import Observation
 
@@ -62,6 +63,7 @@ final class AppModel {
     var bindersPath = NavigationPath()
     var pageTurn: PageTurn?        // a binder that is to show a certain page
     var made: Made?                // told above the bottom bar for a while
+    var gone: Set<PersistentIdentifier> = []   // records taken out: pages that still show one close (`RecordPage`)
     var profilePath = NavigationPath()
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }

@@ -157,7 +157,7 @@ struct CopiesPanel: View {
                             }
                             .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).accessibilityIdentifier("copy-row")
                         if h != holdings.last { RowDivider() }
                     }
                 }

@@ -31,7 +31,7 @@ struct WishlistView: View {
                 } else {
                     RowPanel(long: true) {
                         ForEach(shown) { w in
-                            NavigationLink(value: Screen.wish(w)) { WishRow(entry: w) }.buttonStyle(.plain)
+                            NavigationLink(value: Screen.wish(w)) { WishRow(entry: w) }.buttonStyle(.plain).accessibilityIdentifier("wish-row")
                                 .contextMenu {
                                     Button(w.state == .wanted ? "Mark as found" : "Mark as wanted again", systemImage: w.state == .wanted ? "checkmark.circle" : "star") { withAnimation { w.toggle() } }
                                     Button("Remove…", systemImage: "trash", role: .destructive) { removing = w }
@@ -60,7 +60,7 @@ struct WishlistView: View {
         .sheet(isPresented: $adding) { CardPickerSheet(.wishlist) }
         .spreadComposer($composing)
         .confirmationDialog("Remove “\(removing?.displayName ?? "")” from your wishlist?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { w in
-            Button("Remove", role: .destructive) { withAnimation { context.delete(w) } }
+            Button("Remove", role: .destructive) { app.remove(w) }
         }
         .accessibilityIdentifier("wishlist")
     }
@@ -218,7 +218,7 @@ struct WishEditor: View {
         .toolbar { if let id = entry.cardID { NavigationLink("Open card", value: Route.card(id)) } }
         .onAppear { if entry.targetPrice == nil { entry.currency = Money.yours } }
         .confirmationDialog("Remove “\(entry.displayName)” from your wishlist?", isPresented: $removing, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { context.delete(entry, leaving: dismiss) }
+            Button("Remove", role: .destructive) { app.remove(entry, leaving: dismiss) }
         }
     }
 }

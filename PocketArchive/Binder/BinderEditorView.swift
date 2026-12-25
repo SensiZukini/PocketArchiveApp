@@ -681,7 +681,7 @@ struct CardPickerSheet: View {
         case .list(let l):
             if on { l.cardIDs.removeAll { $0 == c.id } } else { l.cardIDs.append(c.id) }
         case .wishlist:
-            if let w = wished.removeValue(forKey: c.id) { context.delete(w) }
+            if let w = wished.removeValue(forKey: c.id) { app.remove(w) }
             else if !on { let w = WishlistEntry(printing: c.id, variantID: nil, name: c.title); context.insert(w); wished[c.id] = w }
         }
     }
