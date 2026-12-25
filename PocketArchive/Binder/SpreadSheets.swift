@@ -166,7 +166,7 @@ struct UnfinishedSpreads: View {
                                 OpenBinder(pages: d.state.layout.pages, spread: d.spread, small: true) { _, slot in SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true, maxPixel: 60) }
                                     .frame(width: 104, height: 74)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(binder?.name ?? d.name).font(.body.weight(.medium)).lineLimit(1)
+                                    Text(binder?.name ?? d.name).font(.body.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
                                     Text("\(place(d, in: binder)), \(cardCount(d.state.layout.placedRefs.count))").font(.footnote).foregroundStyle(.quiet).lineLimit(1)
                                     Text(d.changed, format: .relative(presentation: .named)).font(.footnote).foregroundStyle(.quiet)
                                 }

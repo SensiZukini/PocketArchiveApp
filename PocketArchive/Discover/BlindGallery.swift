@@ -258,7 +258,7 @@ struct RevealTile: View {
                 .shadow(color: theme.shadow, radius: 9, y: 5)
                 if open {
                     VStack(alignment: .leading, spacing: 1) {
-                        Lettering(art.card.title, .card).lineLimit(1)
+                        Lettering(art.card.title, .card).lineLimit(2).multilineTextAlignment(.leading)
                         Text([model.catalog?.set(art.card.setID)?.englishName, art.card.number].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.quiet).lineLimit(2)
                         HStack(spacing: 5) {
                             if let r = art.card.rarity { Text(r).lineLimit(1) }

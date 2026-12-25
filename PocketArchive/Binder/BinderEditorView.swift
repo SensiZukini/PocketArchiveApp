@@ -428,7 +428,7 @@ struct PocketActionBar: View {
             HStack(spacing: 12) {
                 if let card { CardPicture(card: card, maxPixel: 140).frame(width: 34) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Lettering(card?.title ?? "Card", .row).lineLimit(1)
+                    Lettering(card?.title ?? "Card", .row).lineLimit(2)
                     Text(slot?.locked == true ? "Unlock it to move it" : "Tap a pocket to put it there").font(.footnote).foregroundStyle(.quiet)
                 }
                 Spacer(minLength: 0)

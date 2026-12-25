@@ -155,11 +155,11 @@ private struct ScanRow: View {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline) {
-                            Lettering(card.title, .row).lineLimit(1)
+                            Lettering(card.title, .row).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 4)
                             ScanPrice(cardID: item.cardID, variantID: item.variantID)
                         }
-                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(2).multilineTextAlignment(.leading)
                         if item.check || item.askVersion == true {
                             Label(item.check ? "Is this the one?" : "Which version is it?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText)
                         }

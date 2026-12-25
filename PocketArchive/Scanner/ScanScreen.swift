@@ -342,8 +342,8 @@ private struct ScanTray: View {
             VStack(alignment: .leading, spacing: 6) {
                 Button { onOpen(item) } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Lettering(card.title, .row).lineLimit(1)
-                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+                        Lettering(card.title, .row).lineLimit(2).multilineTextAlignment(.leading)
+                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(2).multilineTextAlignment(.leading)
                         if again { Text("Already scanned").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.askVersion == true && !item.check { Text("Which version is it?").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.check { Text("Not sure. Have a look").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }

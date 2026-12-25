@@ -129,7 +129,7 @@ struct ArtistTile: View {
             }
             .frame(height: 104).clipped()
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).padding(.bottom, 8)
-            Lettering(artist.name, .card).lineLimit(1)
+            Lettering(artist.name, .card).lineLimit(1).minimumScaleFactor(0.7)
             Text(([cardCount(artist.cardCount)] + [artist.years].compactMap { $0 }).joined(separator: " · "))
                 .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
         }

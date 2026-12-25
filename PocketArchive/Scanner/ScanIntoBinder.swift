@@ -560,8 +560,8 @@ private struct ScanCopyRow: View {
                 HStack(alignment: .top, spacing: 0) {
                     Button(action: onOpen) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Lettering(card.title, .row).lineLimit(1)
-                            Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+                            Lettering(card.title, .row).lineLimit(2).multilineTextAlignment(.leading)
+                            Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(2).multilineTextAlignment(.leading)
                             if item.check || item.askVersion == true {
                                 Label(item.check ? "Is this the one?" : "Which version is it?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText)
                             }
