@@ -12,8 +12,7 @@ extension Binder {
 
 /// Turns a set of catalog cards into binder pocket targets for a mode.
 enum BinderTargets {
-    static func refs(cards: [Card], mode: BinderMode, binder: Binder, catalog: CatalogStore, ownedKeys: Set<String>) -> [PocketRef] {
-        let ownedCards = Set(ownedKeys.map { String($0.split(separator: "#").first ?? "") })
+    static func refs(cards: [Card], mode: BinderMode, binder: Binder, catalog: CatalogStore, owned: Owned) -> [PocketRef] {
         switch mode {
         case .printing:
             var out: [PocketRef] = []
@@ -39,7 +38,7 @@ enum BinderTargets {
                 groups[k, default: []].append(c)
             }
             return order.compactMap { k in
-                guard let g = groups[k], let rep = representative(g, binder.representative, ownedCards) else { return nil }
+                guard let g = groups[k], let rep = representative(g, binder.representative, owned) else { return nil }
                 return PocketRef(kind: .artwork, cardID: rep.id, paintingID: rep.paintingID)
             }
         case .custom:
@@ -47,8 +46,8 @@ enum BinderTargets {
         }
     }
 
-    static func representative(_ g: [Card], _ pref: RepresentativePreference, _ owned: Set<String>) -> Card? {
-        if pref == .ownedFirst, let o = g.first(where: { owned.contains($0.id) }) { return o }
+    static func representative(_ g: [Card], _ pref: RepresentativePreference, _ owned: Owned) -> Card? {
+        if pref == .ownedFirst, let o = g.first(where: { owned.copies[$0.id] != nil }) { return o }
         let lang: CatalogLanguage = pref == .english ? .en : .ja
         if pref != .ownedFirst, let l = g.first(where: { $0.language == lang }) { return l }
         return g.first

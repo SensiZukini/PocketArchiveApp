@@ -84,7 +84,8 @@ struct Spending {
         self.currency = Money.yours
     }
     var condition: CardCondition { get { CardCondition(rawValue: conditionRaw) ?? .nm } set { conditionRaw = newValue.rawValue } }
-    var targetKey: String { cardID + "#" + (variantID ?? "?") }
+    var targetKey: String { Self.key(cardID, variantID) }
+    static func key(_ card: String, _ variant: String?) -> String { card + "#" + (variant ?? "?") }
 }
 
 enum WishTargetKind: String, Codable, CaseIterable { case printing, artwork }

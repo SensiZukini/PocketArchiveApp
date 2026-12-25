@@ -12,7 +12,10 @@ struct PrintSetupView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
-    @Query private var holdings: [Holding]
+    @Environment(\.pocketStatus) private var status
+    /// What is on the chosen pages. No slider changes it, so none of them has every card looked up again.
+    @State private var inserts = LastAnswer<Reading, [SlotAddress: PrintJob.Insert]>()
+    private struct Reading: Equatable { let pages: [Int], owned: Owned, catalog: ObjectIdentifier? }
     @AppStorage("printPaper") private var paperKept = ""
     @AppStorage("printMargin") private var marginKept = 0.0      // 0: whatever suits the paper
     @AppStorage("printGap") private var gap = 2.0
@@ -42,8 +45,7 @@ struct PrintSetupView: View {
     }
 
     var body: some View {
-        let status = PocketStatusResolver(holdings: holdings, wishes: [], catalog: app.catalog)
-        let plan = PrintSetup(layout: layout, chosen: chosen.sorted(), planner: planner, job: job(status), selection: selection, choice: choice, packed: packed, calibration: calibration)
+        let plan = PrintSetup(layout: layout, chosen: chosen.sorted(), planner: planner, job: job, selection: selection, choice: choice, packed: packed, calibration: calibration)
         PaperNavigationStack {
             GeometryReader { g in
                 if type.isAccessibilitySize || g.size.height < 460 {
@@ -78,8 +80,10 @@ struct PrintSetupView: View {
         }) { p.marginMM = m } else if marginKept == 0 { p.marginMM = 8 }
         return p
     }
-    private func job(_ status: PocketStatusResolver) -> PrintJob {
-        var j = PrintJob(title: binder.name, layout: layout, chosen: chosen.sorted(), catalog: app.catalog, status: status, planner: planner)
+    private var job: PrintJob {
+        let pages = chosen.sorted()
+        let all = inserts.to(Reading(pages: pages, owned: status.owned, catalog: app.catalog.map(ObjectIdentifier.init))) { PrintJob.inserts(layout, chosen: pages, catalog: app.catalog, status: status) }
+        var j = PrintJob(title: binder.name, pageNames: layout.pages.indices.map(layout.title), inserts: all, planner: planner)
         j.style = style; j.labels = labels; j.cutGuides = cutGuides; j.packed = packed && style != .checklist
         return j
     }

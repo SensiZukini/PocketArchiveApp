@@ -83,8 +83,7 @@ struct BinderEditorContent: View {
     @Bindable var m: BinderEditorModel
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
-    @Query private var holdings: [Holding]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Environment(\.pocketStatus) private var status
     @State private var renaming = false
     @State private var newName = ""
     @State private var modeSheet = false
@@ -97,7 +96,6 @@ struct BinderEditorContent: View {
     struct PickTarget: Identifiable { let slot: SlotAddress?; var id: String { slot.map { "\($0.page):\($0.slot)" } ?? "any" } }
 
     var body: some View {
-        let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: app.catalog)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {   // close together, so that a whole page and what can be done with it stand above the tab bar
                 HStack(spacing: 2) { PageStrip(m: m); steps }
@@ -105,7 +103,7 @@ struct BinderEditorContent: View {
                     VStack(spacing: 6) {
                         BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, isLeft: m.spread.left == m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
                             .id(page.id).transition(.opacity)
-                        pager(page, status)
+                        pager(page)
                     }
                     SideBySide(spacing: 10) {
                         Button { compose() } label: { Label(design("–"), systemImage: "book.pages") }
@@ -116,7 +114,7 @@ struct BinderEditorContent: View {
                     }
                 }
                 TrayView(m: m).padding(.top, 10)
-                whole(status).padding(.top, 10)
+                whole.padding(.top, 10)
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
             .tint(theme.accent)
@@ -175,7 +173,7 @@ struct BinderEditorContent: View {
     }
 
     /// The binder as a whole, and what the marks on its cards mean.
-    private func whole(_ status: PocketStatusResolver) -> some View {
+    private var whole: some View {
         let refs = m.layout.placedRefs
         let have = refs.filter(status.isOwned).count
         return VStack(alignment: .leading, spacing: 14) {
@@ -192,7 +190,7 @@ struct BinderEditorContent: View {
         .frame(maxWidth: .infinity, alignment: .leading).surface()
     }
 
-    private func pager(_ page: BinderPage, _ status: PocketStatusResolver) -> some View {
+    private func pager(_ page: BinderPage) -> some View {
         let refs = page.slots.compactMap(\.ref), all = m.layout.placedRefs
         let here = refs.filter(status.isOwned).count
         return HStack {
@@ -294,30 +292,6 @@ enum DragPayload {
     /// A card that isn't in a pocket yet, by its pocket key.
     static func encode(_ r: PocketRef) -> String { "ref:" + r.key }
     static func ref(_ s: String?) -> String? { s.flatMap { $0.hasPrefix("ref:") ? String($0.dropFirst(4)) : nil } }
-}
-
-struct PocketStatusResolver {
-    let ownedTargets: Set<String>
-    let ownedCards: Set<String>
-    let ownedPaintings: Set<String>
-    let wanted: Wanted
-    init(holdings: [Holding], wishes: [WishlistEntry], catalog: CatalogStore?) {
-        ownedTargets = Set(holdings.map(\.targetKey)); ownedCards = Set(holdings.map(\.cardID))
-        ownedPaintings = catalog?.paintingIDs(cardIDs: ownedCards) ?? []
-        wanted = Wanted(wishes)
-    }
-    /// Printing pockets need that exact variant, or any if none was chosen; artwork pockets are owned by any printing of the painting.
-    func isOwned(_ r: PocketRef) -> Bool {
-        switch r.kind {
-        case .printing: r.variantID.map { ownedTargets.contains(r.cardID + "#" + $0) } ?? ownedCards.contains(r.cardID)
-        case .artwork: ownedCards.contains(r.cardID) || r.paintingID.map(ownedPaintings.contains) == true
-        }
-    }
-    func status(_ slot: PocketSlot) -> PocketStatus {
-        guard let r = slot.ref else { return slot.locked ? .locked : .empty }
-        if isOwned(r) { return .owned }
-        return wanted.contains(r) ? .wanted : .need
-    }
 }
 
 /// One page of the binder: a sheet with punched holes and a pocket for every card.
@@ -526,7 +500,7 @@ struct ModeChangeSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @State private var mode: BinderMode = .artwork
     @State private var rep: RepresentativePreference = .ownedFirst
     @State private var wcd = false
@@ -580,8 +554,7 @@ struct ModeChangeSheet: View {
         let scope: LanguageScope = src.languages.count == 2 ? .both : (src.languages.first == "ja" ? .ja : .en)
         let probe = Binder(name: "", mode: mode)
         probe.rule = rule
-        let refs = BinderTargets.refs(cards: catalog.cards(species: dex, scope: scope), mode: mode, binder: probe, catalog: catalog,
-                                      ownedKeys: Set(holdings.map(\.targetKey)))
+        let refs = BinderTargets.refs(cards: catalog.cards(species: dex, scope: scope), mode: mode, binder: probe, catalog: catalog, owned: owned)
         let first = m.layout.pages.first
         return BinderEngine.retarget(m.layout, to: refs, columns: first?.columns ?? 3, rows: first?.rows ?? 3)
     }

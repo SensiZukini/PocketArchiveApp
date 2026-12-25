@@ -441,7 +441,7 @@ struct SpreadSourceSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     @Query(sort: \UserList.createdAt) private var lists: [UserList]
@@ -509,7 +509,7 @@ struct SpreadSourceSheet: View {
     private var own: [Own] {
         var out: [Own] = []
         if let seed { out.append(Own(source: .seed, title: seed.title, detail: "What you started from, \(cardCount(seed.count))", symbol: "sparkles", energy: .fire)) }
-        out.append(Own(source: .collection, title: "My collection", detail: holdings.isEmpty ? "Nothing in it yet" : cardCount(Set(holdings.map(\.cardID)).count), symbol: "square.stack.3d.up.fill", energy: .electric))
+        out.append(Own(source: .collection, title: "My collection", detail: owned.cards.isEmpty ? "Nothing in it yet" : cardCount(owned.cards.count), symbol: "square.stack.3d.up.fill", energy: .electric))
         out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill", energy: .water))
         let open = picks.filter { !$0.isSecret }.count
         if seed.map({ $0.title == "Art picks" && $0.count == open }) != true { out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill", energy: .fairy)) }

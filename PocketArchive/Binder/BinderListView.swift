@@ -16,7 +16,7 @@ struct BinderListView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
-    @Query private var holdings: [Holding]
+    @Environment(\.pocketStatus) private var status
     @State private var creating = false
     @State private var deleting: Binder?
     @State private var renaming: Binder?
@@ -24,7 +24,6 @@ struct BinderListView: View {
     @State private var drafts: [SpreadDraft] = []
 
     var body: some View {
-        let status = PocketStatusResolver(holdings: holdings, wishes: [], catalog: model.catalog)
         PageColumn {
             if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
             if binders.isEmpty {
@@ -32,7 +31,7 @@ struct BinderListView: View {
                                message: "Lay out a set, a favorite Pokémon or everything by one illustrator in pockets, then fill it. Binders only arrange cards. They never change your collection.",
                                action: "New binder") { creating = true }
             } else {
-                LongGrid(items: binders, columns: 2, spacing: 18, between: 28, about: 230) { b in shelfItem(b, status) }.padding(.top, 6)
+                LongGrid(items: binders, columns: 2, spacing: 18, between: 28, about: 230) { b in shelfItem(b) }.padding(.top, 6)
             }
         }
         .navigationTitle("Binders").navigationBarTitleDisplayMode(.large)
@@ -53,7 +52,7 @@ struct BinderListView: View {
         .accessibilityIdentifier("binder-list")
     }
 
-    private func shelfItem(_ b: Binder, _ status: PocketStatusResolver) -> some View {
+    private func shelfItem(_ b: Binder) -> some View {
         let layout = b.layout
         let refs = layout.placedRefs
         let have = refs.filter(status.isOwned).count
@@ -125,7 +124,7 @@ struct NewBinderSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     @State private var name = "My binder"
     @State private var template = BinderTemplate.blank
@@ -208,14 +207,13 @@ struct NewBinderSheet: View {
     var previewCount: Int {
         guard let c = model.catalog else { return 0 }
         let b = Binder(name: name.typed(or: "My binder"), mode: mode)
-        return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, ownedKeys: Set(holdings.map(\.targetKey))).count
+        return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned).count
     }
 
     func create() {
         let b = Binder(name: name.typed(or: "My binder"), mode: mode)
         if let c = model.catalog, !cards.isEmpty {
-            b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, ownedKeys: Set(holdings.map(\.targetKey))),
-                                          columns: columns, rows: rows)
+            b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned), columns: columns, rows: rows)
             let langs = model.scope.languages.map(\.rawValue)
             switch template {
             case .pokemonArtwork, .masterSet: if let d = Int(dex) { b.source = BinderSource(kind: .species, parameter: String(d), languages: langs) }

@@ -323,7 +323,7 @@ struct ScanBinderReview: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Query private var binders: [Binder]
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @State private var editing: ScanItem?
     @State private var pocketing: ScanPlan.Copy?
     @State private var recording = false
@@ -340,7 +340,7 @@ struct ScanBinderReview: View {
 
     var body: some View {
         let basket = session.basket
-        let placing = done == nil ? ScanPlacing(basket, binders, catalog: model.catalog, owned: Set(holdings.map(\.cardID))) : nil
+        let placing = done == nil ? ScanPlacing(basket, binders, catalog: model.catalog, owned: Set(owned.cards)) : nil
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 if let done { finished(done) }
@@ -388,7 +388,7 @@ struct ScanBinderReview: View {
         return add > 0 ? "Place \(cardCount(n)), add \(add)" : "Place \(cardCount(n))"
     }
     private var missing: [(item: ScanItem, count: Int)] {
-        ScanPlacing.missing(session.basket.current.reversed(), have: Dictionary(holdings.map { ($0.targetKey, $0.quantity) }, uniquingKeysWith: +))
+        ScanPlacing.missing(session.basket.current.reversed(), have: owned.versions)
     }
 
     // MARK: Before
@@ -442,7 +442,7 @@ struct ScanBinderReview: View {
     // MARK: Placing
 
     private func place() {
-        guard let p = ScanPlacing(session.basket, binders, catalog: model.catalog, owned: Set(holdings.map(\.cardID))) else { return }
+        guard let p = ScanPlacing(session.basket, binders, catalog: model.catalog, owned: Set(owned.cards)) else { return }
         withAnimation(.snappy) {   // all of it in one step, or the page shows what is true in between
             var d = Done(binder: p.binder, before: p.before, plan: p.plan, taken: ScanBasket.Taking(items: [], photos: [:]), missing: missing)
             if p.plan.layout != p.before { p.binder.layout = p.plan.layout }

@@ -19,18 +19,17 @@ struct ProfileHome: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
     @Query private var profiles: [UserProfile]
-    @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @Query private var lists: [UserList]
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
 
     var body: some View {
         PageColumn(spacing: 16) {
-            TrainerCard(profile: profiles.first, holdings: holdings)
+            TrainerCard(profile: profiles.first, printings: owned.printings)
             if let notice { notice }
             SideBySide(spacing: 12) {
-                let copies = holdings.reduce(0) { $0 + $1.quantity }
-                door("Collection", copies == 0 ? "The cards you own" : "\(cardCount(copies)) you own", empty: "square.stack.fill", cards: newest(holdings.map(\.cardID)), route: .collection)
+                door("Collection", owned.count == 0 ? "The cards you own" : "\(cardCount(owned.count)) you own", empty: "square.stack.fill", cards: newest(owned.cards), route: .collection)
                 door("Lists", lists.isEmpty && wanted.isEmpty ? "Your wishlist and your own lists" : "\(wanted.count) wanted, \(plural(lists.count, "list"))", empty: "star.fill",
                      cards: newest(wanted.compactMap(\.cardID) + lists.flatMap { $0.cardIDs.prefix(1) }), route: .lists)
             }
@@ -64,7 +63,7 @@ struct ProfileHome: View {
     }
 
     private var figures: String {
-        let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
+        let cards = app.catalog?.cards(ids: owned.cards) ?? []
         return cards.isEmpty ? "What your collection is made of"
             : "\(plural(Set(cards.compactMap(\.paintingID)).count, "artwork")), \(plural(Set(cards.map(\.setID)).count, "set")), \(plural(Set(cards.compactMap(\.credit)).count, "illustrator"))"
     }
@@ -118,7 +117,8 @@ struct ProfileHome: View {
 /// Who you are as a collector: your banner, portrait, name and line, with your level along the bottom.
 struct TrainerCard: View {
     let profile: UserProfile?
-    let holdings: [Holding]
+    /// Different printings owned (`Owned.printings`).
+    let printings: Int
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -143,7 +143,7 @@ struct TrainerCard: View {
                     }
                     .padding(.top, 8)
                 }
-                LevelBar(targets: CollectorLevel.uniqueTargets(holdings))
+                LevelBar(targets: printings)
             }
             .padding(.horizontal, 16).padding(.bottom, 14)
         }

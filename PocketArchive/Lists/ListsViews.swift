@@ -8,13 +8,12 @@ struct ListsHome: View {
     @Query(sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
     @Query(sort: WishlistEntry.order) private var wishes: [WishlistEntry]
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @State private var creating = false
     @State private var editing: UserList?
     @State private var deleting: UserList?
 
     var body: some View {
-        let owned = holdings.countByCard
         PageColumn(spacing: 12) {
             let wanted = wishes.filter { $0.state == .wanted }
             NavigationLink(value: Route.wishlist) {
@@ -29,8 +28,8 @@ struct ListsHome: View {
                 .buttonStyle(.pressable).accessibilityIdentifier("open-picks")
             }
             ForEach(lists) { l in
-                let cards = l.cards(in: model.catalog, scope: model.scope, holdings: holdings)
-                let have = cards.filter { owned[$0.id] != nil }.count
+                let cards = l.cards(in: model.catalog, scope: model.scope, owned: owned)
+                let have = cards.filter { owned.copies[$0.id] != nil }.count
                 NavigationLink(value: Screen.list(l)) {
                     ListRow(name: l.name, detail: cards.isEmpty ? l.kind.title : "\(have) of \(cardCount(cards.count)) collected", cards: cards, empty: "list.bullet",
                             progress: cards.isEmpty ? nil : Double(have) / Double(cards.count), menu: true)
@@ -95,13 +94,13 @@ extension ListKind {
 
 extension UserList {
     /// The cards a list holds now. Rule lists follow the catalog and your collection.
-    @MainActor func cards(in catalog: CatalogStore?, scope: LanguageScope, holdings: [Holding]) -> [Card] {
+    @MainActor func cards(in catalog: CatalogStore?, scope: LanguageScope, owned: Owned) -> [Card] {
         guard let c = catalog else { return [] }
         switch kind {
         case .manual, .masterSet: return c.cards(ids: cardIDs)
         case .species: return Int(parameter).map { c.cards(species: $0, scope: scope) } ?? []
         case .illustrator: return c.cards(artist: parameter, scope: scope)
-        case .language: return c.cards(ids: holdings.map(\.cardID)).filter { $0.language.rawValue == parameter }   // your cards in that language
+        case .language: return c.cards(ids: owned.cards).filter { $0.language.rawValue == parameter }   // your cards in that language, the latest first
         }
     }
 }
@@ -174,7 +173,7 @@ struct NewListSheet: View {
 /// One list: how far along it is, its cards, and what you can make of them.
 struct ListDetailView: View {
     let list: UserList
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -184,13 +183,13 @@ struct ListDetailView: View {
     @State private var composing: BinderSeed?
 
     var body: some View {
-        let cards = list.cards(in: app.catalog, scope: app.scope, holdings: holdings)
-        let owned = holdings.countByCard, canAdd = list.holdsCards && app.gates.isOpen(.catalog)
+        let cards = list.cards(in: app.catalog, scope: app.scope, owned: owned)
+        let canAdd = list.holdsCards && app.gates.isOpen(.catalog)
         let unknown = list.holdsCards && app.catalog != nil ? Set(list.cardIDs).count - cards.count : 0
         PageColumn(light: app.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 380) } }) {
             VStack(alignment: .leading, spacing: 12) {
                 Lettering(list.name, .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
-                if !cards.isEmpty { ProgressRow(title: list.kind.title, have: cards.filter { owned[$0.id] != nil }.count, total: cards.count) }
+                if !cards.isEmpty { ProgressRow(title: list.kind.title, have: cards.filter { owned.copies[$0.id] != nil }.count, total: cards.count) }
             }
             if cards.isEmpty {
                 EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.holdsCards ? "Search for the cards you want here, or open any card and choose List." : "No cards match this list in the chosen language.",

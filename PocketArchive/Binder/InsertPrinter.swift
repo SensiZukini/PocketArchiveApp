@@ -32,7 +32,8 @@ struct PrintJob: Sendable, Hashable {
 }
 
 extension PrintJob {
-    @MainActor init(title: String, layout: BinderLayout, chosen: [Int], catalog: CatalogStore?, status: PocketStatusResolver, planner: PrintPlanner) {
+    /// What is in the pockets of the chosen pages.
+    static func inserts(_ layout: BinderLayout, chosen: [Int], catalog: CatalogStore?, status: PocketStatusResolver) -> [SlotAddress: Insert] {
         var all: [SlotAddress: Insert] = [:]
         for p in chosen where layout.pages.indices.contains(p) {
             for (s, slot) in layout.pages[p].slots.enumerated() {
@@ -44,7 +45,7 @@ extension PrintJob {
                                                             lines: [card.title, card.subtitle, place, version, owned ? "✓ in collection" : "○ not in collection"].compactMap { $0 }.filter { !$0.isEmpty }, isOwned: owned)
             }
         }
-        self.init(title: title, pageNames: layout.pages.indices.map(layout.title), inserts: all, planner: planner)
+        return all
     }
 
     /// Whether a pocket has a card on it that the user wants printed.

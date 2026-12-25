@@ -239,16 +239,6 @@ struct OwnedSeal: View {
 }
 
 /// Owned / Need / Wanted / Empty / Locked: always icon + text, never color alone.
-enum PocketStatus: String, CaseIterable {
-    case owned = "Owned", need = "Need", wanted = "Wanted", empty = "Empty", locked = "Locked"
-    var symbol: String {
-        switch self {
-        case .owned: "checkmark.circle.fill"; case .need: "circle.dashed"; case .wanted: "star.fill"
-        case .empty: "square.dashed"; case .locked: "lock.fill"
-        }
-    }
-}
-
 struct StatusLabel: View {
     let status: PocketStatus
     var compact = false
@@ -956,22 +946,3 @@ func longDate(_ iso: String) -> String {
     return d.formatted(date: .long, time: .omitted)
 }
 
-extension Collection where Element == Holding {
-    func quantity(card: String, variant: String?) -> Int {
-        filter { $0.cardID == card && $0.variantID == variant }.reduce(0) { $0 + $1.quantity }
-    }
-    /// Copies owned, by card id. A card that is not a key is not owned.
-    var countByCard: [String: Int] { reduce(into: [:]) { $0[$1.cardID, default: 0] += $1.quantity } }
-}
-
-/// Counts the collection once for the whole app. A page can have many rows of cards on it, and each would otherwise read the
-/// whole collection for itself.
-struct CountsCollection: ViewModifier {
-    @Query private var holdings: [Holding]
-    func body(content: Content) -> some View { content.environment(\.ownedCopies, holdings.countByCard) }
-}
-private struct OwnedCopiesKey: EnvironmentKey { static let defaultValue: [String: Int] = [:] }
-extension EnvironmentValues {
-    /// Copies owned, by card id. A card that is not a key is not owned.
-    var ownedCopies: [String: Int] { get { self[OwnedCopiesKey.self] } set { self[OwnedCopiesKey.self] = newValue } }
-}

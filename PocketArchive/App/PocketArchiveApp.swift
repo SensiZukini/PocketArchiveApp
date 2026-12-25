@@ -24,6 +24,7 @@ struct PocketArchiveApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(CountsCollection())   // out here, because the root view is drawn again with every change of tab
                 .environment(model)
                 .modelContainer(container)
                 .onAppear {

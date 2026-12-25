@@ -249,8 +249,8 @@ final class PackFormatTests: XCTestCase {
 final class CollectorLevelTests: XCTestCase {
     func testLevelCannotBeFarmedByReAdding() {
         let a = Holding(cardID: "c1", variantID: "holo"), b = Holding(cardID: "c1", variantID: "holo")
-        XCTAssertEqual(CollectorLevel.uniqueTargets([a, b]), 1)
-        XCTAssertEqual(CollectorLevel.uniqueTargets([Holding(cardID: "c1", variantID: nil)]), 0, "unchosen variant doesn't count")
+        XCTAssertEqual(Owned([a, b], catalog: nil).printings, 1)
+        XCTAssertEqual(Owned([Holding(cardID: "c1", variantID: nil)], catalog: nil).printings, 0, "unchosen variant doesn't count")
     }
 }
 
@@ -266,11 +266,19 @@ final class ArtworkOwnershipTests: XCTestCase {
         let store = try CatalogStore(root: url.deletingLastPathComponent())
         let cards = store.cards(painting: "abra-bvpl")
         XCTAssertGreaterThanOrEqual(cards.count, 2)
-        let r = PocketStatusResolver(holdings: [Holding(cardID: cards[1].id, variantID: nil)], wishes: [], catalog: store)
+        let r = PocketStatusResolver(owned: Owned([Holding(cardID: cards[1].id, variantID: nil)], catalog: store))
         XCTAssertTrue(r.isOwned(PocketRef(kind: .artwork, cardID: cards[0].id, paintingID: "abra-bvpl")), "sibling printing counts")
         XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: "normal")), "printing mode stays exact")
         XCTAssertTrue(r.isOwned(PocketRef(kind: .printing, cardID: cards[1].id, variantID: nil)), "a pocket for any version takes any copy")
         XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: nil)), "but only of that card")
+    }
+
+    @MainActor func testAListOfALanguageHasYourCardsOfItTheLatestFirst() throws {
+        let store = try CatalogStore(root: XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite")).deletingLastPathComponent())
+        let ja = store.cards(inSet: "japanese/pokemon-card-151").prefix(3).map(\.id), en = store.cards(inSet: "english/base-set").prefix(2).map(\.id)
+        let owned = Owned([ja[2], en[1], ja[0], ja[2], en[0], ja[1]].map { Holding(cardID: $0, variantID: nil) }, catalog: store)
+        let list = UserList(name: "Japanese", kind: .language, parameter: "ja")
+        XCTAssertEqual(list.cards(in: store, scope: .both, owned: owned).map(\.id), [ja[2], ja[0], ja[1]])
     }
 }
 

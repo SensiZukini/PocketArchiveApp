@@ -122,7 +122,7 @@ struct SpreadComposer: View {
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
     @Query(sort: \UserList.createdAt) private var lists: [UserList]
     @AppStorage("spreadOnlyMine") private var onlyMine = false
-    @State private var status = PocketStatusResolver(holdings: [], wishes: [], catalog: nil)
+    @Environment(\.pocketStatus) private var status
     @State private var panel = Panel.cards
     @State private var choosingSource = false
     @State private var finding = false
@@ -156,7 +156,6 @@ struct SpreadComposer: View {
         .animation(.snappy(duration: 0.2), value: m.selected)
         .sensoryFeedback(.selection, trigger: m.selected)
         .sensoryFeedback(.impact(weight: .light), trigger: m.layout.placedRefs)
-        .task(id: holdings.count) { status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: app.catalog) }
         .task(id: Ask(source: m.draft.source, scope: app.scope, onlyMine: onlyMine, owned: holdings.count, pages: m.isRearranging ? m.refs.count : 0)) { await gather() }
         .task(id: Fit(at: m.selected, layout: m.layout, count: m.pool?.count ?? -1)) { await m.sortDrawer() }
         .sheet(isPresented: $choosingSource) { SpreadSourceSheet(current: m.draft.source, seed: m.draft.seed.isEmpty ? nil : (m.draft.seedTitle, m.draft.seed.count), filled: !m.refs.isEmpty) { m.use($0) } }
@@ -289,8 +288,7 @@ struct SpreadComposer: View {
 
     private func meet(_ refs: [PocketRef]) async {
         guard let catalog = app.catalog else { return }
-        let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: catalog)
-        m.learn(await Task.detached(priority: .userInitiated) { catalog.spreadCards(refs, owned: status.isOwned) }.value)
+        m.learn(await Task.detached(priority: .userInitiated) { [status] in catalog.spreadCards(refs, owned: status.isOwned) }.value)
     }
 
     /// The card chosen in the picker goes to its pocket once the picker is gone: an alert shown while a sheet still closes gets lost.
@@ -314,14 +312,14 @@ struct SpreadComposer: View {
         case .wishlist: refs = wishes.compactMap(\.pocket)
         case .picks: refs = Picks.refs(Picks.arts(picks.filter { !$0.isSecret }, catalog).map(\.card))
         case .list(let id):
-            let cards = lists.first { $0.id == id }?.cards(in: catalog, scope: scope, holdings: holdings) ?? []
+            let cards = lists.first { $0.id == id }?.cards(in: catalog, scope: scope, owned: status.owned) ?? []
             refs = m.draft.mode == .artwork ? Picks.refs(cards) : exact(cards)
         case .art(let q): query = { catalog.gallery(q, scope: scope, order: .varied).map(\.card) }
         case .species(let d): query = { catalog.cards(species: d, scope: scope) }
         case .artist(let a): query = { catalog.cards(artist: a, scope: scope) }
         }
-        let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: catalog), only = onlyMine && m.draft.source != .pages
-        let found = await Task.detached(priority: .userInitiated) { [refs, query] () -> [SpreadCard] in
+        let only = onlyMine && m.draft.source != .pages
+        let found = await Task.detached(priority: .userInitiated) { [refs, query, status] () -> [SpreadCard] in
             var seen = Set<String>()
             let list = (refs ?? Picks.refs(query?() ?? [])).filter { seen.insert($0.key).inserted && (!only || status.isOwned($0)) }
             return catalog.spreadCards(list, owned: status.isOwned)

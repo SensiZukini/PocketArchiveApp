@@ -177,11 +177,11 @@ struct CollectedPanel: View {
     var species: Int? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Query private var holdings: [Holding]
+    @Environment(\.owned) private var owned
 
     var body: some View {
         if !cards.isEmpty {
-            let owned = holdings.countByCard, have = cards.filter { owned[$0.id] != nil }.count
+            let have = cards.filter { owned.copies[$0.id] != nil }.count
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { count(have); Spacer(minLength: 0); menu }
                 VStack(alignment: .leading, spacing: 12) { count(have); menu }
@@ -225,7 +225,7 @@ struct CollectedPanel: View {
         guard let catalog = model.catalog else { return }
         let b = Binder(name: "\(name) \(mode == .printing ? "master set" : "artwork")".free(among: (try? context.fetch(FetchDescriptor<Binder>()))?.map(\.name) ?? []), mode: mode)
         b.source = source
-        b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, ownedKeys: Set(holdings.map(\.targetKey))))
+        b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, owned: owned))
         context.insert(b)
         model.made = Made(text: "Created the binder “\(b.name)”", binder: b)
     }

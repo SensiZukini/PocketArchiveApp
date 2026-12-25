@@ -61,7 +61,6 @@ struct RootView: View {
             if let c = model.catalog { ScanScreen(catalog: c, basket: model.basket, demo: model.isScanDemo) }
         }
         .environment(\.theme, theme)
-        .modifier(CountsCollection())
         .tint(theme.ink)   // bars and back buttons sit on artwork light of any color, where only ink always reads; pages tint their own links
         .preferredColorScheme(mode.scheme)
         .onAppear { opened.insert(model.selectedTab) }

@@ -2,9 +2,8 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// Collector level from unique owned card+variant targets (re-adding a removed card can't farm it).
+/// Collector level from the different printings you own (`Owned.printings`; adding a removed card again can't farm it).
 enum CollectorLevel {
-    static func uniqueTargets(_ holdings: [Holding]) -> Int { Set(holdings.filter { $0.variantID != nil }.map(\.targetKey)).count }
     static func level(for targets: Int) -> Int { Int((Double(targets) / 10).squareRoot()) + 1 }
     static func nextThreshold(level: Int) -> Int { level * level * 10 }
     /// How far from this level's start to the next one, 0...1.
@@ -32,6 +31,7 @@ struct OwnedCard: Identifiable {
 struct CollectionHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.owned) private var mine
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
     @AppStorage("collectionAsList") private var asList = false
@@ -105,9 +105,8 @@ struct CollectionHome: View {
 
     /// How many, how many different, and what they are worth: one line.
     private func figures(_ owned: [OwnedCard]) -> some View {
-        let copies = holdings.reduce(0) { $0 + $1.quantity }
-        return HStack(alignment: .top, spacing: 12) {
-            figure(copies.formatted(), copies == 1 ? "card" : "cards").accessibilityLabel("\(cardCount(copies)) in your collection")
+        HStack(alignment: .top, spacing: 12) {
+            figure(mine.count.formatted(), mine.count == 1 ? "card" : "cards").accessibilityLabel("\(cardCount(mine.count)) in your collection")
             figure(owned.count.formatted(), "different")
             if let value, let total = value.text {
                 // A sum that leaves some copies out says so; Insights has the whole count.
@@ -131,16 +130,15 @@ struct CollectionHome: View {
 
     /// Only when something is waiting for you.
     @ViewBuilder private var attention: some View {
-        let waiting = holdings.reduce(0) { $0 + ($1.variantID == nil ? $1.quantity : 0) }
         if model.gates.isOpen(.scanner) && model.basket.count(for: nil) > 0 {
             Button { model.scanForCollection() } label: {
                 RowLabel(title: "\(cardCount(model.basket.count(for: nil))) scanned", detail: "Check them and add them to your collection", symbol: "camera.viewfinder", energy: .water).surface(padding: 0)
             }
             .buttonStyle(.pressable)
         }
-        if waiting > 0 {
+        if mine.unsorted > 0 {
             NavigationLink(value: Screen.quality) {
-                RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which one you own, for its price and your level.", symbol: "questionmark", energy: .electric).surface(padding: 0)
+                RowLabel(title: "\(plural(mine.unsorted, "copy", "copies")) without a version", detail: "Choose which one you own, for its price and your level.", symbol: "questionmark", energy: .electric).surface(padding: 0)
             }
             .buttonStyle(.pressable).accessibilityIdentifier("without-version")
         }
@@ -175,15 +173,15 @@ struct CollectionHome: View {
     /// Copies the installed catalog can't name.
     @ViewBuilder private func strangers(_ owned: [OwnedCard]) -> some View {
         let known = Set(owned.map(\.id))
-        let unknown = holdings.filter { !known.contains($0.cardID) }
-        if !unknown.isEmpty {
+        let unknown = mine.copies.reduce(0) { known.contains($1.key) ? $0 : $0 + $1.value }
+        if unknown > 0 {
             Note(model.catalog == nil ? "Install the catalog pack to see your cards' names and pictures. Your records are safe."
-                                      : "\(plural(unknown.count, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
+                                      : "\(plural(unknown, "copy is", "copies are")) of cards the installed catalog doesn't have. Quality Center lists them.")
         }
     }
 
     @ViewBuilder private var sets: some View {
-        let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
+        let started = model.catalog?.progress(owned: Set(mine.cards)) ?? []
         if started.isEmpty { EmptyStateView(symbol: "books.vertical.fill", title: "No sets started", message: "The sets of the cards you own show up here.") }
         else { StartedSets(sets: started) }
     }
@@ -191,7 +189,7 @@ struct CollectionHome: View {
     @ViewBuilder private var insights: some View {
         VStack(alignment: .leading, spacing: 12) {
             if model.gates.isOpen(.prices) { ValuePanel(value: value, short: true) }
-            LevelBar(targets: CollectorLevel.uniqueTargets(holdings)).surface()
+            LevelBar(targets: mine.printings).surface()
         }
         RowPanel {
             if model.gates.isOpen(.catalog) {

@@ -40,7 +40,7 @@ extension WishlistEntry {
     func toggle() { setState(state == .wanted ? .fulfilled : .wanted, note: "Changed manually") }
 }
 /// What is on the wishlist, asked by pocket.
-struct Wanted {
+struct Wanted: Equatable {
     private let cards: Set<String>, paintings: Set<String>
     init(_ wishes: [WishlistEntry]) { cards = Set(wishes.compactMap(\.cardID)); paintings = Set(wishes.compactMap(\.paintingID)) }
     /// A pocket for an artwork is wanted with any of its printings, one for a printing with that card.
