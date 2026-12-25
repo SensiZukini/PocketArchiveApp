@@ -122,7 +122,7 @@ struct CollectionHome: View {
     private func figure(_ n: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(n).font(.number).lineLimit(1).minimumScaleFactor(0.5)
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
@@ -155,7 +155,7 @@ struct CollectionHome: View {
                     .accessibilityLabel("Order: \((Sorting(rawValue: sortRaw) ?? .recent).title)")
                 }
                 Spacer(minLength: 0)
-                Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").font(.body.weight(.semibold)).hitTarget() }
+                Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").font(.body.weight(.semibold)).foregroundStyle(Color.primary).hitTarget() }
                     .accessibilityLabel(asList ? "Show as pictures" : "Show as a list")
             }
             if owned.isEmpty && !query.isEmpty {
@@ -249,7 +249,7 @@ struct StartedSets: View {
                         ProgressRing(value: p.fraction, size: 40)
                         VStack(alignment: .leading, spacing: 2) {
                             Lettering(p.set.englishName, .row).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.secondary)
+                            Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.quiet)
                         }
                         Spacer(minLength: 6)
                         if model.hasLogo(p.set) { SetLogo(set: p.set, height: 34, maxPixel: 240).frame(width: 64) }
@@ -276,7 +276,7 @@ struct LevelBar: View {
                 .frame(width: 46, height: 46).background(theme.gold, in: Circle())
             VStack(alignment: .leading, spacing: 7) {
                 let title = Text("Collector level \(level)").font(.subheadline.weight(.semibold))
-                let next = Text("\(plural(left, "printing")) to \(level + 1)").font(.footnote).foregroundStyle(.secondary)
+                let next = Text("\(plural(left, "printing")) to \(level + 1)").font(.footnote).foregroundStyle(.quiet)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline) { title.lineLimit(1); Spacer(); next.lineLimit(1) }
                     VStack(alignment: .leading, spacing: 1) { title; next }
@@ -300,9 +300,9 @@ struct HoldingRow: View {
             if let card { CardPicture(card: card, maxPixel: 160).frame(width: 45) }
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(card?.title ?? holding.cardID, .row).lineLimit(2).multilineTextAlignment(.leading)
-                if let ja = card?.subtitle { Text(ja).font(.caption).foregroundStyle(.secondary) }
+                if let ja = card?.subtitle { Text(ja).font(.caption).foregroundStyle(.quiet) }
                 Text([variant ?? "Version not chosen", holding.gradingCompany.isEmpty ? holding.condition.rawValue : "\(holding.gradingCompany) \(holding.grade)"].joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    .font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 6)
             if holding.quantity > 1 { Text("×\(holding.quantity)").font(.system(.subheadline, design: .rounded).weight(.bold)) }
@@ -344,7 +344,7 @@ struct AddHoldingSheet: View {
                         CardPicture(card: card, maxPixel: 320).frame(width: 84).shadow(color: theme.shadow, radius: 6, y: 4)
                         VStack(alignment: .leading, spacing: 3) {
                             Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7)
-                            Text([card.subtitle, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                            Text([card.subtitle, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
@@ -366,7 +366,7 @@ struct AddHoldingSheet: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack { Text("Condition").font(.headline); Spacer(); Text(condition.title).font(.subheadline).foregroundStyle(.secondary) }
+                        HStack { Text("Condition").font(.headline); Spacer(); Text(condition.title).font(.subheadline).foregroundStyle(.quiet) }
                         SegmentBar(selection: $condition, segments: CardCondition.allCases.map { Segment(value: $0, title: $0 == .damaged ? "DMG" : $0.rawValue) })
                     }
                     HStack(alignment: .top, spacing: 14) {
@@ -377,7 +377,7 @@ struct AddHoldingSheet: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Paid each").font(.headline)
                             HStack(spacing: 8) {
-                                Text(currency).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                                Text(currency).font(.subheadline.weight(.semibold)).foregroundStyle(.quiet)
                                 TextField("Optional", text: $price).keyboardType(.decimalPad).focused($pricing)
                             }
                             .padding(.horizontal, 16).frame(height: 50).background(theme.surface, in: Capsule())
@@ -443,7 +443,7 @@ struct FormCardHeader: View {
             if let card { CardPicture(card: card, maxPixel: 320).frame(width: 78) }
             VStack(alignment: .leading, spacing: 3) {
                 Lettering(card?.title ?? fallback, .title).lineLimit(3).minimumScaleFactor(0.7)
-                Text([card?.subtitle, card?.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                Text([card?.subtitle, card?.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
             }
         }
         .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
@@ -583,7 +583,7 @@ private struct SpendingPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
                 Text((shown?.total ?? 0).formatted(.currency(code: currency))).font(.bigNumber)
-                Text(picked == nil ? "paid in total" : "paid by \((shown?.date ?? .now).formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(.secondary)
+                Text(picked == nil ? "paid in total" : "paid by \((shown?.date ?? .now).formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(.quiet)
             }
             if points.count > 1 {
                 Chart {
@@ -641,12 +641,12 @@ struct ActivityLogView: View {
         let label = HStack(spacing: 13) {
             Group {
                 if let card { CardPicture(card: card, maxPixel: 160) }
-                else { Image(systemName: e.kind == "remove" ? "minus" : "plus").font(.body.weight(.semibold)).foregroundStyle(.secondary) }
+                else { Image(systemName: e.kind == "remove" ? "minus" : "plus").font(.body.weight(.semibold)).foregroundStyle(.quiet) }
             }
             .frame(width: 45)
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.summary).font(.body).multilineTextAlignment(.leading)
-                Text(e.date.formatted(date: .omitted, time: .shortened)).font(.footnote).foregroundStyle(.secondary)
+                Text(e.date.formatted(date: .omitted, time: .shortened)).font(.footnote).foregroundStyle(.quiet)
             }
             Spacer(minLength: 0)
         }

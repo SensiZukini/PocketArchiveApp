@@ -76,7 +76,7 @@ struct ProfileHome: View {
             EnergyOrb(energy: .psychic, symbol: "heart.fill", size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Art picks").font(.body.weight(.medium))
-                Text(picks.isEmpty ? "Artwork you save, or choose blind" : "\(picks.count) saved" + (secret > 0 ? ", \(secret) still secret" : "")).font(.footnote).foregroundStyle(.secondary)
+                Text(picks.isEmpty ? "Artwork you save, or choose blind" : "\(picks.count) saved" + (secret > 0 ? ", \(secret) still secret" : "")).font(.footnote).foregroundStyle(.quiet)
             }
             Spacer(minLength: 4)
             if !typeSize.isAccessibilitySize {
@@ -105,7 +105,7 @@ struct ProfileHome: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Lettering(title, .section).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                    Text(detail).font(.footnote).foregroundStyle(.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).surface(padding: 14).contentShape(Rectangle())
@@ -138,7 +138,7 @@ struct TrainerCard: View {
                         .overlay(Circle().strokeBorder(theme.surface, lineWidth: 4).padding(-4)).padding(.top, -28)
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering(profile?.name.isEmpty == false ? profile!.name : "Guest collector", .title).lineLimit(1).minimumScaleFactor(0.6)
-                        if let bio = profile?.bio, !bio.isEmpty { Text(bio).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                        if let bio = profile?.bio, !bio.isEmpty { Text(bio).font(.footnote).foregroundStyle(.quiet).lineLimit(2) }
                     }
                     .padding(.top, 8)
                 }
@@ -301,7 +301,7 @@ struct SettingsView: View {
     }
     private func toggle(_ title: String, _ detail: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
-            VStack(alignment: .leading, spacing: 2) { Text(title).font(.body.weight(.medium)); Text(detail).font(.footnote).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 2) { Text(title).font(.body.weight(.medium)); Text(detail).font(.footnote).foregroundStyle(.quiet) }
         }
         .padding(.horizontal, 16).padding(.vertical, 11)
     }
@@ -361,7 +361,7 @@ struct ImageReviewView: View {
                             if let card = app.catalog?.card(r.cardID) {
                                 NavigationLink(value: Route.card(card.id)) { CardRow(card: card, detail: "\(r.reason). \(r.date.formatted(date: .abbreviated, time: .omitted))") { EmptyView() } }.buttonStyle(.plain)
                             } else { RowLabel(title: r.cardID, detail: r.reason, chevron: false) }
-                            Button { withAnimation { context.delete(r) } } label: { Image(systemName: "trash").foregroundStyle(.secondary).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
+                            Button { withAnimation { context.delete(r) } } label: { Image(systemName: "trash").foregroundStyle(.quiet).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
                         }
                         if r != reports.last { RowDivider(inset: 74) }
                     }

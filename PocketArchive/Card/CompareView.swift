@@ -61,7 +61,7 @@ struct CompareView: View {
     private func vacant(_ none: Bool) -> some View {
         CardShape().strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             .aspectRatio(63.0 / 88.0, contentMode: .fit)
-            .overlay { Text(none ? "No other printing" : "Pick a printing below").font(.footnote.weight(.medium)).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(12) }
+            .overlay { Text(none ? "No other printing" : "Pick a printing below").font(.footnote.weight(.medium)).foregroundStyle(.quiet).multilineTextAlignment(.center).padding(12) }
             .frame(maxWidth: .infinity)
     }
 
@@ -77,7 +77,7 @@ struct CompareView: View {
     private func caption(_ c: Card) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             CardTitle(card: c)
-            Text(place(c)).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+            Text(place(c)).font(.footnote).foregroundStyle(.quiet).lineLimit(3)
         }
         .accessibilityElement(children: .combine)
     }

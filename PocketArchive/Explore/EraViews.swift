@@ -96,7 +96,7 @@ struct ErasView: View {
         let have = Dictionary(grouping: started, by: { $0.set.eraID ?? Era.otherID($0.set.language) }).mapValues { $0.reduce(0) { $0 + $1.have } }
         PageColumn(spacing: 16) {
             SegmentBar(selection: Binding(get: { language }, set: { browse = $0.rawValue }), segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
-            Text("\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))").font(.subheadline).foregroundStyle(.secondary)
+            Text("\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))").font(.subheadline).foregroundStyle(.quiet)
             VStack(spacing: 12) {
                 ForEach(Self.rows(eras, single: typeSize.isAccessibilitySize), id: \.first?.id) { row in
                     HStack(spacing: 12) { ForEach(row) { e in EraTile(era: e, wide: row.count == 1, have: have[e.id] ?? 0) } }
@@ -131,7 +131,7 @@ struct EraTile: View {
                 VStack(spacing: 2) {
                     if model.hasLogo(era) { Lettering(era.title, .card).lineLimit(1).minimumScaleFactor(0.75) }   // without a logo the name already stands in its place
                     HStack(spacing: 6) {
-                        Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+                        Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.quiet)
                         if have > 0 { Label(have.formatted(), systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(theme.goldText).fontWeight(.semibold) }
                     }
                     .font(.caption).lineLimit(1).minimumScaleFactor(0.65)
@@ -189,8 +189,8 @@ struct EraView: View {
                     if model.hasLogo(era) { EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10) }
                     VStack(spacing: 3) {
                         Lettering(era.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-                        if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.secondary) }
-                        Text([era.language.label, era.years, plural(sets.count, "set")].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                        if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.quiet) }
+                        Text([era.language.label, era.years, plural(sets.count, "set")].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                     }
                     ProgressRow(title: "Collected", have: sets.reduce(0) { $0 + (progress[$1.id]?.have ?? 0) }, total: era.cardCount).surface().padding(.top, 6)
                 }
@@ -261,13 +261,13 @@ struct SetTile: View {
                 VStack(spacing: 9) {
                     HStack(spacing: 6) {
                         Text([String(set.released.prefix(4)), set.cardCount.map(cardCount)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
+                            .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.65)
                         if set.language == .ja { LanguageBadge(language: .ja) }
                     }
                     if have > 0 {
                         HStack(spacing: 8) {
                             ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
-                            Text("\(have)/\(total)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
+                            Text("\(have)/\(total)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet)
                         }
                     }
                 }
@@ -300,7 +300,7 @@ struct SetProgressTile: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Lettering(progress.set.englishName, .card).lineLimit(1).minimumScaleFactor(0.8)
                     ProgressTrack(value: progress.fraction, height: 6)
-                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

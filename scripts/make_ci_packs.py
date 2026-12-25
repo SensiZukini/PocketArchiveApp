@@ -6,7 +6,7 @@ files. The split pack's part 3 holds only a picture the whole pack already insta
 
     python3 scripts/make_ci_packs.py --out /tmp/cipack
 """
-import argparse, hashlib, pathlib, shutil, sqlite3, subprocess, sys
+import argparse, hashlib, pathlib, shutil, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -15,6 +15,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True, type=pathlib.Path); out = ap.parse_args().out
     for name, bodies, split in (('whole', {'pokemon': b'small', 'trainer': b'same'}, []),
                                 ('parts', {'pokemon': b'large', 'trainer': b'same'}, ['--part-size', '9000000', '--reserve', '0'])):
+        time.sleep(1.1)   # packs say to the second when they were made, and the second one has to be the newer one
         root = out / name; pics = root / 'pokemon_images_hf960' / 'images'; pics.mkdir(parents=True, exist_ok=True)
         cat = root / 'catalog.sqlite'; shutil.copyfile(ROOT / 'PocketArchive/Resources/Fixture/catalog.sqlite', cat)
         db = sqlite3.connect(cat)

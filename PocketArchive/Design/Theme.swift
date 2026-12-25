@@ -82,6 +82,8 @@ struct Theme {
     var hairline: Color { Color.primary.opacity(isDark ? 0.12 : 0.09) }
     var shadow: Color { isDark ? .black.opacity(0.5) : Color(hex: "1A1830").opacity(0.14) }
     var glow: Double { style == .colorful ? 1 : 0.35 }
+    /// How a page's light falls on the paper.
+    var light: LightTone { LightTone(paper: paper.components.rgb, isDark: isDark, amount: LightTone.amount(dark: isDark) * glow) }
     var radius: CGFloat { 20 }
 }
 
@@ -104,7 +106,28 @@ extension Color {
         let v = UInt32(hex, radix: 16) ?? 0
         self.init(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
     }
+    var components: (rgb: LightTone.RGB, opacity: Double) {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (LightTone.RGB(r, g, b), a)
+    }
+    /// This color as the light at the top of a page.
+    func lit(_ tone: LightTone) -> Color {
+        let own = components, c = tone.on(own.rgb, share: own.opacity)
+        return Color(red: c.x, green: c.y, blue: c.z)
+    }
 }
+
+/// Second-rank text: dates, counts, explanations. Apple's gray has a contrast of 3.3 to 1 on this paper, and less on a
+/// page's light. This one keeps 4.5 to 1 on both, and gets stronger with "Increase Contrast" in the iPhone's settings.
+struct QuietText: ShapeStyle {
+    private static let onLight = Color(hex: "1A1830"), onDark = Color(hex: "F4F3FA")
+    func resolve(in environment: EnvironmentValues) -> Color {
+        let dark = environment.colorScheme == .dark
+        return (dark ? Self.onDark : Self.onLight).opacity(LightTone.quiet(dark: dark, more: environment.colorSchemeContrast == .increased))
+    }
+}
+extension ShapeStyle where Self == QuietText { static var quiet: QuietText { QuietText() } }
 
 // MARK: Lettering
 

@@ -56,7 +56,7 @@ struct DataStatusView: View {
         } message: { Text("The parts already copied into the app are removed. Your installed catalog and your collection stay as they are.") }
         .confirmationDialog("Delete these pack files?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { p in
             Button("Delete \(plural(p.files.count, "file"))", role: .destructive) { installer.delete(p) }
-        } message: { p in Text("The app has already copied everything it needs from them. This frees \(size(p.bytes)). Keep a copy elsewhere if you may want to install it again.") }
+        } message: { p in Text("\(isOlder(p) ? "Your installed catalog is newer and needs nothing from them." : "The app has already copied everything it needs from them.") This frees \(size(p.bytes)). Keep a copy elsewhere if you may want to install it again.") }
         .task { await installer.look() }
         .task(id: app.pendingPacks) {
             guard !app.pendingPacks.isEmpty else { return }
@@ -74,10 +74,16 @@ struct DataStatusView: View {
                           subtitle: "Copy the .papack file, or its numbered parts, to this iPhone with Files, OneDrive, iCloud Drive, Finder or Apple Devices, then choose them here.")
             // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
             if !installer.localPacks.isEmpty {
+                let packs = installer.localPacks.filter { !isOlder($0) } + installer.localPacks.filter(isOlder)
                 RowPanel {
-                    ForEach(installer.localPacks) { p in
-                        localRow(p)
-                        if p != installer.localPacks.last { RowDivider() }
+                    ForEach(packs) { p in
+                        if isOlder(p) {
+                            Button { deleting = p } label: {
+                                RowLabel(title: "Delete older pack files", detail: "Pack \(p.version) · \(plural(p.files.count, "file")) · \(size(p.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
+                            }
+                            .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("delete-older-pack")
+                        } else { localRow(p) }
+                        if p != packs.last { RowDivider() }
                     }
                 }
             }
@@ -93,7 +99,7 @@ struct DataStatusView: View {
                     Note("You can leave this page. Keep Pocket Archive open until it's done.")
                     Button("Cancel import", role: .destructive) { installer.cancel() }.font(.subheadline.weight(.semibold))
                 }
-                .surface()
+                .frame(maxWidth: .infinity, alignment: .leading).surface()
             } else {
                 Button(installer.unfinished == nil ? "Choose pack files" : "Choose more parts") { importing = true }.buttonStyle(.pill).accessibilityIdentifier("choose-pack")
             }
@@ -102,11 +108,13 @@ struct DataStatusView: View {
         }
     }
 
+    private func isOlder(_ p: LocalPack) -> Bool { app.catalog.map { installer.isOlder(p, than: $0.meta["built_at"]) } ?? false }
+
     @ViewBuilder private func localRow(_ p: LocalPack) -> some View {
-        let installed = p.sha == installer.installedSHA
+        let installed = p.sha == installer.installed?.catalogSHA
         let needed = installer.unfinished?.catalogSHA == p.sha ? installer.unfinished?.needed : nil   // nil: not known yet, so all of them
         let wanted = p.files.filter { f in needed?.contains(f.part ?? 0) ?? true }
-        let spare = LocalPack(sha: p.sha, version: p.version, parts: p.parts, files: installed ? p.files : p.files.filter { f in !wanted.contains(f) })
+        let spare = LocalPack(sha: p.sha, version: p.version, created: p.created, parts: p.parts, files: installed ? p.files : p.files.filter { f in !wanted.contains(f) })
         if let parts = p.parts, !installed {
             Button { installer.start(wanted.map(\.url)) } label: {
                 RowLabel(title: wanted.isEmpty ? "No new parts here" : "Install \(plural(wanted.count, "part"))",
@@ -151,8 +159,8 @@ struct DataStatusView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Image(systemName: open ? "checkmark.circle.fill" : "minus.circle").foregroundStyle(open ? theme.gold : Color.primary.opacity(0.3))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(g.section.replacingOccurrences(of: "_", with: " ").capitalized).font(.body.weight(.medium))
-                            Text(g.reason).font(.footnote).foregroundStyle(.secondary)
+                            Text(g.section.replacingOccurrences(of: "_", with: " ").capitalized.replacingOccurrences(of: "Pokedex", with: "Pokédex")).font(.body.weight(.medium))
+                            Text(g.reason).font(.footnote).foregroundStyle(.quiet)
                         }
                         Spacer(minLength: 0)
                     }
@@ -165,7 +173,7 @@ struct DataStatusView: View {
     }
 
     private func fact(_ k: String, _ v: String) -> some View {
-        HStack(alignment: .firstTextBaseline) { Text(k).foregroundStyle(.secondary); Spacer(minLength: 12); Text(v).fontWeight(.medium).multilineTextAlignment(.trailing).textSelection(.enabled) }
+        HStack(alignment: .firstTextBaseline) { Text(k).foregroundStyle(.quiet); Spacer(minLength: 12); Text(v).fontWeight(.medium).multilineTextAlignment(.trailing).textSelection(.enabled) }
             .font(.subheadline).accessibilityElement(children: .combine)
     }
     private func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }

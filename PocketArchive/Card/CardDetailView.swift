@@ -145,7 +145,7 @@ private struct CardLabel: View {
                 NavigationLink(value: Route.set(set.id)) {
                     VStack(alignment: .leading, spacing: 6) {
                         if model.hasLogo(set) { SetLogo(set: set, height: 48, alignment: .leading).padding(.trailing, 6) }
-                        (Text(set.englishName) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundColor(.secondary))
+                        (Text(set.englishName) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundStyle(.quiet))
                             .font(.footnote.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                     }
                     .contentShape(Rectangle())
@@ -159,15 +159,15 @@ private struct CardLabel: View {
                     if card.language == .ja { LanguageBadge(language: .ja) }
                 }
                 if let r = card.rarity {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) { RarityMark(rarity: r).accessibilityHidden(true); Text(Self.plain(r)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                    HStack(alignment: .firstTextBaseline, spacing: 5) { RarityMark(rarity: r).accessibilityHidden(true); Text(Self.plain(r)).font(.caption).foregroundStyle(.quiet).lineLimit(2) }
                 }
             }
             if let artist = card.credit {
                 let known = model.gates.isOpen(.artists) ? model.catalog?.artists(ofCard: card.id).first : nil
-                let line = (Text("Art by ").foregroundColor(.secondary) + Text(artist).fontWeight(.semibold)).font(.caption).lineLimit(2).multilineTextAlignment(.leading)
+                let line = (Text("Art by ").foregroundStyle(.quiet) + Text(artist).fontWeight(.semibold)).font(.caption).lineLimit(2).multilineTextAlignment(.leading)
                 if let known { NavigationLink(value: Route.artist(known.id)) { line.contentShape(Rectangle()) }.buttonStyle(.pressable) } else { line }
             }
-            if let shows { Label("Picture: \(shows)", systemImage: "photo").font(.caption2).foregroundStyle(.secondary).labelStyle(.titleAndIcon).lineLimit(2) }
+            if let shows { Label("Picture: \(shows)", systemImage: "photo").font(.caption2).foregroundStyle(.quiet).labelStyle(.titleAndIcon).lineLimit(2) }
             Spacer(minLength: 0)
             if model.gates.isOpen(.prices) { price }
         }
@@ -178,10 +178,10 @@ private struct CardLabel: View {
             if let prices {
                 if let v = version?.variantID, let p = MarketPrice.main(prices[v] ?? []) {
                     Text(p.formatted(p.price)).font(.system(.title2, design: .rounded).weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(p.source + (versions > 1 ? ", this version" : "")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(p.source + (versions > 1 ? ", this version" : "")).font(.caption).foregroundStyle(.quiet).lineLimit(2)
                 } else {
                     Text("No price").font(.system(.headline, design: .rounded))
-                    Text(versions > 1 ? "for this version" : "listed today").font(.caption).foregroundStyle(.secondary)
+                    Text(versions > 1 ? "for this version" : "listed today").font(.caption).foregroundStyle(.quiet)
                 }
             } else {
                 ProgressView().controlSize(.small).frame(minHeight: 40)
@@ -243,7 +243,7 @@ private struct CardHeading: View {
                 Lettering(card.title, .title).lineLimit(1)
                 Lettering(card.title, .title).lineLimit(3).minimumScaleFactor(0.75)
             }
-            if let ja = card.subtitle { Text(ja).font(.title3.weight(.medium)).foregroundStyle(.secondary).lineLimit(2) }
+            if let ja = card.subtitle { Text(ja).font(.title3.weight(.medium)).foregroundStyle(.quiet).lineLimit(2) }
         }
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
         .pageHeading()
@@ -273,7 +273,7 @@ struct VersionPicker: View {
             HStack(spacing: 8) {
                 FoilSwatch(foil: Foil(finish: v.finish), width: 15)
                 Text(v.name).fontWeight(.semibold)
-                Text("The only version documented").foregroundStyle(.secondary)
+                Text("The only version documented").foregroundStyle(.quiet)
             }
             .font(.footnote).lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
         }
@@ -367,7 +367,7 @@ struct CardFacts: View {
             ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
                 if i > 0 { RowDivider(inset: 16) }
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text(f.0).font(.subheadline).foregroundStyle(.secondary)
+                    Text(f.0).font(.subheadline).foregroundStyle(.quiet)
                     Spacer(minLength: 8)
                     Text(f.1).font(.subheadline.weight(.medium)).multilineTextAlignment(.trailing).textSelection(.enabled)
                 }

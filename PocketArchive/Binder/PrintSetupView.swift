@@ -92,9 +92,9 @@ struct PrintSetupView: View {
         return VStack(spacing: 8) {
             if plan.sheets.isEmpty {
                 VStack(spacing: 6) {
-                    Image(systemName: "printer").font(.title).foregroundStyle(.secondary)
+                    Image(systemName: "printer").font(.title).foregroundStyle(.quiet)
                     Text("Nothing to print").font(.headline)
-                    Text(plan.emptiness).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text(plan.emptiness).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 30).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -122,7 +122,7 @@ struct PrintSetupView: View {
             if let now {
                 VStack(spacing: 1) {
                     Text(plan.title(now)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Text(plan.detail(now)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                    Text(plan.detail(now)).font(.footnote).foregroundStyle(.quiet).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                 }
                 .padding(.horizontal, Metrics.margin)
             }
@@ -187,7 +187,7 @@ struct PrintSetupView: View {
             Toggle(isOn: $packed) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Pack the cards together")
-                    Text(packed ? "Each card says which page and pocket it belongs in." : "\(plural(plan.packing, "sheet")) instead of \(plan.filled.count). Each card then says which pocket it belongs in.").font(.footnote).foregroundStyle(.secondary)
+                    Text(packed ? "Each card says which page and pocket it belongs in." : "\(plural(plan.packing, "sheet")) instead of \(plan.filled.count). Each card then says which pocket it belongs in.").font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .surface().accessibilityIdentifier("print-packed")
@@ -225,7 +225,7 @@ struct PrintSetupView: View {
     private func measure(_ title: String, _ detail: String, _ v: Double, _ r: ClosedRange<Double>, _ set: @escaping (Double) -> Void) -> some View {
         Stepper(value: Binding(get: { v }, set: set), in: r) {
             HStack {
-                VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.quiet) }
                 Spacer(minLength: 4)
                 Text("\(Int(v)) mm").font(.body.weight(.semibold)).monospacedDigit()
             }
@@ -258,7 +258,7 @@ struct PrintSetupView: View {
         .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
     }
     private func option(_ title: String, _ detail: String, _ on: Binding<Bool>) -> some View {
-        Toggle(isOn: on) { VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.secondary) } }.padding(.horizontal, 16).padding(.vertical, 10)
+        Toggle(isOn: on) { VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.quiet) } }.padding(.horizontal, 16).padding(.vertical, 10)
     }
 
     // MARK: Pages larger than the paper
@@ -282,7 +282,7 @@ struct PrintSetupView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Label(t.title, systemImage: "arrow.up.left.and.arrow.down.right").font(.subheadline.weight(.semibold))
-                Text(t.reason).font(.footnote).foregroundStyle(.secondary)
+                Text(t.reason).font(.footnote).foregroundStyle(.quiet)
             }
             Carousel(spacing: 10) {
                 ForEach(t.ways) { w in
@@ -291,7 +291,7 @@ struct PrintSetupView: View {
                         VStack(alignment: .leading, spacing: 7) {
                             SheetSketch(sheets: w.sheets, planner: w.planner).frame(height: 62).frame(maxWidth: .infinity)
                             Text(w.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(w.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(4).minimumScaleFactor(0.85)
+                            Text(w.detail).font(.caption).foregroundStyle(.quiet).multilineTextAlignment(.leading).lineLimit(4).minimumScaleFactor(0.85)
                             Spacer(minLength: 0)
                         }
                         .padding(12).frame(width: wayWidth, height: wayHeight, alignment: .topLeading)
@@ -315,16 +315,16 @@ struct PrintSetupView: View {
                         Button { reading = url } label: { Text("Open").frame(minWidth: 56) }.buttonStyle(PillStyle(kind: .soft, fills: false)).accessibilityIdentifier("open-pdf")
                         ShareLink(item: url) { Label("Share or print", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
                     }
-                    Text(plan.sheets.contains { $0.scale < 1 } ? "The overview is not to size." : "Print at 100% or Actual size, never “Fit to page”.").font(.footnote).foregroundStyle(.secondary)
+                    Text(plan.sheets.contains { $0.scale < 1 } ? "The overview is not to size." : "Print at 100% or Actual size, never “Fit to page”.").font(.footnote).foregroundStyle(.quiet)
                 case .working(let n):
                     HStack(spacing: 12) {
                         ProgressView(value: Double(n), total: Double(max(plan.sheets.count, 1))).tint(theme.accent)
                         Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
                     }
-                    Text("Writing page \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text("Writing page \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.quiet).monospacedDigit()
                 case .no, .failed:
                     Button { make(plan) } label: { Text("Create PDF") }.buttonStyle(.pill).disabled(plan.sheets.isEmpty).opacity(plan.sheets.isEmpty ? 0.45 : 1).accessibilityIdentifier("create-pdf")
-                    Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.center)
                 }
             }
         }

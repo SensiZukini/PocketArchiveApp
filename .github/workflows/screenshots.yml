@@ -26,6 +26,8 @@ jobs:
           - {part: photos, shots: demo-shots, log: demo.log}
           - {part: binders, shots: binder-shots, log: binders.log}
           - {part: artwork, shots: artwork-shots, log: artwork.log}
+    env:
+      STANDSTILLS: ${{ matrix.shots }}   # where scripts/ui_tests.sh keeps what an app that stands still was doing
     steps:
       - uses: actions/checkout@v7
       - name: Pipeline tests (Python)

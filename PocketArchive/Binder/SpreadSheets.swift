@@ -62,7 +62,7 @@ struct SpreadStart: View {
                     CardFan(cards: Array(seed.cards.prefix(3)), width: 54)
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering("Where should it go?", .section)
-                        Text("\(cardCount(seed.cards.count)) from \(seed.title) to choose from").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(cardCount(seed.cards.count)) from \(seed.title) to choose from").font(.subheadline).foregroundStyle(.quiet)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,7 +74,7 @@ struct SpreadStart: View {
                         Toggle(isOn: $firstLeft) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Opens with two pages")
-                                Text(firstLeft ? "Pages 1 and 2 lie side by side." : "Page 1 faces the cover by itself, so it stays free. Pages 2 and 3 lie side by side.").font(.footnote).foregroundStyle(.secondary)
+                                Text(firstLeft ? "Pages 1 and 2 lie side by side." : "Page 1 faces the cover by itself, so it stays free. Pages 2 and 3 lie side by side.").font(.footnote).foregroundStyle(.quiet)
                             }
                         }
                         Button { startNew() } label: { Label("Start designing", systemImage: "book.pages") }.buttonStyle(.pill).accessibilityIdentifier("spread-start")
@@ -157,15 +157,15 @@ struct UnfinishedSpreads: View {
                                     .frame(width: 104, height: 74)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(binders.first { $0.id == d.id }?.name ?? d.name).font(.body.weight(.medium)).lineLimit(1)
-                                    Text("\(d.isNew ? "New binder" : d.spread.title), \(cardCount(d.state.layout.placedRefs.count))").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                                    Text(d.changed, format: .relative(presentation: .named)).font(.footnote).foregroundStyle(.secondary)
+                                    Text("\(d.isNew ? "New binder" : d.spread.title), \(cardCount(d.state.layout.placedRefs.count))").font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+                                    Text(d.changed, format: .relative(presentation: .named)).font(.footnote).foregroundStyle(.quiet)
                                 }
                                 Spacer(minLength: 0)
                             }
                             .padding(.leading, 14).padding(.vertical, 12).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint("Go on designing").accessibilityIdentifier("resume-spread")
-                        Menu { Button("Discard…", systemImage: "trash", role: .destructive) { dropping = d } } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
+                        Menu { Button("Discard…", systemImage: "trash", role: .destructive) { dropping = d } } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
                             .padding(.trailing, 6).accessibilityLabel("Options for this spread")
                     }
                     if d.key != drafts.last?.key { RowDivider(inset: 132) }
@@ -201,7 +201,7 @@ struct SpreadChooser: View {
                             HStack {
                                 Text(s.title).font(.subheadline.weight(.semibold))
                                 Spacer()
-                                Text(cardCount(s.pages.reduce(0) { $0 + l.pages[$1].slots.filter { $0.ref != nil }.count })).font(.footnote).foregroundStyle(.secondary)
+                                Text(cardCount(s.pages.reduce(0) { $0 + l.pages[$1].slots.filter { $0.ref != nil }.count })).font(.footnote).foregroundStyle(.quiet)
                                 ChevronMark()
                             }
                         }
@@ -231,7 +231,7 @@ private struct SpreadSaved: View {
             PageColumn(spacing: 20) {
                 VStack(alignment: .leading, spacing: 3) {
                     Lettering(undone ? "Taken back" : "Saved", .hero)
-                    Text(undone ? (before == nil ? "The new binder is gone again." : "“\(binder.name)” is as it was before.") : "\(draft.spread.title) of “\(binder.name)”").font(.subheadline).foregroundStyle(.secondary)
+                    Text(undone ? (before == nil ? "The new binder is gone again." : "“\(binder.name)” is as it was before.") : "\(draft.spread.title) of “\(binder.name)”").font(.subheadline).foregroundStyle(.quiet)
                 }
                 OpenBinder(pages: undone ? draft.before : draft.state.layout.pages, spread: draft.spread) { _, slot in
                     SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true)
@@ -280,7 +280,7 @@ struct SpreadReview: View {
                     ForEach(Array(parts.enumerated()), id: \.offset) { i, p in
                         HStack(alignment: .top, spacing: 13) {
                             Image(systemName: p.symbol).font(.subheadline.weight(.bold)).foregroundStyle(p.color).frame(width: 26).padding(.top, 2)
-                            VStack(alignment: .leading, spacing: 1) { Text(p.title).font(.body.weight(.medium)); if let t = p.detail { Text(t).font(.footnote).foregroundStyle(.secondary) } }
+                            VStack(alignment: .leading, spacing: 1) { Text(p.title).font(.body.weight(.medium)); if let t = p.detail { Text(t).font(.footnote).foregroundStyle(.quiet) } }
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12).accessibilityElement(children: .combine)
@@ -291,7 +291,7 @@ struct SpreadReview: View {
                     Toggle(isOn: $wishing) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Add \(cardCount(need.count)) to my wishlist")
-                            Text("The ones on these pages that you neither have nor want yet.").font(.footnote).foregroundStyle(.secondary)
+                            Text("The ones on these pages that you neither have nor want yet.").font(.footnote).foregroundStyle(.quiet)
                         }
                     }
                     .surface().accessibilityIdentifier("spread-wish")
@@ -359,7 +359,7 @@ struct SpreadInspect: View {
                         Button { shown = s } label: { Text(s.rawValue).font(.footnote.weight(.semibold)).foregroundStyle(shown == s ? theme.onInk : Color.primary).frame(width: 82, height: 44).background(shown == s ? theme.ink : theme.well, in: Capsule()) }
                             .accessibilityAddTraits(shown == s ? .isSelected : [])
                     }
-                    Text(shown == .finished ? "With every card in place" : shown == .today ? "What you have now" : "As it is in the binder").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: 90, height: 34, alignment: .top)
+                    Text(shown == .finished ? "With every card in place" : shown == .today ? "What you have now" : "As it is in the binder").font(.caption2).foregroundStyle(.quiet).multilineTextAlignment(.center).frame(width: 90, height: 34, alignment: .top)
                 }
                 .buttonStyle(.plain).padding(.vertical, 12)
                 OpenBinder(pages: shown == .before ? m.draft.before : m.layout.pages, spread: m.draft.spread) { _, slot in
@@ -388,8 +388,8 @@ struct SpreadPeek: View {
                 CardPicture(card: card, maxPixel: 1100, explains: true).frame(maxWidth: 290).shadow(color: .black.opacity(0.28), radius: 18, y: 10).frame(maxWidth: .infinity)
                 VStack(spacing: 2) {
                     Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
-                    Text([app.catalog?.set(card.setID)?.englishName, card.number, card.rarity].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    if let c = card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.secondary) }
+                    Text([app.catalog?.set(card.setID)?.englishName, card.number, card.rarity].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
+                    if let c = card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.quiet) }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -435,7 +435,7 @@ struct SpreadSourceSheet: View {
                             let scenes = (app.catalog?.artScenes(app.scope) ?? []).filter { $0.group == id }
                             if !scenes.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(name).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                                    Text(name).font(.footnote.weight(.semibold)).foregroundStyle(.quiet)
                                     Carousel(spacing: 8) {
                                         ForEach(scenes) { s in
                                             Button { withAnimation(.snappy) { if let i = query.scenes.firstIndex(of: s.id) { query.scenes.remove(at: i) } else { query.scenes.append(s.id) } } } label: { Chip(title: s.label, selected: query.scenes.contains(s.id)) }.buttonStyle(.pressable)

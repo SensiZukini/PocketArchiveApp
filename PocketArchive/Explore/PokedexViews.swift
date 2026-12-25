@@ -158,7 +158,7 @@ struct SpeciesView: View {
                     if hidden > 0 {
                         NavigationLink(value: Route.cameos(dex)) {
                             HStack(spacing: 8) {
-                                Image(systemName: "eye").foregroundStyle(.secondary)
+                                Image(systemName: "eye").foregroundStyle(.quiet)
                                 Text("Hidden on \(hidden == 1 ? "another Pokémon's card" : "\(hidden) other cards")")
                                 ChevronMark()
                             }
@@ -188,10 +188,10 @@ struct SpeciesView: View {
             }
             .frame(width: 148, height: 148)
             VStack(alignment: .leading, spacing: 3) {
-                Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary)
+                Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet)
                 Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.5)
-                Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-                if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
+                Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
+                if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
                     VStack(alignment: .leading, spacing: 6) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
@@ -208,7 +208,7 @@ private struct EvolutionLine: View {
     @Environment(\.theme) private var theme
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Evolution family").font(.eyebrow).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            Text("Evolution family").font(.eyebrow).foregroundStyle(.quiet).accessibilityAddTraits(.isHeader)
             Carousel(spacing: 18) {
                 ForEach(family) { f in
                     let here = f.dex == current
@@ -273,11 +273,11 @@ struct CardRow<Trailing: View>: View {
             CardPicture(card: card, maxPixel: 160).frame(width: 45)
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(card.title, .row).lineLimit(2).multilineTextAlignment(.leading)
-                if let ja = card.subtitle { Text(ja).font(.caption).foregroundStyle(.secondary) }
+                if let ja = card.subtitle { Text(ja).font(.caption).foregroundStyle(.quiet) }
                 HStack(spacing: 5) {
                     if detail == nil, let r = card.rarity { RarityMark(rarity: r) }
                     Text(detail ?? [model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                        .font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading)
                 }
             }
             Spacer(minLength: 6)
@@ -302,7 +302,7 @@ struct PrintingFamilyView: View {
         PageColumn(light: model.catalog.map { PageLight.card(card, $0, height: 380) }, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Lettering(card.title, .hero).lineLimit(2).minimumScaleFactor(0.7)
-                Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.quiet)
             }
             ForEach(family) { c in
                 RowPanel {
@@ -313,7 +313,7 @@ struct PrintingFamilyView: View {
                             FoilSwatch(foil: Foil(finish: v.finish), width: 22).frame(width: 45)
                             Text(v.name).font(.subheadline)
                             Spacer()
-                            Text(v.finishLabel).font(.footnote).foregroundStyle(.secondary)
+                            Text(v.finishLabel).font(.footnote).foregroundStyle(.quiet)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 9)
                         .accessibilityElement(children: .combine)
@@ -384,7 +384,7 @@ struct FinishGuideView: View {
             swatch()
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                if let text { Text(text).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+                if let text { Text(text).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading) }
             }
             Spacer(minLength: 0)
         }
@@ -410,11 +410,11 @@ private struct FinishColumn: View {
             Menu {
                 Picker("Finish", selection: $selection) { ForEach(finishes) { x in Text(x.entry.label).tag(Optional(x.id)) } }
             } label: {
-                HStack { Text(f?.entry.label ?? "Choose").lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 2); Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary) }
+                HStack { Text(f?.entry.label ?? "Choose").lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 2); Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.quiet) }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     .padding(.horizontal, 14).frame(minHeight: 44).background(Color.primary.opacity(0.07), in: Capsule())
             }
-            if let t = f?.entry.tell { Text(t).font(.footnote).foregroundStyle(.secondary) }
+            if let t = f?.entry.tell { Text(t).font(.footnote).foregroundStyle(.quiet) }
             ForEach(examples) { c in CardButton(card: c) }
         }
         .frame(maxWidth: .infinity, alignment: .top)
@@ -433,7 +433,7 @@ struct FinishCardsView: View {
                 FoilSwatch(foil: Foil(finish: id), width: 74)
                 VStack(alignment: .leading, spacing: 5) {
                     Lettering(label, .title)
-                    if let tell { Text(tell).font(.callout).foregroundStyle(.secondary) }
+                    if let tell { Text(tell).font(.callout).foregroundStyle(.quiet) }
                 }
             }
             FilteredCards(cards: model.catalog?.cards(variantField: "finish", value: id, scope: model.scope, limit: 120) ?? [])

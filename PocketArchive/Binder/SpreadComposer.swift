@@ -184,7 +184,7 @@ struct SpreadComposer: View {
                 .buttonStyle(.pressable).accessibilityLabel("Close").accessibilityIdentifier("spread-close")
             VStack(spacing: 0) {
                 Text(m.draft.spread.title).font(.headline)
-                Text(m.draft.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(m.draft.name).font(.caption).foregroundStyle(.quiet).lineLimit(1)
             }
             .frame(maxWidth: .infinity).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             Button { reviewing = true } label: { Text("Review").font(.subheadline.weight(.semibold)).foregroundStyle(theme.onInk).padding(.horizontal, 15).frame(height: 34).background(theme.ink, in: Capsule()).hitTarget() }
@@ -229,7 +229,7 @@ struct SpreadComposer: View {
                 if let card = m.card(slot) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(card.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(slot.locked ? "Locked in your binder" : "Tap a pocket to move it").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(slot.locked ? "Locked in your binder" : "Tap a pocket to move it").font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 2)
                     tool("eye", "Look at \(card.title)") { peek = card }
@@ -238,7 +238,7 @@ struct SpreadComposer: View {
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Free pocket").font(.subheadline.weight(.semibold))
-                        Text(m.pool?.isEmpty == false ? "Best matches for it come first below" : "Choose a card for it below").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(m.pool?.isEmpty == false ? "Best matches for it come first below" : "Choose a card for it below").font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 2)
                 }
@@ -249,7 +249,7 @@ struct SpreadComposer: View {
             HStack(spacing: 2) {
                 tool("arrow.uturn.backward", "Undo") { m.undo() }.disabled(!m.history.canUndo).accessibilityIdentifier("spread-undo")
                 tool("arrow.uturn.forward", "Redo") { m.redo() }.disabled(!m.history.canRedo)
-                Text(refs.isEmpty ? "\(BinderEngine.addresses(m.layout).count) free pockets" : have == refs.count ? "All \(refs.count) are yours" : "\(have) of \(refs.count) yours").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
+                Text(refs.isEmpty ? "\(BinderEngine.addresses(m.layout).count) free pockets" : have == refs.count ? "All \(refs.count) are yours" : "\(have) of \(refs.count) yours").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet)
                     .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).accessibilityIdentifier("spread-owned")
                 if m.layout.pages.count == 2 {
                     HStack(spacing: 0) {
@@ -349,9 +349,9 @@ private struct SpreadPanel: View {
             HStack(spacing: 8) {
                 Button(action: choose) {
                     HStack(spacing: 5) {
-                        Text("From").foregroundStyle(.secondary)
+                        Text("From").foregroundStyle(.quiet)
                         Text(sourceName).fontWeight(.semibold).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.quiet)
                     }
                     .font(.subheadline).padding(.horizontal, 13).frame(minHeight: 38).background(theme.well, in: Capsule()).hitTarget()
                 }
@@ -387,7 +387,7 @@ private struct SpreadPanel: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if !aside.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Set aside").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                            Text("Set aside").font(.footnote.weight(.semibold)).foregroundStyle(.quiet)
                             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(Array(aside.enumerated()), id: \.offset) { _, r in if let c = m.known[r.key] { tile(c).frame(width: 54) } } } }
                         }
                     }
@@ -423,7 +423,7 @@ private struct SpreadPanel: View {
 
     private var empty: some View {
         VStack(spacing: 10) {
-            Text(onlyMine && m.draft.source != .collection ? "None of these cards are in your collection yet." : m.draft.source == .collection ? "Your collection is empty so far." : m.draft.source == .pages ? "There are no cards on these pages yet." : "No cards here.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(onlyMine && m.draft.source != .collection ? "None of these cards are in your collection yet." : m.draft.source == .collection ? "Your collection is empty so far." : m.draft.source == .pages ? "There are no cards on these pages yet." : "No cards here.").font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
             Button(action: choose) { Text("Choose where cards come from") }.buttonStyle(PillStyle(kind: .soft, fills: false))
         }
         .frame(maxWidth: .infinity).padding(.vertical, 26)
@@ -441,7 +441,7 @@ private struct SpreadIdeas: View {
         let open = m.open, ideas = m.ideas, said = m.state.said
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(intro(open.count)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(intro(open.count)).font(.footnote).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 if open.isEmpty {
                     if !m.refs.isEmpty && !m.isRearranging { Button { m.use(.pages) } label: { Label("Rearrange the cards here", systemImage: "rectangle.2.swap") }.buttonStyle(.softPill) }
                 } else if m.pool == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
@@ -473,7 +473,7 @@ private struct SpreadIdeas: View {
                 IdeaDiagram(idea: i).frame(height: 46)
                     .overlay(alignment: .topTrailing) { if on { Image(systemName: "arrow.clockwise").font(.caption2.weight(.bold)).foregroundStyle(theme.onInk).padding(5).background(theme.ink, in: Circle()).padding(-5) } }
                 Text(i.title).font(.footnote.weight(.semibold)).lineLimit(1)
-                Text(on ? "Tap for another try" : i.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(3, reservesSpace: true).multilineTextAlignment(.leading)
+                Text(on ? "Tap for another try" : i.detail).font(.caption2).foregroundStyle(.quiet).lineLimit(3, reservesSpace: true).multilineTextAlignment(.leading)
             }
             .foregroundStyle(.primary).padding(10).frame(width: 138, alignment: .leading)
             .background(theme.well, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -507,7 +507,7 @@ private struct SpreadIdeas: View {
 
 private struct ReasonLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) { configuration.icon.font(.caption2).foregroundStyle(.secondary).frame(width: 14); configuration.title.fixedSize(horizontal: false, vertical: true) }
+        HStack(alignment: .firstTextBaseline, spacing: 7) { configuration.icon.font(.caption2).foregroundStyle(.quiet).frame(width: 14); configuration.title.fixedSize(horizontal: false, vertical: true) }
     }
 }
 

@@ -142,7 +142,7 @@ struct ScanScreen: View {
     private func message(_ title: String, _ text: String, @ViewBuilder action: () -> some View) -> some View {
         VStack(spacing: 12) {
             Text(title).font(.headline)
-            Text(text).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(text).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
             action()
         }
         .surface(padding: 20).padding(.horizontal, 36)
@@ -190,6 +190,7 @@ private struct ScanHint: View {
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
             .padding(.horizontal, 16).frame(minHeight: 38).background(.black.opacity(0.75), in: Capsule())
+            .geometryGroup()   // the words and their pill move as one when the panel below grows
             .animation(.snappy(duration: 0.2), value: session.hint)
             .accessibilityElement(children: .combine).accessibilityIdentifier("scan-hint")
         }
@@ -306,8 +307,8 @@ private struct ScanTray: View {
                 if items.count > 1 { strip(items) }
             } else {
                 HStack(spacing: 14) {
-                    Image(systemName: "rectangle.stack").font(.title2).foregroundStyle(.secondary)
-                    Text(placing == nil ? "Cards you scan gather here. Nothing joins your collection until you've looked them over." : "Every card you scan gets a pocket. Nothing changes until you've looked them over.").font(.subheadline).foregroundStyle(.secondary)
+                    Image(systemName: "rectangle.stack").font(.title2).foregroundStyle(.quiet)
+                    Text(placing == nil ? "Cards you scan gather here. Nothing joins your collection until you've looked them over." : "Every card you scan gets a pocket. Nothing changes until you've looked them over.").font(.subheadline).foregroundStyle(.quiet)
                 }
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             }
@@ -342,7 +343,7 @@ private struct ScanTray: View {
                 Button { onOpen(item) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering(card.title, .row).lineLimit(1)
-                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
                         if again { Text("Already scanned").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.askVersion == true && !item.check { Text("Which version is it?").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                         else if item.check { Text("Not sure. Have a look").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }

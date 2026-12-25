@@ -36,7 +36,7 @@ private struct TimelineSection: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(shown.map { $0.cards.formatted() } ?? years.reduce(0) { $0 + $1.cards }.formatted()).font(.bigNumber)
-                        Text(shown.map { "cards released in \($0.year)" } ?? "cards released, year by year").font(.subheadline).foregroundStyle(.secondary)
+                        Text(shown.map { "cards released in \($0.year)" } ?? "cards released, year by year").font(.subheadline).foregroundStyle(.quiet)
                     }
                     Spacer()
                     ScopePicker()
@@ -48,7 +48,7 @@ private struct TimelineSection: View {
                             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                     }
                     .chartXSelection(value: $picked)
-                    .chartXScale(domain: first...last)
+                    .chartXScale(domain: first...last, range: .plotDimension(startPadding: 0, endPadding: 14))   // room for the last year's label
                     .chartXAxis {
                         AxisMarks(values: (first...last).filter { $0 % 5 == 0 }) { v in AxisValueLabel { if let y = v.as(Int.self) { Text(verbatim: String(y)).fixedSize() } } }
                     }
@@ -65,7 +65,7 @@ private struct TimelineSection: View {
                         HStack {
                             Lettering(y.year, .section)
                             Spacer()
-                            Text("\(plural(y.sets, "set")) · \(cardCount(y.cards))").font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(plural(y.sets, "set")) · \(cardCount(y.cards))").font(.subheadline).foregroundStyle(.quiet)
                             ChevronMark()
                         }
                         .padding(.horizontal, 16).frame(minHeight: 52).contentShape(Rectangle())
@@ -100,7 +100,7 @@ private struct ReleasesSection: View {
         let rows = Array((model.catalog?.distributions(category: category) ?? []).prefix(300))
         let more = (model.catalog?.distributions(category: category).count ?? 0) > 300
         VStack(alignment: .leading, spacing: 18) {
-            Text("How cards reached collectors: boosters, decks, promotions, events and prizes.").font(.callout).foregroundStyle(.secondary)
+            Text("How cards reached collectors: boosters, decks, promotions, events and prizes.").font(.callout).foregroundStyle(.quiet)
             Carousel(spacing: 8) {
                 Button { category = nil } label: { Chip(title: "All", selected: category == nil) }.buttonStyle(.pressable)
                 ForEach(cats) { c in Button { category = c.id } label: { Chip(title: "\(c.label) \(c.count)", selected: category == c.id) }.buttonStyle(.pressable) }
@@ -109,10 +109,10 @@ private struct ReleasesSection: View {
                 ForEach(rows) { d in
                     NavigationLink(value: Route.distribution(d.id)) {
                         HStack(spacing: 14) {
-                            Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.secondary).frame(width: 42, alignment: .leading)
+                            Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet).frame(width: 42, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(d.name).font(.body.weight(.medium)).multilineTextAlignment(.leading)
-                                Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.secondary)
+                                Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.quiet)
                             }
                             Spacer(minLength: 6)
                             ChevronMark()
@@ -137,7 +137,7 @@ struct DistributionView: View {
             PageColumn(light: cards.first.map { PageLight.card($0, catalog, height: 380) }) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text([catalog.vocab("distribution", d.category)?.label ?? d.category, d.year.map { "first appeared \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                        .font(.eyebrow).foregroundStyle(.secondary)
+                        .font(.eyebrow).foregroundStyle(.quiet)
                     Lettering(d.name, .title)
                     if let t = d.description, !t.isEmpty { ExpandableText(text: t, lines: 4) }
                 }
@@ -156,14 +156,14 @@ private struct ExhibitsSection: View {
     var body: some View {
         let cols = model.catalog?.curatedCollections() ?? []
         VStack(alignment: .leading, spacing: 14) {
-            Text("Curated exhibits from the CardCorpus editors.").font(.callout).foregroundStyle(.secondary)
+            Text("Curated exhibits from the CardCorpus editors.").font(.callout).foregroundStyle(.quiet)
             if cols.isEmpty { EmptyStateView(symbol: "building.columns.fill", title: "No exhibits", message: "This catalog has no curated collections.") }
             ForEach(cols) { c in
                 NavigationLink(value: Route.curated(c.id)) {
                     HStack(spacing: 14) {
                         VStack(alignment: .leading, spacing: 5) {
                             Lettering(c.title, .section).multilineTextAlignment(.leading)
-                            Text(c.description).font(.footnote).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading)
+                            Text(c.description).font(.footnote).foregroundStyle(.quiet).lineLimit(3).multilineTextAlignment(.leading)
                             Text(cardCount(c.count)).font(.footnote.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,7 +189,7 @@ struct CuratedView: View {
             if let col {
                 VStack(alignment: .leading, spacing: 10) {
                     Lettering(col.title, .hero)
-                    Text(col.description).font(.callout).foregroundStyle(.secondary)
+                    Text(col.description).font(.callout).foregroundStyle(.quiet)
                     if !col.coverage.isEmpty { Note(col.coverage) }
                 }
             }
@@ -211,7 +211,7 @@ private struct ErrorsSection: View {
         let rows = model.catalog?.errorCards(scope: model.scope) ?? []
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
-                Text("Documented misprints and their corrected versions. Only errors the catalog records are listed.").font(.callout).foregroundStyle(.secondary)
+                Text("Documented misprints and their corrected versions. Only errors the catalog records are listed.").font(.callout).foregroundStyle(.quiet)
                 Spacer(minLength: 0)
                 ScopePicker()
             }

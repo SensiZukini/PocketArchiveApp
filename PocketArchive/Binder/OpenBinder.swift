@@ -103,7 +103,7 @@ struct OpenBinder<Pocket: View>: View {
     /// The inside of the binder's cover, where a page has none facing it.
     private func cover(_ left: Bool) -> some View {
         shape(left).fill(theme.well).overlay {
-            if !small { Text(left ? "Inside of the\nfront cover" : "Inside of the\nback cover").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(8) }
+            if !small { Text(left ? "Inside of the\nfront cover" : "Inside of the\nback cover").font(.caption).foregroundStyle(.quiet).multilineTextAlignment(.center).padding(8) }
         }
         .accessibilityHidden(true)
     }

@@ -6,6 +6,7 @@ enum Metrics { static let margin: CGFloat = 20 }
 // MARK: Pages and their light
 
 /// Light falling on the top of a page: the picture itself, far out of focus, or colors when there is no picture.
+/// LightTone keeps the text on it readable.
 struct PageLight: Equatable {
     var colors: [Color]
     var url: URL? = nil
@@ -19,30 +20,27 @@ struct PageLight: Equatable {
 struct Backdrop: View {
     let light: PageLight
     @Environment(\.theme) private var theme
-    @State private var image: UIImage?
+    @State private var shown: Shown?
     private let overscroll: CGFloat = 500   // pulled down past the top, the page keeps its color
+    private struct Wanted: Hashable { let url: URL?; let tone: LightTone; let height: CGFloat }
+    private struct Shown { let of: Wanted; let image: UIImage }
 
     var body: some View {
-        let total = light.height + overscroll
+        let total = light.height + overscroll, tone = theme.light, wanted = Wanted(url: light.url, tone: tone, height: total)
         ZStack {
-            LinearGradient(colors: light.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let image {
-                Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
-                    .blur(radius: 46, opaque: true).saturation(1.3)
-                    .brightness(theme.isDark ? -0.14 : 0.14)   // text on the page is ink in light mode and white in dark mode
-                    .transition(.opacity)
-            }
+            LinearGradient(colors: light.colors.map { $0.lit(tone) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let shown { Image(uiImage: shown.image).resizable().id(shown.of).transition(.opacity) }   // already out of focus and in the right tone
         }
         .frame(height: total)
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: (overscroll + light.height * 0.28) / total),
                                      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-        .opacity(theme.glow * (theme.isDark ? 0.55 : 0.5))
         .padding(.top, -overscroll)
         .allowsHitTesting(false).accessibilityHidden(true)
-        .task(id: light.url) {
-            guard let url = light.url else { withAnimation { image = nil }; return }
-            let small = await ImageLoader.shared.image(at: url, maxPixel: 64)   // it is only ever seen blurred
-            withAnimation(.easeInOut(duration: 0.45)) { image = small }
+        .task(id: wanted) {
+            guard let url = light.url else { withAnimation { shown = nil }; return }
+            let image = await ImageLoader.shared.light(at: url, tone: tone, height: total)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.45)) { shown = image.map { Shown(of: wanted, image: $0) } }
         }
         .animation(.easeInOut(duration: 0.45), value: light.colors)
     }
@@ -181,7 +179,7 @@ struct CardTitle: View {
         VStack(alignment: .leading, spacing: large ? 3 : 1) {
             Lettering(card.title, large ? .hero : .card).lineLimit(large ? 3 : 1).minimumScaleFactor(large ? 0.7 : 1)
             if let ja = card.subtitle {
-                Text(ja).font(large ? .title3.weight(.medium) : .caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(ja).font(large ? .title3.weight(.medium) : .caption2).foregroundStyle(.quiet).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
@@ -262,7 +260,7 @@ struct CardTile: View {
                 if showsName { CardTitle(card: card) }
                 HStack(spacing: 4) {
                     if let r = card.rarity { RarityMark(rarity: r) }
-                    Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.quiet).lineLimit(1)
                     Spacer(minLength: 0)
                     if card.language == .ja && showsName { LanguageBadge(language: .ja) }
                 }
@@ -326,7 +324,7 @@ struct CardGrid: View {
             }
         }
         .animation(.snappy, value: theme.density)
-        .holdsPage(when: [cards.count, n])
+        .holdsPage(when: [String(cards.count), cards.first?.id, String(n)])
     }
 }
 
@@ -442,10 +440,10 @@ struct RowLabel: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+                if let detail { Text(detail).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading) }
             }
             Spacer(minLength: 8)
-            if let value { Text(value).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
+            if let value { Text(value).font(.subheadline.monospacedDigit()).foregroundStyle(.quiet) }
             if chosen { Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(theme.accent) }
             else if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
         }
@@ -518,7 +516,7 @@ struct StatRow: View {
             ForEach(items) { i in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(i.value).font(.number).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
-                    Text(i.label).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(i.label).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -542,7 +540,7 @@ struct SectionHeader<Trailing: View>: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 2) {
             Lettering(title, .section)
-            if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
@@ -556,7 +554,7 @@ extension SectionHeader where Trailing == EmptyView {
 struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// Long text shows its first lines and opens on tap.
@@ -567,7 +565,7 @@ struct ExpandableText: View {
     var body: some View {
         Button { withAnimation(.snappy) { open.toggle() } } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(open ? nil : lines)
+                Text(text).font(.callout).foregroundStyle(.quiet).multilineTextAlignment(.leading).lineLimit(open ? nil : lines)
                 Text(open ? "Show less" : "Read more").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
             }
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -605,7 +603,7 @@ struct ProgressRow: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Text("\(have)").font(.subheadline.weight(.bold).monospacedDigit()) + Text(" of \(total)").font(.footnote.monospacedDigit()).foregroundColor(.secondary)
+                Text("\(have)").font(.subheadline.weight(.bold).monospacedDigit()) + Text(" of \(total)").font(.footnote.monospacedDigit()).foregroundStyle(.quiet)
             }
             ProgressTrack(value: Double(have) / Double(max(total, 1)))
         }
@@ -694,10 +692,10 @@ struct SearchField: View {
     @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField(prompt, text: $text).focused($typing).submitLabel(.search).autocorrectionDisabled().frame(minHeight: 44)
+            Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(.quiet).accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.primary.opacity(0.7))).focused($typing).submitLabel(.search).autocorrectionDisabled().frame(minHeight: 44)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).hitTarget() }.buttonStyle(.plain).accessibilityLabel("Clear")
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.quiet).hitTarget() }.buttonStyle(.plain).accessibilityLabel("Clear")
             }
         }
         .padding(.leading, 16).padding(.trailing, text.isEmpty ? 16 : 2)
@@ -713,9 +711,9 @@ struct MenuPill: View {
     var body: some View {
         HStack(spacing: 5) {
             Text(title).lineLimit(1)
-            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.quiet)
         }
-        .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)   // in a Menu, `.primary` would be the accent, which is hard to read on a page's light
         .padding(.horizontal, 14).frame(minHeight: 44)
         .background(theme.well, in: Capsule()).contentShape(Capsule())
     }
@@ -816,7 +814,7 @@ struct EmptyStateView: View {
             PocketFan(symbol: symbol).padding(.bottom, 20)
             VStack(spacing: 6) {
                 Lettering(title, .section).multilineTextAlignment(.center)
-                if !message.isEmpty { Text(message).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if !message.isEmpty { Text(message).font(.callout).foregroundStyle(.quiet).multilineTextAlignment(.center) }
             }
             .accessibilityElement(children: .combine)
             if let action, let perform { Button(action, action: perform).buttonStyle(PillStyle(fills: false)).padding(.top, 20) }

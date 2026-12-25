@@ -176,7 +176,7 @@ struct BinderEditorContent: View {
                 ProgressRing(value: refs.isEmpty ? 0 : Double(have) / Double(refs.count), size: 38, line: 5)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(refs.isEmpty ? "No cards yet" : "\(have) of \(refs.count) collected").font(.headline)
-                    Text(m.binder.mode == .custom ? "Arranged by you" : m.binder.mode == .artwork ? "One pocket per artwork" : "One pocket per printing").font(.footnote).foregroundStyle(.secondary)
+                    Text(m.binder.mode == .custom ? "Arranged by you" : m.binder.mode == .artwork ? "One pocket per artwork" : "One pocket per printing").font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -194,7 +194,7 @@ struct BinderEditorContent: View {
             VStack(spacing: 1) {
                 Text("Page \(m.pageIndex + 1) of \(m.layout.pages.count), \(m.spread.left == m.pageIndex ? "left" : "right")").font(.subheadline.weight(.semibold).monospacedDigit())
                 Text(refs.isEmpty ? "Tap a pocket to fill it" : "\(here) of \(refs.count) collected" + (all.count == refs.count ? "" : " here, \(all.filter(status.isOwned).count) of \(all.count) in all"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer()
             Button { m.pageIndex += 1 } label: { Image(systemName: "chevron.right").hitTarget() }.disabled(m.pageIndex >= m.layout.pages.count - 1).accessibilityLabel("Next page")
@@ -424,7 +424,7 @@ struct PocketActionBar: View {
                 if let card { CardPicture(card: card, maxPixel: 140).frame(width: 34) }
                 VStack(alignment: .leading, spacing: 1) {
                     Lettering(card?.title ?? "Card", .row).lineLimit(1)
-                    Text(slot?.locked == true ? "Unlock it to move it" : "Tap a pocket to put it there").font(.footnote).foregroundStyle(.secondary)
+                    Text(slot?.locked == true ? "Unlock it to move it" : "Tap a pocket to put it there").font(.footnote).foregroundStyle(.quiet)
                 }
                 Spacer(minLength: 0)
                 Button { m.selected = nil; m.selectedTray = nil } label: { Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(theme.well, in: Circle()).hitTarget() }
@@ -492,7 +492,7 @@ struct TrayView: View {
 struct LegendView: View {
     var body: some View {
         FlowLayout(spacing: 12) { ForEach(PocketStatus.allCases, id: \.self) { StatusLabel(status: $0) } }
-            .foregroundStyle(.secondary).accessibilityElement(children: .contain).accessibilityLabel("Legend")
+            .foregroundStyle(.quiet).accessibilityElement(children: .contain).accessibilityLabel("Legend")
     }
 }
 
@@ -531,7 +531,7 @@ struct ModeChangeSheet: View {
                         LabeledContent("Moved to the tray", value: "\(p.toTray)")
                         LabeledContent("Locked, kept in place", value: "\(p.lockedKept)")
                     } else {
-                        Text("This binder has no saved source, so only the mode changes. Its pockets stay as they are.").font(.callout).foregroundStyle(.secondary)
+                        Text("This binder has no saved source, so only the mode changes. Its pockets stay as they are.").font(.callout).foregroundStyle(.quiet)
                     }
                 }
                 .listRowBackground(theme.surface)

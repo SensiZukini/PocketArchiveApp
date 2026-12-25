@@ -70,7 +70,7 @@ struct BlindGallery: View {
                 control(symbol: "heart.fill", title: "Save", size: 68, tint: Picks.tint, id: "blind-save") { decide(true) }
                 NavigationLink(value: Route.picks) { controlLabel("square.stack", "Picks", 50, nil) }.buttonStyle(.pressable).padding(.top, 9).accessibilityLabel("Your art picks").accessibilityIdentifier("open-picks")
             }
-            Text(at == 0 && picks.isEmpty ? "Swipe right to save, left to skip. You'll see the cards after ten." : " ").font(.footnote).foregroundStyle(.secondary).padding(.top, 10)
+            Text(at == 0 && picks.isEmpty ? "Swipe right to save, left to skip. You'll see the cards after ten." : " ").font(.footnote).foregroundStyle(.quiet).padding(.top, 10)
         }
         .padding(.horizontal, Metrics.margin).padding(.top, 10).padding(.bottom, barInset + 2)
         .background { light(art) }
@@ -99,7 +99,7 @@ struct BlindGallery: View {
         VStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(tint == nil ? Color.primary : .white)
                 .frame(width: size, height: size).background(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(theme.surface), in: Circle()).shadow(color: theme.shadow, radius: 8, y: 4)
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.quiet)
         }
         .contentShape(Rectangle())
     }
@@ -202,7 +202,7 @@ private struct RoundEnd: View {
             VStack(alignment: .leading, spacing: 4) {
                 Lettering(mine.isEmpty ? "None of these ten" : "You saved \(mine.count) of \(of)", .hero).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Text(mine.isEmpty ? "Skipped artwork stays in your art picks, in case you change your mind." : secret.isEmpty ? "They're in your art picks." : "Turn them over to see what they are, or keep them secret for now.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.quiet)
             }
             .padding(.top, 8)
             if !mine.isEmpty {
@@ -259,17 +259,17 @@ struct RevealTile: View {
                 if open {
                     VStack(alignment: .leading, spacing: 1) {
                         Lettering(art.card.title, .card).lineLimit(1)
-                        Text([model.catalog?.set(art.card.setID)?.englishName, art.card.number].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text([model.catalog?.set(art.card.setID)?.englishName, art.card.number].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.quiet).lineLimit(2)
                         HStack(spacing: 5) {
                             if let r = art.card.rarity { Text(r).lineLimit(1) }
                             Spacer(minLength: 0)
                             if let price { Text(price).fontWeight(.bold).foregroundStyle(.primary) }
                         }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.quiet)
                     }
                     .transition(.opacity)
                 } else {
-                    Label("Tap to reveal", systemImage: "eye.slash").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    Label("Tap to reveal", systemImage: "eye.slash").font(.caption.weight(.semibold)).foregroundStyle(.quiet).frame(maxWidth: .infinity)
                 }
             }
             .contentShape(Rectangle())

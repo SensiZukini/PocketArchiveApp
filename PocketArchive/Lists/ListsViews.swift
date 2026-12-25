@@ -36,7 +36,7 @@ struct ListsHome: View {
                 }
                 .buttonStyle(.pressable)
                 .overlay(alignment: .trailing) {
-                    Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
+                    Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
                         .padding(.trailing, 6).accessibilityLabel("Options for \(l.name)")
                 }
             }
@@ -71,7 +71,7 @@ struct ListRow: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Lettering(name, .row).lineLimit(2).multilineTextAlignment(.leading)
-                Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                Text(detail).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading)
                 if let progress { ProgressTrack(value: progress, height: 5).padding(.top, 2) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,7 +210,7 @@ struct AddToListSheet: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(l.name).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                        Text(cardCount(l.cardIDs.count)).font(.footnote).foregroundStyle(.secondary)
+                                        Text(cardCount(l.cardIDs.count)).font(.footnote).foregroundStyle(.quiet)
                                     }
                                     Spacer()
                                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? theme.accent : Color.primary.opacity(0.22))
@@ -316,7 +316,7 @@ struct WishRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Lettering(card?.title ?? entry.displayName, .row).lineLimit(2).multilineTextAlignment(.leading)
                 Text(target(card))
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2)
+                    .font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading).lineLimit(2)
                 if entry.state == .fulfilled { Label("Found", systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
                 else { PriorityStars(priority: entry.priority) }
             }

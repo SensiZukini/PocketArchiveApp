@@ -119,7 +119,7 @@ struct ArtTile: View {
                 HStack(spacing: 5) {
                     Text(art.card.title).font(.caption.weight(.semibold)).lineLimit(1)
                     Spacer(minLength: 0)
-                    if art.printings > 1 { Label("\(art.printings)", systemImage: "square.on.square").labelStyle(TightLabel()).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).fixedSize() }
+                    if art.printings > 1 { Label("\(art.printings)", systemImage: "square.on.square").labelStyle(TightLabel()).font(.caption2.monospacedDigit()).foregroundStyle(.quiet).fixedSize() }
                 }
                 .padding(.horizontal, 2)
             }

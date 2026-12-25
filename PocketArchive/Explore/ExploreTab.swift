@@ -97,14 +97,14 @@ private struct BrowseSets: View {
             shelf("Eras", "All \(eras.count)", Route.page(.eras), "all-eras")
             Carousel(spacing: 12) { ForEach(eras) { EraTile(era: $0).frame(width: wide) } }.id("eras \(language.rawValue)")
             if !latest.isEmpty {
-                Text("New sets").font(.eyebrow).foregroundStyle(.secondary).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                Text("New sets").font(.eyebrow).foregroundStyle(.quiet).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 Carousel(spacing: 12) { ForEach(latest) { SetTile(set: $0, logoHeight: 58).frame(width: wide) } }.id("new \(language.rawValue)")
             }
         }
     }
     private func shelf(_ title: String, _ more: String, _ route: Route, _ id: String) -> some View {
         HStack {
-            Text(title).font(.eyebrow).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            Text(title).font(.eyebrow).foregroundStyle(.quiet).accessibilityAddTraits(.isHeader)
             Spacer()
             NavigationLink(value: route) { HStack(spacing: 4) { Text(more); ChevronMark() }.font(.footnote.weight(.semibold)) }.hitTarget().accessibilityLabel("All eras").accessibilityIdentifier(id)
         }
@@ -147,7 +147,7 @@ private struct SearchPrompt: View {
                 Text("Card name, 名前 or number")
                 Spacer()
             }
-            .foregroundStyle(.secondary).padding(.horizontal, 16).frame(minHeight: 50)
+            .foregroundStyle(.quiet).padding(.horizontal, 16).frame(minHeight: 50)
             .background(theme.surface.opacity(theme.isDark ? 0.8 : 0.9), in: Capsule())
             .contentShape(Capsule())
         }
@@ -216,7 +216,7 @@ private struct Showcase: View {
             VStack(spacing: 2) {
                 Lettering(card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
                 Text([model.catalog?.set(card.setID)?.englishName, card.credit.map { "Art by \($0)" }].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.quiet).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .animation(.snappy(duration: 0.25), value: card.id)
@@ -344,7 +344,7 @@ struct CatalogMissingCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Lettering("Bring in your catalog", .title)
                 Text("Card data and pictures come in a catalog pack: one file, or several numbered parts. Your collection, binders and lists work without it.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.quiet)
             }
             VStack(alignment: .leading, spacing: 12) {
                 step(1, "Save the pack's .papack files to this iPhone")
@@ -462,7 +462,7 @@ struct SetGridView: View {
     }
 
     private func facts(_ set: CardSet) -> some View {
-        Text([longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+        Text([longDate(set.released), set.code].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
     }
     @ViewBuilder private func era(_ set: CardSet, _ catalog: CatalogStore) -> some View {
         if let era = catalog.era(set.eraID ?? Era.otherID(set.language)) {
@@ -495,7 +495,7 @@ struct SearchView: View {
                     }
                 }
                 HStack {
-                    Text(results.count >= 200 ? "First 200 cards" : cardCount(results.count)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(results.count >= 200 ? "First 200 cards" : cardCount(results.count)).font(.subheadline).foregroundStyle(.quiet)
                     Spacer()
                     ScopePicker()
                 }

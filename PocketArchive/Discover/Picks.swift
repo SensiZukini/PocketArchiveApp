@@ -124,7 +124,7 @@ struct PicksView: View {
                     }
                     if saved.isEmpty { EmptyStateView(symbol: "heart.fill", title: "Nothing saved", message: "What you skipped is under Skipped.") }
                 } else {
-                    Text("Tap one to save it after all, or to let it come up again.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Tap one to save it after all, or to let it come up again.").font(.footnote).foregroundStyle(.quiet)
                     ArtWall(arts: Picks.arts(skipped, model.catalog)) { a in
                         Button { asking = skipped.first { $0.artKey == a.key } } label: { ArtTile(art: a, named: false) }.buttonStyle(.pressable).accessibilityLabel("Skipped artwork")
                     }

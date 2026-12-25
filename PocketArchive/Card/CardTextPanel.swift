@@ -41,8 +41,8 @@ private struct CardTextBody: View {
             ForEach(Array((text.effect ?? []).enumerated()), id: \.offset) { _, e in CardWords(raw: e).font(.callout) }
             ForEach(Array((text.rules ?? []).enumerated()), id: \.offset) { _, r in
                 VStack(alignment: .leading, spacing: 3) {
-                    if let l = r.label { Text(l).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-                    CardWords(raw: r.text).font(.footnote).foregroundStyle(.secondary)
+                    if let l = r.label { Text(l).font(.caption.weight(.semibold)).foregroundStyle(.quiet) }
+                    CardWords(raw: r.text).font(.footnote).foregroundStyle(.quiet)
                 }
             }
             if text.kind == "pokemon" && (text.weakness != nil || text.resistance != nil || text.retreat != nil) {
@@ -52,11 +52,11 @@ private struct CardTextBody: View {
                     matchup("Resistance", text.resistance)
                     foot("Retreat", spoken: text.retreat.map { "\($0)" } ?? "none printed") {
                         if let n = text.retreat, n > 0 { ForEach(0..<n, id: \.self) { _ in EnergyOrb(energy: .normal, size: 18) } }
-                        else { Text("–").foregroundStyle(.secondary) }
+                        else { Text("–").foregroundStyle(.quiet) }
                     }
                 }
             }
-            if let f = text.flavor { Text(f).font(.footnote).italic().foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let f = text.flavor { Text(f).font(.footnote).italic().foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .textSelection(.enabled)
@@ -65,14 +65,14 @@ private struct CardTextBody: View {
     private var top: some View {
         HStack(alignment: .center, spacing: 10) {
             if let hp = text.hp {
-                HStack(alignment: .firstTextBaseline, spacing: 4) { Text("HP").font(.caption.weight(.bold)).foregroundStyle(.secondary); Text("\(hp)").font(.number).monospacedDigit() }
+                HStack(alignment: .firstTextBaseline, spacing: 4) { Text("HP").font(.caption.weight(.bold)).foregroundStyle(.quiet); Text("\(hp)").font(.number).monospacedDigit() }
                     .accessibilityElement(children: .combine)
             }
             ForEach(text.types ?? [], id: \.self) { t in
                 if let e = Energy(printed: t) { EnergyOrb(energy: e, size: 26).accessibilityElement(children: .ignore).accessibilityLabel("\(e.printedName) type") }
             }
             Spacer(minLength: 0)
-            if let m = text.markers { Text(m.joined(separator: " · ")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+            if let m = text.markers { Text(m.joined(separator: " · ")).font(.footnote.weight(.semibold)).foregroundStyle(.quiet).multilineTextAlignment(.trailing) }
         }
     }
 
@@ -98,7 +98,7 @@ private struct CardTextBody: View {
     }
 
     @ViewBuilder private func words(_ raw: String) -> some View {
-        if !raw.isEmpty { CardWords(raw: raw).font(.callout).foregroundStyle(.secondary) }
+        if !raw.isEmpty { CardWords(raw: raw).font(.callout).foregroundStyle(.quiet) }
     }
     private func matchup(_ title: String, _ m: [CardText.Matchup]?) -> some View {
         foot(title, spoken: m.map { $0.map { "\($0.type) \($0.value)" }.joined(separator: ", ") } ?? "none printed") {
@@ -107,12 +107,12 @@ private struct CardTextBody: View {
                     if let e = Energy(printed: x.type) { EnergyOrb(energy: e, size: 18) }
                     if !x.value.isEmpty { Text(x.value).font(.subheadline.weight(.semibold).monospacedDigit()) }
                 }
-            } else { Text("–").foregroundStyle(.secondary) }
+            } else { Text("–").foregroundStyle(.quiet) }
         }
     }
     private func foot<C: View>(_ title: String, spoken: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.quiet)
             HStack(spacing: 4) { content() }.frame(minHeight: 20)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -79,6 +79,8 @@ final class PackInstallTests: TourCase {
         let confirm = app.buttons["Delete 3 files"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
         XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
+        // The whole pack of the first test is the older one now: its file can go, but nothing offers to install it.
+        XCTAssertTrue(app.buttons["delete-older-pack"].exists); XCTAssertFalse(app.buttons["install-local-pack"].exists); shot("97-older-pack")
         tab(app, "explore")
         oldestEra(app)
     }

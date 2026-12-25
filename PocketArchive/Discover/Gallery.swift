@@ -135,7 +135,7 @@ struct PalettePicker: View {
             }
             .padding(.horizontal, 6)
             HStack(spacing: 8) {
-                Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(chosen.isEmpty ? .secondary : .primary).lineLimit(2).minimumScaleFactor(0.85)
+                Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(chosen.isEmpty ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary)).lineLimit(2).minimumScaleFactor(0.85)
                 Spacer(minLength: 8)
                 Button { withAnimation(.snappy(duration: 0.2)) { combine() } } label: {
                     HStack(spacing: 5) { Image(systemName: combining ? "checkmark" : "plus").imageScale(.small); Text("Combine") }
@@ -298,7 +298,7 @@ struct GalleryWall: View {
                 }
             }
             .contentMargins(.horizontal, Metrics.margin, for: .scrollContent).padding(.horizontal, -Metrics.margin)
-            Text(count.map { plural($0, "artwork") } ?? " ").font(.footnote.weight(.medium)).foregroundStyle(.secondary).contentTransition(.numericText()).accessibilityIdentifier("gallery-count")
+            Text(count.map { plural($0, "artwork") } ?? " ").font(.footnote.weight(.medium)).foregroundStyle(.quiet).contentTransition(.numericText()).accessibilityIdentifier("gallery-count")
         }
     }
 

@@ -53,9 +53,9 @@ struct ArtistDirectoryView: View {
                     HStack(spacing: 28) {
                         CardFan(cards: s.cards, width: 70).padding(.leading, 12)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("In the spotlight today").font(.eyebrow).foregroundStyle(.secondary)
+                            Text("In the spotlight today").font(.eyebrow).foregroundStyle(.quiet)
                             Lettering(s.artist.name, .title).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
-                            Text([cardCount(s.artist.cardCount), s.artist.years].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                            Text([cardCount(s.artist.cardCount), s.artist.years].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -66,7 +66,7 @@ struct ArtistDirectoryView: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {
-                    Text(plural(shown.count, "illustrator")).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(plural(shown.count, "illustrator")).font(.subheadline.weight(.medium)).foregroundStyle(.quiet).lineLimit(1)
                     Spacer(minLength: 0)
                     ScopePicker()
                 }
@@ -131,7 +131,7 @@ struct ArtistTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).padding(.bottom, 8)
             Lettering(artist.name, .card).lineLimit(1)
             Text(([cardCount(artist.cardCount)] + [artist.years].compactMap { $0 }).joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
         }
         .surface(padding: 10)
         .contentShape(Rectangle())
@@ -153,9 +153,9 @@ struct ArtistView: View {
                     beside {
                         CardFan(cards: Array(([cover].compactMap { $0 } + cards.filter { $0.id != cover?.id && $0.imageExact == (cover?.imageExact ?? false) }).prefix(3)), width: 82)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Illustrator").font(.eyebrow).foregroundStyle(.secondary)
+                            Text("Illustrator").font(.eyebrow).foregroundStyle(.quiet)
                             Lettering(a.name, .title).lineLimit(3).minimumScaleFactor(0.6)
-                            if let years = a.years { Text(years).font(.subheadline).foregroundStyle(.secondary) }
+                            if let years = a.years { Text(years).font(.subheadline).foregroundStyle(.quiet) }
                         }
                     }
                     .padding(.top, 6)
@@ -206,7 +206,7 @@ struct CollectedPanel: View {
             ProgressRing(value: Double(have) / Double(max(cards.count, 1)))
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(have) of \(cards.count)").font(.headline.monospacedDigit())
-                Text("collected").font(.footnote).foregroundStyle(.secondary)
+                Text("collected").font(.footnote).foregroundStyle(.quiet)
             }
             .fixedSize()
         }
@@ -253,7 +253,7 @@ struct CameoIndexView: View {
         let shown = query.isEmpty ? rows : rows.filter { $0.name.localizedCaseInsensitiveContains(query) || String($0.dex) == query }
         PageColumn(spacing: 18) {
             ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
-            HStack { Text(plural(rows.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.secondary); Spacer(); ScopePicker() }
+            HStack { Text(plural(rows.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.quiet); Spacer(); ScopePicker() }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                 ForEach(shown) { r in
                     NavigationLink(value: Route.cameos(r.dex)) {
@@ -261,7 +261,7 @@ struct CameoIndexView: View {
                             if let s = model.catalog?.species(r.dex) { SpeciesThumb(species: s, size: 46) }
                             VStack(alignment: .leading, spacing: 1) {
                                 Lettering(r.name, .card).lineLimit(1).minimumScaleFactor(0.75)
-                                Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.secondary)
+                                Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.quiet)
                             }
                             Spacer(minLength: 0)
                         }
@@ -293,7 +293,7 @@ struct CameoCardsView: View {
                     if let species { SpeciesThumb(species: species, size: 76) }
                     VStack(alignment: .leading, spacing: 3) {
                         Lettering("\(name) in the background", .title).lineLimit(3).minimumScaleFactor(0.7)
-                        Text("\(cardCount(cards.count)) where it shows up in another Pokémon's artwork").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(cardCount(cards.count)) where it shows up in another Pokémon's artwork").font(.subheadline).foregroundStyle(.quiet)
                     }
                 }
                 CollectedPanel(name: "\(name) cameos", cards: cards, source: .init(kind: .cards, parameter: "cameo:\(dex)", languages: model.scope.languages.map(\.rawValue)))
@@ -316,7 +316,7 @@ struct ConnectingIndexView: View {
         PageColumn(spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
                 Text("Cards designed to sit side by side and form one larger picture: LEGEND, V-UNION and others. Every group listed is complete.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.quiet)
                 ScopePicker()
             }
             if loaded && groups.isEmpty { EmptyStateView(symbol: "puzzlepiece.fill", title: "No connecting cards", message: "None in this language in the installed catalog.") }
@@ -358,7 +358,7 @@ struct PieceGroupRow: View {
             PieceGrid(cards: cards, maxPixel: 420).frame(maxHeight: 230).frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(cards.first?.title ?? group.id, .row)
-                Text("\(group.label) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.secondary)
+                Text("\(group.label) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.quiet)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -404,7 +404,7 @@ struct SameArtworkView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
                         Text(all.isEmpty ? "No other card is known to carry this illustration." : "\(cardCount(all.count + 1)) carry this one illustration. Each is listed by what it is to \([catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " ")).")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(.quiet)
                     }
                 }
                 ForEach(groups, id: \.key) { kind, list in
@@ -464,7 +464,7 @@ struct LookalikesView: View {
                         .id(art.key).transition(.scale(scale: 0.92).combined(with: .opacity))
                         VStack(spacing: 1) {
                             Lettering(art.card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
-                            if let c = art.card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.secondary) }
+                            if let c = art.card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.quiet) }
                         }
                         HStack(spacing: 10) { PickButton(card: art.card); NavigationLink(value: Route.card(art.card.id)) { Text("Open card") }.buttonStyle(.softPill) }
                     }

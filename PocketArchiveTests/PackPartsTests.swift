@@ -33,8 +33,8 @@ final class PackPartsTests: XCTestCase {
         return try Data(contentsOf: url)
     }
 
-    private func file(_ files: [File], catalogSHA: String, part: Int? = nil, parts: Int? = nil) throws -> URL {
-        var m: [String: Any] = ["format": part == nil ? 1 : 3, "pack_version": "test", "created": "test", "fixture": true, "catalog_sha256": catalogSHA,
+    private func file(_ files: [File], catalogSHA: String, part: Int? = nil, parts: Int? = nil, made: String = "2026-12-24T05:26:17+00:00") throws -> URL {
+        var m: [String: Any] = ["format": part == nil ? 1 : 3, "pack_version": "test", "created": made, "fixture": true, "catalog_sha256": catalogSHA,
                                 "total_bytes": files.reduce(0) { $0 + $1.data.count },
                                 "entries": files.map { ["path": $0.path, "size": $0.data.count, "sha256": sha($0.data)] as [String: Any] }]
         m["part"] = part; m["parts"] = parts
@@ -51,12 +51,12 @@ final class PackPartsTests: XCTestCase {
         let cat = try catalog(pictures, inParts: false)
         return try file([File("catalog.sqlite", cat)] + pictures.map { File($0) }, catalogSHA: sha(cat))
     }
-    private func split(_ pictures: [Picture]) throws -> [Int: URL] {
+    private func split(_ pictures: [Picture], made: String = "2026-12-24T05:26:17+00:00") throws -> [Int: URL] {
         let cat = try catalog(pictures, inParts: true), n = pictures.map { $0.part }.max() ?? 1
         var out: [Int: URL] = [:]
         for part in 1...n {
             let first = part == 1 ? [File("catalog.sqlite", cat)] : []
-            out[part] = try file(first + pictures.filter { $0.part == part }.map { File($0) }, catalogSHA: sha(cat), part: part, parts: n)
+            out[part] = try file(first + pictures.filter { $0.part == part }.map { File($0) }, catalogSHA: sha(cat), part: part, parts: n, made: made)
         }
         return out
     }
@@ -156,6 +156,43 @@ final class PackPartsTests: XCTestCase {
         try await add(later[1])
         XCTAssertNil(PackImporter.unfinished(), "part 2 holds only what the phone has")
         XCTAssertEqual([installed("a"), installed("b"), installed("c")], ["newer a", "large b", nil])
+    }
+
+    /// A pack made before the installed one is only taking up space, whichever way the app gets to know when that one was made.
+    @MainActor func testPacksOlderThanTheInstalledOneAreKnown() async throws {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        var copies: [URL] = []
+        defer { for c in copies { try? FileManager.default.removeItem(at: c) } }
+        func put(_ parts: [Int: URL], _ name: String) throws -> String {
+            for (n, url) in parts { let to = docs.appendingPathComponent("\(name)-\(n).papack"); try? FileManager.default.removeItem(at: to); try FileManager.default.copyItem(at: url, to: to); copies.append(to) }
+            return try PackImporter.readManifest(FileHandle(forReadingFrom: XCTUnwrap(parts[1]))).0.catalog_sha256
+        }
+        let before = try split([Picture("a", "older a", 1), Picture("b", "older b", 2)], made: "2026-12-24T05:26:17+00:00")
+        let mine = try split([Picture("a", "a", 1), Picture("b", "b", 2)], made: "2026-12-24T10:08:42+00:00")
+        let after = try split([Picture("a", "newer a", 1), Picture("b", "newer b", 2)], made: "2026-12-25T08:00:00+00:00")
+        let old = try put(before, "before"), now = try put(mine, "mine"), new = try put(after, "after")
+        try await add(mine[1]); try await add(mine[2])
+        let installer = PackInstaller()
+        func older(_ built: String? = nil) -> Set<String> { Set(installer.localPacks.filter { installer.isOlder($0, than: built) }.map(\.sha)) }
+        await installer.look()
+        XCTAssertEqual(Set(installer.localPacks.map(\.sha)), [old, now, new]); XCTAssertEqual(older(), [old])
+
+        // As build 47 left it: without the time. The pack's own file tells, and once known it stays known without the file.
+        let note = CatalogLocation.active.appendingPathComponent(".pack.json")
+        var left = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: note)) as? [String: Any]); left["created"] = nil
+        try JSONSerialization.data(withJSONObject: left).write(to: note)
+        await installer.look(); XCTAssertEqual(older(), [old])
+        for n in 1...2 { try FileManager.default.removeItem(at: docs.appendingPathComponent("mine-\(n).papack")) }
+        await installer.look(); XCTAssertEqual(older(), [old]); XCTAssertEqual(installer.localPacks.count, 2)
+
+        // Neither: then the time the catalog was built decides, and without any time nothing is called old.
+        try FileManager.default.removeItem(at: note)
+        await installer.look()
+        XCTAssertEqual(older("2026-12-24T09:50:00+00:00"), [old]); XCTAssertEqual(older("2026-12-24T05:05:56+00:00"), []); XCTAssertEqual(older(), [])
+
+        // What was begun can be finished.
+        try await add(before[1]); await installer.look()
+        XCTAssertEqual(older("2026-12-24T09:50:00+00:00"), [])
     }
 
     func testPartNumbersAreChecked() throws {

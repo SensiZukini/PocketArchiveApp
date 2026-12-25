@@ -175,7 +175,7 @@ struct ScanDestinationSheet: View {
             Toggle(isOn: bind(\.asTheyLie)) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Copy whole pages")
-                    Text("Cards scanned with Page keep the pockets they were in.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Cards scanned with Page keep the pockets they were in.").font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .padding(.leading, inset).padding(.trailing, 16).padding(.top, 6).padding(.bottom, 16)
@@ -216,7 +216,7 @@ struct PocketSheet: View {
         return VStack(spacing: 14) {
             VStack(spacing: 2) {
                 Lettering("Which pocket for \(title)?", .section).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
-                Text(now(placing, step)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(now(placing, step)).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
             }
             .padding(.horizontal, Metrics.margin)
             GeometryReader { g in
@@ -395,7 +395,7 @@ struct ScanBinderReview: View {
     @ViewBuilder private func review(_ p: ScanPlacing) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Lettering("Into \(p.binder.name)", .title).lineLimit(2).minimumScaleFactor(0.7)
-            Text(summary(p)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(summary(p)).font(.subheadline).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-placing-summary")
         ScanPages(plan: p.plan, firstLeft: p.binder.firstPageLeft)
@@ -409,7 +409,7 @@ struct ScanBinderReview: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Also add \(cardCount(new)) to my collection")
                     Text(recording ? "\(new == 1 ? "It counts" : "They count") as \(new == 1 ? "a copy" : "copies") you own." : "Off: only the binder changes. The collection doesn't have \(new == 1 ? "this one" : "these") yet, so \(new == 1 ? "its pocket reads" : "their pockets read") as needed.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .surface().accessibilityIdentifier("scan-record")
@@ -481,7 +481,7 @@ struct ScanBinderReview: View {
         let n = d.plan.placed + d.plan.toTray, added = d.recorded.reduce(0) { $0 + $1.quantity }, left = d.missing.reduce(0) { $0 + $1.count }
         VStack(alignment: .leading, spacing: 3) {
             Lettering(n == 0 ? "All in place" : "\(cardCount(n)) placed", .hero)
-            Text("In \(d.binder.name). " + (added > 0 ? "\(cardCount(added)) joined your collection." : "Your collection hasn't changed\(left == 0 ? "" : left == 1 ? "; one of the scanned cards isn't in it" : "; \(left) of the scanned cards aren't in it").")).font(.subheadline).foregroundStyle(.secondary)
+            Text("In \(d.binder.name). " + (added > 0 ? "\(cardCount(added)) joined your collection." : "Your collection hasn't changed\(left == 0 ? "" : left == 1 ? "; one of the scanned cards isn't in it" : "; \(left) of the scanned cards aren't in it").")).font(.subheadline).foregroundStyle(.quiet)
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-placed")
         ScanPages(plan: d.plan, firstLeft: d.binder.firstPageLeft)
@@ -561,7 +561,7 @@ private struct ScanCopyRow: View {
                     Button(action: onOpen) {
                         VStack(alignment: .leading, spacing: 2) {
                             Lettering(card.title, .row).lineLimit(1)
-                            Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
                             if item.check || item.askVersion == true {
                                 Label(item.check ? "Is this the one?" : "Which version is it?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText)
                             }
@@ -572,7 +572,7 @@ private struct ScanCopyRow: View {
                     Menu {
                         Button("One more copy", systemImage: "plus") { var i = item; i.quantity += 1; basket.update(i) }
                         Button("Remove", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { basket.remove(step.copy) } }
-                    } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
                     .padding(.top, -12).padding(.trailing, -10).accessibilityLabel("Options for \(card.title)")
                 }
                 if variants.count > 1 {

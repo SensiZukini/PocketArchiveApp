@@ -3,6 +3,7 @@
 # Now and then a simulator hangs on a hosted Mac, and xcodebuild waits for it for ever without beginning a single test. When no
 # test has begun after ten minutes, the simulator is started afresh and the same tests run, once more. Tests that have begun are
 # never cut short and never repeated, so a failure stays a failure. KEEP_APP=1 leaves the installed app and its files as they are.
+# STANDSTILLS=<folder> keeps there what the app is doing whenever a test has had nothing to report for 45 seconds.
 UDID=$1; RESULT=$2; LOG=$3; shift 3
 WAIT=${WAIT:-600}
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS has no timeout command
@@ -19,6 +20,26 @@ run() {
 }
 begun() { [ "$(tail -c "+$FROM" "$LOG" | grep -c "Test Case .* started")" -gt 0 ]; }
 
+# An app that stands still leaves no trace of its own: no crash report, only a test that waits. At most eight pictures a run.
+watch_app() {
+  local n=0 size last="" since=$SECONDS pid file
+  mkdir -p "$STANDSTILLS"
+  while [ "$n" -lt 8 ]; do
+    sleep 5
+    size=$(wc -c < "$LOG")
+    if [ "$size" != "$last" ]; then last=$size; since=$SECONDS; continue; fi
+    [ $((SECONDS - since)) -ge 45 ] && grep "Test Case" "$LOG" | tail -1 | grep -q "started" || continue
+    pid=$(pgrep -x PocketArchive | head -1); [ -n "$pid" ] || continue
+    n=$((n + 1)); file=$STANDSTILLS/standstill-$(date +%H%M%S).txt; since=$SECONDS
+    sudo sample "$pid" 5 -mayDie -file "$file" > /dev/null 2>&1
+    sudo chmod a+r "$file"
+    { uptime; sysctl vm.swapusage; ps -Aro %cpu,rss,comm | head -12; } > "${file%.txt}-mac.txt"
+    echo "::warning::A test had nothing to report for 45 seconds. What the app was doing is in ${file##*/}."
+    last=""
+  done
+}
+
+[ -z "$STANDSTILLS" ] || { watch_app & WATCH=$!; }
 run "$@"
 END=$((SECONDS + WAIT))
 while ! begun && kill -0 "$TESTS" 2>/dev/null && [ "$SECONDS" -lt "$END" ]; do sleep 5; done
@@ -33,5 +54,5 @@ if ! begun && kill -0 "$TESTS" 2>/dev/null; then
   run "$@"
 fi
 wait "$TESTS"; STATUS=$?
-sleep 1; kill "$SHOW" 2>/dev/null
+sleep 1; kill "$SHOW" $WATCH 2>/dev/null
 exit "$STATUS"

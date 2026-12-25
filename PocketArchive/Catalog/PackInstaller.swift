@@ -5,6 +5,7 @@ struct LocalPack: Identifiable, Equatable {
     struct File: Equatable { let url: URL; let part: Int?; let bytes: Int64 }
     let sha: String
     let version: String
+    let created: String   // like 2026-12-24T05:26:17+00:00, always UTC: the order of the texts is the order in time
     let parts: Int?
     var files: [File]
     var id: String { sha + (parts == nil ? files[0].url.lastPathComponent : "") }
@@ -23,7 +24,7 @@ struct LocalPack: Identifiable, Equatable {
                 let file = File(url: url, part: m.part, bytes: Int64(start) + m.total_bytes)
                 if m.part != nil, let i = out.firstIndex(where: { $0.sha == m.catalog_sha256 && $0.parts != nil }) {
                     if !out[i].files.contains(where: { $0.part == m.part }) { out[i].files.append(file) }
-                } else { out.append(LocalPack(sha: m.catalog_sha256, version: m.pack_version, parts: m.parts, files: [file])) }
+                } else { out.append(LocalPack(sha: m.catalog_sha256, version: m.pack_version, created: m.created, parts: m.parts, files: [file])) }
             }
         }
         return out
@@ -39,16 +40,26 @@ final class PackInstaller {
     private(set) var busy = false
     private(set) var localPacks: [LocalPack] = []
     private(set) var unfinished: StagedPack?
-    private(set) var installedSHA: String?
+    private(set) var installed: StagedPack?   // what is known of the installed pack, if it came in parts
     @ObservationIgnored var onInstalled: () -> Void = {}
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var queue: [URL] = []   // handed over while busy
 
     /// What's in the app's folder (USB and Files copies, and files shared to the app) and what is half installed.
     func look() async {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let found = await Task.detached { (LocalPack.find(in: [docs, docs.appendingPathComponent("Inbox")]), PackImporter.unfinished(), PackImporter.installedSHA()) }.value
-        localPacks = found.0; unfinished = found.1; installedSHA = found.2
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0], idle = !busy
+        let found = await Task.detached {
+            let packs = LocalPack.find(in: [docs, docs.appendingPathComponent("Inbox")])
+            return (packs, PackImporter.unfinished(), PackImporter.installed(completedBy: idle ? packs : []))
+        }.value
+        localPacks = found.0; unfinished = found.1; installed = found.2
+    }
+
+    /// Whether a pack was made before the installed catalog, so that it can only take the app back. `built` is when that catalog
+    /// was built, for an installed pack that doesn't say when it was made itself. A pack that was begun is never old.
+    func isOlder(_ p: LocalPack, than built: String?) -> Bool {
+        guard p.sha != installed?.catalogSHA, p.sha != unfinished?.catalogSHA, let made = installed?.created ?? built else { return false }
+        return p.created < made
     }
 
     func start(_ urls: [URL]) {

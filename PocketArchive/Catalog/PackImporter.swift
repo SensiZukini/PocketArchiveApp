@@ -36,6 +36,7 @@ struct StagedPack: Codable, Equatable {
     let catalogSHA: String
     var nextIndex = 0            // first file of the current pack file that isn't copied yet
     var version: String?         // the rest only for a pack in parts
+    var created: String?
     var part: Int?
     var parts: Int?
     var done: [Int]?
@@ -92,8 +93,16 @@ actor PackImporter {
     /// The pack in parts that is waiting for more of them.
     static func unfinished() -> StagedPack? { staged().flatMap { $0.isInParts ? $0 : nil } }
     static func discardUnfinished() { try? FileManager.default.removeItem(at: CatalogLocation.staging) }
-    /// The catalog of the installed pack, for packs installed in parts.
-    static func installedSHA() -> String? { (try? JSONDecoder().decode(StagedPack.self, from: Data(contentsOf: installedURL)))?.catalogSHA }
+    /// The installed pack, if it came in parts. Up to build 47 it wasn't noted when the pack was made; a file of it that is
+    /// still on the phone tells, and then it is noted.
+    static func installed(completedBy packs: [LocalPack] = []) -> StagedPack? {
+        guard var pack = try? JSONDecoder().decode(StagedPack.self, from: Data(contentsOf: installedURL)) else { return nil }
+        if pack.created == nil, let created = packs.first(where: { $0.sha == pack.catalogSHA })?.created {
+            pack.created = created
+            try? JSONEncoder().encode(pack).write(to: installedURL, options: .atomic)
+        }
+        return pack
+    }
 
     private struct PackFile { let path: String; let sha: String; let bytes: Int; let part: Int }
     /// Everything a catalog says belongs to it: the card pictures and, from format 3 on, the artwork, logos and scanner.
@@ -155,7 +164,7 @@ actor PackImporter {
 
         let fm = FileManager.default
         let staging = CatalogLocation.staging
-        if manifest.part != nil, Self.installedSHA() == manifest.catalog_sha256 { throw PackError.alreadyInstalled(manifest.pack_version) }
+        if manifest.part != nil, Self.installed()?.catalogSHA == manifest.catalog_sha256 { throw PackError.alreadyInstalled(manifest.pack_version) }
         var state: StagedPack
         if let s = Self.staged(), s.catalogSHA == manifest.catalog_sha256 { state = s }
         else {
@@ -168,7 +177,7 @@ actor PackImporter {
                 if state.needed != [] { return manifest }
                 state.nextIndex = manifest.entries.count   // everything is in, only the switch below didn't happen
             } else if state.part != part { state.nextIndex = 0 }
-            state.version = manifest.pack_version; state.part = part; state.parts = manifest.parts
+            state.version = manifest.pack_version; state.created = manifest.created; state.part = part; state.parts = manifest.parts
         }
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         var excluded = URLResourceValues(); excluded.isExcludedFromBackup = true

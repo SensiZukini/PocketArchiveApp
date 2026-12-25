@@ -49,6 +49,26 @@ actor ImageLoader {
         return img
     }
 
+    /// A card's picture as the light at the top of a page that is `height` points tall: a tiny bitmap, stretched when shown.
+    func light(at url: URL, tone: LightTone, height: CGFloat) async -> UIImage? {
+        let key = "\(url.path)@\(Int(height))\(tone)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let across = 400.0, w = 56, h = Int((Double(w) * height / across).rounded())   // points, then pixels
+        guard let cg = await image(at: url, maxPixel: 64)?.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        let scale = max(CGFloat(w) / CGFloat(cg.width), CGFloat(h) / CGFloat(cg.height)), size = CGSize(width: CGFloat(cg.width) * scale, height: CGFloat(cg.height) * scale)
+        c.interpolationQuality = .high
+        c.draw(cg, in: CGRect(x: (CGFloat(w) - size.width) / 2, y: (CGFloat(h) - size.height) / 2, width: size.width, height: size.height))
+        guard let data = c.data else { return nil }
+        let sharp = Array(UnsafeRawBufferPointer(start: data, count: w * h * 4))
+        let pixels = await Task.detached(priority: .userInitiated) { tone.spread(sharp, width: w, height: h, blur: 46 * Double(w) / across) }.value
+        pixels.withUnsafeBytes { data.copyMemory(from: $0.baseAddress!, byteCount: w * h * 4) }
+        guard let lit = c.makeImage() else { return nil }
+        let img = UIImage(cgImage: lit)
+        cache.setObject(img, forKey: key, cost: w * h * 4)
+        return img
+    }
+
     private static let bitmap = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
 
     private static func cut(_ cg: CGImage) -> CGImage? {

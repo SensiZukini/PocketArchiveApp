@@ -33,7 +33,7 @@ struct ScanReview: View {
                     if let value, let total = value.text {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(total).font(.system(size: 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
-                            Text("market value of \(cardCount(basket.currentCount))\(value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")").font(.subheadline).foregroundStyle(.secondary)
+                            Text("market value of \(cardCount(basket.currentCount))\(value.unpriced > 0 ? ", \(value.unpriced) without a price" : "")").font(.subheadline).foregroundStyle(.quiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -102,7 +102,7 @@ struct ScanReview: View {
             Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color(hex: "14121F"))
                 .frame(width: 84, height: 84).background(theme.gold, in: Circle())
             Lettering("\(cardCount(n)) added", .title)
-            Text("They're in your collection now.").font(.subheadline).foregroundStyle(.secondary)
+            Text("They're in your collection now.").font(.subheadline).foregroundStyle(.quiet)
             VStack(spacing: 10) {
                 Button("See my collection") {
                     onClose()
@@ -160,11 +160,11 @@ private struct ScanRow: View {
                             Spacer(minLength: 4)
                             ScanPrice(cardID: item.cardID, variantID: item.variantID)
                         }
-                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text([model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
                         if item.check || item.askVersion == true {
                             Label(item.check ? "Is this the one?" : "Which version is it?", systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText)
                         }
-                        else if let l = item.otherLanguage, let name = CardLanguage.names[l] { Text("Printed in \(name)").font(.footnote).foregroundStyle(.secondary) }
+                        else if let l = item.otherLanguage, let name = CardLanguage.names[l] { Text("Printed in \(name)").font(.footnote).foregroundStyle(.quiet) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -176,7 +176,7 @@ private struct ScanRow: View {
                                 Picker("Version", selection: Binding(get: { item.variantID }, set: { basket.chooseVersion($0, for: item.id) })) { ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) } }
                             } label: { choice(variants.first { $0.variantID == item.variantID }?.name ?? "Choose version") }
                             .accessibilityIdentifier("scan-version")
-                        } else if let only = variants.first { Text(only.name).font(.footnote.weight(.medium)).foregroundStyle(.secondary).frame(minHeight: 30) }
+                        } else if let only = variants.first { Text(only.name).font(.footnote.weight(.medium)).foregroundStyle(.quiet).frame(minHeight: 30) }
                         Menu {
                             Picker("Condition", selection: bind(\.condition)) { ForEach(CardCondition.allCases) { Text($0.title).tag($0) } }
                         } label: { choice(item.condition.title) }
@@ -250,7 +250,7 @@ struct ScanPhoto: View {
     @Environment(\.theme) private var theme
     var body: some View {
         ZStack {
-            if let image { Image(uiImage: image).resizable().scaledToFill() } else { theme.well.overlay { Image(systemName: "photo").foregroundStyle(.secondary) } }
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { theme.well.overlay { Image(systemName: "photo").foregroundStyle(.quiet) } }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit).clipShape(CardShape())
         .overlay(CardShape().strokeBorder(theme.hairline, lineWidth: 0.5))
@@ -279,9 +279,9 @@ struct ScanItemSheet: View {
                         }
                         VStack(alignment: .leading, spacing: 3) {
                             Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7)
-                            Text([card.subtitle, catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                            Text([card.subtitle, catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                             if let l = item.otherLanguage, let name = CardLanguage.names[l] {
-                                Text("Your card looks \(name). It is recorded as its \(card.language.label) print, with a note.").font(.subheadline).foregroundStyle(.secondary).padding(.top, 6)
+                                Text("Your card looks \(name). It is recorded as its \(card.language.label) print, with a note.").font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)
                             }
                         }
                         if ScanVersions.choices(item, catalog).count > 1 {
@@ -308,7 +308,7 @@ struct ScanItemSheet: View {
                                             VStack(alignment: .leading, spacing: 5) {
                                                 CardPicture(card: c, maxPixel: 320)
                                                 Text(catalog.set(c.setID)?.englishName ?? "").font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                                                Text(c.number ?? "").font(.caption).foregroundStyle(.secondary)
+                                                Text(c.number ?? "").font(.caption).foregroundStyle(.quiet)
                                             }
                                         }
                                         .buttonStyle(.pressable).accessibilityLabel([c.title, catalog.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: ", "))
@@ -349,7 +349,7 @@ struct ScanItemSheet: View {
 
     private func side(_ title: String, @ViewBuilder _ picture: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.quiet)
             picture().shadow(color: theme.shadow, radius: 8, y: 5)
         }
     }

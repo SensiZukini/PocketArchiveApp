@@ -70,12 +70,12 @@ struct BinderListView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(refs.isEmpty ? "Empty" : have == refs.count ? "Complete, \(cardCount(refs.count))" : "\(have) of \(refs.count)").font(.subheadline.weight(.semibold).monospacedDigit())
                     if !refs.isEmpty { ProgressTrack(value: Double(have) / Double(refs.count), height: 6) }
-                    Text("\(plural(layout.pages.count, "page"))\(layout.tray.isEmpty ? "" : ", \(layout.tray.count) unplaced")").font(.caption).foregroundStyle(.secondary)
+                    Text("\(plural(layout.pages.count, "page"))\(layout.tray.isEmpty ? "" : ", \(layout.tray.count) unplaced")").font(.caption).foregroundStyle(.quiet)
                 }
                 Menu {
                     Button("Rename…", systemImage: "pencil") { newName = b.name; renaming = b }
                     Button("Delete…", systemImage: "trash", role: .destructive) { deleting = b }
-                } label: { Image(systemName: "ellipsis").foregroundStyle(Color.secondary).hitTarget() }
+                } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
                 .padding(.top, -12).padding(.trailing, -10)
                 .accessibilityLabel("Options for \(b.name)")
             }
@@ -279,7 +279,7 @@ struct PocketLayoutPicker: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(columns) × \(rows)").font(.bigNumber)
-                Text("\(columns * rows) to a page").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(columns * rows) to a page").font(.subheadline).foregroundStyle(.quiet)
             }
         }
         .padding(.vertical, 6)
@@ -304,7 +304,7 @@ struct SpeciesChooser: View {
                     Text(s.nameEN).foregroundStyle(.primary)
                     Spacer()
                     if String(s.dex) == dex { Image(systemName: "checkmark").fontWeight(.semibold) }
-                    Text("#\(s.dex)").font(.footnote).foregroundStyle(.secondary)
+                    Text("#\(s.dex)").font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .listRowBackground(theme.surface)
@@ -328,7 +328,7 @@ struct ArtistChooser: View {
                     Text(a.name).foregroundStyle(.primary)
                     Spacer()
                     if a.id == artistID { Image(systemName: "checkmark").fontWeight(.semibold) }
-                    Text(cardCount(a.cardCount)).font(.footnote).foregroundStyle(.secondary)
+                    Text(cardCount(a.cardCount)).font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .listRowBackground(theme.surface)
@@ -360,7 +360,7 @@ struct PieceChooser: View {
                 Text(title).foregroundStyle(.primary)
                 Spacer()
                 if key == id { Image(systemName: "checkmark").fontWeight(.semibold) }
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(detail).font(.footnote).foregroundStyle(.quiet)
             }
         }
         .listRowBackground(theme.surface)

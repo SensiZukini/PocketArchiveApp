@@ -48,7 +48,7 @@ struct MarketPanel: View {
                     }
                 }
             } else {
-                HStack(spacing: 10) { ProgressView(); Text("Loading prices").foregroundStyle(.secondary) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 84).surface()
+                HStack(spacing: 10) { ProgressView(); Text("Loading prices").foregroundStyle(.quiet) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 84).surface()
             }
         }
         .onChange(of: id) { picked = nil }
@@ -56,11 +56,11 @@ struct MarketPanel: View {
 
     private func quote(_ q: MarketPrice, change: Double?, on: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(q.source).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(q.source).font(.caption.weight(.semibold)).foregroundStyle(.quiet)
             Text(q.formatted(q.price)).font(.system(.title2, design: .rounded).weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
             if let change { ChangeLabel(change: change).font(.caption) }
             if let lo = q.low {
-                Text(q.high.map { "Listed \(q.formatted(lo)) to \(q.formatted($0))" } ?? "Listed from \(q.formatted(lo))").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(q.high.map { "Listed \(q.formatted(lo)) to \(q.formatted($0))" } ?? "Listed from \(q.formatted(lo))").font(.caption2).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
         }
         .multilineTextAlignment(.leading)
@@ -74,7 +74,7 @@ struct MarketPanel: View {
     private func reading(_ points: [PriceHistory.Point], currency: String, source: String) -> some View {
         let day = picked.flatMap { p in points.min { abs($0.day.timeIntervalSince(p)) < abs($1.day.timeIntervalSince(p)) } }
         return HStack {
-            Text(day.map { $0.day.formatted(date: .abbreviated, time: .omitted) } ?? "\(source), day by day").foregroundStyle(.secondary)
+            Text(day.map { $0.day.formatted(date: .abbreviated, time: .omitted) } ?? "\(source), day by day").foregroundStyle(.quiet)
             Spacer(minLength: 8)
             if let day { Text(day.price.formatted(.currency(code: currency))).fontWeight(.bold).monospacedDigit() }
         }
@@ -150,7 +150,7 @@ struct CopiesPanel: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(variants.first { $0.variantID == h.variantID }?.name ?? h.variantID ?? "Version not chosen").font(.body.weight(.medium))
                                     Text([h.gradingCompany.isEmpty ? h.condition.title : "\(h.gradingCompany) \(h.grade)", h.storageLocation].filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .font(.footnote).foregroundStyle(.quiet)
                                 }
                                 Spacer(minLength: 6)
                                 ChevronMark()
@@ -189,7 +189,7 @@ struct VersionTable: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(v.name).font(.body.weight(v.variantID == chosen ? .bold : .medium)).fixedSize(horizontal: false, vertical: true)
                                     Text([v.editionLabel, v.finishLabel, v.stamp, v.distribution].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .font(.footnote).foregroundStyle(.quiet)
                                 }
                                 .multilineTextAlignment(.leading)
                                 Spacer(minLength: 4)
@@ -233,7 +233,7 @@ struct MarketLinks: View {
                             HStack(spacing: 8) {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(s.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
-                                    Text(s.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                                    Text(s.detail).font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 Spacer(minLength: 0)
                                 Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
@@ -351,7 +351,7 @@ struct CardArtwork: View {
                     }
                     if !colors.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Colors, measured on the illustration").font(.caption).foregroundStyle(.secondary)
+                            Text("Colors, measured on the illustration").font(.caption).foregroundStyle(.quiet)
                             PaletteStrip(swatches: colors)
                             if !named.isEmpty {
                                 FlowLayout(spacing: 8) {
@@ -393,7 +393,7 @@ struct CardArtwork: View {
 
     private func kind<C: View>(_ title: String, @ViewBuilder _ chips: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.quiet)
             FlowLayout(spacing: 8) { chips() }
         }
     }
@@ -412,8 +412,8 @@ struct PrintingTile: View {
                 CardPicture(card: printing.card, maxPixel: 360)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(printing.label).font(.caption.weight(.bold)).lineLimit(2)
-                    Text([model.catalog?.set(printing.card.setID)?.englishName, printing.card.number].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
-                    if let d = printing.differsText { Text(d).font(.caption2).foregroundStyle(.secondary).lineLimit(3) }
+                    Text([model.catalog?.set(printing.card.setID)?.englishName, printing.card.number].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.quiet).lineLimit(3)
+                    if let d = printing.differsText { Text(d).font(.caption2).foregroundStyle(.quiet).lineLimit(3) }
                 }
                 .multilineTextAlignment(.leading)
             }
