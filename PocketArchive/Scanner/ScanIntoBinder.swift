@@ -347,7 +347,7 @@ struct ScanBinderReview: View {
                 else if let placing, !placing.plan.steps.isEmpty { review(placing) }
                 else { EmptyStateView(symbol: "viewfinder", title: "Nothing scanned", message: "Go back and hold a card in front of the camera.", action: "Scan cards") { dismiss() } }
             }
-            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28).pageWide()
         }
         .tint(theme.accent)
         .background(theme.paper.ignoresSafeArea())

@@ -394,7 +394,7 @@ private struct SpreadPanel: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)], spacing: 8) { ForEach(m.drawer) { tile($0) } }
                     }
                 }
-                .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 16)
+                .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 16).pageWide()
             }
             .id(m.selected.map { "\($0.page) \($0.slot)" } ?? "")
         }
@@ -454,7 +454,7 @@ private struct SpreadIdeas: View {
                 }
                 if let said { result(said) }
             }
-            .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 16)
+            .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 16).pageWide()
         }
         .id(sourceName)   // other cards: from the top again
     }

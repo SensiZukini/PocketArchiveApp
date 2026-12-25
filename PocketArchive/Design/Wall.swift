@@ -27,8 +27,8 @@ struct LongGrid<Item: Identifiable, Tile: View>: View {
     @State private var heights = RowHeights<Item.ID>()
     var body: some View {
         let shown = heights.show(items.map(\.id), columns: columns, between: between ?? spacing, guess: about, size: typeSize)
-        Near(items: items, arrangement: RowsLayout(heights: heights, shown: shown, columns: columns, spacing: spacing, between: between ?? spacing), tiles: { from, to, _ in
-            let rows = WallPlan.rows(heights.tops, from: from, to: to)
+        Near(items: items, arrangement: RowsLayout(heights: heights, shown: shown, columns: columns, spacing: spacing, between: between ?? spacing), tiles: { from, to, page in
+            let rows = WallPlan.rows(heights.tops(page), from: from, to: to)
             return rows.lowerBound * columns..<min(rows.upperBound * columns, items.count)
         }) { item in VStack(spacing: 0) { tile(item) }.frame(maxWidth: .infinity) }   // always one view, whatever is in it
     }
@@ -56,6 +56,9 @@ struct LongPanel<Item: Identifiable, Row: View>: View {
 /// Scrolling this far asks for other tiles, and they reach this far beyond the screen.
 private let step: CGFloat = 240, ahead: CGFloat = 600, tallest: CGFloat = 1000
 
+/// A list this short has all of its tiles from the start, and needn't know where on the page it is.
+private let few = 12
+
 /// Has only those of its tiles that are near the screen. `arrangement` is as tall as if it had them all.
 private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
     let items: [Item]
@@ -69,6 +72,7 @@ private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
 
     /// Until this knows where it is, one row will do: it may be far down the page.
     private var near: Range<Int> {
+        guard items.count > few else { return items.indices }
         guard let spot else { return tiles(0, 1, 360).clamped(to: items.indices) }
         let y = CGFloat(spot.steps) * step
         return tiles(y - ahead, y + step + tallest + ahead, spot.width).clamped(to: items.indices)
@@ -78,7 +82,8 @@ private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
         arrangement {
             ForEach(near.map { Placed(place: $0, item: items[$0]) }) { p in tile(p.item).layoutValue(key: Place.self, value: p.place) }
         }
-        .onGeometryChange(for: Spot.self) { g in
+        .onGeometryChange(for: Spot?.self) { [long = items.count > few] g in
+            guard long else { return nil }
             // Out of reach it makes no difference how far.
             let first = -Int((step + tallest + ahead) / step) - 1, last = Int((g.size.height + ahead) / step) + 1
             return Spot(steps: min(max(Int((-g.frame(in: .global).minY / step).rounded(.down)), first), last), width: g.size.width)
@@ -111,6 +116,9 @@ private struct WallLayout: Layout {
             v.place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: ProposedViewSize(width: p.width, height: nil))
         }
     }
+    // Nothing lines up with a tile. Without saying so, all of them would be laid out again to find out.
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat? { nil }
 }
 
 private struct RowsLayout<ID: Hashable>: Layout {
@@ -122,15 +130,15 @@ private struct RowsLayout<ID: Hashable>: Layout {
 
     private func width(_ page: CGFloat) -> CGFloat { max(0, (page - spacing * CGFloat(columns - 1)) / CGFloat(columns)) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = width(proposal.page)
+        let page = proposal.page, w = width(page)
         if proposal.width.map({ $0 > 0 && $0.isFinite }) == true {   // the page's own width, not a question about others
-            for v in subviews { heights.learn(v.sizeThatFits(ProposedViewSize(width: w, height: nil)).height, tile: v[Place.self], width: w) }
+            for v in subviews { heights.learn(v.sizeThatFits(ProposedViewSize(width: w, height: nil)).height, tile: v[Place.self], page: page) }
         }
-        let tops = heights.tops
-        return CGSize(width: proposal.page, height: tops.count > 1 ? tops[tops.count - 1] - between : 0)
+        let tops = heights.tops(page)
+        return CGSize(width: page, height: tops.count > 1 ? tops[tops.count - 1] - between : 0)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let w = width(bounds.width), tops = heights.tops
+        let w = width(bounds.width), tops = heights.tops(bounds.width)
         for v in subviews {
             let row = v[Place.self] / columns, column = v[Place.self] % columns
             guard row + 1 < tops.count else { continue }
@@ -139,6 +147,8 @@ private struct RowsLayout<ID: Hashable>: Layout {
             v.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (w + spacing), y: bounds.minY + tops[row]), proposal: ProposedViewSize(width: w, height: height))
         }
     }
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
 }
 
 private extension ProposedViewSize {

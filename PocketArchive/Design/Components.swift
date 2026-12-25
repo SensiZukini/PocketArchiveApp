@@ -65,7 +65,7 @@ struct PageColumn<Content: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                     .background(alignment: .top) { if let light { Backdrop(light: light) } }
-                    .id(pageStart)
+                    .id(pageStart).pageWide()
             }
             .scrollDismissesKeyboard(.immediately)
             .startsOver(about, proxy, glides: glides)

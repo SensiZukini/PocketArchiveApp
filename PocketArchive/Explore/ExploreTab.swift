@@ -65,7 +65,7 @@ struct ExploreHome: View {
                 }
                 CollectorTools(entries: entries.filter { [.printingExplorer, .finishGuide, .cardShow, .museum, .about].contains($0) })
             }
-            .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28)
+            .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28).pageWide()
         }
         .tint(theme.accent)
         .task(id: model.scope) {
@@ -392,7 +392,7 @@ struct CatalogSetsView: View {
                     }
                     if groups.isEmpty { EmptyStateView(symbol: "magnifyingglass", title: "No set by that name", message: "Try part of the name, or the set code printed on the card.") }
                 }
-                .padding(.horizontal, Metrics.margin).padding(.bottom, 28).id(pageStart)
+                .padding(.horizontal, Metrics.margin).padding(.bottom, 28).id(pageStart).pageWide()
             }
             .tint(theme.accent)
             .startsOver(query, proxy)

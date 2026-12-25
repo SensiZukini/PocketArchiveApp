@@ -378,7 +378,7 @@ struct AddHoldingSheet: View {
                         }
                     }
                 }
-                .padding(Metrics.margin)
+                .padding(Metrics.margin).pageWide()
             }
             .tint(theme.accent)
             .scrollDismissesKeyboard(.interactively)

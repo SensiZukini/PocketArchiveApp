@@ -117,7 +117,7 @@ struct BinderEditorContent: View {
                 whole.padding(.top, 10)
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
-            .tint(theme.accent)
+            .tint(theme.accent).pageWide()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if m.selected != nil || m.selectedTray != nil { PocketActionBar(m: m).transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -618,7 +618,7 @@ struct CardPickerSheet: View {
                             if found?.isAll == false { Note("Not all that fit are here. Add the set or the number to find the others.") }
                         }
                     }
-                    .padding(.horizontal, Metrics.margin).padding(.vertical, 6).id(pageStart)
+                    .padding(.horizontal, Metrics.margin).padding(.vertical, 6).id(pageStart).pageWide()
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .startsOver(query, proxy)

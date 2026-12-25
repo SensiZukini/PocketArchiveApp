@@ -49,6 +49,7 @@ tour() {   # <name> <catalog> <option...>
   # The first start fills the app's store, the second one finds it as a phone does.
   go fill "$2" 240 -resetData -demoCollection "${@:3}" && go "$1" "$2" 600
   sed "s/^/SPEED $1 | /" "/tmp/speed-$1.txt"; echo "SPEED $1 | at most $PEAK MB of memory"
+  ! grep -q "TOO WIDE" "/tmp/speed-$1.txt" || { echo "::error::The speed tour ($1) found pages wider than the screen."; STATUS=1; }
 }
 tour small "$SMALL"
 tour large "$LARGE" -demoPile

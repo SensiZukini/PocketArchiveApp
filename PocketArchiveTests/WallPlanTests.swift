@@ -97,45 +97,62 @@ final class WallPlanTests: XCTestCase {
         // 500 rows, some with a second line. One scrolls down a screen at a time.
         let real = (0..<500).map { $0 % 7 == 0 ? 92.0 : 68 }, list = RowHeights<Int>()
         _ = list.show(Array(0..<500), columns: 1, between: 0, guess: 60, size: 1)
-        XCTAssertEqual(list.tops.last, 500 * 60)
+        XCTAssertEqual(list.tops(362).last, 500 * 60)
         var y = 0.0, was: [Int: Double] = [:]
         while y < 20_000 {
-            for r in WallPlan.rows(list.tops, from: y - 600, to: y + 1840) { list.learn(real[r], tile: r, width: 362) }
-            let tops = list.tops, there = WallPlan.rows(tops, from: y, to: y + 874)
+            for r in WallPlan.rows(list.tops(362), from: y - 600, to: y + 1840) { list.learn(real[r], tile: r, page: 362) }
+            let tops = list.tops(362), there = WallPlan.rows(tops, from: y, to: y + 874)
             for r in 0..<there.upperBound { if let before = was[r] { XCTAssertEqual(tops[r], before, "row \(r) moved") }; was[r] = tops[r] }
             XCTAssertGreaterThan(there.count, 9)
             y += 240
         }
-        XCTAssertEqual(list.tops[100], real[..<100].reduce(0, +))
-        XCTAssertEqual(list.tops.last!, real.reduce(0, +), accuracy: 200, "those that haven't been there are taken for as tall as the others on average")
+        XCTAssertEqual(list.tops(362)[100], real[..<100].reduce(0, +))
+        XCTAssertEqual(list.tops(362).last!, real.reduce(0, +), accuracy: 200, "those that haven't been there are taken for as tall as the others on average")
     }
 
     func testAListRemembersItsRows() {
         let list = RowHeights<String>()
         let first = list.show(["a", "b", "c", "d"], columns: 1, between: 10, guess: 60, size: 1)
-        for (n, h) in [70.0, 90, 70, 110].enumerated() { list.learn(h, tile: n, width: 362) }
-        XCTAssertEqual(list.tops, [0, 80, 180, 260, 380])
+        for (n, h) in [70.0, 90, 70, 110].enumerated() { list.learn(h, tile: n, page: 362) }
+        XCTAssertEqual(list.tops(362), [0, 80, 180, 260, 380])
         XCTAssertEqual(list.show(["a", "b", "c", "d"], columns: 1, between: 10, guess: 60, size: 1), first, "nothing new")
         // Filtered, and then all of them again.
         XCTAssertNotEqual(list.show(["d", "b"], columns: 1, between: 10, guess: 60, size: 1), first)
-        XCTAssertEqual(list.tops, [0, 120, 220])
+        XCTAssertEqual(list.tops(362), [0, 120, 220])
         _ = list.show(["a", "b", "c", "d", "e"], columns: 1, between: 10, guess: 60, size: 1)
-        XCTAssertEqual(list.tops, [0, 80, 180, 260, 380, 475])   // the new one as tall as the others on average
+        XCTAssertEqual(list.tops(362), [0, 80, 180, 260, 380, 475])   // the new one as tall as the others on average
         // At another text size or another width, all of them are measured again.
-        _ = list.show(["a", "b"], columns: 1, between: 0, guess: 60, size: 2); XCTAssertEqual(list.tops, [0, 60, 120])
-        list.learn(99, tile: 0, width: 362); list.learn(50, tile: 1, width: 300); XCTAssertEqual(list.tops, [0, 50, 100])
-        list.learn(1, tile: 7, width: 300); XCTAssertEqual(list.tops, [0, 50, 100], "one that is no longer there")
-        list.learn(98, tile: 1, width: 362); XCTAssertEqual(list.tops, [0, 99, 197], "and at the first width again, what was known")
+        _ = list.show(["a", "b"], columns: 1, between: 0, guess: 60, size: 2); XCTAssertEqual(list.tops(362), [0, 60, 120])
+        list.learn(99, tile: 0, page: 362); list.learn(50, tile: 1, page: 300)
+        XCTAssertEqual(list.tops(300), [0, 50, 100]); XCTAssertEqual(list.tops(362), [0, 99, 198], "each width knows its own rows")
+        list.learn(1, tile: 7, page: 300); XCTAssertEqual(list.tops(300), [0, 50, 100], "one that is no longer there")
+        XCTAssertEqual(list.tops(200), [0, 50, 100], "a width nothing is known about: as at the last one")
+    }
+
+    /// SwiftUI asks about widths in any order and as often as it likes. An answer must not depend on what it asked before, or a page
+    /// that is asked twice a pass never comes to rest.
+    func testOneWidthDoesNotChangeTheAnswerAtAnother() {
+        let list = RowHeights<Int>()
+        let first = list.show([1, 2, 3], columns: 1, between: 0, guess: 60, size: 1)
+        for _ in 0..<3 {
+            for t in 0..<3 { list.learn(70, tile: t, page: 362); list.learn(88, tile: t, page: 362.5) }
+            XCTAssertEqual(list.tops(362), [0, 70, 140, 210]); XCTAssertEqual(list.tops(362.5), [0, 88, 176, 264]); XCTAssertEqual(list.tops(362), [0, 70, 140, 210])
+        }
+        // Not every width a page ever had is kept, and those that are know the rows the list had before.
+        for w in 0..<40 { list.learn(50, tile: 0, page: 100 + Double(w)) }
+        list.learn(70, tile: 0, page: 362)
+        XCTAssertNotEqual(list.show([3, 1], columns: 1, between: 0, guess: 60, size: 1), first)
+        XCTAssertEqual(list.tops(362), [0, 70, 140]); XCTAssertEqual(list.tops(139), [0, 50, 100])
     }
 
     func testARowOfTilesIsAsTallAsItsTallest() {
         let grid = RowHeights<Int>()
         _ = grid.show(Array(0..<7), columns: 3, between: 12, guess: 100, size: 1)
-        for (n, h) in [120.0, 140, 120, 120, 120, 120].enumerated() { grid.learn(h, tile: n, width: 112) }
-        XCTAssertEqual(grid.tops, [0, 152, 284, 426])
-        XCTAssertEqual(WallPlan.rows(grid.tops, from: 150, to: 290), 0..<3); XCTAssertEqual(WallPlan.rows(grid.tops, from: 160, to: 280), 1..<2)
+        for (n, h) in [120.0, 140, 120, 120, 120, 120].enumerated() { grid.learn(h, tile: n, page: 360) }
+        XCTAssertEqual(grid.tops(360), [0, 152, 284, 426])
+        XCTAssertEqual(WallPlan.rows(grid.tops(360), from: 150, to: 290), 0..<3); XCTAssertEqual(WallPlan.rows(grid.tops(360), from: 160, to: 280), 1..<2)
         _ = grid.show([], columns: 3, between: 12, guess: 100, size: 1)
-        XCTAssertEqual(grid.tops, [0]); XCTAssertEqual(WallPlan.rows(grid.tops, from: 0, to: 900), 0..<0)
+        XCTAssertEqual(grid.tops(360), [0]); XCTAssertEqual(WallPlan.rows(grid.tops(360), from: 0, to: 900), 0..<0)
     }
 
     /// A page that hasn't been laid out yet has no width.

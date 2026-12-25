@@ -46,7 +46,7 @@ struct CompareView: View {
                     }
                 }
             }
-            .padding(Metrics.margin)
+            .padding(Metrics.margin).pageWide()
         }
         .tint(theme.accent)
         .navigationTitle("Compare printings").navigationBarTitleDisplayMode(.inline)

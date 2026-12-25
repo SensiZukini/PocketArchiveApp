@@ -45,7 +45,7 @@ struct ScanReview: View {
                     if !sure.isEmpty { list(doubtful.isEmpty ? "Your scans" : "The rest", "Stamps are easy to miss in a picture, so check the versions.", sure) }
                 }
             }
-            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+            .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28).pageWide()
         }
         .tint(theme.accent)
         .background(theme.paper.ignoresSafeArea())
@@ -323,7 +323,7 @@ struct ScanItemSheet: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .padding(Metrics.margin)
+                    .padding(Metrics.margin).pageWide()
                 }
             }
             .tint(theme.accent)

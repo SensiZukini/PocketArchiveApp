@@ -35,6 +35,14 @@ import UIKit
         await page("Largest set", .explore) { self.model.open(.set(set)) }
         await scroll("Largest set")
         await page("Card with the most printings", .explore) { self.model.open(.card(card)) }
+        // Whatever stands beside the picture takes the room it has: the longest names of sets, and the longest tables of versions.
+        let named = c.words("SELECT group_concat(id, '|') FROM (SELECT MIN(cards.id) AS id FROM cards JOIN sets ON sets.id=cards.set_id GROUP BY set_id ORDER BY LENGTH(sets.english_name) DESC LIMIT 14)")
+        let versions = c.words("SELECT group_concat(card_id, '|') FROM (SELECT card_id FROM variants GROUP BY card_id ORDER BY COUNT(*) DESC LIMIT 4)")
+        for id in [named, versions].joined(separator: "|").split(separator: "|").map(String.init) {
+            model.popToRoot(.explore)
+            try? await Task.sleep(for: .seconds(0.6))
+            await step("Card \(id)", rest: 1) { self.model.open(.card(id)) }
+        }
         await page("Scenes and colors", .explore) { self.model.open(.page(.artwork)) }
         await page("Gallery, blue", .explore) { self.model.open(.gallery(ArtQuery(names: ["blue"]))) }
         await scroll("Gallery, blue")
@@ -187,7 +195,10 @@ import UIKit
 
     private func report(_ name: String) {
         let busy = watch.take().map { $0 * 1000 }
-        note("\(name) | longest \(Int(busy.max() ?? 0)) ms | over 100 ms: \(busy.filter { $0 > 100 }.count) | over 33 ms: \(busy.filter { $0 > 33 }.count) | in all \(Int(busy.reduce(0, +))) ms")
+        // A page wider than the screen would grow further each time it is laid out.
+        let wide = front().map(\.frame.width) ?? 0, screen = window?.bounds.width ?? 0
+        note("\(name) | longest \(Int(busy.max() ?? 0)) ms | over 100 ms: \(busy.filter { $0 > 100 }.count) | over 33 ms: \(busy.filter { $0 > 33 }.count) | in all \(Int(busy.reduce(0, +))) ms"
+             + (wide > screen + 0.01 ? " | TOO WIDE: \(wide) of \(screen) points" : ""))
     }
     private func note(_ line: String) { file.write(Data((line + "\n").utf8)) }
 }

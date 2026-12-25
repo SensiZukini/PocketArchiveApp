@@ -110,15 +110,18 @@ six example pages, once as photos and once as a live picture, and fails unless a
 straight on Macs (`tools/scanner-check/mac-tests.sh`), not in the iOS simulator: there, on an Intel Mac, Core ML answers the matcher with
 zeros and the picker with nonsense, while the same files are right on that Mac outside the simulator. Why is not known.
 
-What older Core ML gets wrong. macOS 26 on an Apple chip does all of it right, and the models are now written so that macOS 15 does too:
+What Core ML gets wrong. The first two are worked around, so that macOS 15 passes on both kinds of Mac. The third is open:
 
 - On an Apple chip's processor the matcher answered "not a number": a softmax over 16-bit numbers up to 64,000. `build_scanner.py` takes
   every row's largest number off first. On 54 real cards that changes nothing (cosine 1.0000; in 16 bits as close to the original as before).
 - On an Intel Mac the language model doesn't run in 16 bits, so it is kept in 32. That is also closer to the original: in 16 bits the app
   would have treated 10 of the 1,290 photographed cards differently.
-- On an Intel Mac with macOS 26 the check ends with an illegal instruction inside Apple's own `libBNNS`, called by Core ML, before any
-  answer arrives. macOS 15 on the same kind of Mac runs the same files and passes. No iPhone has an Intel processor. The job stays in the
-  list without counting, so that a corrected macOS shows by itself.
+- On macOS 26 the card finder ends the app inside Apple's own `libBNNS`, called by Core ML, before any answer arrives: on Intel Macs and
+  on Macs with an Apple chip. A separate check on an Apple chip (2026-12-25) tried it in many forms. Every one that takes pictures of
+  several sizes, as the scanner's does, crashed on every kind of processor. The one that takes a single size (960 × 1280) ran everywhere
+  and gave nearly the same answers (alike to 0.9999). So the next scanner pack should have a card finder for each picture size, and the
+  app pick the one that fits. The owner's iPhone ran the present one well; whether some iPhone with iOS 26 crashes like these Macs is
+  not known, as they are virtual and have no Neural Engine. The two jobs stay in the list without counting.
 
 Packs up to 2026-12-24 have both models in their old form, which finds the right cards on the owner's iPhone. An iPhone that runs that matcher
 on its processor under iOS 17 or 18 would find nothing; the app then says so. The new forms have not been on an iPhone yet.

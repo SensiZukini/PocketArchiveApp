@@ -153,52 +153,70 @@ final class LetterWidths {
 /// Where the rows of a long list are. Those that have been on the screen are as tall as they were then, and the others as tall as
 /// those on average. So nothing one has scrolled past ever moves again.
 ///
-/// SwiftUI may ask from another thread than the view that owns this.
+/// Heights belong to a width: SwiftUI may ask about several in turn, and what it learns at one never changes its answer at another.
+/// It may also ask from another thread than the view that owns this.
 final class RowHeights<ID: Hashable>: @unchecked Sendable {
     private let lock = NSLock()
     private var ids: [ID] = [], columns = 1, between = 0.0, guess = 0.0, size: AnyHashable?
-    /// How wide a tile is, in tenths of a point.
-    private var width = 0
-    /// By width and tile, also of tiles the list doesn't show at the moment.
-    private var known: [Int: [ID: Double]] = [:]
-    /// The same for the tiles it does show, in their order; less than nothing for one that isn't known.
-    private var now: [Double] = []
-    private var places: [Double]?
     private var version = 0
+
+    private struct Page {
+        /// In quarters of a point.
+        let width: Int
+        /// Also of tiles the list doesn't show at the moment.
+        var known: [ID: Double] = [:]
+        /// The same for the tiles it does show, in their order; less than nothing for one that isn't known.
+        var now: [Double]
+        var places: [Double]?
+    }
+    /// The widths heights are known for. The last one something was learned at comes first.
+    private var pages: [Page] = []
 
     /// What the list shows from now on, `columns` to a row. `guess` is how tall a row is, more or less, and `size` whatever else
     /// the heights depend on. Gives back a number that is another one after a change.
     func show(_ ids: [ID], columns: Int, between: Double, guess: Double, size: AnyHashable) -> Int {
         lock.lock(); defer { lock.unlock() }
-        if size != self.size { known = [:]; self.size = size; self.ids = [] }
+        if size != self.size { pages = []; self.size = size; self.ids = [] }
         if ids != self.ids || columns != self.columns || between != self.between {
             self.ids = ids; self.columns = max(columns, 1); self.between = between; self.guess = guess
-            recall(); version += 1
+            for p in pages.indices { let known = pages[p].known; pages[p].now = ids.map { known[$0] ?? -1 }; pages[p].places = nil }
+            version += 1
         }
         return version
     }
 
-    /// A tile was laid out and is this tall.
-    func learn(_ height: Double, tile: Int, width: Double) {
+    /// A tile was laid out on a page this wide and is this tall.
+    func learn(_ height: Double, tile: Int, page: Double) {
         lock.lock(); defer { lock.unlock() }
         guard ids.indices.contains(tile) else { return }
-        if Int(width * 10) != self.width { self.width = Int(width * 10); recall() }
-        guard now[tile] != height else { return }
-        now[tile] = height; known[self.width, default: [:]][ids[tile]] = height; places = nil
+        let width = Int((page * 4).rounded())
+        if pages.first?.width != width {
+            if let p = pages.firstIndex(where: { $0.width == width }) { pages.insert(pages.remove(at: p), at: 0) }
+            else { pages = [Page(width: width, now: Array(repeating: -1, count: ids.count))] + pages.prefix(3) }   // upright, sideways, and what a page is asked on its way
+        }
+        guard pages[0].now[tile] != height else { return }
+        pages[0].now[tile] = height; pages[0].known[ids[tile]] = height; pages[0].places = nil
     }
-    private func recall() { let heights = known[width] ?? [:]; now = ids.map { heights[$0] ?? -1 }; places = nil }
 
-    /// Where each row begins, and at the end where another one would.
-    var tops: [Double] {
+    /// Where each row begins on a page this wide, and at the end where another one would.
+    func tops(_ page: Double) -> [Double] {
         lock.lock(); defer { lock.unlock() }
-        if let places { return places }
+        let width = Int((page * 4).rounded())
+        // Where nothing is known about a width, the last one is the best guess.
+        guard let p = pages.firstIndex(where: { $0.width == width }) ?? pages.indices.first else { return tops([Double](repeating: -1, count: ids.count)) }
+        if let places = pages[p].places { return places }
+        let out = tops(pages[p].now)
+        pages[p].places = out
+        return out
+    }
+    private func tops(_ now: [Double]) -> [Double] {
         // A row is as tall as its tallest tile.
-        let rows = stride(from: 0, to: ids.count, by: columns).map { from in now[from..<min(from + columns, ids.count)].max() ?? -1 }
+        let rows = stride(from: 0, to: now.count, by: columns).map { from in now[from..<min(from + columns, now.count)].max() ?? -1 }
         let seen = rows.filter { $0 >= 0 }, usual = seen.isEmpty ? guess : seen.reduce(0, +) / Double(seen.count)
         var out: [Double] = [], y = 0.0
         out.reserveCapacity(rows.count + 1)
         for r in rows { out.append(y); y += (r < 0 ? usual : r) + between }
-        out.append(y); places = out
+        out.append(y)
         return out
     }
 }

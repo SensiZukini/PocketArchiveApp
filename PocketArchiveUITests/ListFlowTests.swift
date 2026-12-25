@@ -49,8 +49,15 @@ final class ListFlowTests: DemoCase {
         func at(_ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: edge, dy: y)) }
         if r.count == 4 {
             // Lets go once the card is there, as a finger does. Without the pause a slow Mac drops it while the other rows still move.
-            at(r[0].frame.midY).press(forDuration: 0.7, thenDragTo: at(r[2].frame.maxY - 6), withVelocity: .slow, thenHoldForDuration: 1); settle()
-            XCTAssertTrue(wait { order().first == first[1] }, "the first card was dragged down: \(order())")
+            // Now and then such a Mac hands the app the whole touch only when it is over. Then one drags again, as one would by hand.
+            var tries = 0
+            while tries < 3, order() == first {
+                tries += 1
+                at(r[0].frame.midY).press(forDuration: 1.2, thenDragTo: at(r[2].frame.maxY - 6), withVelocity: .slow, thenHoldForDuration: 1); settle()
+                _ = wait { order() != first }
+            }
+            print("TOP the card moved at try \(tries)")
+            XCTAssertEqual(order().first, first[1], "the first card was dragged down: \(order())")
         }
         let dragged = order()
         press(app.buttons["list-sort"]); shot(app, "s06-sort", wait: 0.6); press(app.buttons["The other way round"])

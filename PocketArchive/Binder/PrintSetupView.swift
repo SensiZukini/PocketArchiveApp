@@ -49,12 +49,12 @@ struct PrintSetupView: View {
         PaperNavigationStack {
             GeometryReader { g in
                 if type.isAccessibilitySize || g.size.height < 460 {
-                    ScrollView { VStack(spacing: 0) { preview(plan, height: 300); parts; panel(plan).padding(.bottom, 24) } }
+                    ScrollView { VStack(spacing: 0) { preview(plan, height: 300); parts; panel(plan).padding(.bottom, 24) }.pageWide() }
                 } else {
                     VStack(spacing: 0) {
                         preview(plan, height: max(200, g.size.height * 0.43))
                         parts
-                        ScrollView { panel(plan).padding(.bottom, 24) }
+                        ScrollView { panel(plan).padding(.bottom, 24).pageWide() }
                     }
                 }
             }

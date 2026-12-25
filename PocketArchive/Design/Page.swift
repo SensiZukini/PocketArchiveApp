@@ -38,6 +38,29 @@ extension View {
     func pageTitle(_ title: String) -> some View { modifier(PageTitle(title: title)) }
 }
 
+// MARK: As wide as the screen
+
+/// Is as wide as it is offered to be, whatever is in it. What is wider only reaches over the edge.
+///
+/// A scroll view is as wide as its content, and some things on a page are sized by the scroll view. A line of text may take a hair
+/// more than it was offered: then the page grew by that hair, the picture sized by the page grew with it, and so on without end.
+private struct Offered: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? size.width, height: size.height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: proposal.height))
+    }
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+}
+
+extension View {
+    /// For the content of every page that scrolls up and down: nothing on it can make the page wider than the screen.
+    func pageWide() -> some View { Offered { self } }
+}
+
 // MARK: Pages with tabs
 
 /// A page whose lower part has tabs. What the page is about stands above them; once they reach the top they stay there, so
@@ -78,7 +101,7 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
-                .id(pageStart)
+                .id(pageStart).pageWide()
             }
             .scrollDismissesKeyboard(.immediately)
             .startsOver(about, proxy)
