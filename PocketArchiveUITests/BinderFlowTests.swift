@@ -58,6 +58,17 @@ final class BinderFlowTests: DemoCase {
         func who(_ e: XCUIElement) -> String { e.label.components(separatedBy: ", ").dropFirst(3).joined(separator: ", ") }
         let first = who(a), second = who(b)
         XCTAssertFalse(app.buttons["spread-review"].isEnabled, "nothing to review yet")
+        // With every pocket taken and none chosen, a card from the search has nowhere to go, and that is said. With one chosen it goes there.
+        func find() {
+            tap(app, "Find a card")
+            let field = app.textFields["Name, set or number"]
+            XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); dismissKeyboardTip(app); field.typeText("eevee\n")
+            tap(app, "pick-english/legendary-treasures/rc14")
+        }
+        find(); XCTAssertTrue(app.alerts["Every pocket is taken"].waitForExistence(timeout: 8)); app.alerts.buttons["OK"].tap(); settle()
+        XCTAssertTrue(who(a) == first && who(b) == second, "nothing was replaced")
+        a.tap(); find(); XCTAssertTrue(wait { a.label.contains("Eevee") }, "the found card is in the chosen pocket: \(a.label)"); shot(app, "l21b-found", wait: 0.6)
+        tap(app, "Done with this pocket"); tap(app, "spread-undo"); XCTAssertTrue(wait { who(a) == first }, "and out of it again: \(who(a))")
         a.tap(); b.tap(); XCTAssertTrue(wait { who(a) == second && who(b) == first }, "the two change places: \(who(a)), \(who(b))")
         tap(app, "spread-review"); shot(app, "l22-what-changes", wait: 1); tap(app, "Back"); settle()
         tap(app, "spread-close"); shot(app, "l23-close", wait: 0.8); tap(app, "Keep it for later"); settle()
@@ -197,5 +208,10 @@ final class BinderFlowTests: DemoCase {
         XCTAssertTrue(take.waitForExistence(timeout: 5), "what is scanned already can come along"); shot(app, "n21-take-along"); take.tap(); settle()
         XCTAssertTrue(app.buttons["scan-first-page"].waitForExistence(timeout: 5), "how the chosen binder is filled opens under it"); shot(app, "n22-binder-chosen", wait: 1.5)
         tap(app, "scan-destination-done"); XCTAssertTrue(wait { app.buttons["scan-destination"].label.contains("151 illustration rares") }); shot(app, "n23-scanning-on", wait: 0.8)
+        // A binder made on the spot. The cards scanned so far may stay with the other one.
+        tap(app, "scan-destination"); tap(app, "scan-new-binder"); tap(app, "create-binder")
+        let stay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'No, '")).firstMatch
+        XCTAssertTrue(stay.waitForExistence(timeout: 8), "it asks about them again"); stay.tap(); settle()
+        tap(app, "scan-destination-done"); XCTAssertTrue(wait { app.buttons["scan-destination"].label.contains("My binder") }, app.buttons["scan-destination"].label)
     }
 }

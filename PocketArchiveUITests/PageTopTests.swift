@@ -48,18 +48,59 @@ final class PageTopTests: DemoCase {
         staysAtTop(one, "Pokédex", one.buttons["All regions"].firstMatch, [("Johto", { self.tap(one, "Johto") }), ("all", { self.tap(one, "All regions") })])
     }
 
-    /// From a place further down a page to a card and back, and to another tab and back.
-    func testComingBack() {
-        let app = launch(["-openRoute", "gallery:night"])
-        XCTAssertTrue(wait(20) { any(app, "gallery-count").exists && any(app, "gallery-count").label.contains("artwork") })
-        for _ in 0..<3 { app.swipeUp(velocity: 1200) }
-        Thread.sleep(forTimeInterval: 1.5)
-        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'")).allElementsBoundByIndex
-        guard let one = cards.first(where: { $0.isHittable && $0.frame.midY > 250 && $0.frame.midY < 600 }) else { return XCTFail("no card in the middle of the screen") }
-        let id = one.identifier, card = app.buttons[id].firstMatch, y = card.frame.minY
-        card.tap(); XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 10)); back(app)
-        XCTAssertTrue(wait { card.isHittable }, "\(id) is still in sight"); XCTAssertEqual(card.frame.minY, y, accuracy: 1, "back from the card")
-        tab(app, "pokedex"); settle(); tab(app, "explore"); settle()
-        XCTAssertTrue(card.isHittable); XCTAssertEqual(card.frame.minY, y, accuracy: 1, "back from another tab")
+    // MARK: Coming back
+
+    /// The buttons in the middle of the screen, all read in one go.
+    private func middle(_ app: XCUIApplication, _ id: String) -> [(id: String, label: String, frame: CGRect)] {
+        guard let page = try? app.snapshot() else { return [] }
+        var out: [(id: String, label: String, frame: CGRect)] = [], open: [XCUIElementSnapshot] = [page]
+        let screen = page.frame
+        while let e = open.popLast() {
+            if e.elementType == .button && e.identifier.hasPrefix(id) && e.frame.midY > 200 && e.frame.midY < 640 && e.frame.minX >= 0 && e.frame.maxX <= screen.maxX { out.append((e.identifier, e.label, e.frame)) }
+            open += e.children
+        }
+        return out.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+    }
+
+    /// Far down a page: something there is opened and left again, then another tab. Each time what was in the middle of the
+    /// screen has to be where it was.
+    private func comesBack(_ app: XCUIApplication, _ page: String, _ id: String, tab home: String, swipes: Int = 3) {
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", id)).firstMatch.waitForExistence(timeout: 20), page)
+        for _ in 0..<swipes { app.swipeUp(velocity: 1200) }
+        Thread.sleep(forTimeInterval: 2)
+        let before = middle(app, id)
+        guard let one = before.first(where: { $0.frame.midY > 300 && $0.frame.midY < 560 }) else { return XCTFail("\(page): nothing in the middle of the screen, but \(before.map(\.frame))") }
+        var seen = ["TOP back to \(page): \(one.frame.minY)"]
+        func stays(_ what: String) {
+            Thread.sleep(forTimeInterval: 1.5)
+            let now = middle(app, id).filter { $0.id == one.id && $0.label == one.label && $0.frame.minX == one.frame.minX }
+            let nearest = now.min { abs($0.frame.minY - one.frame.minY) < abs($1.frame.minY - one.frame.minY) }
+            seen.append("\(what) \(nearest.map { "\($0.frame.minY)" } ?? "gone")")
+            XCTAssertEqual(nearest?.frame.minY ?? -999, one.frame.minY, accuracy: 1, "\(page), \(what)")
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: one.frame.midX, dy: one.frame.midY)).tap()
+        settle(); settle(); XCTAssertFalse(middle(app, id).contains { $0.id == one.id && $0.label == one.label && $0.frame == one.frame }, "\(page): something opens")
+        back(app); stays("back from it")
+        let other = home == "pokedex" ? "artists" : "pokedex"
+        tab(app, other); settle(); tab(app, home); stays("back from another tab")
+        print(seen.joined(separator: ", ")); fflush(stdout)
+    }
+
+    func testComingBackToPictures() {
+        comesBack(launch(["-openRoute", "gallery:night"]), "Night", "card-", tab: "explore")
+        comesBack(launch(["-openSet", "english/base-set"]), "Base Set", "card-", tab: "explore")
+        comesBack(launch(["-openRoute", "species:25"]), "Pikachu", "card-", tab: "pokedex", swipes: 2)
+        let mine = launch(["-openRoute", "collection"])
+        comesBack(mine, "Collection", "card-", tab: "profile", swipes: 5)
+        for _ in 0..<8 { mine.swipeDown(velocity: 2500) }
+        tap(mine, "Show as a list"); comesBack(mine, "Collection as a list", "open-copy", tab: "profile", swipes: 5)
+    }
+
+    func testComingBackToPlaces() {
+        let app = launch()
+        tab(app, "pokedex"); comesBack(app, "Pokédex", "species-", tab: "pokedex", swipes: 5)
+        tab(app, "artists"); comesBack(app, "Artists", "artist-", tab: "artists", swipes: 4)
+        tab(app, "explore"); seek(app, app.buttons["all-sets"]).tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'All '")).firstMatch.waitForExistence(timeout: 8)); settle()
+        comesBack(app, "All sets", "set-", tab: "explore", swipes: 5)
     }
 }

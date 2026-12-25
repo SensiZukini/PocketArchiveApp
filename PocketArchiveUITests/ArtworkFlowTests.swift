@@ -22,6 +22,8 @@ final class ArtworkFlowTests: DemoCase {
         app.buttons["blind-skip"].tap(); at(3)
         app.buttons["blind-undo"].tap(); at(2)
         app.buttons["blind-save"].tap(); at(3)
+        tap(app, "open-picks"); XCTAssertTrue(app.navigationBars["Art picks"].waitForExistence(timeout: 8)); back(app); at(3)
+        XCTAssertTrue(app.buttons["blind-undo"].isEnabled, "it is still the same round")
         art.swipeLeft(); at(4)
         art.swipeRight(); at(5); shot(app, "k03-fifth")
         for n in 5...10 { app.buttons[n % 2 == 0 ? "blind-skip" : "blind-save"].tap(); if n < 10 { at(n + 1) } }
@@ -34,6 +36,11 @@ final class ArtworkFlowTests: DemoCase {
         for n in names { XCTAssertFalse(words.contains { $0.contains(n) }, "\(n) was given away while choosing") }
         XCTAssertFalse(words.contains { $0.contains("$") || $0.contains("€") }, "no price while choosing")
         shot(app, "k07-revealed-end")
+        let one = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'")).allElementsBoundByIndex.first { $0.isHittable }
+        guard let one else { return XCTFail("no revealed card on the screen") }
+        let id = one.identifier
+        one.tap(); XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 10)); back(app)
+        XCTAssertTrue(wait { app.buttons[id].firstMatch.isHittable }, "back from the card, the same round is still there"); XCTAssertTrue(contains(app, "You saved 6 of 10").exists)
         seek(app, app.buttons["blind-all-picks"]).tap()
         XCTAssertTrue(app.navigationBars["Art picks"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Saved (20)"].waitForExistence(timeout: 5), "14 from before and 6 new ones"); XCTAssertTrue(app.buttons["Skipped (5)"].exists)

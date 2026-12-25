@@ -101,6 +101,11 @@ final class ListFlowTests: DemoCase {
         tap(app, "Card-show mode"); XCTAssertTrue(app.navigationBars["Card-show mode"].waitForExistence(timeout: 8)); shot(app, "t06-card-show", wait: 0.8)
         back(app)
 
+        // A copy of a card that is wished for: one question, and no answer changes nothing.
+        seek(app, row.firstMatch).tap(); tap(app, "Open card"); tap(app, "add-to-collection"); tap(app, "confirm-add")
+        XCTAssertTrue(app.alerts["Mark as found?"].waitForExistence(timeout: 8)); shot(app, "t07-found-it"); app.alerts.buttons["Not now"].tap(); settle()
+        back(app); back(app); XCTAssertTrue(wait { row.count == 1 }, "still wished for")
+
         // A wish taken back on its own page.
         seek(app, row.firstMatch).tap()
         let remove = app.buttons["Remove from wishlist"]
