@@ -138,11 +138,11 @@ struct PrintSetupView: View {
 
     private var parts: some View {
         SegmentBar(selection: $part, segments: [Segment(value: .pages, title: "Pages"), Segment(value: .paper, title: "Paper"), Segment(value: .look, title: "Look")])
-            .padding(.horizontal, Metrics.margin).padding(.vertical, 12)
+            .padding(.horizontal, Metrics.margin).padding(.vertical, 10)
     }
 
     @ViewBuilder private func panel(_ plan: PrintSetup) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 16) {
             if let trouble = plan.trouble { if part == .pages { fit(plan, trouble) } else { fitLine(trouble) } }
             switch part {
             case .pages: pages(plan)
@@ -150,7 +150,7 @@ struct PrintSetupView: View {
             case .look: look(plan)
             }
         }
-        .padding(.horizontal, Metrics.margin).padding(.top, 4)
+        .padding(.horizontal, Metrics.margin).padding(.top, 2)
     }
 
     // MARK: Pages
