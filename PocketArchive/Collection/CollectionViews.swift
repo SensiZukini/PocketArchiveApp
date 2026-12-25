@@ -124,7 +124,7 @@ struct CollectionHome: View {
     private func figure(_ n: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(n).font(.number).lineLimit(1).minimumScaleFactor(0.5)
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.quiet).lineLimit(2).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }

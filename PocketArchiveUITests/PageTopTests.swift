@@ -96,6 +96,17 @@ final class PageTopTests: DemoCase {
         tap(mine, "Show as a list"); comesBack(mine, "Collection as a list", "open-copy", tab: "profile", swipes: 5)
     }
 
+    /// What someone searched for, after one of the cards was opened: the same place, the same words, and no keyboard over it.
+    func testComingBackToSearch() {
+        let app = launch()
+        tap(app, "explore-search")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); dismissKeyboardTip(app); field.typeText("151\n")
+        comesBack(app, "Search", "card-", tab: "explore", swipes: 4)
+        shot(app, "t02-back-to-search")
+        XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away"); XCTAssertEqual(field.value as? String, "151")
+    }
+
     func testComingBackToPlaces() {
         let app = launch()
         tab(app, "pokedex"); comesBack(app, "Pokédex", "species-", tab: "pokedex", swipes: 5)
