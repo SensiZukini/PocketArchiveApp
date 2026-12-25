@@ -150,11 +150,12 @@ struct BinderEditorContent: View {
     private func compose() {
         let (whole, spread, added) = SpreadDraft.of(m.layout, page: m.pageIndex, firstLeft: m.binder.firstPageLeft)
         let pages = spread.pages.map { whole.pages[$0] }
-        if var d = SpreadDrafts.standard.resume(m.binder.id, spread: spread, pages: Array(pages.prefix(spread.pages.count - added))) {
-            d.whole = whole; d.name = m.binder.name
-            composing = Composing(model: SpreadComposerModel(d, added: added, resumed: true))
+        if var d = SpreadDrafts.standard.resume(m.binder.id, pages: Array(pages.prefix(spread.pages.count - added))) {
+            d.name = m.binder.name; d.firstLeft = m.binder.firstPageLeft
+            let (now, added) = d.onto(m.layout)
+            composing = Composing(model: SpreadComposerModel(now, added: added))
         } else {
-            composing = Composing(model: SpreadComposerModel(SpreadDraft(id: m.binder.id, name: m.binder.name, isNew: false, mode: m.binder.mode, firstLeft: m.binder.firstPageLeft, whole: whole, left: spread.left, right: spread.right,
+            composing = Composing(model: SpreadComposerModel(SpreadDraft(binder: m.binder.id, name: m.binder.name, isNew: false, mode: m.binder.mode, firstLeft: m.binder.firstPageLeft, whole: whole, left: spread.left, right: spread.right,
                                                                          state: SpreadState(layout: BinderLayout(pages: pages)), source: .collection), added: added))
         }
     }

@@ -45,7 +45,7 @@ struct BinderListView: View {
         }
         .sheet(isPresented: $creating) { NewBinderSheet() }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { b in
-            Button("Delete binder", role: .destructive) { SpreadDrafts.standard.drop(binder: b.id); withAnimation { context.delete(b); drafts.removeAll { $0.id == b.id } } }
+            Button("Delete binder", role: .destructive) { SpreadDrafts.standard.drop(binder: b.id); withAnimation { context.delete(b); drafts.removeAll { $0.binder == b.id } } }
         } message: { _ in Text("Only the arrangement goes. Your collection stays as it is.") }
         .alert("Rename binder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { b in
             TextField("Name", text: $newName)
@@ -53,6 +53,7 @@ struct BinderListView: View {
             Button("Cancel", role: .cancel) {}
         }
         .onAppear { drafts = UnfinishedSpreads.load(binders) }
+        .onChange(of: model.selectedTab) { if $1 == .binders { drafts = UnfinishedSpreads.load(binders) } }   // begun on another tab
         .accessibilityIdentifier("binder-list")
     }
 

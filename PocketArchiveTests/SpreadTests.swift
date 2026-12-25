@@ -364,7 +364,7 @@ final class SpreadDraftTests: XCTestCase {
 
     private func draft(_ id: UUID, _ l: BinderLayout, page: Int, firstLeft: Bool = false) -> SpreadDraft {
         let o = SpreadDraft.of(l, page: page, firstLeft: firstLeft)
-        return SpreadDraft(id: id, name: "Test", isNew: false, mode: .custom, firstLeft: firstLeft, whole: o.whole, left: o.spread.left, right: o.spread.right,
+        return SpreadDraft(binder: id, name: "Test", isNew: false, mode: .custom, firstLeft: firstLeft, whole: o.whole, left: o.spread.left, right: o.spread.right,
                            state: SpreadState(layout: BinderLayout(pages: o.spread.pages.map { o.whole.pages[$0] })), source: .art(ArtQuery(scenes: ["beach"], colors: ["blue"])))
     }
 
@@ -374,19 +374,72 @@ final class SpreadDraftTests: XCTestCase {
         XCTAssertEqual(SpreadDraft.of(l, page: 0, firstLeft: false).spread, Spread(left: nil, right: 0)); XCTAssertEqual(SpreadDraft.of(BinderLayout(), page: 0, firstLeft: true).added, 2)
     }
 
-    func testDraftsAreKeptForEachPairOfPages() throws {
-        let store = SpreadDrafts(url: folder.appendingPathComponent("d.json")), id = UUID(), l = binder(pages: 5, cards: 30)
+    func testEveryDesignIsKeptByItself() throws {
+        let store = SpreadDrafts(folder: folder), id = UUID(), l = binder(pages: 5, cards: 30)
         var a = draft(id, l, page: 1); let b = draft(id, l, page: 3), other = draft(UUID(), l, page: 1)
         for d in [a, b, other] { store.keep(d) }
         a.state.put(ref(77), at: at(0, 0)); a.changed = Date().addingTimeInterval(5); store.keep(a)
         XCTAssertEqual(store.all().count, 3); XCTAssertEqual(store.all().first?.state, a.state)
-        XCTAssertEqual(store.resume(id, spread: a.spread, pages: Array(l.pages[1...2]))?.state, a.state)
+        XCTAssertEqual(store.resume(id, pages: Array(l.pages[1...2]))?.state, a.state)
         XCTAssertEqual(store.all().first?.source, a.source)
         var changed = l; changed.pages[1].slots[0].ref = nil
-        XCTAssertNil(store.resume(id, spread: a.spread, pages: Array(changed.pages[1...2])), "the binder changed since")
-        store.drop(a); XCTAssertNil(store.resume(id, spread: a.spread, pages: Array(l.pages[1...2]))); XCTAssertNotNil(store.resume(id, spread: b.spread, pages: Array(l.pages[3...4])))
-        store.drop(binder: id); XCTAssertEqual(store.all().map(\.id), [other.id])
-        store.drop(other); XCTAssertFalse(FileManager.default.fileExists(atPath: store.url.path))
+        XCTAssertNil(store.resume(id, pages: Array(changed.pages[1...2])), "the binder changed since")
+        var again = draft(id, l, page: 1); again.state.put(ref(78), at: at(0, 1)); again.changed = Date().addingTimeInterval(9); store.keep(again)
+        XCTAssertEqual(store.all().filter { $0.binder == id }.count, 3, "another design of the same pages doesn't replace the first")
+        store.drop(again); XCTAssertEqual(store.resume(id, pages: Array(l.pages[1...2]))?.state, a.state)
+        try Data("?".utf8).write(to: folder.appendingPathComponent("broken.json")); XCTAssertEqual(store.all().count, 3, "a file that can't be read costs only itself")
+        store.drop(a); XCTAssertNil(store.resume(id, pages: Array(l.pages[1...2]))); XCTAssertNotNil(store.resume(id, pages: Array(l.pages[3...4]))); XCTAssertNil(store.resume(id, pages: []))
+        store.drop(binder: id); XCTAssertEqual(store.all().map(\.binder), [other.binder])
+        store.drop(other); XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testADesignFindsItsPagesAgain() {
+        let store = SpreadDrafts(folder: folder), l = binder(pages: 5, cards: 45)
+        var d = draft(UUID(), l, page: 1); d.state.move(at(0, 0), to: at(1, 0)); store.keep(d)
+        let kept = store.all()[0]
+        XCTAssertEqual(kept.whole.pages.map(\.id), l.pages[1...2].map(\.id), "the binder's other pages aren't written down with it")
+        // Two pages came in before it.
+        var now = l; BinderEngine.addPage(&now, at: 0); BinderEngine.addPage(&now, at: 0)
+        var (here, added) = kept.onto(now), saved = here.saved(into: now)
+        XCTAssertEqual(here.spread, Spread(left: 3, right: 4)); XCTAssertEqual(added, 0)
+        XCTAssertEqual(saved.pages.indices.filter { saved.pages[$0] != now.pages[$0] }, [3, 4], "only its own pages change")
+        XCTAssertEqual(saved.pages[4].slots[0].ref, ref(9)); XCTAssertEqual(saved.tray, []); XCTAssertEqual(saved.pages.count, 7)
+        // One of its pages was deleted, and another one moved up. That one isn't touched; the deleted one comes back at the end.
+        now = l; BinderEngine.deletePage(&now, 2)
+        (here, added) = kept.onto(now); saved = here.saved(into: now)
+        XCTAssertEqual(here.spread, Spread(left: 1, right: 4)); XCTAssertEqual(added, 1)
+        XCTAssertEqual(Array(saved.pages[2...3]), Array(now.pages[2...3])); XCTAssertEqual(saved.tray, [], "its cards leave the tray again"); XCTAssertEqual(saved.pages[4].name, "Page 5")
+        XCTAssertEqual(Set(saved.placedRefs.map(\.key)), Set(l.placedRefs.map(\.key)))
+    }
+
+    func testNewPagesStayNewWhileTheBinderGrows() {
+        let l = binder(pages: 3, cards: 27)
+        var whole = l; let made = BinderEngine.addSpread(&whole, columns: 2, rows: 2, firstLeft: false).spread
+        var d = SpreadDraft(binder: UUID(), name: "Test", isNew: false, mode: .custom, firstLeft: false, whole: whole, left: made.left, right: made.right,
+                            state: SpreadState(layout: BinderLayout(pages: made.pages.map { whole.pages[$0] })), source: .seed)
+        d.state.put(ref(60), at: at(0, 0))
+        XCTAssertEqual(d.onto(l).draft.spread, made); XCTAssertEqual(d.onto(l).added, 2)
+        // Meanwhile another two new pages were filled, then one more.
+        var now = l; BinderEngine.addSpread(&now, columns: 3, rows: 3, firstLeft: false); now.pages[3].slots[0].ref = ref(50)
+        for (pages, extra) in [(5, 0), (6, 1)] {
+            while now.pages.count < pages { BinderEngine.addPage(&now) }
+            let (here, added) = d.onto(now), saved = here.saved(into: now)
+            XCTAssertEqual(added, 2 + extra); XCTAssertEqual(Array(saved.pages.prefix(pages)), now.pages, "what is there stays")
+            XCTAssertTrue(BinderEngine.spreads(saved.pages.count, firstLeft: false).contains(here.spread), "they face each other"); XCTAssertEqual(here.spread.left, pages + extra)
+            XCTAssertEqual(saved.pages[pages + extra].slots[0].ref, ref(60)); XCTAssertEqual(saved.pages[pages + extra].name, "Page \(pages + extra + 1)"); XCTAssertEqual(saved.pages[pages + extra].capacity, 4)
+        }
+    }
+
+    func testCardsThatCameMeanwhileLieBesideTheDesign() {
+        let l = binder(pages: 2, cards: 12)
+        var d = draft(UUID(), l, page: 1); d.state.put(ref(70), at: at(0, 5)); d.state.put(ref(71), at: at(1, 0))
+        // The scanner filled a pocket and started the facing page.
+        var now = l; BinderEngine.addPage(&now); now.pages[1].slots[3].ref = ref(80); now.pages[2].slots[0].ref = ref(81)
+        var (here, added) = d.onto(now)
+        XCTAssertEqual(added, 0); XCTAssertEqual(here.spread, Spread(left: 1, right: 2)); XCTAssertEqual(here.state.layout.tray, [ref(80), ref(81)])
+        XCTAssertEqual(here.saved(into: now).tray, [ref(80), ref(81)], "in the binder's tray if they aren't placed"); XCTAssertEqual(here.saved(into: now).pages[2].id, now.pages[2].id)
+        XCTAssertEqual(here.onto(now).draft.state, here.state, "once is enough")
+        here.state.put(ref(81), at: at(1, 1)); XCTAssertEqual(here.saved(into: now).tray, [ref(80)]); added = here.saved(into: now).placedRefs.count; XCTAssertEqual(added, 15)
     }
 
     func testAFacingPageOnlyJoinsTheBinderWhenSaved() {

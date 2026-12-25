@@ -8,7 +8,7 @@ import SwiftData
     static func wipe() {
         #if targetEnvironment(simulator)
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        for name in ["PocketArchive.store", "PocketArchive.store-shm", "PocketArchive.store-wal", "Scans", "spread-drafts.json"] { try? FileManager.default.removeItem(at: support.appendingPathComponent(name)) }
+        for name in ["PocketArchive.store", "PocketArchive.store-shm", "PocketArchive.store-wal", "Scans", "Spreads"] { try? FileManager.default.removeItem(at: support.appendingPathComponent(name)) }
         #endif
     }
 

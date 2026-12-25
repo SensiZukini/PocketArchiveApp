@@ -7,9 +7,8 @@ import SwiftData
 @Observable @MainActor
 final class SpreadComposerModel {
     private(set) var draft: SpreadDraft
-    /// Empty pages this spread needs so that two really face each other.
+    /// Pages that saving adds to the binder.
     let added: Int
-    let resumed: Bool
     private(set) var history = History<SpreadState>()
     var selected: SlotAddress?
     /// One page large, or nil for both.
@@ -21,8 +20,8 @@ final class SpreadComposerModel {
     private(set) var onlyWay = false                     // another try was asked for, and there is none
     private let drafts: SpreadDrafts
 
-    init(_ draft: SpreadDraft, added: Int = 0, resumed: Bool = false, drafts: SpreadDrafts = .standard) {
-        self.draft = draft; self.added = added; self.resumed = resumed; self.drafts = drafts
+    init(_ draft: SpreadDraft, added: Int = 0, drafts: SpreadDrafts = .standard) {
+        self.draft = draft; self.added = added; self.drafts = drafts
     }
 
     var state: SpreadState { draft.state }
@@ -44,7 +43,6 @@ final class SpreadComposerModel {
     func undo() { if let s = history.undo(draft.state) { draft.state = s; selected = nil; keep() } }
     func redo() { if let s = history.redo(draft.state) { draft.state = s; selected = nil; keep() } }
     func forget() { drafts.drop(draft) }
-    func startOver() { change { $0 = SpreadState(layout: BinderLayout(pages: self.draft.before)) }; selected = nil }
 
     /// Tap a card, then the pocket it goes to. Tapping an empty pocket chooses it for the next card from below.
     func tap(_ a: SlotAddress) {
@@ -71,10 +69,6 @@ final class SpreadComposerModel {
     func togglePin(_ a: SlotAddress) { change { $0.togglePin(a) } }
     func pinSuggested() { change { s in s.pinned.formUnion(s.suggested.filter { i in s.layout.pages.contains { $0.slots.contains { $0.id == i && $0.ref != nil } } }) } }
     func clearSuggested() { change { $0.clearSuggested() }; selected = nil }
-    func setPockets(columns: Int, rows: Int) {
-        change { s in for p in s.layout.pages.indices { BinderEngine.setLayout(&s.layout, page: p, columns: columns, rows: rows) }; s.said = nil }
-        selected = nil
-    }
     func whereIs(_ c: SpreadCard) -> SlotAddress? { BinderEngine.addresses(layout).first { a in slot(a)?.ref.flatMap { known[$0.key]?.art } == c.art } }
 
     // MARK: Cards

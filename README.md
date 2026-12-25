@@ -44,7 +44,7 @@ says how many of them an app with that pack needs; `--only-new` writes just thos
 Copy the `.papack` file, or its parts, to the iPhone using any of:
 
 - **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone tap the file once so it downloads.
-- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install** button, no file picker needed.
+- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install** button, no file picker needed (for a pack older than the installed one it only offers to delete the files).
 - **USB drive** attached to the iPhone.
 
 Then in the app: **Profile → Settings (the gear) → Data status → Choose pack files.** You can pick several at once. The import checks free

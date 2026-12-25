@@ -112,7 +112,8 @@ struct SpreadState: Codable, Hashable {
 
 /// A spread that isn't saved yet. It is written down after every change, so closing the app loses nothing.
 struct SpreadDraft: Codable, Identifiable {
-    var id: UUID                    // of the binder, or of the one that saving will make
+    var id = UUID()                 // its own: there can be several designs for one binder, even for the same pages
+    var binder: UUID                // the binder, or the one that saving will make
     var name: String
     var isNew: Bool
     var mode: BinderMode
@@ -126,7 +127,6 @@ struct SpreadDraft: Codable, Identifiable {
     var changed = Date()
 
     var spread: Spread { Spread(left: left, right: right) }
-    var key: String { "\(id) \(left ?? -1) \(right ?? -1)" }
     /// The pages as they were.
     var before: [BinderPage] { spread.pages.compactMap { whole.pages[safe: $0] } }
     var isChanged: Bool { state.layout.pages.map { $0.slots.map(\.ref) } != before.map { $0.slots.map(\.ref) } || state.layout.pages.map(\.capacity) != before.map(\.capacity) }
@@ -138,12 +138,39 @@ struct SpreadDraft: Codable, Identifiable {
         return BinderEngine.merge(l, spread: spread, pages: state.layout.pages)
     }
 
-    /// The same draft on the binder as it is now, so the review shows what saving really changes.
+    /// The same design on the binder as it is now, so the review shows what saving really changes. Its pages are found by what
+    /// they are, not by their numbers: others may have come in or moved since. One the binder doesn't have goes to the end.
     func onto(_ now: BinderLayout) -> (draft: SpreadDraft, added: Int) {
         var d = self
         d.whole = now
-        while d.whole.pages.count <= spread.pages.max() ?? 0, let next = whole.pages[safe: d.whole.pages.count] { d.whole.pages.append(next) }
+        let old = before
+        var at = old.map { p in now.pages.firstIndex { $0.id == p.id } }
+        if old.count == 2, at[1] == nil, old[1].slots.allSatisfy({ $0.ref == nil }), let l = at[0], let r = BinderEngine.spread(of: l, count: now.pages.count, firstLeft: firstLeft).right, r != l {
+            at[1] = r   // it was to be added, and by now the binder has a page there
+            d.state.layout.pages[1].id = now.pages[r].id; d.state.layout.pages[1].name = now.pages[r].name
+        }
+        // Cards that came onto the pages meanwhile lie beside the design until they are placed.
+        let met = Set((old.flatMap(\.slots).compactMap(\.ref) + state.layout.placedRefs + state.layout.tray).map(\.key))
+        d.state.layout.tray += at.compactMap { $0 }.flatMap { now.pages[$0].slots.compactMap(\.ref) }.filter { !met.contains($0.key) }
+        // Two new pages only face each other if the first of them is a left-hand one.
+        if old.count == 2, at.allSatisfy({ $0 == nil }), (now.pages.count % 2 == 0) != firstLeft { BinderEngine.addPage(&d.whole, columns: old[0].columns, rows: old[0].rows) }
+        for i in at.indices where at[i] == nil {
+            BinderEngine.addPage(&d.whole, columns: old[i].columns, rows: old[i].rows)
+            let n = d.whole.pages.count - 1
+            d.whole.pages[n].id = old[i].id; at[i] = n
+            if old[i].name.hasPrefix("Page ") { d.state.layout.pages[i].name = d.whole.pages[n].name } else { d.whole.pages[n].name = old[i].name }
+        }
+        if left == nil { d.right = at.first ?? nil } else { d.left = at.first ?? nil; d.right = at.count > 1 ? at[1] : nil }
         return (d, d.whole.pages.count - now.pages.count)
+    }
+
+    /// Without the binder's other pages. They are looked up when the design is taken up again.
+    fileprivate var alone: SpreadDraft {
+        var d = self
+        let pages = before
+        d.whole = BinderLayout(pages: pages)
+        if left == nil { d.right = 0 } else { d.left = 0; d.right = right.map { _ in 1 } }
+        return d
     }
 
     /// The two pages side by side that hold page `page` of a binder. A last page without a facing one gets it: an empty
@@ -160,27 +187,27 @@ struct SpreadDraft: Codable, Identifiable {
     }
 }
 
-/// Unsaved spreads, one for each pair of pages.
+/// Unsaved spreads, the latest first. Each is a file of its own, so writing one down never touches another.
 struct SpreadDrafts {
-    let url: URL
-    static var standard = SpreadDrafts(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("spread-drafts.json"))
+    let folder: URL
+    static var standard = SpreadDrafts(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Spreads"))
 
     func all() -> [SpreadDraft] {
-        guard let d = try? Data(contentsOf: url), let list = try? JSONDecoder().decode([SpreadDraft].self, from: d) else { return [] }
-        return list.sorted { $0.changed > $1.changed }
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap { f in (try? Data(contentsOf: f)).flatMap { try? JSONDecoder().decode(SpreadDraft.self, from: $0) } }.sorted { $0.changed > $1.changed }
     }
-    func keep(_ d: SpreadDraft) { write([d] + all().filter { $0.id != d.id || $0.spread != d.spread }) }
-    func drop(_ d: SpreadDraft) { write(all().filter { $0.id != d.id || $0.spread != d.spread }) }
+    func keep(_ d: SpreadDraft) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(d.isNew ? d : d.alone).write(to: file(d), options: .atomic)
+    }
+    func drop(_ d: SpreadDraft) { try? FileManager.default.removeItem(at: file(d)) }
     /// The binder is gone, and with it what was planned for it.
-    func drop(binder id: UUID) { write(all().filter { $0.id != id }) }
-    private func write(_ list: [SpreadDraft]) {
-        if list.isEmpty { try? FileManager.default.removeItem(at: url); return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(Array(list.prefix(12))).write(to: url, options: .atomic)
-    }
-    /// A draft can only be taken up again while the pages it started from are still what is in the binder.
-    /// `pages` are the ones the binder has; a facing page that the draft added is not among them.
-    func resume(_ id: UUID, spread: Spread, pages: [BinderPage]) -> SpreadDraft? {
-        all().first { d in d.id == id && d.spread == spread && Array(d.before.prefix(pages.count)) == pages }
+    func drop(binder: UUID) { for d in all() where d.binder == binder { drop(d) } }
+    private func file(_ d: SpreadDraft) -> URL { folder.appendingPathComponent(d.id.uuidString + ".json") }
+
+    /// The design that was begun on these pages, if they are still as they were then. `pages` are the ones the binder has;
+    /// a facing page that the design added is not among them.
+    func resume(_ binder: UUID, pages: [BinderPage]) -> SpreadDraft? {
+        pages.isEmpty ? nil : all().first { d in d.binder == binder && Array(d.before.prefix(pages.count)) == pages }
     }
 }

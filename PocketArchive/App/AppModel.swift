@@ -73,7 +73,7 @@ final class AppModel {
         #if DEBUG
         if launch.keepData && launch.resetData { DemoCollection.wipe() }   // before anything is read
         #endif
-        if launch.inMemory { SpreadDrafts.standard = SpreadDrafts(url: FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString).json")) }
+        if launch.inMemory { SpreadDrafts.standard = SpreadDrafts(folder: FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)")) }
         basket = ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
         installer.onInstalled = { [weak self] in self?.reloadCatalog() }
         reloadCatalog()

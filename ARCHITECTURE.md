@@ -14,7 +14,7 @@
   `UserList`, `ActivityEvent`, `UserProfile`, `ImageReport`, `ArtPick` (a decision about an artwork: saved, skipped, still secret).
   Every field has a default so new versions migrate; `PersistenceTests` open a store that build 47 wrote.
   If a store fails to open, it is moved aside, never deleted. Two things live in files beside the store: scans that wait
-  (`Scans/`) and spreads being designed (`spread-drafts.json`).
+  (`Scans/`) and spreads being designed (`Spreads/`, one file each).
 
 Identity: species, cards (printings), variants, paintings (shared artwork), images, artists and owned copies are
 separate records linked by canonical ids. Nothing is derived from filenames or translated names.

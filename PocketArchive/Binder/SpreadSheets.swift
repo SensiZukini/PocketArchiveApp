@@ -38,7 +38,7 @@ struct SpreadStart: View {
 
     var body: some View {
         Group {
-            if let saved { SpreadSaved(binder: saved.binder, before: saved.before, draft: saved.draft, close: { dismiss() }) }
+            if let saved { SpreadSaved(binder: saved.binder, before: saved.before, draft: saved.draft, again: { withAnimation(.snappy) { self.saved = nil } }, close: { dismiss() }) }
             else if let m = composing { SpreadComposer(m, save: finish, close: { dismiss() }).id(ObjectIdentifier(m)) }
             else if let seed { choosing(seed) }
             else { theme.paper.ignoresSafeArea() }
@@ -49,10 +49,11 @@ struct SpreadStart: View {
 
     /// Goes on with it on the binder as it is by now.
     private func resume(_ d: SpreadDraft) {
-        guard let b = binders.first(where: { $0.id == d.id }) else { composing = SpreadComposerModel(d, resumed: true); return }
-        var (now, added) = d.onto(b.layout)
-        now.name = b.name
-        composing = SpreadComposerModel(now, added: added, resumed: true)
+        guard let b = binders.first(where: { $0.id == d.binder }) else { composing = SpreadComposerModel(d); return }
+        var d = d
+        d.name = b.name; d.firstLeft = b.firstPageLeft
+        let (now, added) = d.onto(b.layout)
+        composing = SpreadComposerModel(now, added: added)
     }
 
     private func choosing(_ seed: BinderSeed) -> some View {
@@ -105,30 +106,30 @@ struct SpreadStart: View {
     private func startNew() {
         var l = BinderLayout()
         let (s, _) = BinderEngine.addSpread(&l, columns: columns, rows: rows, firstLeft: firstLeft)
-        compose(SpreadDraft(id: UUID(), name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "My binder" : name, isNew: true, mode: .custom, firstLeft: firstLeft, whole: l, left: s.left, right: s.right,
+        compose(SpreadDraft(binder: UUID(), name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "My binder" : name, isNew: true, mode: .custom, firstLeft: firstLeft, whole: l, left: s.left, right: s.right,
                             state: SpreadState(layout: BinderLayout(pages: s.pages.map { l.pages[$0] })), source: .seed))
     }
     private func open(_ b: Binder, _ page: Int?) {
         var l = b.layout, spread: Spread
         if let page { (l, spread, _) = SpreadDraft.of(l, page: page, firstLeft: b.firstPageLeft) }
         else { spread = BinderEngine.addSpread(&l, columns: l.pages.last?.columns ?? 3, rows: l.pages.last?.rows ?? 3, firstLeft: b.firstPageLeft).spread }
-        compose(SpreadDraft(id: b.id, name: b.name, isNew: false, mode: b.mode, firstLeft: b.firstPageLeft, whole: l, left: spread.left, right: spread.right,
-                            state: SpreadState(layout: BinderLayout(pages: spread.pages.map { l.pages[$0] })), source: .seed))
+        compose(SpreadDraft(binder: b.id, name: b.name, isNew: false, mode: b.mode, firstLeft: b.firstPageLeft, whole: l, left: spread.left, right: spread.right,
+                            state: SpreadState(layout: BinderLayout(pages: spread.pages.map { l.pages[$0] })), source: .seed), added: l.pages.count - b.layout.pages.count)
     }
-    private func compose(_ d: SpreadDraft) {
+    private func compose(_ d: SpreadDraft, added: Int = 0) {
         var d = d
         d.seed = seed?.cards.map(\.id) ?? []; d.seedTitle = seed?.title ?? ""
-        withAnimation(.snappy) { composing = SpreadComposerModel(d) }
+        withAnimation(.snappy) { composing = SpreadComposerModel(d, added: added) }
     }
 
     private func finish(_ d: SpreadDraft) {
-        if let b = binders.first(where: { $0.id == d.id }) {
+        if let b = binders.first(where: { $0.id == d.binder }) {
             let before = b.layout
             b.layout = d.saved(into: before)
             withAnimation(.snappy) { saved = Saved(binder: b, before: before, draft: d) }
         } else {
             let b = Binder(name: d.name, mode: d.mode)
-            b.id = d.id; b.firstPageLeft = d.firstLeft; b.layout = d.saved(into: BinderLayout())
+            b.id = d.binder; b.firstPageLeft = d.firstLeft; b.layout = d.saved(into: BinderLayout())
             context.insert(b)
             withAnimation(.snappy) { saved = Saved(binder: b, before: nil, draft: d) }
         }
@@ -143,21 +144,30 @@ struct UnfinishedSpreads: View {
     @State private var opened: SpreadDraft?
     @State private var dropping: SpreadDraft?
 
-    static func load(_ binders: [Binder]) -> [SpreadDraft] { SpreadDrafts.standard.all().filter { d in d.isNew || binders.contains { $0.id == d.id } } }
+    static func load(_ binders: [Binder]) -> [SpreadDraft] { SpreadDrafts.standard.all().filter { d in d.isNew || binders.contains { $0.id == d.binder } } }
+    /// Where in its binder a design goes, by the binder's pages as they are now.
+    private func place(_ d: SpreadDraft, in b: Binder?) -> String {
+        guard let b else { return "New binder" }
+        var d = d
+        d.firstLeft = b.firstPageLeft
+        let (now, added) = d.onto(b.layout)
+        return added > 1 ? "Two new pages" : now.spread.title
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Unfinished", subtitle: "Pages you're designing. They join a binder when you save.")
             RowPanel {
-                ForEach(drafts, id: \.key) { d in
+                ForEach(drafts) { d in
+                    let binder = binders.first { $0.id == d.binder }
                     HStack(spacing: 0) {
                         Button { opened = d } label: {
                             HStack(spacing: 14) {
                                 OpenBinder(pages: d.state.layout.pages, spread: d.spread, small: true) { _, slot in SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true, maxPixel: 60) }
                                     .frame(width: 104, height: 74)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(binders.first { $0.id == d.id }?.name ?? d.name).font(.body.weight(.medium)).lineLimit(1)
-                                    Text("\(d.isNew ? "New binder" : d.spread.title), \(cardCount(d.state.layout.placedRefs.count))").font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+                                    Text(binder?.name ?? d.name).font(.body.weight(.medium)).lineLimit(1)
+                                    Text("\(place(d, in: binder)), \(cardCount(d.state.layout.placedRefs.count))").font(.footnote).foregroundStyle(.quiet).lineLimit(1)
                                     Text(d.changed, format: .relative(presentation: .named)).font(.footnote).foregroundStyle(.quiet)
                                 }
                                 Spacer(minLength: 0)
@@ -168,7 +178,7 @@ struct UnfinishedSpreads: View {
                         Menu { Button("Discard…", systemImage: "trash", role: .destructive) { dropping = d } } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
                             .padding(.trailing, 6).accessibilityLabel("Options for this spread")
                     }
-                    if d.key != drafts.last?.key { RowDivider(inset: 132) }
+                    if d.id != drafts.last?.id { RowDivider(inset: 132) }
                 }
             }
         }
@@ -220,6 +230,8 @@ private struct SpreadSaved: View {
     let binder: Binder
     let before: BinderLayout?
     let draft: SpreadDraft
+    /// Back to designing, after taking it back.
+    let again: () -> Void
     let close: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
@@ -231,7 +243,8 @@ private struct SpreadSaved: View {
             PageColumn(spacing: 20) {
                 VStack(alignment: .leading, spacing: 3) {
                     Lettering(undone ? "Taken back" : "Saved", .hero)
-                    Text(undone ? (before == nil ? "The new binder is gone again." : "“\(binder.name)” is as it was before.") : "\(draft.spread.title) of “\(binder.name)”").font(.subheadline).foregroundStyle(.quiet)
+                    Text(undone ? (before == nil ? "The new binder is gone again." : "“\(binder.name)” is as it was before.") + " Your design waits under Unfinished, on the Binders page." : "\(draft.spread.title) of “\(binder.name)”")
+                        .font(.subheadline).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 OpenBinder(pages: undone ? draft.before : draft.state.layout.pages, spread: draft.spread) { _, slot in
                     SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true)
@@ -242,13 +255,23 @@ private struct SpreadSaved: View {
                         Button { close(); app.open(binder, page: draft.spread.pages.first ?? 0) } label: { Label("Open binder", systemImage: "book.closed") }.buttonStyle(.softPill).accessibilityIdentifier("spread-open-binder")
                         Button { printing = true } label: { Label("Print inserts", systemImage: "printer") }.buttonStyle(.softPill)
                     }
-                    Button { if let before { binder.layout = before } else { context.delete(binder) }; withAnimation { undone = true } } label: { Text("Undo").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).hitTarget() }.accessibilityIdentifier("spread-take-back")
+                    Button(action: takeBack) { Text("Undo").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).hitTarget() }.accessibilityIdentifier("spread-take-back")
+                } else {
+                    Button(action: again) { Label("Go on designing", systemImage: "book.pages") }.buttonStyle(.softPill).accessibilityIdentifier("spread-again")
                 }
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close).accessibilityIdentifier("spread-done") } }
         }
         .sheet(isPresented: $printing) { PrintSetupView(binder: binder, layout: binder.layout, preselected: draft.spread.pages) }
         .sensoryFeedback(.success, trigger: undone)
+    }
+
+    /// The binder is as it was, and the design is unfinished again.
+    private func takeBack() {
+        SpreadDrafts.standard.keep(draft)
+        if let before { binder.layout = before } else { context.delete(binder) }
+        try? context.save()
+        withAnimation { undone = true }
     }
 }
 
@@ -318,7 +341,8 @@ struct SpreadReview: View {
         if !diff.removed.isEmpty { out.append(Line(symbol: "tray.circle.fill", color: theme.accent, title: "\(cardCount(diff.removed.count)) taken off the page", detail: "\(names(diff.removed)). \(diff.removed.count == 1 ? "It stays" : "They stay") in the binder's tray.")) }
         let grid = m.draft.before.map { "\($0.columns) × \($0.rows)" }, now = m.layout.pages.map { "\($0.columns) × \($0.rows)" }
         if grid != now { out.append(Line(symbol: "square.grid.3x3.fill", color: theme.accent, title: "Pockets: \(now.first ?? "")", detail: "Before: \(grid.first ?? "")")) }
-        if m.added > 0 && !m.draft.isNew { out.append(Line(symbol: "doc.badge.plus", color: theme.accent, title: "\(plural(m.added, "page")) added", detail: "So that two pages face each other.")) }
+        if m.added > 0 && !m.draft.isNew { out.append(Line(symbol: "doc.badge.plus", color: theme.accent, title: "\(plural(m.added, "page")) added",
+                                                                      detail: m.added == 1 ? "So that two pages face each other." : "At the end of the binder." + (m.added > 2 ? " One stays empty, so that the two you designed lie side by side." : ""))) }
         let refs = m.refs, have = refs.filter(status.isOwned).count
         out.append(Line(symbol: "checkmark.seal.fill", color: theme.gold, title: refs.isEmpty ? "Both pages are empty" : have == refs.count ? "All \(refs.count) cards are yours" : "\(have) of \(refs.count) cards are yours", detail: have < refs.count ? "\(refs.count - have) still to find" : nil))
         return out

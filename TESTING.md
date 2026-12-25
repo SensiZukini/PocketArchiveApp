@@ -9,6 +9,7 @@
 | Printing: the finished PDF, measured: paper size, cards of 63 × 88 mm, calibration sheet, the words on an overview | `PocketArchiveTests/PrintPDFTests.swift` | iOS Simulator (CI) |
 | Discovery: scenes, colors, order, one entry per artwork, blind rounds | `PocketArchiveTests/ArtworkTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Composer: spreads, suggestions, pins, undo, drafts, saving | `PocketArchiveTests/SpreadTests.swift` | iOS Simulator (CI); also builds on Linux |
+| Text on the light at the top of a page: at least 4.5 to 1 for quiet text and 3 to 1 for colored words, on any card and paper | `PocketArchiveTests/LightToneTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: which pocket a scanned card gets, duplicates, full binders | `PocketArchiveTests/ScanPlanTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: following cards in the live picture, taking each once | `PocketArchiveTests/ScanTrackerTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: the cards waiting, for the collection and for each binder; outlines on screen | `PocketArchiveTests/ScanBasketTests.swift` | iOS Simulator (CI) |
@@ -21,13 +22,14 @@
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`) |
 | Whole tasks: composing a spread and saving it, printing it, scanning into a binder | `PocketArchiveUITests/BinderFlowTests.swift` | iOS Simulator (CI part `binders`) |
+| Pages open at their top, stay there while their rows change, and are where they were left | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |
 | Whole tasks: the blind gallery, browsing by scene and color, the card page, coming back to a page, dark mode, large text | `PocketArchiveUITests/ArtworkFlowTests.swift` | iOS Simulator (CI part `artwork`) |
 | The zoom viewer: as close as it goes, again and again, other cards, closing and reopening, while the screen is recorded | `PocketArchiveUITests/ViewerTests.swift`, `docs/VIEWER.md` | iOS Simulator (CI part `artwork`) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
 Tests fail the workflow. Logs and screenshots are uploaded even on failure. `scripts/ui_tests.sh` starts them; when a simulator
-hangs before the first test, it restarts it once. The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
+hangs before the first test, it restarts it once; when a test has nothing to report for 45 seconds, it keeps what the app was doing (`standstill-….txt`, with the pictures). The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
 
 ## What is NOT tested
 
