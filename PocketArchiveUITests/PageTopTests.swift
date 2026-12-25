@@ -105,6 +105,12 @@ final class PageTopTests: DemoCase {
         comesBack(app, "Search", "card-", tab: "explore", swipes: 4)
         shot(app, "t02-back-to-search")
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away"); XCTAssertEqual(field.value as? String, "151")
+
+        // A search that led to a card is there next time, also when the search key was never pressed.
+        field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "farfetchd")
+        tap(app, "card-english/base-set/27"); settle(); back(app)
+        field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+        XCTAssertTrue(app.buttons["farfetchd"].waitForExistence(timeout: 8) && app.buttons["151"].exists, "both are among the recent searches"); shot(app, "t03-recent-searches", wait: 0.6)
     }
 
     func testComingBackToPlaces() {

@@ -506,6 +506,7 @@ struct SearchView: View {
         .searchable(text: $query, isPresented: $focused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember(query) }
+        .onDisappear { if answered && !(results.isEmpty && places.isEmpty) { remember(query) } }   // it led somewhere, with or without the search key
         .task(id: query + model.scope.rawValue) {
             guard !query.allSatisfy(\.isWhitespace) else { answered = false; return }
             try? await Task.sleep(for: .milliseconds(200))
