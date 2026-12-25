@@ -98,6 +98,22 @@ final class PrintPDFTests: XCTestCase {
         }
     }
 
+    /// What is said before anything is printed: a part of a binder page without cards on it isn't a sheet.
+    func testOnlySheetsWithCardsAreCounted() throws {
+        let planner = PrintPlanner(paper: .letter, gapMM: gap, marginMM: margin)
+        func split(_ cards: Int...) throws -> PrintSetup.Way {   // how many pockets of each page of sixteen have a card, from the first one on
+            let pages = cards.indices.map { BinderPage(name: "Page \($0 + 1)", columns: 4, rows: 4) }
+            var j = job(planner, pages, picture: nil); j.inserts = j.inserts.filter { $0.key.slot < cards[$0.key.page] }
+            let s = PrintSetup(layout: BinderLayout(pages: pages), chosen: Array(cards.indices), planner: planner, job: j, selection: .all, choice: .split, packed: false, calibration: false)
+            let way = try XCTUnwrap(s.trouble?.ways.first { $0.id == "split" })
+            XCTAssertEqual(Int(way.title.prefix { $0.isNumber }), s.sheets.count, "\(cards): \(way.title)")
+            return way
+        }
+        XCTAssertEqual(try split(7).title, "1 sheet is enough"); XCTAssertTrue(try split(7).detail.contains("Parts without cards"))
+        XCTAssertEqual(try split(16).title, "2 sheets"); XCTAssertFalse(try split(16).detail.contains("Parts without cards"))
+        XCTAssertEqual(try split(16, 7).title, "3 sheets")
+    }
+
     /// The first sheet shows whether the printer keeps to the size: a square of 50 mm, a ruler of 100 mm and the outline of a card.
     func testTheCalibrationSheetMeasuresWhatItSays() throws {
         for paper in Paper.allCases {
