@@ -8,8 +8,10 @@ on:
 permissions:
   contents: write
 concurrency:
+  # A newer push to a pull request cancels the tests of the older one. With the label "finish tests" it waits for them instead, for a
+  # push that changes nothing the tests look at.
   group: screenshots-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'finish tests') }}
 jobs:
   test:
     # Five machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog,

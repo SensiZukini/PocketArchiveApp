@@ -9,6 +9,27 @@ Zoomed all the way in, the card sometimes glitched or vanished while the backgro
 the screen was being recorded ended, every time, with a spinner and the lock screen. That is what iOS looks like when the
 process that draws the screen for every app is started again.
 
+## What the owner's recording shows
+
+A recording of build 47 on their iPhone (24 December 2026, 1206 × 2622, up to 60 pictures a second) lasts 4.2 seconds. The zoom was
+measured in every frame by matching it with the card at rest:
+
+| Zoom | Time until the next frame |
+|---|---|
+| 1 to 1.96 times | about 17 ms, for 3.8 seconds (never over 30) |
+| 2.1 | 50 ms |
+| 2.3 | 67 ms |
+| 2.7 | 68 ms |
+| 3.0 | 132 ms |
+| 3.6 | 100 ms |
+| 4.2 | none, the recording ends |
+
+From the first movement of the zoom to the end it took 0.6 seconds. Two screenshots of the same viewer show the other half of the report:
+the card as close as it goes, and the same screen without the card, with the backdrop, the button and the hint still there.
+
+So it isn't the recording that is slow, nor the page: everything is on time until the card is about twice its size, and then each frame
+costs more than the one before. That fits what is described below, where the cost of a frame grows with the zoom.
+
 ## What the old viewer did
 
 It put four things on the card (foil, rounded corners, a group for the tilt, a soft shadow) and scaled all of that up to six
@@ -39,7 +60,8 @@ with both and nothing crashed: a Mac has the memory an iPhone hasn't. Recording 
 certain on the phone isn't explained by these figures.
 
 **So this is a very likely cause, not a proven one.** The restart could not be reproduced without a phone. Certain is only that the
-old viewer asked the screen's process for about ten times as much memory at exactly the step that failed, and that the new one doesn't.
+old viewer asked the screen's process for about ten times as much memory at exactly the step that failed, that the frames on the phone
+got slower at exactly that step, and that the new one doesn't ask for it.
 On the phone, Settings → Privacy & Security → Analytics & Improvements → Analytics Data keeps a record of such restarts: an
 entry `JetsamEvent-…` from that minute would name the process that ran out of memory.
 
