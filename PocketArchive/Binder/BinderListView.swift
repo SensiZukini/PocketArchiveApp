@@ -43,7 +43,7 @@ struct BinderListView: View {
         .toolbar {
             Button { creating = true } label: { Label("New binder", systemImage: "plus") }.accessibilityIdentifier("new-binder")
         }
-        .sheet(isPresented: $creating) { NewBinderSheet() }
+        .sheet(isPresented: $creating) { NewBinderSheet { model.open($0) } }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { b in
             Button("Delete binder", role: .destructive) { SpreadDrafts.standard.drop(binder: b.id); withAnimation { context.delete(b); drafts.removeAll { $0.binder == b.id } } }
         } message: { _ in Text("Only the arrangement goes. Your collection stays as it is.") }

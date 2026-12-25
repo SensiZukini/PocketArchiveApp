@@ -823,20 +823,58 @@ struct EmptyStateView: View {
     }
 }
 
-/// Confirms something was made and where it went.
-struct MadeNote: View {
+/// Something that was just made out of cards: what it is, and the way to it.
+struct Made: Equatable {
+    let id = UUID()
     let text: String
-    /// The new binder, to go straight to it.
     var binder: Binder? = nil
-    @Environment(\.theme) private var theme
+    var list: UserList? = nil
+}
+
+/// Tells what was made, above the bottom bar, so it is seen wherever on the page you are. It leaves by itself after a while, but
+/// not while VoiceOver is on.
+struct MadeBar: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     var body: some View {
-        HStack(spacing: 10) {
-            Label { Text(text).foregroundStyle(.primary) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.gold) }
-                .font(.footnote.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
-            if let binder { Button("Open") { app.open(binder) }.font(.subheadline.weight(.semibold)).hitTarget().accessibilityIdentifier("open-made-binder") }
+        if let made = app.made {
+            Button { open(made) } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: "checkmark.circle.fill").font(.title3).accessibilityHidden(true)
+                    Text(made.text).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    if made.binder != nil || made.list != nil {
+                        Text("Open").font(.subheadline.weight(.bold)).padding(.horizontal, 15).frame(minHeight: 36).background(theme.onInk.opacity(0.2), in: Capsule())
+                    }
+                }
+                .foregroundStyle(theme.onInk)
+                .padding(.leading, 16).padding(.trailing, 9).padding(.vertical, 9).frame(minHeight: 54)
+                .background(theme.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .shadow(color: .black.opacity(0.22), radius: 12, y: 5)
+            }
+            .buttonStyle(.pressable)
+            .highPriorityGesture(DragGesture(minimumDistance: 14).onEnded { if $0.translation.height > 0 { app.made = nil } })
+            .accessibilityAction(named: "Dismiss") { app.made = nil }
+            .accessibilityIdentifier(made.binder != nil ? "open-made-binder" : "open-made-list")
+            .padding(.horizontal, Metrics.margin)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: made.id) {
+                AccessibilityNotification.Announcement(made.text).post()
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled && !UIAccessibility.isVoiceOverRunning && app.made?.id == made.id { app.made = nil }
+            }
         }
-        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+    private func open(_ m: Made) {
+        app.made = nil
+        if let b = m.binder { app.open(b) } else if let l = m.list { app.open(l) }
+    }
+}
+
+extension ModelContext {
+    /// Takes out a record once the page that shows it has gone: a page must never read a record that isn't there any more.
+    @MainActor func delete<Record: PersistentModel>(_ record: Record, leaving page: DismissAction) {
+        page()
+        Task { try? await Task.sleep(for: .seconds(0.6)); withAnimation { delete(record) } }
     }
 }
 

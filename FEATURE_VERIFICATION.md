@@ -31,11 +31,11 @@ is closed, its tab, Home row, binder template, list type and deep-link route are
 | Feature | Implemented | Verified by |
 |---|---|---|
 | Holdings (variant, condition, qty, grading, purchase, seller, storage, notes) | Yes | UI test adds a holding (simulator) |
-| Wishlist (exact printing/variant or any printing of artwork; offer-only fulfilment) | Yes | `WishMatcher` logic; UI screenshots |
+| Wishlist (exact printing/variant or any printing of artwork): add many cards at once; it says which wishes came true, and only you mark them; a spread or one binder made of it, which later takes the wishes it lacks | Yes | `WishTests`; `ListFlowTests.testTheWishlist` |
 | Binder Studio engine (3 modes, 16 layouts, tray, locks, swap/insert, move, undo/redo, mode preview) | Yes | `BinderEngineTests` |
 | Binder editor UI (drag + tap-to-place, context menu, legend) | Yes | `BinderFlowTests` through the app; screenshots |
 | Print / PDF at actual size, split / larger paper / bannered scaled overview, packing, checklist, calibration page; nothing is shrunk unless asked, and then it says so | Yes | `PrintPlannerTests`; `PrintPDFTests` measure pockets, cut marks and the calibration page in the finished PDF (within 0.15 mm). **Not printed on paper** |
-| Lists (manual, species, illustrator, language, master set) | Yes | Screenshot |
+| Lists (manual, species, illustrator, language, master set): add many cards at once, their order by hand or sorted, a spread or a binder made of them | Yes | `WishTests`; `ListFlowTests.testAList` |
 | Backup export / restore (pre-restore backup first) | Yes | `BackupTests`: everything comes back, and files of older builds are still read |
 | Asset-pack import (free space, per-file sha256, resume, atomic swap) | Yes | `PackFormatTests`, `PackInstallTests` (through the app) and Python round trip. The owner updated their iPhone with parts of the 2026-12-24 pack through preview 42 |
 | Packs in parts (any order, reuse of pictures already installed, damaged part, discard, no second pack over a half-installed one) | Yes | `PackPartsTests`, and `PackInstallTests` through the app on a simulator |

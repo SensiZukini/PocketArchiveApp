@@ -455,11 +455,10 @@ struct ScanBinderReview: View {
     }
     /// The copies the collection doesn't have, kept in this binder.
     private func record(_ d: inout Done) {
-        let currency = UserDefaults.standard.string(forKey: "currency") ?? "USD"
         for (item, n) in d.missing {
             guard let card = model.catalog?.card(item.cardID) else { continue }
             let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: n)
-            h.currency = currency; h.storageLocation = d.binder.name
+            h.storageLocation = d.binder.name
             if let l = item.otherLanguage, let name = CardLanguage.names[l] { h.notes = "Printed in \(name)" }
             context.insert(h)
             let version = model.catalog?.variants(card: item.cardID).first { $0.variantID == item.variantID }?.name
@@ -485,6 +484,7 @@ struct ScanBinderReview: View {
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-placed")
         ScanPages(plan: d.plan, firstLeft: d.binder.firstPageLeft)
+        if added > 0 { CameTrue() }
         VStack(spacing: 10) {
             Button("Open the binder") {
                 onClose()

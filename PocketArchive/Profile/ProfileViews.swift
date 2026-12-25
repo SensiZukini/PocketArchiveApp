@@ -21,7 +21,7 @@ struct ProfileHome: View {
     @Query private var profiles: [UserProfile]
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
     @Query private var lists: [UserList]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wanted: [WishlistEntry]
+    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
 
     var body: some View {
@@ -277,7 +277,7 @@ struct SettingsView: View {
                     RowDivider(inset: 16)
                     choice("Condition of new copies", $defaultCondition) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
                     RowDivider(inset: 16)
-                    choice("Currency", $currency) { ForEach(["USD", "EUR", "GBP", "JPY", "CAD", "AUD"], id: \.self) { Text($0) } }
+                    choice("Currency", $currency) { ForEach(Money.choices(with: currency), id: \.self) { Text(Money.name($0)).tag($0) } }
                     RowDivider(inset: 16)
                     choice("Paper for binder inserts", $paper) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }
                 }

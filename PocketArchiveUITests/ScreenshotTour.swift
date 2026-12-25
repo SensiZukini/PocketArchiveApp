@@ -220,7 +220,7 @@ final class ScreenshotTour: TourCase {
         XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: 10))
         shot(app, "60-species")
         press(app.buttons["create-binder-of-these"]); press(app.buttons["Master set"])
-        XCTAssertTrue(contains(app, "in Lists").waitForExistence(timeout: 5), "a list with every card")
+        XCTAssertTrue(app.buttons["open-made-list"].waitForExistence(timeout: 5), "a list with every card")
         press(app.buttons["create-binder-of-these"]); press(app.buttons["One per artwork"])
         XCTAssertTrue(app.buttons["open-made-binder"].waitForExistence(timeout: 5)); shot(app, "60a-binder-made")
         app.buttons["open-made-binder"].tap()
@@ -274,7 +274,8 @@ final class ScreenshotTour: TourCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap(); shot(a2, "7b-artist")
         press(a2.buttons["create-binder-of-these"]); press(a2.buttons["Every printing"])
-        XCTAssertTrue(a2.staticTexts.containing(NSPredicate(format: "label CONTAINS 'master set'")).firstMatch.waitForExistence(timeout: 5))
+        let made = a2.buttons["open-made-binder"]
+        XCTAssertTrue(made.waitForExistence(timeout: 5)); XCTAssertTrue(made.label.contains("master set"), made.label)
         shot(a2, "7c-artist-master-set-created")
     }
 

@@ -9,6 +9,20 @@ enum CardCondition: String, CaseIterable, Codable, Identifiable {
     var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 }
 
+/// Amounts you note down: what you paid for a copy, and the most you would pay for a card you want.
+enum Money {
+    /// The currency chosen in Settings.
+    static var yours: String { UserDefaults.standard.string(forKey: "currency") ?? "USD" }
+    static let usual = ["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "NZD", "SGD", "HKD", "TWD", "KRW", "CNY", "THB", "IDR",
+                        "MYR", "PHP", "INR", "MXN", "BRL"]
+    /// What there is to choose from. A code typed in an older version stays, whatever it is.
+    static func choices(with code: String) -> [String] { usual.contains(code) ? usual : usual + [code] }
+    /// "Euro (EUR)"
+    static func name(_ code: String) -> String {
+        code.isEmpty ? "None" : Locale.current.localizedString(forCurrencyCode: code).map { "\($0) (\(code))" } ?? code
+    }
+}
+
 @Model final class Holding {
     var id: UUID = UUID()
     var cardID: String = ""
@@ -29,6 +43,7 @@ enum CardCondition: String, CaseIterable, Codable, Identifiable {
 
     init(cardID: String, variantID: String?, condition: CardCondition = .nm, quantity: Int = 1) {
         self.cardID = cardID; self.variantID = variantID; self.conditionRaw = condition.rawValue; self.quantity = quantity
+        self.currency = Money.yours
     }
     var condition: CardCondition { get { CardCondition(rawValue: conditionRaw) ?? .nm } set { conditionRaw = newValue.rawValue } }
     var targetKey: String { cardID + "#" + (variantID ?? "?") }
@@ -57,10 +72,12 @@ enum WishState: String, Codable, CaseIterable { case wanted, fulfilled }
 
     init(printing cardID: String, variantID: String?, name: String) {
         self.kindRaw = WishTargetKind.printing.rawValue; self.cardID = cardID; self.variantID = variantID; self.displayName = name
+        self.currency = Money.yours
     }
     init(artwork paintingID: String, language: String?, name: String, sampleCardID: String?) {
         self.kindRaw = WishTargetKind.artwork.rawValue; self.paintingID = paintingID; self.languageLimit = language
         self.displayName = name; self.cardID = sampleCardID
+        self.currency = Money.yours
     }
     var kind: WishTargetKind { WishTargetKind(rawValue: kindRaw) ?? .printing }
     var state: WishState { WishState(rawValue: stateRaw) ?? .wanted }
@@ -73,6 +90,8 @@ enum WishState: String, Codable, CaseIterable { case wanted, fulfilled }
         historyJSON = String(data: (try? JSONEncoder().encode(h)) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
         stateRaw = s.rawValue
     }
+    /// The most wanted first, then the latest.
+    static var order: [SortDescriptor<WishlistEntry>] { [SortDescriptor(\.priority), SortDescriptor(\.createdAt, order: .reverse)] }
 }
 
 @Model final class Binder {
@@ -119,6 +138,24 @@ enum ListKind: String, Codable, CaseIterable { case manual, species, illustrator
     var createdAt: Date = Date()
     init(name: String, kind: ListKind, parameter: String = "") { self.name = name; self.kindRaw = kind.rawValue; self.parameter = parameter }
     var kind: ListKind { ListKind(rawValue: kindRaw) ?? .manual }
+    /// Holds cards of its own, in an order of its own. The others follow the catalog or your collection.
+    var holdsCards: Bool { kind == .manual || kind == .masterSet }
+    /// Cards in the order of their keys, which are read as text with numbers in it. Those without a key go last, equal ones stay as they are.
+    static func sorted(_ ids: [String], by keys: [String: String]) -> [String] {
+        ids.enumerated().sorted { a, b in
+            switch (keys[a.element], keys[b.element]) {
+            case let (x?, y?): let c = x.localizedStandardCompare(y); return c == .orderedSame ? a.offset < b.offset : c == .orderedAscending
+            case (nil, nil): return a.offset < b.offset
+            case (_, nil): return true
+            case (nil, _): return false
+            }
+        }.map(\.element)
+    }
+}
+
+extension String {
+    /// This name, or with a number behind it if there is one like it already: "Trades 2".
+    func free(among used: [String]) -> String { used.contains(self) ? (2...).lazy.map { "\(self) \($0)" }.first { !used.contains($0) }! : self }
 }
 
 @Model final class ActivityEvent {

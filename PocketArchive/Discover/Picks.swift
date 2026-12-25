@@ -94,14 +94,11 @@ struct PicksView: View {
     @State private var listing: Card?
     @State private var pocketing: Card?
     @State private var asking: ArtPick?
-    @State private var made: String?
-    @State private var binder: Binder?
 
     var body: some View {
         let saved = picks.filter { $0.state == .saved }, skipped = picks.filter { $0.state == .skipped }
         let secret = saved.filter(\.isSecret), open = saved.filter { !$0.isSecret }
         PageColumn(spacing: 18) {
-            if let made { MadeNote(text: made, binder: binder) }
             if saved.isEmpty && skipped.isEmpty {
                 EmptyStateView(symbol: "heart.fill", title: "Nothing picked yet", message: "Save artwork with the heart on a card's page, or choose blind: ten pictures, no names, no prices.",
                                action: model.catalog?.knowsArtwork == true ? "Open the blind gallery" : nil) { model.open(.blind(ArtQuery())) }
@@ -161,18 +158,15 @@ struct PicksView: View {
     }
 
     private func binder(_ open: [ArtPick]) {
-        let b = Binder(name: name("Art picks", among: (try? context.fetch(FetchDescriptor<Binder>()))?.map(\.name) ?? []), mode: .artwork)
+        let b = Binder(name: "Art picks".free(among: (try? context.fetch(FetchDescriptor<Binder>()))?.map(\.name) ?? []), mode: .artwork)
         b.layout = BinderEngine.build(refs: Picks.refs(Picks.arts(open, model.catalog).map(\.card)))
         context.insert(b)
-        withAnimation { binder = b; made = "Created “\(b.name)”" }
+        model.made = Made(text: "Created the binder “\(b.name)”", binder: b)
     }
     private func list(_ open: [ArtPick]) {
-        let l = UserList(name: name("Art picks", among: (try? context.fetch(FetchDescriptor<UserList>()))?.map(\.name) ?? []), kind: .manual)
+        let l = UserList(name: "Art picks".free(among: (try? context.fetch(FetchDescriptor<UserList>()))?.map(\.name) ?? []), kind: .manual)
         l.cardIDs = Picks.arts(open, model.catalog).map(\.card.id)
         context.insert(l)
-        withAnimation { binder = nil; made = "Created “\(l.name)” in Lists" }
-    }
-    private func name(_ base: String, among used: [String]) -> String {
-        used.contains(base) ? (2...).lazy.map { "\(base) \($0)" }.first { !used.contains($0) }! : base
+        model.made = Made(text: "Created the list “\(l.name)”", list: l)
     }
 }

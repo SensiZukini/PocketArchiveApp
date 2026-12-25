@@ -61,6 +61,7 @@ final class AppModel {
     var artistsPath = NavigationPath()
     var bindersPath = NavigationPath()
     var pageTurn: PageTurn?        // a binder that is to show a certain page
+    var made: Made?                // told above the bottom bar for a while
     var profilePath = NavigationPath()
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
@@ -139,13 +140,22 @@ final class AppModel {
     struct PageTurn: Equatable { let binder: UUID, page: Int }
 
     /// Opens a page on the tab the user is looking at.
-    func open(_ route: Route) {
+    func open(_ route: Route) { push(route) }
+    func open(_ screen: Screen) { push(screen) }
+    /// Opens a list where lists are, as a binder opens where binders are.
+    func open(_ list: UserList) {
+        try? list.modelContext?.save()
+        selectedTab = .profile
+        profilePath = NavigationPath()
+        profilePath.append(Route.lists); profilePath.append(Screen.list(list))
+    }
+    private func push<Page: Hashable>(_ page: Page) {
         switch selectedTab {
-        case .explore: explorePath.append(route)
-        case .pokedex: pokedexPath.append(route)
-        case .artists: artistsPath.append(route)
-        case .binders: bindersPath.append(route)
-        case .profile: profilePath.append(route)
+        case .explore: explorePath.append(page)
+        case .pokedex: pokedexPath.append(page)
+        case .artists: artistsPath.append(page)
+        case .binders: bindersPath.append(page)
+        case .profile: profilePath.append(page)
         }
     }
 

@@ -230,9 +230,8 @@ struct CollectionHome: View {
         case .name: return list.sorted { $0.card.title.localizedStandardCompare($1.card.title) == .orderedAscending }
         case .copies: return list.sorted { ($0.copies, $1.card.title) > ($1.copies, $0.card.title) }
         case .set:
-            return list.sorted { a, b in
-                a.card.setID == b.card.setID ? (a.card.number ?? "").localizedStandardCompare(b.card.number ?? "") == .orderedAscending : a.card.setID < b.card.setID
-            }
+            let places = catalog.shelfPlaces(list.map(\.card.id))
+            return list.sorted { (places[$0.card.id] ?? "", $0.card.id) < (places[$1.card.id] ?? "", $1.card.id) }
         }
     }
 }
@@ -406,7 +405,6 @@ struct AddHoldingSheet: View {
     private func add() {
         let h = Holding(cardID: card.id, variantID: variant.variantID, condition: condition, quantity: quantity)
         h.purchasePrice = Double(price.replacingOccurrences(of: ",", with: "."))
-        h.currency = currency
         if h.purchasePrice != nil { h.purchaseDate = Date() }
         context.insert(h)
         context.insert(ActivityEvent(kind: "add", summary: "Added \(quantity)× \(card.title) (\(variant.name))", cardID: card.id))
@@ -479,7 +477,7 @@ struct HoldingEditor: View {
             .listRowBackground(theme.surface)
             Section("Purchase") {
                 LabeledContent("Price each") { TextField("Not recorded", value: $holding.purchasePrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-                LabeledContent("Currency") { TextField("USD", text: $holding.currency).multilineTextAlignment(.trailing).textInputAutocapitalization(.characters) }
+                Picker("Currency", selection: $holding.currency) { ForEach(Money.choices(with: holding.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
                 if holding.purchaseDate == nil {
                     Button("Add purchase date") { holding.purchaseDate = Date() }
                 } else {
@@ -503,7 +501,7 @@ struct HoldingEditor: View {
         .confirmationDialog("Remove this copy from your collection?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 context.insert(ActivityEvent(kind: "remove", summary: "Removed \(model.catalog?.card(holding.cardID)?.title ?? holding.cardID)", cardID: holding.cardID))
-                context.delete(holding); dismiss()
+                context.delete(holding, leaving: dismiss)
             }
         }
     }

@@ -33,6 +33,8 @@ import SwiftData
             w.priority = n / 3 % 3 + 1; w.targetPrice = n % 2 == 0 ? Double(20 + n * 5) : nil
             context.insert(w)
         }
+        // Wished for long ago, and in the collection since.
+        if base.count > 5 { let w = WishlistEntry(printing: base[5].id, variantID: nil, name: base[5].title); w.createdAt = Date(timeIntervalSinceNow: -300 * day); context.insert(w) }
         func binder(_ name: String, _ cards: [Card], columns: Int = 3, rows: Int = 3) {
             let b = Binder(name: name, mode: .printing)
             b.layout = BinderEngine.build(refs: cards.map { PocketRef(kind: .printing, cardID: $0.id, variantID: $0.defaultVariant) }, columns: columns, rows: rows)

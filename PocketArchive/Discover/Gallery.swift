@@ -220,7 +220,6 @@ struct GalleryWall: View {
     @State private var listing: Card?
     @State private var pocketing: Card?
     @State private var composing: BinderSeed?
-    @State private var saved: String?
 
     enum Shows: String, CaseIterable, Identifiable {
         case artwork, cards, printings
@@ -272,7 +271,6 @@ struct GalleryWall: View {
             .tint(theme.ink).accessibilityLabel("More").accessibilityIdentifier("gallery-menu")
             GridMenu().tint(theme.ink)
         }
-        .overlay(alignment: .top) { if let saved = self.saved { MadeNote(text: "Saved the list “\(saved)”").transition(.opacity) } }
     }
 
     private var title: String { query.title { id in model.catalog?.artScenes(.both).first { $0.id == id }?.label } }
@@ -401,11 +399,10 @@ struct GalleryWall: View {
     }
 
     private func keep(_ arts: [Art]) {
-        let l = UserList(name: title, kind: .manual)
+        let l = UserList(name: title.free(among: (try? context.fetch(FetchDescriptor<UserList>()))?.map(\.name) ?? []), kind: .manual)
         l.cardIDs = arts.map(\.card.id)
         context.insert(l)
-        withAnimation { saved = title }
-        Task { try? await Task.sleep(for: .seconds(2.4)); withAnimation { saved = nil } }
+        model.made = Made(text: "Created the list “\(l.name)”", list: l)
     }
 }
 

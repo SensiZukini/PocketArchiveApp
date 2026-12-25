@@ -47,10 +47,13 @@ struct RootView: View {
         }
         .overlay {
             // Its own full-height column, so the keyboard slides over the bar instead of pushing it up the screen.
-            VStack(spacing: 0) {
+            VStack(spacing: 10) {
                 Spacer(minLength: 0).allowsHitTesting(false)
+                MadeBar()
                 BottomBar()
             }
+            .animation(.snappy, value: model.made)
+            .sensoryFeedback(.success, trigger: model.made) { _, new in new != nil }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .background(theme.paper.ignoresSafeArea())

@@ -1,0 +1,107 @@
+import XCTest
+
+/// Lists and the wishlist from the first tap to the result, on the demo catalog.
+final class ListFlowTests: DemoCase {
+    /// The rows of the card picker.
+    private func found(_ app: XCUIApplication) -> XCUIElementQuery { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-' AND identifier != 'pick-done'")) }
+    private func look(_ app: XCUIApplication, for name: String) {
+        XCTAssertTrue(app.buttons["pick-done"].waitForExistence(timeout: 8), "the picker opens")
+        let field = app.searchFields.firstMatch
+        field.tap(); field.typeText(name); dismissKeyboardTip(app)
+        XCTAssertTrue(found(app).firstMatch.waitForExistence(timeout: 8), "\(name) is found")
+    }
+    private func openLists(_ app: XCUIApplication) { tab(app, "profile"); tap(app, "open-lists"); XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 8)); settle() }
+
+    // MARK: A list
+
+    func testAList() {
+        let app = launch()
+        openLists(app)
+        tap(app, "create-list")
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 8)); name.tap(); name.typeText("Sunday trades"); dismissKeyboardTip(app)
+        tap(app, "Create")
+        XCTAssertTrue(app.buttons["list-menu"].waitForExistence(timeout: 8), "a new list opens"); shot(app, "s01-new-list", wait: 0.8)
+
+        // Many cards in one go.
+        tap(app, "Add cards"); look(app, for: "pikachu")
+        let ids = (0..<4).map { found(app).element(boundBy: $0).identifier }
+        for id in ids.prefix(3) { app.buttons[id].tap() }
+        XCTAssertTrue(wait { ids.prefix(3).allSatisfy { app.buttons[$0].isSelected } }, "each shows that it's on the list")
+        app.buttons[ids[1]].tap(); XCTAssertTrue(wait { !app.buttons[ids[1]].isSelected }, "a second tap takes it off")
+        app.buttons[ids[1]].tap(); app.buttons[ids[3]].tap(); shot(app, "s02-picking", wait: 0.6)
+        tap(app, "pick-done")
+        func onPage() -> [String] {
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'")).allElementsBoundByIndex.filter(\.isHittable)
+                .sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }.map { String($0.identifier.dropFirst(5)) }
+        }
+        let first = [ids[0], ids[2], ids[1], ids[3]].map { String($0.dropFirst(5)) }
+        XCTAssertTrue(wait { onPage() == first }, "in the order they were added: \(onPage()), not \(first)"); shot(app, "s03-four-cards", wait: 0.6)
+
+        // Their order, and one of them off the list.
+        press(app.buttons["list-menu"]); shot(app, "s04-menu", wait: 0.6); press(app.buttons["Edit list"])
+        XCTAssertTrue(app.buttons["list-save"].waitForExistence(timeout: 8)); shot(app, "s05-edit", wait: 0.8)
+        func rows() -> [XCUIElement] { app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'list-row-'")).allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY } }
+        func order() -> [String] { rows().map { String($0.identifier.dropFirst(9)) } }
+        XCTAssertEqual(order(), first)
+        let r = rows(), edge = app.frame.maxX - 42
+        func at(_ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: edge, dy: y)) }
+        if r.count == 4 {
+            at(r[0].frame.midY).press(forDuration: 0.7, thenDragTo: at(r[2].frame.maxY - 6)); settle()
+            XCTAssertTrue(wait { order().first == first[1] }, "the first card was dragged down: \(order())")
+        }
+        let dragged = order()
+        press(app.buttons["list-sort"]); shot(app, "s06-sort", wait: 0.6); press(app.buttons["The other way round"])
+        XCTAssertTrue(wait { order() == dragged.reversed() }, "\(order())")
+        tap(app, "list-save"); XCTAssertTrue(wait { onPage() == dragged.reversed() }, "the page follows: \(onPage())")
+
+        // A binder from it.
+        press(app.buttons["list-menu"]); press(app.buttons["Make a binder"])
+        let made = app.buttons["open-made-binder"]
+        XCTAssertTrue(made.waitForExistence(timeout: 5)); shot(app, "s07-binder-made", wait: 0.6); made.tap()
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); XCTAssertTrue(app.navigationBars["Sunday trades"].exists); shot(app, "s08-binder", wait: 1)
+
+        // The list goes, the binder stays.
+        tab(app, "profile"); press(app.buttons["list-menu"]); press(app.buttons["Delete list…"]); press(app.buttons["Delete list"])
+        XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 8), "back at the lists")
+        XCTAssertTrue(wait { !self.contains(app, "Options for Sunday trades").exists }, "it's gone"); shot(app, "s09-lists", wait: 0.6)
+        tab(app, "binders"); XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 5) || contains(app, "Sunday trades").exists)
+    }
+
+    // MARK: The wishlist
+
+    func testTheWishlist() {
+        let app = launch()
+        openLists(app); tap(app, "open-wishlist")
+        // One wish came true long ago. Nothing happens to it before you say so.
+        let yes = app.buttons["wish-found"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 8)); shot(app, "t01-came-true", wait: 0.8)
+        yes.tap(); XCTAssertTrue(wait { !yes.exists })
+        press(app.buttons["Found"]); shot(app, "t02-found", wait: 0.8); press(app.buttons["Wanted"]); settle()
+
+        tap(app, "wish-add"); look(app, for: "eevee")
+        let ids = (0..<2).map { found(app).element(boundBy: $0).identifier }
+        for id in ids { app.buttons[id].tap() }
+        XCTAssertTrue(wait { ids.allSatisfy { app.buttons[$0].isSelected } })
+        app.buttons[ids[0]].tap(); XCTAssertTrue(wait { !app.buttons[ids[0]].isSelected }); shot(app, "t03-wishing", wait: 0.6)
+        tap(app, "pick-done")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Eevee'"))
+        XCTAssertTrue(wait { row.count == 1 }, "one new wish: \(row.count)")
+
+        // What can be made of it.
+        press(app.buttons["wish-menu"]); shot(app, "t04-menu", wait: 0.6); press(app.buttons["Make a binder"])
+        let made = app.buttons["open-made-binder"]
+        XCTAssertTrue(made.waitForExistence(timeout: 5)); made.tap()
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); XCTAssertTrue(app.navigationBars["Wishlist"].exists); shot(app, "t05-binder", wait: 1)
+        tab(app, "profile"); press(app.buttons["wish-menu"])
+        XCTAssertTrue(app.buttons["Open “Wishlist”"].waitForExistence(timeout: 5), "no second binder is offered"); XCTAssertFalse(app.buttons["Make a binder"].exists)
+        press(app.buttons["Card-show mode"]); XCTAssertTrue(app.navigationBars["Card-show mode"].waitForExistence(timeout: 8)); shot(app, "t06-card-show", wait: 0.8)
+        back(app)
+
+        // A wish taken back on its own page.
+        seek(app, row.firstMatch).tap()
+        let remove = app.buttons["Remove from wishlist"]
+        seek(app, remove).tap(); press(app.buttons["Remove"])
+        XCTAssertTrue(app.buttons["wish-menu"].waitForExistence(timeout: 8), "back on the wishlist"); XCTAssertTrue(wait { row.count == 0 }, "and it's gone")
+    }
+}

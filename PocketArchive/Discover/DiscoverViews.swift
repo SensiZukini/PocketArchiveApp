@@ -182,22 +182,16 @@ struct CollectedPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query private var holdings: [Holding]
-    @State private var made: String?
-    @State private var binder: Binder?
 
     var body: some View {
         if !cards.isEmpty {
             let owned = holdings.countByCard, have = cards.filter { owned[$0.id] != nil }.count
-            VStack(alignment: .leading, spacing: 12) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { count(have); Spacer(minLength: 0); menu }
-                    VStack(alignment: .leading, spacing: 12) { count(have); menu }
-                }
-                if let made { MadeNote(text: made, binder: binder) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { count(have); Spacer(minLength: 0); menu }
+                VStack(alignment: .leading, spacing: 12) { count(have); menu }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .surface(padding: 14)
-            .animation(.snappy, value: made)
-            .sensoryFeedback(.success, trigger: made) { _, new in new != nil }
         }
     }
 
@@ -220,10 +214,10 @@ struct CollectedPanel: View {
             if let species {
                 Section("Or a list") {
                     Button("Master set", systemImage: "list.bullet.rectangle") {
-                        let l = UserList(name: "\(name) master set", kind: .masterSet, parameter: String(species))
+                        let l = UserList(name: "\(name) master set".free(among: (try? context.fetch(FetchDescriptor<UserList>()))?.map(\.name) ?? []), kind: .masterSet, parameter: String(species))
                         l.cardIDs = cards.map(\.id)
                         context.insert(l)
-                        binder = nil; made = "Created “\(l.name)” in Lists"
+                        model.made = Made(text: "Created the list “\(l.name)”", list: l)
                     }
                 }
             }
@@ -233,11 +227,11 @@ struct CollectedPanel: View {
 
     private func make(_ mode: BinderMode) {
         guard let catalog = model.catalog else { return }
-        let b = Binder(name: "\(name) \(mode == .printing ? "master set" : "artwork")", mode: mode)
+        let b = Binder(name: "\(name) \(mode == .printing ? "master set" : "artwork")".free(among: (try? context.fetch(FetchDescriptor<Binder>()))?.map(\.name) ?? []), mode: mode)
         b.source = source
         b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, ownedKeys: Set(holdings.map(\.targetKey))))
         context.insert(b)
-        binder = b; made = "Created “\(b.name)”"
+        model.made = Made(text: "Created the binder “\(b.name)”", binder: b)
     }
 }
 

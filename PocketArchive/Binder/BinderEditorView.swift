@@ -295,10 +295,10 @@ struct PocketStatusResolver {
         ownedPaintings = catalog?.paintingIDs(cardIDs: ownedCards) ?? []
         wanted = Set(wishes.compactMap(\.cardID))
     }
-    /// Printing pockets need that exact variant; artwork pockets are owned by any printing of the painting.
+    /// Printing pockets need that exact variant, or any if none was chosen; artwork pockets are owned by any printing of the painting.
     func isOwned(_ r: PocketRef) -> Bool {
         switch r.kind {
-        case .printing: ownedTargets.contains(r.cardID + "#" + (r.variantID ?? "?"))
+        case .printing: r.variantID.map { ownedTargets.contains(r.cardID + "#" + $0) } ?? ownedCards.contains(r.cardID)
         case .artwork: ownedCards.contains(r.cardID) || r.paintingID.map(ownedPaintings.contains) == true
         }
     }
@@ -583,26 +583,37 @@ struct ModeChangeSheet: View {
     }
 }
 
+/// Finds cards and says where they go: one into a pocket, or as many as you like onto a list or the wishlist.
 struct CardPickerSheet: View {
+    enum Target { case pocket((PocketRef) -> Void), list(UserList), wishlist }
+    private let target: Target
     @Environment(\.theme) private var theme
-    let onPick: (PocketRef) -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wishes: [WishlistEntry]
+    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wishes: [WishlistEntry]
     @State private var source = PickSource.catalog
     @State private var query = ""
     @State private var notOwned = false
     @State private var chosen: Card?
+    /// Wishes made here: a second tap takes them back. Older ones are changed on the wishlist, where all there is to them shows.
+    @State private var wished: [String: WishlistEntry] = [:]
+    @State private var taps = 0
+
+    init(onPick: @escaping (PocketRef) -> Void) { target = .pocket(onPick) }
+    init(_ target: Target) { self.target = target }
 
     enum PickSource: String, CaseIterable, Identifiable { case catalog = "Catalog", owned = "Owned", wishlist = "Wishlist"; var id: String { rawValue } }
+    private var many: Bool { if case .pocket = target { false } else { true } }
+    private var sources: [PickSource] { if case .wishlist = target { [.catalog, .owned] } else { PickSource.allCases } }
 
     var body: some View {
-        let list = results
+        let list = results, there = present
         PaperNavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    SegmentBar(selection: $source, segments: PickSource.allCases.map { Segment(value: $0, title: $0.rawValue) })
+                    SegmentBar(selection: $source, segments: sources.map { Segment(value: $0, title: $0.rawValue) })
                     HStack {
                         ScopePicker()
                         Spacer()
@@ -614,7 +625,7 @@ struct CardPickerSheet: View {
                     } else {
                         RowPanel(long: true) {
                             ForEach(list) { c in
-                                Button { choose(c) } label: { CardRow(card: c) { Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.tint) } }.buttonStyle(.plain)
+                                row(c, on: there.contains(c.id))
                                 if c != list.last { RowDivider(inset: 74) }
                             }
                         }
@@ -625,22 +636,58 @@ struct CardPickerSheet: View {
             .tint(theme.accent)
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
-            .navigationTitle("Add card").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .navigationTitle(many ? "Add cards" : "Add card").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if many { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("pick-done") } }
+                else { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            }
             .confirmationDialog("Which version?", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }), titleVisibility: .visible) {
                 if let c = chosen {
                     ForEach(app.catalog?.variants(card: c.id) ?? []) { v in
-                        Button(v.name) { onPick(PocketRef(kind: .printing, cardID: c.id, variantID: v.variantID)); dismiss() }
+                        Button(v.name) { place(c, v.variantID) }
                     }
                 }
             }
+            .sensoryFeedback(.selection, trigger: taps)
         }
     }
 
-    /// Asks which version only when there is more than one.
-    private func choose(_ c: Card) {
-        let variants = app.catalog?.variants(card: c.id) ?? []
-        if variants.count > 1 { chosen = c } else { onPick(PocketRef(kind: .printing, cardID: c.id, variantID: variants.first?.variantID ?? c.defaultVariant)); dismiss() }
+    @ViewBuilder private func row(_ c: Card, on: Bool) -> some View {
+        let old = on && wished[c.id] == nil && { if case .wishlist = target { true } else { false } }()
+        Button { choose(c, on: on) } label: {
+            CardRow(card: c, detail: old ? "Already on your wishlist" : nil) {
+                Image(systemName: on ? "checkmark.circle.fill" : many ? "circle" : "plus.circle.fill").font(.title3).foregroundStyle(many && !on ? Color.primary.opacity(0.22) : theme.accent)
+            }
+        }
+        .buttonStyle(.plain).disabled(old).opacity(old ? 0.6 : 1)
+        .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("pick-\(c.id)")
+    }
+
+    /// Where the cards go: which of them are there already.
+    private var present: Set<String> {
+        switch target {
+        case .pocket: []
+        case .list(let l): Set(l.cardIDs)
+        case .wishlist: Set(wishes.filter { $0.kind == .printing }.compactMap(\.cardID))
+        }
+    }
+
+    private func choose(_ c: Card, on: Bool) {
+        taps += 1
+        switch target {
+        case .pocket:       // asks which version only when there is more than one
+            let variants = app.catalog?.variants(card: c.id) ?? []
+            if variants.count > 1 { chosen = c } else { place(c, variants.first?.variantID ?? c.defaultVariant) }
+        case .list(let l):
+            if on { l.cardIDs.removeAll { $0 == c.id } } else { l.cardIDs.append(c.id) }
+        case .wishlist:
+            if let w = wished.removeValue(forKey: c.id) { context.delete(w) }
+            else if !on { let w = WishlistEntry(printing: c.id, variantID: nil, name: c.title); context.insert(w); wished[c.id] = w }
+        }
+    }
+    private func place(_ c: Card, _ variant: String?) {
+        if case .pocket(let onPick) = target { onPick(PocketRef(kind: .printing, cardID: c.id, variantID: variant)) }
+        dismiss()
     }
 
     var results: [Card] {

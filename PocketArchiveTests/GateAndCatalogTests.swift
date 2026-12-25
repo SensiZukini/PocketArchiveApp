@@ -269,6 +269,8 @@ final class ArtworkOwnershipTests: XCTestCase {
         let r = PocketStatusResolver(holdings: [Holding(cardID: cards[1].id, variantID: nil)], wishes: [], catalog: store)
         XCTAssertTrue(r.isOwned(PocketRef(kind: .artwork, cardID: cards[0].id, paintingID: "abra-bvpl")), "sibling printing counts")
         XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: "normal")), "printing mode stays exact")
+        XCTAssertTrue(r.isOwned(PocketRef(kind: .printing, cardID: cards[1].id, variantID: nil)), "a pocket for any version takes any copy")
+        XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: nil)), "but only of that card")
     }
 }
 

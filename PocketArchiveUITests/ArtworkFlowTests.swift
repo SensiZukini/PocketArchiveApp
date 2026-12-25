@@ -42,7 +42,9 @@ final class ArtworkFlowTests: DemoCase {
         press(app.buttons["Skipped (5)"]); shot(app, "k09-skipped", wait: 1)
         press(app.buttons["Saved (20)"]); settle()
         press(app.buttons["picks-menu"]); press(app.buttons["Make a list"])
-        XCTAssertTrue(contains(app, "Created “Art picks” in Lists").waitForExistence(timeout: 5)); shot(app, "k10-list-made")
+        XCTAssertTrue(app.buttons["open-made-list"].waitForExistence(timeout: 5)); shot(app, "k10-list-made")
+        app.buttons["open-made-list"].tap()
+        XCTAssertTrue(app.buttons["list-menu"].waitForExistence(timeout: 8), "straight to the new list"); shot(app, "k11-the-list", wait: 1)
     }
 
     // MARK: Finding artwork

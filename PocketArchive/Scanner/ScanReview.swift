@@ -103,6 +103,7 @@ struct ScanReview: View {
                 .frame(width: 84, height: 84).background(theme.gold, in: Circle())
             Lettering("\(cardCount(n)) added", .title)
             Text("They're in your collection now.").font(.subheadline).foregroundStyle(.quiet)
+            CameTrue()
             VStack(spacing: 10) {
                 Button("See my collection") {
                     onClose()
@@ -118,11 +119,9 @@ struct ScanReview: View {
 
     private func add() {
         let basket = session.basket, n = basket.currentCount
-        let currency = UserDefaults.standard.string(forKey: "currency") ?? "USD"
         for item in basket.current.reversed() {   // so the last one scanned is the last one added
             guard let card = model.catalog?.card(item.cardID) else { continue }
             let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: item.quantity)
-            h.currency = currency
             if let l = item.otherLanguage, let name = CardLanguage.names[l] { h.notes = "Printed in \(name)" }
             context.insert(h)
             let version = model.catalog?.variants(card: item.cardID).first { $0.variantID == item.variantID }?.name

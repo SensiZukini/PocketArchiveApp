@@ -43,7 +43,7 @@ struct StatsView: View {
             }
         }
         .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(holdings.count) \(model.pricesRenewed)") { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
+        .task(id: "\(holdings.count) \(holdings.map(\.updatedAt).max()?.timeIntervalSince1970 ?? 0) \(model.pricesRenewed)") { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
     }
 
     /// Japanese sets write the code after the name ("Common (C)"); both languages count as one rarity here.

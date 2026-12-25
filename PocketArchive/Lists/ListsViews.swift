@@ -6,10 +6,11 @@ struct ListsHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query(sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
-    @Query(sort: \WishlistEntry.priority) private var wishes: [WishlistEntry]
+    @Query(sort: WishlistEntry.order) private var wishes: [WishlistEntry]
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
     @Query private var holdings: [Holding]
     @State private var creating = false
+    @State private var editing: UserList?
     @State private var deleting: UserList?
 
     var body: some View {
@@ -36,8 +37,11 @@ struct ListsHome: View {
                 }
                 .buttonStyle(.pressable)
                 .overlay(alignment: .trailing) {
-                    Menu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l } } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
-                        .padding(.trailing, 6).accessibilityLabel("Options for \(l.name)")
+                    Menu {
+                        Button(l.holdsCards ? "Edit list" : "Rename", systemImage: "pencil") { editing = l }
+                        Button("Delete…", systemImage: "trash", role: .destructive) { deleting = l }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
+                    .padding(.trailing, 6).accessibilityLabel("Options for \(l.name)")
                 }
             }
             Button { creating = true } label: { Label("New list", systemImage: "plus") }.buttonStyle(.softPill).padding(.top, 4)
@@ -45,7 +49,8 @@ struct ListsHome: View {
         }
         .navigationTitle("Lists").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button { creating = true } label: { Label("Create List", systemImage: "plus") }.accessibilityIdentifier("create-list") }
-        .sheet(isPresented: $creating) { NewListSheet() }
+        .sheet(isPresented: $creating) { NewListSheet { model.open($0) } }
+        .sheet(item: $editing) { EditListSheet(list: $0) }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { l in
             Button("Delete list", role: .destructive) { withAnimation { context.delete(l) } }
         } message: { _ in Text("The cards stay in your collection and binders.") }
@@ -102,6 +107,8 @@ extension UserList {
 }
 
 struct NewListSheet: View {
+    /// Hears of the list once it is there.
+    var created: (UserList) -> Void = { _ in }
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
@@ -111,7 +118,7 @@ struct NewListSheet: View {
 
     private struct Choice: Identifiable { let kind: ListKind, title: String, detail: String, symbol: String, energy: Energy; var id: String { kind.rawValue } }
     private var choices: [Choice] {
-        var out = [Choice(kind: .manual, title: "Cards I pick", detail: "You add each card from its page.", symbol: "hand.tap.fill", energy: .fire)]
+        var out = [Choice(kind: .manual, title: "Cards I pick", detail: "Search for them, or add each from its page.", symbol: "hand.tap.fill", energy: .fire)]
         if app.gates.isOpen(.pokedex) { out.append(Choice(kind: .species, title: "One Pokémon", detail: "Every card of it, new ones included.", symbol: "pawprint.fill", energy: .grass)) }
         if app.gates.isOpen(.catalog) {
             out.append(Choice(kind: .illustrator, title: "One illustrator", detail: "Everything by them, new cards included.", symbol: "paintbrush.pointed.fill", energy: .psychic))
@@ -119,10 +126,19 @@ struct NewListSheet: View {
         }
         return out
     }
+    /// What a list that follows a rule is called if you don't name it.
+    private var usual: String? {
+        switch kind {
+        case .species: Int(parameter).flatMap { app.catalog?.species($0)?.nameEN }
+        case .illustrator: app.catalog?.artist(parameter)?.name
+        case .language: parameter == "ja" ? "Japanese cards" : "English cards"
+        case .manual, .masterSet: nil
+        }
+    }
     var body: some View {
         PaperNavigationStack {
             PageColumn(spacing: 26) {
-                NameField(prompt: "Trades, favorites, …", text: $name)
+                NameField(prompt: usual ?? "Trades, favorites, …", text: $name)
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "What it holds", subtitle: choices.first { $0.kind == kind }?.detail)
                     TilePairs(items: choices) { c in
@@ -144,45 +160,153 @@ struct NewListSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") { context.insert(UserList(name: name.isEmpty ? "Untitled list" : name, kind: kind, parameter: parameter)); dismiss() }
-                        .disabled(kind != .manual && parameter.isEmpty)
+                    Button("Create") {
+                        let l = UserList(name: name.isEmpty ? usual ?? "Untitled list" : name, kind: kind, parameter: parameter)
+                        context.insert(l); dismiss(); created(l)
+                    }
+                    .disabled(kind != .manual && parameter.isEmpty)
                 }
             }
         }
     }
 }
 
+/// One list: how far along it is, its cards, and what you can make of them.
 struct ListDetailView: View {
     let list: UserList
     @Query private var holdings: [Holding]
     @Environment(AppModel.self) private var app
-    @State private var renaming = false
-    @State private var newName = ""
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding = false
+    @State private var editing = false
+    @State private var deleting = false
+    @State private var composing: BinderSeed?
+
     var body: some View {
         let cards = list.cards(in: app.catalog, scope: app.scope, holdings: holdings)
-        let owned = holdings.countByCard
+        let owned = holdings.countByCard, canAdd = list.holdsCards && app.gates.isOpen(.catalog)
+        let unknown = list.holdsCards && app.catalog != nil ? Set(list.cardIDs).count - cards.count : 0
         PageColumn(light: app.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 380) } }) {
+            VStack(alignment: .leading, spacing: 12) {
+                Lettering(list.name, .title).lineLimit(3).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+                if !cards.isEmpty { ProgressRow(title: list.kind.title, have: cards.filter { owned[$0.id] != nil }.count, total: cards.count) }
+            }
             if cards.isEmpty {
-                EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.kind == .manual ? "Open a card and choose List to put it here." : "No cards match this list in the chosen language.",
-                               action: list.kind == .manual ? "Find a card" : nil) { app.open(.search) }
+                EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.holdsCards ? "Search for the cards you want here, or open any card and choose List." : "No cards match this list in the chosen language.",
+                               action: canAdd ? "Add cards" : nil) { adding = true }
             } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    Lettering(list.name, .title).lineLimit(3).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
-                    ProgressRow(title: list.kind.title, have: cards.filter { owned[$0.id] != nil }.count, total: cards.count)
-                }
                 FilteredCards(cards: cards, scoped: list.kind == .species || list.kind == .illustrator)
             }
+            if unknown > 0 { Note("\(plural(unknown, "card")) of this list \(unknown == 1 ? "isn't" : "aren't") in the installed catalog. \(unknown == 1 ? "It stays" : "They stay") on the list.") }
         }
         .pageTitle(list.name)
         .toolbar {
-            Button { newName = list.name; renaming = true } label: { Image(systemName: "pencil") }.accessibilityLabel("Rename list")
+            if canAdd { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add cards").accessibilityIdentifier("list-add") }
+            Menu {
+                Button(list.holdsCards ? "Edit list" : "Rename", systemImage: "pencil") { editing = true }
+                if !cards.isEmpty {
+                    Section {
+                        Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: list.name, cards: Array(cards.prefix(400))) }
+                        Button("Make a binder", systemImage: "book.closed") { makeBinder(cards) }
+                    }
+                }
+                Section { Button("Delete list…", systemImage: "trash", role: .destructive) { deleting = true } }
+            } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel("More").accessibilityIdentifier("list-menu")
             GridMenu(album: true)
         }
-        .alert("Rename list", isPresented: $renaming) {
-            TextField("Name", text: $newName)
-            Button("Save") { if !newName.isEmpty { list.name = newName } }
-            Button("Cancel", role: .cancel) {}
+        .sheet(isPresented: $adding) { CardPickerSheet(.list(list)) }
+        .sheet(isPresented: $editing) { EditListSheet(list: list) }
+        .spreadComposer($composing)
+        .confirmationDialog("Delete “\(list.name)”?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete list", role: .destructive) { context.delete(list, leaving: dismiss) }
+        } message: { Text("The cards stay in your collection and binders.") }
+    }
+
+    /// A pocket for each card, in the order of the list. Any version of a card fills its pocket.
+    private func makeBinder(_ cards: [Card]) {
+        let b = Binder(name: list.name.free(among: (try? context.fetch(FetchDescriptor<Binder>()))?.map(\.name) ?? []), mode: .custom)
+        b.layout = BinderEngine.build(refs: cards.map { PocketRef(kind: .printing, cardID: $0.id) })
+        let languages = app.scope.languages.map(\.rawValue)
+        if list.kind == .species { b.source = BinderSource(kind: .species, parameter: list.parameter, languages: languages) }
+        if list.kind == .illustrator { b.source = BinderSource(kind: .artist, parameter: list.parameter, languages: languages) }
+        context.insert(b)
+        app.made = Made(text: "Created the binder “\(b.name)”", binder: b)
+    }
+}
+
+/// A list's name, and for one that holds cards of its own their order: drag a card to its place, or take it off the list.
+/// Nothing is changed before “Save”.
+struct EditListSheet: View {
+    let list: UserList
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var ids: [String]
+    @State private var mode = EditMode.active
+
+    init(list: UserList) {
+        self.list = list
+        var seen = Set<String>()
+        _name = State(initialValue: list.name); _ids = State(initialValue: list.holdsCards ? list.cardIDs.filter { seen.insert($0).inserted } : [])
+    }
+
+    var body: some View {
+        let before = list.holdsCards ? list.cardIDs : []
+        PaperNavigationStack {
+            List {
+                Section("Name") { TextField("Name", text: $name).submitLabel(.done).accessibilityIdentifier("list-name") }.listRowBackground(theme.surface)
+                if !ids.isEmpty {
+                    Section {
+                        ForEach(ids, id: \.self) { id in row(id) }
+                            .onMove { ids.move(fromOffsets: $0, toOffset: $1) }
+                            .onDelete { ids.remove(atOffsets: $0) }
+                    } header: {
+                        HStack {
+                            Text(cardCount(ids.count))
+                            Spacer()
+                            Menu {
+                                Button("By set and number") { sort(app.catalog?.shelfPlaces(ids) ?? [:]) }
+                                Button("By name") { sort(Dictionary((app.catalog?.cards(ids: ids) ?? []).map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })) }
+                                Button("The other way round") { withAnimation { ids.reverse() } }
+                            } label: { MenuPill(title: "Sort") }
+                            .textCase(nil).accessibilityIdentifier("list-sort")
+                        }
+                    }
+                    .listRowBackground(theme.surface)
+                }
+            }
+            .environment(\.editMode, $mode)
+            .tint(theme.accent)
+            .navigationTitle(list.holdsCards ? "Edit list" : "Rename list").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() }.accessibilityIdentifier("list-save") }
+            }
         }
+        .interactiveDismissDisabled(ids != before || name != list.name)
+        .presentationDetents(list.holdsCards ? [.large] : [.medium])
+    }
+
+    private func row(_ id: String) -> some View {
+        let card = app.catalog?.card(id)
+        return HStack(spacing: 12) {
+            Group { if let card { CardPicture(card: card, maxPixel: 120) } else { CardShape().fill(theme.well).aspectRatio(63.0 / 88.0, contentMode: .fit) } }.frame(width: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(card?.title ?? id).font(.body.weight(.medium)).lineLimit(2)
+                Text(card.map { c in [app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ") } ?? "Not in the installed catalog").font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("list-row-\(id)")
+    }
+
+    private func sort(_ keys: [String: String]) { withAnimation { ids = UserList.sorted(ids, by: keys) } }
+    private func save() {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty && n != list.name { list.name = n }
+        if list.holdsCards && ids != list.cardIDs { list.cardIDs = ids }
     }
 }
 
@@ -234,154 +358,5 @@ struct AddToListSheet: View {
         }
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.selection, trigger: changes)
-    }
-}
-
-// MARK: Wishlist
-
-struct WishlistView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(AppModel.self) private var app
-    @Query(sort: \WishlistEntry.priority) private var entries: [WishlistEntry]
-    @State private var stateFilter = "wanted"
-    @State private var language = "all"
-    @State private var kind = "all"
-    @State private var binderMade: Binder?
-
-    var body: some View {
-        let shown = entries.filter {
-            (stateFilter == "all" || $0.stateRaw == stateFilter) && (kind == "all" || $0.kindRaw == kind)
-                && (language == "all" || $0.languageLimit == language || (app.catalog?.card($0.cardID ?? "")?.language.rawValue == language))
-        }
-        PageColumn(spacing: 20) {
-            if entries.isEmpty {
-                EmptyStateView(symbol: "star.fill", title: "Nothing on your wishlist", message: "Open a card and tap Wishlist. Ask for that exact printing, or any printing of its artwork.", action: "Find a card") {
-                    app.open(.search)
-                }
-            } else {
-                SegmentBar(selection: $stateFilter, segments: [Segment(value: "wanted", title: "Wanted"), Segment(value: "fulfilled", title: "Found"), Segment(value: "all", title: "All")])
-                if shown.isEmpty {
-                    EmptyStateView(symbol: "star.fill", title: stateFilter == "fulfilled" ? "None found yet" : "Nothing here", message: "No entry matches these filters.",
-                                   action: "Show everything") { stateFilter = "all"; language = "all"; kind = "all" }
-                } else {
-                    RowPanel(long: true) {
-                        ForEach(shown) { w in
-                            NavigationLink(value: Screen.wish(w)) { WishRow(entry: w) }.buttonStyle(.plain)
-                                .contextMenu { Button("Remove from wishlist", systemImage: "trash", role: .destructive) { context.delete(w) } }
-                            if w != shown.last { RowDivider(inset: 74) }
-                        }
-                    }
-                }
-                if entries.contains(where: { $0.state == .wanted }) {
-                    VStack(spacing: 10) {
-                        Button { makeBinder() } label: { Label("Create wishlist binder", systemImage: "book.closed.fill") }.buttonStyle(.softPill)
-                        if let binderMade { MadeNote(text: "Created “Wishlist”", binder: binderMade) }
-                    }
-                    .animation(.snappy, value: binderMade)
-                }
-            }
-            Note("Pocket Archive does not watch listings or send price alerts. Marketplace buttons on card pages open searches.")
-        }
-        .navigationTitle("Wishlist").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Menu {
-                Picker("Language", selection: $language) { Text("Any language").tag("all"); Text("English").tag("en"); Text("Japanese").tag("ja") }
-                Picker("Target", selection: $kind) { Text("Any target").tag("all"); Text("Exact printing").tag("printing"); Text("Any printing of an artwork").tag("artwork") }
-            } label: { Image(systemName: language == "all" && kind == "all" ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
-            .accessibilityLabel("Filter")
-        }
-        .accessibilityIdentifier("wishlist")
-    }
-
-    private func makeBinder() {
-        let b = Binder(name: "Wishlist", mode: .custom)
-        let refs = entries.filter { $0.state == .wanted }.compactMap { w in w.cardID.map { PocketRef(kind: w.kind == .artwork ? .artwork : .printing, cardID: $0, variantID: w.variantID, paintingID: w.paintingID) } }
-        b.layout = BinderEngine.build(refs: refs)
-        b.source = BinderSource(kind: .wishlist, parameter: "", languages: [])
-        context.insert(b); binderMade = b
-    }
-}
-
-struct WishRow: View {
-    let entry: WishlistEntry
-    @Environment(AppModel.self) private var app
-    @Environment(\.theme) private var theme
-    var body: some View {
-        let card = entry.cardID.flatMap { app.catalog?.card($0) }
-        HStack(spacing: 13) {
-            Group {
-                if let card { CardPicture(card: card, maxPixel: 160) } else { CardShape().fill(theme.well).aspectRatio(63.0 / 88.0, contentMode: .fit) }
-            }
-            .frame(width: 45)
-            VStack(alignment: .leading, spacing: 3) {
-                Lettering(card?.title ?? entry.displayName, .row).lineLimit(2).multilineTextAlignment(.leading)
-                Text(target(card))
-                    .font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading).lineLimit(2)
-                if entry.state == .fulfilled { Label("Found", systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
-                else { PriorityStars(priority: entry.priority) }
-            }
-            Spacer(minLength: 6)
-            if let p = entry.targetPrice { Text(p.formatted(.currency(code: entry.currency).precision(.fractionLength(0...2)))).font(.subheadline.weight(.semibold).monospacedDigit()).fixedSize() }
-            ChevronMark()
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    private func target(_ card: Card?) -> String {
-        if entry.kind == .artwork {
-            let language = entry.languageLimit.flatMap { CatalogLanguage(rawValue: $0) }
-            return language.map { "Any \($0.label) printing of this artwork" } ?? "Any printing of this artwork"
-        }
-        guard let card, let set = app.catalog?.set(card.setID) else { return "This printing" }
-        return set.englishName
-    }
-}
-
-struct WishEditor: View {
-    @Bindable var entry: WishlistEntry
-    @Environment(AppModel.self) private var app
-    @Environment(\.theme) private var theme
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        Form {
-            Section { FormCardHeader(card: entry.cardID.flatMap { app.catalog?.card($0) }, fallback: entry.displayName) }
-            Section {
-                if entry.kind == .printing, let id = entry.cardID {
-                    Picker("Version", selection: $entry.variantID) {
-                        Text("Any version").tag(String?.none)
-                        ForEach(app.catalog?.variants(card: id) ?? []) { Text($0.name).tag(Optional($0.variantID)) }
-                    }
-                } else {
-                    Picker("Language", selection: $entry.languageLimit) { Text("Any").tag(String?.none); Text("English").tag(Optional("en")); Text("Japanese").tag(Optional("ja")) }
-                }
-            } header: { Text("Looking for") } footer: { Text(entry.kind == .artwork ? "Any printing of this artwork counts." : "Only this exact printing counts.") }
-            .listRowBackground(theme.surface)
-            Section("Details") {
-                Picker("Condition at least", selection: $entry.minConditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
-                Stepper("Copies: \(entry.quantity)", value: $entry.quantity, in: 1...99)
-                Picker("Priority", selection: $entry.priority) { Text("High").tag(1); Text("Medium").tag(2); Text("Low").tag(3) }
-                LabeledContent("Top price") { TextField("No limit", value: $entry.targetPrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-                LabeledContent("Currency") { TextField("USD", text: $entry.currency).multilineTextAlignment(.trailing).textInputAutocapitalization(.characters) }
-                TextField("Notes", text: $entry.notes, axis: .vertical)
-            }
-            .listRowBackground(theme.surface)
-            Section {
-                Button(entry.state == .wanted ? "Mark as found" : "Mark as wanted again") {
-                    entry.setState(entry.state == .wanted ? .fulfilled : .wanted, note: "Changed manually")
-                }
-                ForEach(entry.history, id: \.self) { h in
-                    LabeledContent(h.state == WishState.fulfilled.rawValue ? "Found" : "Wanted") {
-                        VStack(alignment: .trailing) { Text(h.date.formatted(date: .abbreviated, time: .shortened)); Text(h.note).font(.footnote) }
-                    }
-                }
-                Button("Remove from wishlist", role: .destructive) { dismiss(); context.delete(entry) }
-            }
-            .listRowBackground(theme.surface)
-        }
-        .tint(theme.accent)
-        .navigationTitle("Wishlist target").navigationBarTitleDisplayMode(.inline)
-        .toolbar { if let id = entry.cardID { NavigationLink("Open card", value: Route.card(id)) } }
     }
 }

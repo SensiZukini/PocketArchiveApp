@@ -7,6 +7,7 @@ import SwiftData
 struct CardDetailView: View {
     let cardID: String
     @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
     @Query private var holdings: [Holding]
     @Query private var wishes: [WishlistEntry]
     @State private var chosen: String?
@@ -80,7 +81,7 @@ struct CardDetailView: View {
             .sheet(item: $adding) { v in
                 AddHoldingSheet(card: card, variant: v, variants: variants) { holding in
                     added += 1
-                    offerFulfil = WishMatcher.match(holding, in: wishes, catalog: catalog)
+                    offerFulfil = WishMatcher.match(holding, in: wishes, catalog: catalog) { (try? context.fetch(FetchDescriptor<Holding>())) ?? [] }
                 }
             }
             .sheet(isPresented: $reportOpen) { ReportImageSheet(card: card) }
@@ -444,21 +445,5 @@ struct ReportImageSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-    }
-}
-
-enum WishMatcher {
-    /// Offers (never auto-applies) fulfilment. A regular holo never fulfils a reverse-holo target.
-    static func match(_ h: Holding, in wishes: [WishlistEntry], catalog: CatalogStore) -> WishlistEntry? {
-        wishes.first { w in
-            guard w.state == .wanted, h.condition.rank <= w.minCondition.rank else { return false }
-            switch w.kind {
-            case .printing:
-                return w.cardID == h.cardID && (w.variantID == nil || w.variantID == h.variantID)
-            case .artwork:
-                guard let card = catalog.card(h.cardID), let p = w.paintingID, card.paintingID == p else { return false }
-                return w.languageLimit == nil || w.languageLimit == card.language.rawValue
-            }
-        }
     }
 }
