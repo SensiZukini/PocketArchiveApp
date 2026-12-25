@@ -649,7 +649,7 @@ struct SegmentBar<T: Hashable>: View {
                 let on = s.value == selection
                 Button { withAnimation(.snappy(duration: 0.24)) { selection = s.value } } label: {
                     Text(s.title).font(.subheadline.weight(on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(on ? theme.onInk : Color.primary.opacity(0.72))
+                        .foregroundStyle(on ? theme.onInk : Color.primary.opacity(0.8))
                         .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 38)
                         .background { if on { Capsule().fill(theme.ink).matchedGeometryEffect(id: "on", in: ns) } }
                         .contentShape(Capsule())
