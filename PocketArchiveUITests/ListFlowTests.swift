@@ -6,8 +6,9 @@ final class ListFlowTests: DemoCase {
     private func found(_ app: XCUIApplication) -> XCUIElementQuery { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-' AND identifier != 'pick-done'")) }
     private func look(_ app: XCUIApplication, for name: String) {
         XCTAssertTrue(app.buttons["pick-done"].waitForExistence(timeout: 8), "the picker opens")
-        let field = app.searchFields.firstMatch
-        field.tap(); field.typeText(name); dismissKeyboardTip(app)
+        let field = app.textFields["Name, set or number"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText(name); dismissKeyboardTip(app); field.typeText("\n")
         XCTAssertTrue(found(app).firstMatch.waitForExistence(timeout: 8), "\(name) is found")
     }
     private func openLists(_ app: XCUIApplication) { tab(app, "profile"); tap(app, "open-lists"); XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 8)); settle() }
@@ -18,7 +19,7 @@ final class ListFlowTests: DemoCase {
         let app = launch()
         openLists(app)
         tap(app, "create-list")
-        let name = app.textFields.firstMatch
+        let name = app.textFields["Trades, favorites, …"]
         XCTAssertTrue(name.waitForExistence(timeout: 8)); name.tap(); name.typeText("Sunday trades"); dismissKeyboardTip(app)
         tap(app, "Create")
         XCTAssertTrue(app.buttons["list-menu"].waitForExistence(timeout: 8), "a new list opens"); shot(app, "s01-new-list", wait: 0.8)
@@ -85,7 +86,7 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(wait { ids.allSatisfy { app.buttons[$0].isSelected } })
         app.buttons[ids[0]].tap(); XCTAssertTrue(wait { !app.buttons[ids[0]].isSelected }); shot(app, "t03-wishing", wait: 0.6)
         tap(app, "pick-done")
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Eevee'"))
+        let row = app.buttons.matching(NSPredicate(format: "identifier == 'wish-row' AND label CONTAINS 'Eevee'"))
         XCTAssertTrue(wait { row.count == 1 }, "one new wish: \(row.count)")
 
         // What can be made of it.
@@ -95,7 +96,7 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); XCTAssertTrue(app.navigationBars["Wishlist"].exists); shot(app, "t05-binder", wait: 1)
         tab(app, "profile"); press(app.buttons["wish-menu"])
         XCTAssertTrue(app.buttons["Open “Wishlist”"].waitForExistence(timeout: 5), "no second binder is offered"); XCTAssertFalse(app.buttons["Make a binder"].exists)
-        press(app.buttons["Card-show mode"]); XCTAssertTrue(app.navigationBars["Card-show mode"].waitForExistence(timeout: 8)); shot(app, "t06-card-show", wait: 0.8)
+        tap(app, "Card-show mode"); XCTAssertTrue(app.navigationBars["Card-show mode"].waitForExistence(timeout: 8)); shot(app, "t06-card-show", wait: 0.8)
         back(app)
 
         // A wish taken back on its own page.
@@ -112,7 +113,7 @@ final class ListFlowTests: DemoCase {
         var app = launch(["-openRoute", "wishlist"])
         let wishes = app.buttons.matching(identifier: "wish-row")
         XCTAssertTrue(wishes.firstMatch.waitForExistence(timeout: 20)); settle()
-        let before = wishes.count
+        let first = wishes.firstMatch.label
         wishes.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Wishlist target"].waitForExistence(timeout: 8)); tap(app, "Open card")
         XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 10)); settle()
@@ -120,7 +121,7 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["open-viewer"].exists, "the card's page stays")
         back(app)
         XCTAssertTrue(app.navigationBars["Wishlist"].waitForExistence(timeout: 8), "past the wish, which is gone, to the wishlist")
-        XCTAssertTrue(wait { wishes.count == before - 1 }, "\(wishes.count) of \(before)"); shot(app, "t10-wish-gone", wait: 0.6)
+        XCTAssertTrue(wait { wishes.matching(NSPredicate(format: "label == %@", first)).count == 0 }, "\(first) is gone"); shot(app, "t10-wish-gone", wait: 0.6)
 
         app = launch(["-openCard", "english/base-set/1"])
         let copy = app.buttons["copy-row"], page = app.navigationBars["Copy"]

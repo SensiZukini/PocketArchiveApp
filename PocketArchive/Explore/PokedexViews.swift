@@ -234,7 +234,7 @@ struct PrintingExplorerView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     var body: some View {
-        let results = model.catalog?.search(query, scope: model.scope, limit: 60) ?? []
+        let results = model.catalog?.search(query, scope: model.scope) ?? []
         let often = query.isEmpty ? model.catalog?.mostPrinted(model.scope) ?? [] : []
         PageColumn(spacing: 18) {
             if !often.isEmpty {
@@ -245,7 +245,7 @@ struct PrintingExplorerView: View {
             } else if results.isEmpty {
                 EmptyStateView(symbol: query.isEmpty ? "square.on.square.fill" : "magnifyingglass", title: query.isEmpty ? "One artwork, many cards" : "No matches",
                                message: query.isEmpty ? "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese."
-                                                      : "Try the English or Japanese name, or the number printed on the card.")
+                                                      : "Try the English or Japanese name, the set, or the number printed on the card.")
             } else {
                 RowPanel(long: true) {
                     ForEach(results) { c in
@@ -253,9 +253,10 @@ struct PrintingExplorerView: View {
                         if c != results.last { RowDivider(inset: 74) }
                     }
                 }
+                if results.count >= 200 { Note("These are the first 200. Add the set or the number to find the others.") }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Card name or number")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")
         .navigationTitle("Printings").navigationBarTitleDisplayMode(.inline)
         .toolbar { ScopeButton() }
     }

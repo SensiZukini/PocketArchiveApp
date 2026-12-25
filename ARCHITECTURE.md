@@ -68,13 +68,16 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
 - `App/` AppModel (catalog, gates, scope, navigation paths, launch arguments).
 - `Shell/` RootView: a floating tab bar over the pages. Every tab stays alive, and `barInset` tells each page how much room
   the bar needs. `Screen` lists the pages reached with one of the user's own records; `Route` lists the ones that can be deep-linked.
-- `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter.
+  Such records are taken out with `AppModel.remove`, and their pages stand in a `RecordPage`: it closes when its record is gone, so no page
+  that waits behind another one or on another tab reads a record that no longer exists. `AppModel.made` tells what was just made of some cards.
+- `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter. `CatalogStore.search`: every word must
+  fit a card's name, set or number.
 - `Scanner/` the card scanner and its screens; which file does what is in `docs/SCANNER_RESEARCH.md`. It covers the whole screen
   (`AppModel.isScanning`) and is opened from Home and the collection, not from a tab. Scanned cards wait in `ScanBasket`
   (Application Support/Scans) until they are added.
 - `Market/` prices. `PriceService` keeps the newest prices in Application Support/Prices. Once a day, when the app is opened or come
   back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
-- `Explore/` (Home and the Pokédex), `Collection/`, `Lists/`, `Profile/`.
+- `Explore/` (Home and the Pokédex), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
 - `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
 - `Discover/` artwork by scene and color (`Gallery`), the blind gallery (`BlindRound` is pure) and saved picks.
 - `Binder/` pure and unit-tested: `BinderEngine` (pages, pockets, tray), `Spread` (facing pages, color distance, arrangement ideas), `SpreadDraft`

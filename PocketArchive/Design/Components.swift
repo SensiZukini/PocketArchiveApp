@@ -688,19 +688,21 @@ struct Chip: View {
 struct SearchField: View {
     @Binding var text: String
     let prompt: String
-    @FocusState private var typing: Bool
+    /// For a page that opens or closes the keyboard itself.
+    var focus: FocusState<Bool>.Binding? = nil
+    @FocusState private var own: Bool
     @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(.quiet).accessibilityHidden(true)
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.primary.opacity(0.7))).focused($typing).submitLabel(.search).autocorrectionDisabled().frame(minHeight: 44)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.primary.opacity(0.7))).focused(focus ?? $own).submitLabel(.search).autocorrectionDisabled().frame(minHeight: 44)
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.quiet).hitTarget() }.buttonStyle(.plain).accessibilityLabel("Clear")
             }
         }
         .padding(.leading, 16).padding(.trailing, text.isEmpty ? 16 : 2)
         .background(theme.surface, in: Capsule()).contentShape(Capsule())
-        .onTapGesture { typing = true }
+        .onTapGesture { (focus ?? $own).wrappedValue = true }
     }
 }
 

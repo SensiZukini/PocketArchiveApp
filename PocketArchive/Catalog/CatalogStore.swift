@@ -138,24 +138,31 @@ final class CatalogStore: @unchecked Sendable {
         return out
     }
 
-    /// Search by English name, Japanese name, or card number. Trigram FTS for 3+ chars, LIKE otherwise.
+    /// Search by English or Japanese name, number and set, in any mixture: "pikachu 151", "charizard 4/102". Every word must fit.
+    /// First what has exactly this number or name, then names with the words as written, then the rest, each by release.
     func search(_ raw: String, scope: LanguageScope, limit: Int = 200) -> [Card] {
-        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return [] }
-        let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
-        if q.count >= 3 {
-            let phrase = "\"" + q.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-            return (try? db.query("""
-                SELECT \(Self.cardCols) FROM card_search f JOIN cards c ON c.id=f.card_id JOIN sets s ON s.id=c.set_id
-                WHERE card_search MATCH ? AND s.language IN (\(langs)) ORDER BY c.released_sort LIMIT ?
-                """, [.text(phrase), .int(limit)], map: mapCard)) ?? []
-        }
+        guard let (cards, values, q) = having(raw, scope) else { return [] }
         let like = "%" + q + "%"
         return (try? db.query("""
-            SELECT \(Self.cardCols) FROM cards c JOIN sets s ON s.id=c.set_id
-            WHERE (c.name LIKE ? OR c.english_name LIKE ? OR c.number_short = ?) AND s.language IN (\(langs))
-            ORDER BY c.released_sort LIMIT ?
-            """, [.text(like), .text(like), .text(q), .int(limit)], map: mapCard)) ?? []
+            SELECT \(Self.cardCols) FROM \(cards)
+            ORDER BY (c.number_short = ? OR c.number = ?) DESC, (c.name = ? COLLATE NOCASE OR c.english_name = ? COLLATE NOCASE) DESC,
+                (c.name LIKE ? OR c.english_name LIKE ?) DESC, c.released_sort, c.sort LIMIT ?
+            """, values + [.text(q), .text(q), .text(q), .text(q), .text(like), .text(like), .int(limit)], map: mapCard)) ?? []
+    }
+    /// The same cards in no order, to pick them out of others.
+    func matching(_ raw: String, scope: LanguageScope) -> Set<String> {
+        guard let (cards, values, _) = having(raw, scope) else { return [] }
+        return Set((try? db.query("SELECT c.id FROM \(cards)", values) { $0.text(0) }) ?? [])
+    }
+    private func having(_ raw: String, _ scope: LanguageScope) -> (cards: String, values: [SQLiteDB.Value], words: String)? {
+        let words = raw.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return nil }
+        var fits = ["s.language IN (\(scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")))"], values: [SQLiteDB.Value] = []
+        // The index knows names, numbers and sets, by groups of three letters. Shorter words are looked up in names and numbers.
+        let long = words.filter { $0.count >= 3 }
+        if !long.isEmpty { fits.append("card_search MATCH ?"); values.append(.text(long.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: " "))) }
+        for w in words where w.count < 3 { fits.append("(c.name LIKE ? OR c.english_name LIKE ? OR c.number_short = ?)"); values += [.text("%" + w + "%"), .text("%" + w + "%"), .text(w)] }
+        return ("\(long.isEmpty ? "cards c" : "card_search f JOIN cards c ON c.id=f.card_id") JOIN sets s ON s.id=c.set_id WHERE \(fits.joined(separator: " AND "))", values, words.joined(separator: " "))
     }
 
     // MARK: Variants

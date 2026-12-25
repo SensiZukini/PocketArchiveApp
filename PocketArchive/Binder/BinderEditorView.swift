@@ -600,6 +600,11 @@ struct CardPickerSheet: View {
     /// Wishes made here: a second tap takes them back. Older ones are changed on the wishlist, where all there is to them shows.
     @State private var wished: [String: WishlistEntry] = [:]
     @State private var taps = 0
+    @FocusState private var typing: Bool
+    @State private var found = LastAnswer<Search, [Card]>()
+
+    private struct Search: Equatable { let source: PickSource, query: String, scope: LanguageScope, notOwned: Bool, copies: Int, wishes: Int }
+    private static let most = 300
 
     init(onPick: @escaping (PocketRef) -> Void) { target = .pocket(onPick) }
     init(_ target: Target) { self.target = target }
@@ -609,33 +614,42 @@ struct CardPickerSheet: View {
     private var sources: [PickSource] { if case .wishlist = target { [.catalog, .owned] } else { PickSource.allCases } }
 
     var body: some View {
-        let list = results, there = present
+        let list = found.to(Search(source: source, query: query, scope: app.scope, notOwned: notOwned, copies: holdings.count, wishes: source == .wishlist ? wishes.count : 0)) { results }, there = present
         PaperNavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+            // The search stays in reach over the results, and “Done” beside it: a search in the bar would hide it while one types.
+            VStack(spacing: 0) {
+                VStack(spacing: 12) {
+                    SearchField(text: $query, prompt: "Name, set or number", focus: $typing)
                     SegmentBar(selection: $source, segments: sources.map { Segment(value: $0, title: $0.rawValue) })
-                    HStack {
-                        ScopePicker()
-                        Spacer()
-                        Button { notOwned.toggle() } label: { Chip(title: "Only ones I need", selected: notOwned) }.buttonStyle(.pressable)
-                    }
-                    if list.isEmpty {
-                        EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
-                                       message: source == .catalog ? "Type a name or the number printed on the card." : "No card matches. Try another source or language.")
-                    } else {
-                        RowPanel(long: true) {
-                            ForEach(list) { c in
-                                row(c, on: there.contains(c.id))
-                                if c != list.last { RowDivider(inset: 74) }
+                }
+                .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 10)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack {
+                            ScopePicker()
+                            Spacer()
+                            Button { notOwned.toggle() } label: { Chip(title: "Only ones I need", selected: notOwned) }.buttonStyle(.pressable)
+                        }
+                        if list.isEmpty {
+                            EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
+                                           message: source == .catalog ? "Type a name, a set or the number printed on the card, or some of each: “pikachu 151”." : "No card matches. Try another source or language.")
+                        } else {
+                            RowPanel(long: true) {
+                                ForEach(list) { c in
+                                    row(c, on: there.contains(c.id))
+                                    if c != list.last { RowDivider(inset: 74) }
+                                }
                             }
+                            if source == .catalog && list.count >= Self.most { Note("These are the first \(Self.most). Add the set or the number to find the others.") }
                         }
                     }
+                    .padding(.horizontal, Metrics.margin).padding(.vertical, 6)
                 }
-                .padding(.horizontal, Metrics.margin).padding(.vertical, 8)
+                .scrollDismissesKeyboard(.immediately)
             }
             .tint(theme.accent)
-            .scrollDismissesKeyboard(.immediately)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
+            .task { typing = source == .catalog }
+            .onChange(of: source) { if source != .catalog { typing = false } }
             .navigationTitle(many ? "Add cards" : "Add card").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if many { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("pick-done") } }
@@ -690,17 +704,19 @@ struct CardPickerSheet: View {
         dismiss()
     }
 
-    var results: [Card] {
+    private var results: [Card] {
         guard let cat = app.catalog else { return [] }
-        let owned = Set(holdings.map(\.cardID))
+        let owned = notOwned ? Set(holdings.map(\.cardID)) : []
         var list: [Card]
         switch source {
-        case .catalog: list = cat.search(query, scope: app.scope, limit: 100)
+        case .catalog: list = cat.search(query, scope: app.scope, limit: notOwned ? 2000 : Self.most)
         case .owned: list = cat.cards(ids: holdings.map(\.cardID))   // the latest first
         case .wishlist: list = cat.cards(ids: wishes.compactMap(\.cardID))
         }
-        list = list.filter { app.scope.includes($0.language) }
-        if source != .catalog && !query.isEmpty { list = list.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.name.contains(query) } }
-        return notOwned ? list.filter { !owned.contains($0.id) } : list
+        if source != .catalog {
+            list = list.filter { app.scope.includes($0.language) }
+            if !query.trimmingCharacters(in: .whitespaces).isEmpty { let fits = cat.matching(query, scope: app.scope); list = list.filter { fits.contains($0.id) } }
+        }
+        return Array((notOwned ? list.filter { !owned.contains($0.id) } : list).prefix(source == .catalog ? Self.most : .max))
     }
 }

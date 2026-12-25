@@ -144,7 +144,7 @@ private struct SearchPrompt: View {
         NavigationLink(value: Route.search) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.body.weight(.semibold))
-                Text("Card name, 名前 or number")
+                Text("Card name, set or number")
                 Spacer()
             }
             .foregroundStyle(.quiet).padding(.horizontal, 16).frame(minHeight: 50)
@@ -495,18 +495,18 @@ struct SearchView: View {
                     }
                 }
                 HStack {
-                    Text(results.count >= 200 ? "First 200 cards" : cardCount(results.count)).font(.subheadline).foregroundStyle(.quiet)
+                    Text(results.count >= 200 ? "First 200 cards. Add a set or number." : cardCount(results.count)).font(.subheadline).foregroundStyle(.quiet)
                     Spacer()
                     ScopePicker()
                 }
                 if results.isEmpty {
-                    EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try the English or Japanese name, or the number printed on the card.")
+                    EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try the English or Japanese name, the set, or the number printed on the card.")
                 } else {
                     CardGrid(cards: results)
                 }
             }
         }
-        .searchable(text: $query, isPresented: $focused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前, or number")
+        .searchable(text: $query, isPresented: $focused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember(query) }
         .task(id: query + model.scope.rawValue) {
@@ -525,7 +525,7 @@ struct SearchView: View {
     @ViewBuilder private var recentList: some View {
         let list = recents.split(separator: "\n").map(String.init)
         if list.isEmpty {
-            EmptyStateView(symbol: "magnifyingglass", title: "Find a card", message: "Search by English or Japanese name, or by collector number, such as 4/102.")
+            EmptyStateView(symbol: "magnifyingglass", title: "Find a card", message: "Search by English or Japanese name, by set or by number, or by some of each: “pikachu 151”.")
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Recent searches") { Button("Clear") { recents = "" }.font(.subheadline.weight(.semibold)) }

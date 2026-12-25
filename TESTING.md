@@ -5,6 +5,7 @@
 | Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (macOS) |
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
 | Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
+| Finding cards: words in any order, by name, set and number, the best answers first | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Lists and wishes: which wishes came true, what a wishlist binder lacks, the order of a list, currencies | `PocketArchiveTests/WishTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Printing: how pages are laid on paper, and what doesn't fit | `PocketArchiveTests/PrintPlannerTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Printing: the finished PDF, measured: paper size, cards of 63 × 88 mm, calibration sheet, the words on an overview | `PocketArchiveTests/PrintPDFTests.swift` | iOS Simulator (CI) |

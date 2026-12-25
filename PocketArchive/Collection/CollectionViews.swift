@@ -76,7 +76,7 @@ struct CollectionHome: View {
                 }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find in your collection")   // a page opened from Profile would hide the field until pulled
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")   // a page opened from Profile would hide the field until pulled
         .navigationTitle("Collection").navigationBarTitleDisplayMode(.inline)
         .task(id: "\(holdings.count) \(holdings.first?.updatedAt.timeIntervalSince1970 ?? 0) \(model.pricesRenewed)") {
             guard model.gates.isOpen(.prices) else { return }
@@ -216,8 +216,8 @@ struct CollectionHome: View {
     }
 
     private func matches(_ owned: [OwnedCard]) -> [OwnedCard] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        return owned.filter { $0.card.title.localizedCaseInsensitiveContains(q) || $0.card.name.contains(q) || ($0.card.number ?? "").hasPrefix(q) }
+        let fits = model.catalog?.matching(query, scope: .both) ?? []
+        return owned.filter { fits.contains($0.id) }
     }
 
     private func ownedCards() -> [OwnedCard] {
