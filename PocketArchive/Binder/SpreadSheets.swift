@@ -106,7 +106,7 @@ struct SpreadStart: View {
     private func startNew() {
         var l = BinderLayout()
         let (s, _) = BinderEngine.addSpread(&l, columns: columns, rows: rows, firstLeft: firstLeft)
-        compose(SpreadDraft(binder: UUID(), name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "My binder" : name, isNew: true, mode: .custom, firstLeft: firstLeft, whole: l, left: s.left, right: s.right,
+        compose(SpreadDraft(binder: UUID(), name: name.typed(or: "My binder"), isNew: true, mode: .custom, firstLeft: firstLeft, whole: l, left: s.left, right: s.right,
                             state: SpreadState(layout: BinderLayout(pages: s.pages.map { l.pages[$0] })), source: .seed))
     }
     private func open(_ b: Binder, _ page: Int?) {

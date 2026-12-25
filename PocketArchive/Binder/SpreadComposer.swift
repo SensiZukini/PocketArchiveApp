@@ -359,7 +359,7 @@ private struct SpreadPanel: View {
                     .buttonStyle(.pressable).fixedSize().accessibilityLabel("Only cards I have").accessibilityAddTraits(onlyMine ? .isSelected : []).accessibilityIdentifier("spread-only-mine")
                 }
                 if panel == .cards {
-                    Button(action: find) { Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).frame(width: 38, height: 38).background(theme.well, in: Circle()).hitTarget() }.buttonStyle(.pressable).accessibilityLabel("Find a card by name")
+                    Button(action: find) { Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).frame(width: 38, height: 38).background(theme.well, in: Circle()).hitTarget() }.buttonStyle(.pressable).accessibilityLabel("Find a card")
                 }
             }
             .foregroundStyle(.primary).padding(.horizontal, 14).frame(height: 52)

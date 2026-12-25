@@ -161,7 +161,7 @@ struct NewListSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        let l = UserList(name: name.isEmpty ? usual ?? "Untitled list" : name, kind: kind, parameter: parameter)
+                        let l = UserList(name: name.typed(or: usual ?? "Untitled list"), kind: kind, parameter: parameter)
                         context.insert(l); dismiss(); created(l)
                     }
                     .disabled(kind != .manual && parameter.isEmpty)
@@ -304,8 +304,8 @@ struct EditListSheet: View {
 
     private func sort(_ keys: [String: String]) { withAnimation { ids = UserList.sorted(ids, by: keys) } }
     private func save() {
-        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !n.isEmpty && n != list.name { list.name = n }
+        let n = name.typed(or: list.name)
+        if n != list.name { list.name = n }
         if list.holdsCards && ids != list.cardIDs { list.cardIDs = ids }
     }
 }
@@ -352,7 +352,7 @@ struct AddToListSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .alert("New list", isPresented: $naming) {
                 TextField("Name", text: $name)
-                Button("Create") { let l = UserList(name: name.isEmpty ? "Untitled list" : name, kind: .manual); l.cardIDs = [cardID]; context.insert(l); changes += 1 }
+                Button("Create") { let l = UserList(name: name.typed(or: "Untitled list"), kind: .manual); l.cardIDs = [cardID]; context.insert(l); changes += 1 }
                 Button("Cancel", role: .cancel) {}
             }
         }

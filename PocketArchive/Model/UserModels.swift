@@ -156,6 +156,8 @@ enum ListKind: String, Codable, CaseIterable { case manual, species, illustrator
 extension String {
     /// This name, or with a number behind it if there is one like it already: "Trades 2".
     func free(among used: [String]) -> String { used.contains(self) ? (2...).lazy.map { "\(self) \($0)" }.first { !used.contains($0) }! : self }
+    /// A typed name without the blanks around it, or another one if nothing was typed.
+    func typed(or usual: String) -> String { let n = trimmingCharacters(in: .whitespacesAndNewlines); return n.isEmpty ? usual : n }
 }
 
 @Model final class ActivityEvent {

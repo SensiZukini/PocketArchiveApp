@@ -95,6 +95,7 @@ final class WishTests: XCTestCase {
         XCTAssertEqual(UserList.sorted(["x", "a", "d", "y", "b", "e"], by: keys), ["e", "d", "b", "a", "x", "y"], "numbers count as numbers, unknown cards go last, equal ones stay")
         XCTAssertEqual(UserList.sorted(["c", "a", "b"], by: [:]), ["c", "a", "b"])
         XCTAssertEqual("Trades".free(among: []), "Trades"); XCTAssertEqual("Trades".free(among: ["Trades", "Trades 2"]), "Trades 3")
+        XCTAssertEqual(" Sunday trades\n".typed(or: "Untitled list"), "Sunday trades"); XCTAssertEqual("  ".typed(or: "Untitled list"), "Untitled list", "blanks alone are no name")
         XCTAssertTrue(UserList(name: "", kind: .masterSet).holdsCards); XCTAssertFalse(UserList(name: "", kind: .species).holdsCards)
     }
 

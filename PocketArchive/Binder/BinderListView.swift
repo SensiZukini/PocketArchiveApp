@@ -49,7 +49,7 @@ struct BinderListView: View {
         } message: { _ in Text("Only the arrangement goes. Your collection stays as it is.") }
         .alert("Rename binder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { b in
             TextField("Name", text: $newName)
-            Button("Save") { if !newName.isEmpty { b.name = newName } }
+            Button("Save") { b.name = newName.typed(or: b.name) }
             Button("Cancel", role: .cancel) {}
         }
         .onAppear { drafts = UnfinishedSpreads.load(binders) }
@@ -211,12 +211,12 @@ struct NewBinderSheet: View {
     }
     var previewCount: Int {
         guard let c = model.catalog else { return 0 }
-        let b = Binder(name: name, mode: mode)
+        let b = Binder(name: name.typed(or: "My binder"), mode: mode)
         return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, ownedKeys: Set(holdings.map(\.targetKey))).count
     }
 
     func create() {
-        let b = Binder(name: name, mode: mode)
+        let b = Binder(name: name.typed(or: "My binder"), mode: mode)
         if let c = model.catalog, !cards.isEmpty {
             b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, ownedKeys: Set(holdings.map(\.targetKey))),
                                           columns: columns, rows: rows)
@@ -393,7 +393,7 @@ struct AddToBinderSheet: View {
                 }
                 .alert("New binder", isPresented: $naming) {
                     TextField("Name", text: $name)
-                    Button("Create") { let b = Binder(name: name.isEmpty ? "My binder" : name, mode: .custom); context.insert(b); put(in: b, new: true) }
+                    Button("Create") { let b = Binder(name: name.typed(or: "My binder"), mode: .custom); context.insert(b); put(in: b, new: true) }
                     Button("Cancel", role: .cancel) {}
                 }
         }

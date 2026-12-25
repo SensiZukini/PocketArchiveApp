@@ -137,7 +137,7 @@ struct TrainerCard: View {
                     Avatar(data: profile?.avatarData).frame(width: 72, height: 72)
                         .overlay(Circle().strokeBorder(theme.surface, lineWidth: 4).padding(-4)).padding(.top, -28)
                     VStack(alignment: .leading, spacing: 2) {
-                        Lettering(profile?.name.isEmpty == false ? profile!.name : "Guest collector", .title).lineLimit(1).minimumScaleFactor(0.6)
+                        Lettering((profile?.name ?? "").typed(or: "Guest collector"), .title).lineLimit(1).minimumScaleFactor(0.6)
                         if let bio = profile?.bio, !bio.isEmpty { Text(bio).font(.footnote).foregroundStyle(.quiet).lineLimit(2) }
                     }
                     .padding(.top, 8)
