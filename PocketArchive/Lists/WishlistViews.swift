@@ -75,7 +75,7 @@ struct WishlistView: View {
         let missing = binder.map { b in wanted.filter { !b.layout.has($0) } } ?? wanted
         Button("Card-show mode", systemImage: "person.2") { app.open(.cardShow) }
         Section {
-            Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: "Wishlist", cards: app.catalog?.cards(ids: wanted.compactMap(\.cardID)) ?? []) }
+            Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: "Wishlist", cards: app.catalog?.cards(ids: wanted.compactMap(\.cardID)) ?? [], source: .wishlist) }
             if let binder {
                 if !missing.isEmpty { Button("Add \(cardCount(missing.count)) to “\(binder.name)”", systemImage: "plus.rectangle.on.rectangle") { fill(binder, with: missing) } }
                 Button("Open “\(binder.name)”", systemImage: "book.closed") { app.open(binder) }

@@ -10,11 +10,14 @@ struct ArtistInfo: Identifiable, Hashable {
     let firstYear: String?
     let lastYear: String?
     let coverCardID: String?
-    var years: String? {
-        guard let f = firstYear else { return lastYear }
-        if let l = lastYear, l != f { return "\(f)–\(l)" }
-        return f
-    }
+    var years: String? { span(firstYear, lastYear) }
+}
+
+/// "2019", or "2003–2005": the years of two dates as the catalog writes them.
+private func span(_ first: String?, _ last: String?) -> String? {
+    let f = first.map { String($0.prefix(4)) }, l = last.map { String($0.prefix(4)) }
+    guard let f, let l, f != l else { return f ?? l }
+    return "\(f)–\(l)"
 }
 
 struct CameoSpecies: Identifiable, Hashable { var id: Int { dex }; let dex: Int; let name: String; let cardCount: Int }
@@ -60,9 +63,10 @@ struct Distribution: Identifiable, Hashable {
     let category: String
     let seriesID: String?
     let description: String?
-    let firstSort: String?
+    /// When its oldest and its newest card came out. The records don't say when the release itself was, and a box or a prize can be a card from years before.
+    let firstCard: String?, lastCard: String?
     let cardCount: Int
-    var year: String? { firstSort.map { String($0.prefix(4)) } }
+    var years: String? { span(firstCard, lastCard) }
 }
 
 struct CuratedCollection: Identifiable, Hashable { let id: String; let title: String; let description: String; let coverage: String; let count: Int }
@@ -201,19 +205,26 @@ extension CatalogStore {
     }
 
     // MARK: History museum
-    func distributions(category: String? = nil, series: String? = nil) -> [Distribution] {
-        var conds: [String] = []; var p: [SQLiteDB.Value] = []
-        if let category { conds.append("d.category=?"); p.append(.text(category)) }
-        if let series { conds.append("d.series_id=?"); p.append(.text(series)) }
-        let w = conds.isEmpty ? "" : "WHERE " + conds.joined(separator: " AND ")
-        return (try? db.query("""
-            SELECT d.id, d.name, d.category, d.series_id, d.description, d.first_sort,
-                   (SELECT COUNT(DISTINCT card_id) FROM variant_distributions v WHERE v.distribution_id=d.id)
-            FROM distributions d \(w) ORDER BY d.first_sort DESC
-            """, p) { Distribution(id: $0.text(0), name: $0.text(1), category: $0.text(2), seriesID: $0.string(3), description: $0.string(4),
-                                  firstSort: $0.string(5), cardCount: $0.int(6) ?? 0) }) ?? []
+    /// The ones with the newest cards first. Every word has to be in the name, in any order.
+    func distributions(category: String? = nil, words: String = "") -> [Distribution] {
+        let all = once("distributions") { distributions("", [], order: "MAX(c.released_sort) DESC, d.name") }
+        let words = words.split(separator: " ")
+        return category == nil && words.isEmpty ? all
+            : all.filter { d in (category == nil || d.category == category) && words.allSatisfy { d.name.localizedStandardContains($0) } }
     }
-    func distribution(_ id: String) -> Distribution? { distributions().first { $0.id == id } }
+    func distribution(_ id: String) -> Distribution? { distributions("WHERE d.id=?", [.text(id)], order: "d.id").first }
+    /// Every way this card reached people, the ones with the oldest cards first.
+    func distributions(ofCard id: String) -> [Distribution] {
+        distributions("WHERE d.id IN (SELECT distribution_id FROM variant_distributions WHERE card_id=?)", [.text(id)], order: "MAX(c.released_sort), d.name")
+    }
+    private func distributions(_ which: String, _ p: [SQLiteDB.Value], order: String) -> [Distribution] {
+        (try? db.query("""
+            SELECT d.id, d.name, d.category, d.series_id, d.description, MIN(c.released_sort), MAX(c.released_sort), COUNT(DISTINCT v.card_id)
+            FROM distributions d LEFT JOIN variant_distributions v ON v.distribution_id=d.id LEFT JOIN cards c ON c.id=v.card_id
+            \(which) GROUP BY d.id ORDER BY \(order)
+            """, p) { Distribution(id: $0.text(0), name: $0.text(1), category: $0.text(2), seriesID: $0.string(3), description: $0.string(4),
+                                  firstCard: $0.string(5), lastCard: $0.string(6), cardCount: $0.int(7) ?? 0) }) ?? []
+    }
     func distributionCategories() -> [CategoryCount] {
         (try? db.query("SELECT d.category, COALESCE(v.label, d.category), COUNT(*) FROM distributions d LEFT JOIN vocab v ON v.kind='distribution' AND v.id=d.category GROUP BY d.category ORDER BY COUNT(*) DESC") {
             CategoryCount(id: $0.text(0), label: $0.text(1), count: $0.int(2) ?? 0)
@@ -221,11 +232,6 @@ extension CatalogStore {
     }
     func distributionCards(_ id: String) -> [Card] {
         cardsWhere("WHERE c.id IN (SELECT card_id FROM variant_distributions WHERE distribution_id=?) ORDER BY c.released_sort", [.text(id)])
-    }
-    func distributions(ofCard id: String) -> [Distribution] {
-        let ids = (try? db.query("SELECT DISTINCT distribution_id FROM variant_distributions WHERE card_id=?", [.text(id)]) { $0.text(0) }) ?? []
-        let all = distributions()
-        return ids.compactMap { i in all.first { $0.id == i } }
     }
     func curatedCollections() -> [CuratedCollection] {
         (try? db.query("SELECT c.id, c.title, c.description, c.coverage, (SELECT COUNT(*) FROM collection_items i WHERE i.collection_id=c.id) FROM collections c ORDER BY c.sort") {
@@ -264,10 +270,15 @@ extension CatalogStore {
     func vocabulary(_ kind: String) -> [VocabItem] {
         (try? db.query("SELECT id, label, tell FROM vocab WHERE kind=? ORDER BY label", [.text(kind)]) { VocabItem(id: $0.text(0), entry: VocabEntry(label: $0.text(1), tell: $0.string(2))) }) ?? []
     }
-    /// Cards that have a variant with this finish/stamp value, for the finish comparison.
-    func cards(variantField field: String, value: String, scope: LanguageScope, limit: Int = 60) -> [Card] {
-        guard ["finish", "stamp", "edition"].contains(field) else { return [] }
-        return cardsWhere("WHERE c.image_exact=1 AND s.language IN (\(langsSQL(scope))) AND c.id IN (SELECT card_id FROM variants WHERE \(field)=?) ORDER BY c.released_sort DESC LIMIT ?", [.text(value), .int(limit)])
+    /// Every card that has a version with this finish, newest first.
+    func cards(finish: String, scope: LanguageScope) -> [Card] {
+        cardsWhere("WHERE s.language IN (\(langsSQL(scope))) AND c.id IN (SELECT card_id FROM variants WHERE finish=?) ORDER BY c.released_sort DESC", [.text(finish)])
+    }
+    /// A few of them, with their pictures.
+    func examples(finish: String, scope: LanguageScope, _ count: Int = 2) -> [Card] {
+        once("examples \(finish) \(scope.rawValue) \(count)") {
+            cardsWhere("WHERE c.image_exact=1 AND s.language IN (\(langsSQL(scope))) AND c.id IN (SELECT card_id FROM variants WHERE finish=?) ORDER BY c.released_sort DESC LIMIT ?", [.text(finish), .int(count)])
+        }
     }
 
     // MARK: Markets

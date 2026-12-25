@@ -9,6 +9,8 @@ struct BinderSeed: Identifiable, Hashable {
     let id = UUID()
     let title: String
     let cards: [Card]
+    /// Where these cards come from, if that is a place the composer can ask itself. Otherwise it keeps exactly these.
+    var source: SpreadSource? = nil
 }
 
 extension View {
@@ -107,18 +109,18 @@ struct SpreadStart: View {
         var l = BinderLayout()
         let (s, _) = BinderEngine.addSpread(&l, columns: columns, rows: rows, firstLeft: firstLeft)
         compose(SpreadDraft(binder: UUID(), name: name.typed(or: "My binder"), isNew: true, mode: .custom, firstLeft: firstLeft, whole: l, left: s.left, right: s.right,
-                            state: SpreadState(layout: BinderLayout(pages: s.pages.map { l.pages[$0] })), source: .seed))
+                            state: SpreadState(layout: BinderLayout(pages: s.pages.map { l.pages[$0] })), source: seed?.source ?? .seed))
     }
     private func open(_ b: Binder, _ page: Int?) {
         var l = b.layout, spread: Spread
         if let page { (l, spread, _) = SpreadDraft.of(l, page: page, firstLeft: b.firstPageLeft) }
         else { spread = BinderEngine.addSpread(&l, columns: l.pages.last?.columns ?? 3, rows: l.pages.last?.rows ?? 3, firstLeft: b.firstPageLeft).spread }
         compose(SpreadDraft(binder: b.id, name: b.name, isNew: false, mode: b.mode, firstLeft: b.firstPageLeft, whole: l, left: spread.left, right: spread.right,
-                            state: SpreadState(layout: BinderLayout(pages: spread.pages.map { l.pages[$0] })), source: .seed), added: l.pages.count - b.layout.pages.count)
+                            state: SpreadState(layout: BinderLayout(pages: spread.pages.map { l.pages[$0] })), source: seed?.source ?? .seed), added: l.pages.count - b.layout.pages.count)
     }
     private func compose(_ d: SpreadDraft, added: Int = 0) {
         var d = d
-        d.seed = seed?.cards.map(\.id) ?? []; d.seedTitle = seed?.title ?? ""
+        if let seed, seed.source == nil { d.seed = seed.cards.map(\.id); d.seedTitle = seed.title }
         withAnimation(.snappy) { composing = SpreadComposerModel(d, added: added) }
     }
 
@@ -508,14 +510,10 @@ struct SpreadSourceSheet: View {
         var out: [Own] = []
         if let seed { out.append(Own(source: .seed, title: seed.title, detail: "What you started from, \(cardCount(seed.count))", symbol: "sparkles", energy: .fire)) }
         out.append(Own(source: .collection, title: "My collection", detail: holdings.isEmpty ? "Nothing in it yet" : cardCount(Set(holdings.map(\.cardID)).count), symbol: "square.stack.3d.up.fill", energy: .electric))
-        // What you started from isn't named a second time, unless there is more to it by now.
-        func twice(_ title: String, _ n: Int?) -> Bool { seed.map { $0.title == title && (n ?? $0.count) == $0.count } ?? false }
-        if !twice("Wishlist", wishes.count) { out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill", energy: .water)) }
+        out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill", energy: .water))
         let open = picks.filter { !$0.isSecret }.count
-        if !twice("Art picks", open) { out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill", energy: .fairy)) }
-        for l in lists where !twice(l.name, l.holdsCards ? Set(l.cardIDs).count : nil) {
-            out.append(Own(source: .list(l.id), title: l.name, detail: l.kind.title, symbol: "list.bullet.rectangle.fill", energy: .normal))
-        }
+        if seed.map({ $0.title == "Art picks" && $0.count == open }) != true { out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill", energy: .fairy)) }
+        for l in lists { out.append(Own(source: .list(l.id), title: l.name, detail: l.kind.title, symbol: "list.bullet.rectangle.fill", energy: .normal)) }
         if filled { out.append(Own(source: .pages, title: "These pages", detail: "Rearrange the cards already on them", symbol: "rectangle.2.swap", energy: .steel)) }
         return out
     }

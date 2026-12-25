@@ -237,7 +237,7 @@ struct PrintingExplorerView: View {
             if !often.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "One artwork, many cards", subtitle: "These Pokémon artworks came back most often. Search for any other card to see its printings.")
-                    ArtWall(arts: often) { a in NavigationLink(value: Screen.printings(a.card)) { ArtTile(art: a) }.buttonStyle(.pressable) }
+                    ArtWall(arts: often) { a in NavigationLink(value: Screen.printings(a.card)) { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityIdentifier("printings-\(a.card.id)") }
                 }
             } else if results.isEmpty {
                 EmptyStateView(symbol: query.isEmpty ? "square.on.square.fill" : "magnifyingglass", title: query.isEmpty ? "One artwork, many cards" : "No matches",
@@ -297,7 +297,7 @@ struct PrintingFamilyView: View {
                 Lettering(card.title, .hero).lineLimit(2).minimumScaleFactor(0.7)
                 Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.quiet)
             }
-            ForEach(family) { c in
+            LongGrid(items: family, spacing: 16, about: 160) { c in
                 RowPanel {
                     NavigationLink(value: Route.card(c.id)) { CardRow(card: c) }.buttonStyle(.plain)
                     ForEach(model.catalog?.variants(card: c.id) ?? []) { v in
@@ -361,7 +361,7 @@ struct FinishGuideView: View {
                             NavigationLink(value: Screen.finish(f)) {
                                 row(f.entry.label, f.entry.tell) { FoilSwatch(foil: Foil(finish: f.id), width: 34) }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).accessibilityIdentifier("finish-\(f.id)")
                             if f != finishes.last { RowDivider(inset: 66) }
                         }
                     }
@@ -394,7 +394,7 @@ private struct FinishColumn: View {
 
     var body: some View {
         let f = finishes.first { $0.id == selection }
-        let examples = selection.map { model.catalog?.cards(variantField: "finish", value: $0, scope: model.scope, limit: 2) ?? [] } ?? []
+        let examples = selection.map { model.catalog?.examples(finish: $0, scope: model.scope) ?? [] } ?? []
         VStack(alignment: .leading, spacing: 12) {
             TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { t in
                 FoilSwatch(foil: Foil(finish: selection), width: 104, phase: reduceMotion ? 0.35 : 0.5 + 0.5 * sin(t.date.timeIntervalSinceReferenceDate * 0.9))
@@ -415,24 +415,34 @@ private struct FinishColumn: View {
     }
 }
 
+/// Every card that has a version with this finish. There can be more than thirty thousand, so they are looked up beside the page.
 struct FinishCardsView: View {
     let id: String
     let label: String
     let tell: String?
     @Environment(AppModel.self) private var model
+    @State private var found: Found?
+    private struct Found { let scope: LanguageScope, cards: [Card] }
     var body: some View {
         PageColumn {
             HStack(alignment: .center, spacing: 16) {
                 FoilSwatch(foil: Foil(finish: id), width: 74)
                 VStack(alignment: .leading, spacing: 5) {
-                    Lettering(label, .title)
+                    Lettering(label, .title).accessibilityAddTraits(.isHeader).pageHeading()
                     if let tell { Text(tell).font(.callout).foregroundStyle(.quiet) }
+                    if let found { Text("\(cardCount(found.cards.count)), newest first").font(.footnote.weight(.semibold)).contentTransition(.numericText()) }
                 }
             }
-            FilteredCards(cards: model.catalog?.cards(variantField: "finish", value: id, scope: model.scope, limit: 120) ?? [])
+            if let found { FilteredCards(cards: found.cards) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 220) }
         }
-        .navigationTitle(label).navigationBarTitleDisplayMode(.inline)
+        .pageTitle(label)
         .toolbar { GridMenu(album: true) }
+        .task(id: model.scope) {
+            guard found?.scope != model.scope, let catalog = model.catalog else { return }
+            let scope = model.scope, id = id
+            let cards = await Task.detached(priority: .userInitiated) { catalog.cards(finish: id, scope: scope) }.value
+            if !Task.isCancelled { found = Found(scope: scope, cards: cards) }
+        }
     }
 }
 

@@ -20,7 +20,8 @@ final class BinderFlowTests: DemoCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         let name = title(card.label)
         card.tap(); XCTAssertTrue(wait { middle.label.contains(name) }, "\(name) is in the middle: \(middle.label)"); shot(app, "l04-placed", wait: 1)
-        middle.tap(); tap(app, "Pin in place"); XCTAssertTrue(wait { middle.label.contains("pinned") }, middle.label); shot(app, "l05-pinned")
+        middle.tap(); press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look at '")).firstMatch); shot(app, "l04b-look", wait: 1); tap(app, "Done"); settle()
+        tap(app, "Pin in place"); XCTAssertTrue(wait { middle.label.contains("pinned") }, middle.label); shot(app, "l05-pinned")
         tap(app, "Done with this pocket")
         // Suggestions work around it.
         tap(app, "Suggestions"); shot(app, "l06-suggestions", wait: 1)

@@ -66,7 +66,7 @@ struct ProfileHome: View {
     private var figures: String {
         let cards = app.catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
         return cards.isEmpty ? "What your collection is made of"
-            : "\(plural(Set(cards.compactMap(\.paintingID)).count, "artwork")), \(plural(Set(cards.map(\.setID)).count, "set")), \(plural(Set(cards.compactMap(\.credit)).count, "artist"))"
+            : "\(plural(Set(cards.compactMap(\.paintingID)).count, "artwork")), \(plural(Set(cards.map(\.setID)).count, "set")), \(plural(Set(cards.compactMap(\.credit)).count, "illustrator"))"
     }
 
     private var picksRow: some View {
@@ -175,7 +175,7 @@ struct ProfileEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("Name", text: $profile.name)
+                TextField("Name", text: $profile.name).accessibilityIdentifier("profile-name")
                 TextField("A line about your collection", text: $profile.bio, axis: .vertical)
                 Picker("Card language", selection: Binding(get: { app.scope }, set: { app.scope = $0; profile.preferredLanguage = $0.rawValue })) { ForEach(LanguageScope.allCases) { Text($0.label).tag($0) } }
             }
@@ -246,12 +246,14 @@ struct SettingsView: View {
                     NavigationLink(value: Route.dataStatus) { RowLabel(title: "Catalog pack", detail: app.catalog == nil ? "Install your catalog pack" : "What's installed, and newer packs", symbol: "externaldrive.fill", energy: .electric) }
                         .buttonStyle(.plain).accessibilityIdentifier("open-data-status")
                     RowDivider()
-                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }.buttonStyle(.plain)
+                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-backup")
                     if app.catalog != nil {
                         RowDivider()
                         NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill", energy: .grass) }.buttonStyle(.plain)
                         RowDivider()
-                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill", energy: .fighting) }.buttonStyle(.plain)
+                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill", energy: .fighting) }
+                            .buttonStyle(.plain).accessibilityIdentifier("open-image-review")
                     }
                 }
                 if !app.gates.isOpen(.scanner) { Note("The card scanner comes with the catalog pack of 24 December 2026 or later.") }
@@ -383,6 +385,7 @@ struct ImageReviewView: View {
 
 struct BackupView: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
     @State private var exportURL: URL?
     @State private var importing = false
     @State private var message: String?
@@ -407,6 +410,7 @@ struct BackupView: View {
             if let message { Text(message).font(.callout.weight(.medium)) }
         }
         .navigationTitle("Backup and restore").navigationBarTitleDisplayMode(.inline)
+        .onChange(of: app.selectedTab) { exportURL = nil }   // on another tab things may change, and this file wouldn't have them
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
             guard case .success(let url) = r else { return }
             do {

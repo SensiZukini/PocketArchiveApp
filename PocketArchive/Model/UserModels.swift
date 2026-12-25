@@ -23,6 +23,21 @@ enum Money {
     }
 }
 
+/// What was paid for some copies, all in one currency. A copy without a purchase date counts toward the total; only the chart needs the day.
+struct Spending {
+    struct Point: Identifiable { let id: Int; let date: Date; let total: Double }
+    let total: Double
+    let points: [Point]
+    init(_ copies: [Holding]) {
+        func paid(_ h: Holding) -> Double { (h.purchasePrice ?? 0) * Double(h.quantity) }
+        total = copies.reduce(0) { $0 + paid($1) }
+        var sum = 0.0
+        points = copies.filter { $0.purchaseDate != nil }.sorted { ($0.purchaseDate ?? .distantPast) < ($1.purchaseDate ?? .distantPast) }.enumerated().map { i, h in
+            sum += paid(h); return Point(id: i, date: h.purchaseDate ?? .distantPast, total: sum)
+        }
+    }
+}
+
 @Model final class Holding {
     var id: UUID = UUID()
     var cardID: String = ""

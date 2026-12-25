@@ -140,7 +140,7 @@ struct CollectionHome: View {
             NavigationLink(value: Screen.quality) {
                 RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which version you own so it counts.", symbol: "questionmark", energy: .electric).surface(padding: 0)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressable).accessibilityIdentifier("without-version")
         }
     }
 
@@ -197,15 +197,19 @@ struct CollectionHome: View {
                     .buttonStyle(.plain).accessibilityIdentifier("open-stats")
                 RowDivider()
             }
-            NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis", energy: .grass) }.buttonStyle(.plain)
+            NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis", energy: .grass) }
+                .buttonStyle(.plain).accessibilityIdentifier("open-paid")
             RowDivider()
             if model.gates.isOpen(.catalog) {
-                NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill", energy: .fighting) }.buttonStyle(.plain)
+                NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill", energy: .fighting) }
+                    .buttonStyle(.plain).accessibilityIdentifier("open-planner")
                 RowDivider()
             }
-            NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill", energy: .psychic) }.buttonStyle(.plain)
+            NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill", energy: .psychic) }
+                .buttonStyle(.plain).accessibilityIdentifier("open-quality")
             RowDivider()
-            NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }.buttonStyle(.plain)
+            NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }
+                .buttonStyle(.plain).accessibilityIdentifier("open-activity")
         }
     }
 
@@ -456,7 +460,8 @@ struct HoldingEditor: View {
                     Text("Not chosen").tag(String?.none)
                     ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) }
                 }
-                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
+                .accessibilityIdentifier("copy-version")
+                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }.accessibilityIdentifier("copy-condition")
                 Stepper("Copies: \(holding.quantity)", value: $holding.quantity, in: 1...999)
             }
             .listRowBackground(theme.surface)
@@ -467,7 +472,7 @@ struct HoldingEditor: View {
             }
             .listRowBackground(theme.surface)
             Section("Purchase") {
-                LabeledContent("Price each") { TextField("Not recorded", value: $holding.purchasePrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                LabeledContent("Price each") { TextField("Not recorded", value: $holding.purchasePrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing).accessibilityIdentifier("copy-price") }
                 Picker("Currency", selection: $holding.currency) { ForEach(Money.choices(with: holding.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
                 if holding.purchaseDate == nil {
                     Button("Add purchase date") { holding.purchaseDate = Date() }
@@ -505,7 +510,8 @@ struct QualityCenterView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let needs = holdings.filter { $0.variantID == nil }
-        let unknown = holdings.filter { model.catalog != nil && model.catalog?.card($0.cardID) == nil }
+        let known = model.catalog.map { c in Set(c.cards(ids: Array(Set(holdings.map(\.cardID)))).map(\.id)) }
+        let unknown = known.map { k in holdings.filter { !k.contains($0.cardID) } } ?? []
         PageColumn {
             if needs.isEmpty && unknown.isEmpty {
                 EmptyStateView(symbol: "checkmark.seal.fill", title: "All in order", message: "Every copy has a version, and every card is in the installed catalog.")
@@ -533,38 +539,40 @@ struct QualityCenterView: View {
 struct ValueChartView: View {
     @Query(sort: \Holding.purchaseDate) private var holdings: [Holding]
     var body: some View {
-        let priced = holdings.filter { $0.purchasePrice != nil && $0.purchaseDate != nil }
+        let priced = holdings.filter { $0.purchasePrice != nil }
+        let undated = priced.filter { $0.purchaseDate == nil }
         let byCurrency = Dictionary(grouping: priced, by: \.currency)
         PageColumn {
             if priced.isEmpty {
                 EmptyStateView(symbol: "chart.line.uptrend.xyaxis", title: "No prices recorded", message: "Fill in what you paid for a copy to see your spending build up here.")
             } else {
-                ForEach(byCurrency.keys.sorted(), id: \.self) { cur in SpendingPanel(currency: cur, points: cumulative(byCurrency[cur] ?? [])) }
+                ForEach(byCurrency.keys.sorted(), id: \.self) { cur in SpendingPanel(currency: cur, spent: Spending(byCurrency[cur] ?? [])) }
                 Note("Built only from purchase prices you recorded. Today's market value is under Statistics.")
+                if !undated.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SectionHeader(title: "Without a purchase date", subtitle: "They count toward the total. Once you add the day they are on the chart too.")
+                        LongPanel(items: undated) { h in NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain) }
+                    }
+                }
             }
         }
         .navigationTitle("What you paid").navigationBarTitleDisplayMode(.inline)
-    }
-    struct Point: Identifiable { let id: Int; let date: Date; let total: Double }
-    func cumulative(_ hs: [Holding]) -> [Point] {
-        var total = 0.0
-        return hs.sorted { ($0.purchaseDate ?? .distantPast) < ($1.purchaseDate ?? .distantPast) }.enumerated().map { i, h in
-            total += (h.purchasePrice ?? 0) * Double(h.quantity); return Point(id: i, date: h.purchaseDate ?? Date(), total: total)
-        }
     }
 }
 
 private struct SpendingPanel: View {
     let currency: String
-    let points: [ValueChartView.Point]
+    let spent: Spending
     @Environment(\.theme) private var theme
     @State private var picked: Date?
     var body: some View {
-        let shown = picked.flatMap { p in points.last { $0.date <= p } } ?? points.last
+        let points = spent.points
+        let at = picked.flatMap { p in points.last { $0.date <= p } ?? points.first }
+        let shown = at ?? points.last
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
-                Text((shown?.total ?? 0).formatted(.currency(code: currency))).font(.bigNumber)
-                Text(picked == nil ? "paid in total" : "paid by \((shown?.date ?? .now).formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(.quiet)
+                Text((at?.total ?? spent.total).formatted(.currency(code: currency))).font(.bigNumber)
+                Text(at.map { "paid by \($0.date.formatted(date: .abbreviated, time: .omitted))" } ?? "paid in total").font(.subheadline).foregroundStyle(.quiet)
             }
             if points.count > 1 {
                 Chart {

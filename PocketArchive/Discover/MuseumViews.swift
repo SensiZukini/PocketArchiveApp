@@ -71,6 +71,7 @@ private struct TimelineSection: View {
                         .padding(.horizontal, 16).frame(minHeight: 52).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("year-\(y.year)")
                     if y != years.first { RowDivider(inset: 16) }
                 }
             }
@@ -95,34 +96,32 @@ struct YearView: View {
 private struct ReleasesSection: View {
     @Environment(AppModel.self) private var model
     @State private var category: String?
+    @State private var words = ""
     var body: some View {
         let cats = model.catalog?.distributionCategories() ?? []
-        let rows = Array((model.catalog?.distributions(category: category) ?? []).prefix(300))
-        let more = (model.catalog?.distributions(category: category).count ?? 0) > 300
+        let rows = model.catalog?.distributions(category: category, words: words) ?? []
         VStack(alignment: .leading, spacing: 18) {
             Text("How cards reached collectors: boosters, decks, promotions, events and prizes.").font(.callout).foregroundStyle(.quiet)
-            Carousel(spacing: 8) {
-                Button { category = nil } label: { Chip(title: "All", selected: category == nil) }.buttonStyle(.pressable)
-                ForEach(cats) { c in Button { category = c.id } label: { Chip(title: "\(c.label) \(c.count)", selected: category == c.id) }.buttonStyle(.pressable) }
-            }
-            LongPanel(items: rows, inset: 72) { d in
-                NavigationLink(value: Route.distribution(d.id)) {
-                    HStack(spacing: 14) {
-                        Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet).frame(width: 42, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(d.name).font(.body.weight(.medium)).multilineTextAlignment(.leading)
-                            Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.quiet)
-                        }
-                        Spacer(minLength: 6)
-                        ChevronMark()
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 12) {
+                SearchField(text: $words, prompt: "Find a release")
+                Carousel(spacing: 8) {
+                    Button { category = nil } label: { Chip(title: "All \(cats.reduce(0) { $0 + $1.count }.formatted())", selected: category == nil) }.buttonStyle(.pressable)
+                    ForEach(cats) { c in Button { category = c.id } label: { Chip(title: "\(c.label) \(c.count.formatted())", selected: category == c.id) }.buttonStyle(.pressable) }
                 }
-                .buttonStyle(.plain)
             }
-            if more { Note("Showing the 300 most recent. Pick a category to narrow.") }
+            if rows.isEmpty { EmptyStateView(symbol: "shippingbox.fill", title: "No release with that name", message: category == nil ? "Try fewer words." : "Try fewer words, or look in all of them.") }
+            else {
+                LongPanel(items: rows, inset: 16) { d in
+                    NavigationLink(value: Route.distribution(d.id)) { RowLabel(title: d.name, detail: d.contents) }.buttonStyle(.plain).accessibilityIdentifier("release-\(d.id)")
+                }
+            }
         }
     }
+}
+
+extension Distribution {
+    /// "3 cards from 2003–2004". The years are the cards' own.
+    var contents: String { plural(cardCount, "card") + (years.map { " from \($0)" } ?? "") }
 }
 
 struct DistributionView: View {
@@ -133,7 +132,7 @@ struct DistributionView: View {
             let cards = catalog.distributionCards(id)
             PageColumn(light: cards.first.map { PageLight.card($0, catalog, height: 380) }) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text([catalog.vocab("distribution", d.category)?.label ?? d.category, d.year.map { "first appeared \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                    Text("\(catalog.vocab("distribution", d.category)?.label ?? d.category) · \(d.contents)")
                         .font(.eyebrow).foregroundStyle(.quiet)
                     Lettering(d.name, .title).accessibilityAddTraits(.isHeader).pageHeading()
                     if let t = d.description, !t.isEmpty { ExpandableText(text: t, lines: 4) }

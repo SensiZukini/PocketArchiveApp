@@ -379,16 +379,31 @@ struct CardFacts: View {
             }
         }
         let species = model.gates.isOpen(.pokedex) ? catalog.species(ofCard: card.id) : []
+        let artists = model.gates.isOpen(.artists) ? catalog.artists(ofCard: card.id) : []
         let releases = model.gates.isOpen(.historyMuseum) ? catalog.distributions(ofCard: card.id) : []
-        if !species.isEmpty || !releases.isEmpty {
+        if !species.isEmpty || !artists.isEmpty {
             RowPanel {
                 ForEach(species) { s in
                     NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "\(s.nameEN) in the Pokédex", detail: "Its evolutions and all its cards", symbol: s.energy.symbol, energy: s.energy) }.buttonStyle(.plain)
-                    if s != species.last || !releases.isEmpty { RowDivider() }
+                    if s != species.last || !artists.isEmpty { RowDivider() }
                 }
-                ForEach(releases.prefix(12)) { d in
-                    NavigationLink(value: Route.distribution(d.id)) { RowLabel(title: d.name, detail: "How it was released", symbol: "shippingbox.fill", energy: .ground) }.buttonStyle(.plain)
-                    if d != releases.prefix(12).last { RowDivider() }
+                ForEach(artists) { a in
+                    NavigationLink(value: Route.artist(a.id)) { RowLabel(title: a.name, detail: "\(cardCount(a.cardCount)) illustrated", symbol: "paintbrush.pointed.fill", energy: .psychic) }.buttonStyle(.plain)
+                    if a != artists.last { RowDivider() }
+                }
+            }
+        }
+        if !releases.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(title: "How it was released", subtitle: "The boxes, events and promotions a version of it came from")
+                RowPanel {
+                    ForEach(releases) { d in
+                        NavigationLink(value: Route.distribution(d.id)) {
+                            RowLabel(title: d.name, detail: catalog.vocab("distribution", d.category)?.label ?? d.category, symbol: "shippingbox.fill", energy: .ground)
+                        }
+                        .buttonStyle(.plain)
+                        if d != releases.last { RowDivider() }
+                    }
                 }
             }
         }

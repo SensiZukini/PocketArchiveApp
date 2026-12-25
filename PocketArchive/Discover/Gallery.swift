@@ -256,11 +256,11 @@ struct GalleryWall: View {
         .toolbar {
             Menu {
                 Section { Picker("Show", selection: $showsRaw) { ForEach(Shows.allCases) { Text($0.title).tag($0.rawValue) } } }
-                if let found, !found.isEmpty {
+                if found != nil, !arts.isEmpty {
                     Section {
-                        Button("Design a spread with these", systemImage: "book.pages") { composing = BinderSeed(title: title, cards: found.prefix(400).map(\.card)) }
+                        Button("Design a spread with these", systemImage: "book.pages") { composing = BinderSeed(title: title, cards: arts.map(\.card), source: wider || owned != .all ? nil : .art(query)) }
                         Button("Choose blind from these", systemImage: "eye.slash") { model.open(.blind(query)) }
-                        Button("Keep as a list", systemImage: "list.bullet.rectangle") { keep(found) }
+                        Button("Keep as a list", systemImage: "list.bullet.rectangle") { keep(arts) }
                     }
                 }
             } label: { Image(systemName: "ellipsis.circle") }

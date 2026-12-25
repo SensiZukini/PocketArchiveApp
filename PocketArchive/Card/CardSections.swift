@@ -291,16 +291,25 @@ struct CardArtwork: View {
         let artists = model.gates.isOpen(.artists) ? catalog.artists(ofCard: card.id) : []
         VStack(alignment: .leading, spacing: 12) {
             if catalog.crop(card) != nil { ArtFrame(card: card, maxPixel: 1100, radius: 18).frame(maxWidth: .infinity).frame(maxHeight: 300) }
+            // Nearly every card has one illustrator. Two get a row of their own, so that both names fit; a few cards have six or seven.
+            if artists.count == 2 { SideBySide(spacing: 10, alignment: .center) { ForEach(artists) { by($0) } } }
             SideBySide(spacing: 10, alignment: .center) {
-                ForEach(artists.prefix(2)) { a in
-                    NavigationLink(value: Route.artist(a.id)) {
-                        Label(a.name, systemImage: "paintbrush.pointed.fill").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityLabel("All cards by \(a.name)")
+                if artists.count == 1 { ForEach(artists) { by($0) } }
+                if artists.count > 2 {
+                    Menu {
+                        ForEach(artists) { a in Button(a.name) { model.open(.artist(a.id)) } }
+                    } label: { Label("\(artists.count) illustrators", systemImage: "paintbrush.pointed.fill").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity) }
+                    .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityIdentifier("open-illustrators")
                 }
                 PickButton(card: card)
             }
         }
+    }
+    private func by(_ a: ArtistInfo) -> some View {
+        NavigationLink(value: Route.artist(a.id)) {
+            Label(a.name, systemImage: "paintbrush.pointed.fill").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityLabel("All cards by \(a.name)")
     }
 
     @ViewBuilder private func same(_ all: [Printing]) -> some View {

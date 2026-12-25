@@ -6,6 +6,7 @@
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
 | Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
 | Finding cards: words in any order, by name, set and number, the best answers first | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
+| Whole lists: every card of a finish, every release and what is known of it, everything paid, whatever its length | `PocketArchiveTests/WholeListTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Lists and wishes: which wishes came true, what a wishlist binder lacks, the order of a list, currencies | `PocketArchiveTests/WishTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Printing: how pages are laid on paper, and what doesn't fit | `PocketArchiveTests/PrintPlannerTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Printing: the finished PDF, measured: paper size, cards of 63 × 88 mm, calibration sheet, the words on an overview | `PocketArchiveTests/PrintPDFTests.swift` | iOS Simulator (CI) |
@@ -26,7 +27,7 @@
 | Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`), with the app built optimised like the one for the phone |
 | Whole tasks: composing a spread and saving it, printing it, scanning into a binder | `PocketArchiveUITests/BinderFlowTests.swift` | iOS Simulator (CI part `binders`) |
 | Whole tasks: a list from its name to a binder, the wishlist and a wish that came true, pages of records that were taken out elsewhere | `PocketArchiveUITests/ListFlowTests.swift` | iOS Simulator (CI part `binders`) |
-| Pages open at their top, stay there while their rows change, and are where they were left after opening something or another tab (to one point, on nine pages) | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |
+| Pages open at their top, stay there while their rows change, and are where they were left after opening something or another tab (to one point, on eight pages) | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |
 | Whole tasks: the blind gallery, browsing by scene and color, the card page, coming back to a page, dark mode, large text | `PocketArchiveUITests/ArtworkFlowTests.swift` | iOS Simulator (CI part `artwork`) |
 | The zoom viewer: as close as it goes, again and again, other cards, closing and reopening, while the screen is recorded | `PocketArchiveUITests/ViewerTests.swift`, `docs/VIEWER.md` | iOS Simulator (CI part `artwork`) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |

@@ -133,7 +133,7 @@ struct PicksView: View {
             if model.catalog?.knowsArtwork == true { NavigationLink(value: Route.blind(ArtQuery())) { Image(systemName: "eye.slash") }.accessibilityLabel("Choose blind") }
             if !open.isEmpty {
                 Menu {
-                    Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: "Art picks", cards: Picks.arts(open, model.catalog).map(\.card)) }
+                    Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: "Art picks", cards: Picks.arts(open, model.catalog).map(\.card), source: .picks) }
                     Button("Make a binder", systemImage: "book.closed") { binder(open) }
                     Button("Make a list", systemImage: "list.bullet.rectangle") { list(open) }
                 } label: { Image(systemName: "ellipsis.circle") }

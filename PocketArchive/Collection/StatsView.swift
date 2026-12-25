@@ -38,6 +38,9 @@ struct StatsView: View {
                             }
                         }
                         .surface()
+                        if sets.count > 12 {
+                            NavigationLink(value: Screen.planner) { RowLabel(title: "All \(sets.count) sets you've started").surface(padding: 0) }.buttonStyle(.pressable).accessibilityIdentifier("open-all-started")
+                        }
                     }
                 }
             }

@@ -107,6 +107,81 @@ final class DemoTour: DemoCase {
         app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL", "-openCard", "english/base-set/4"]); pages(app, "d10-xl-card", 2)
     }
 
+    /// One copy that lacks what the tools of the collection look for. Each of them names it, and lets go of it once it's put right.
+    func testCollectionTools() {
+        let app = launch(["-openCard", "english/base-set/2"])
+        let copy = app.navigationBars["Copy"], blastoise = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Blastoise' AND label CONTAINS 'MP'")).firstMatch
+        /// The value stands at the end of its row, and its menu opens from there.
+        func choose(_ id: String, _ value: String) {
+            let row = any(app, id)
+            XCTAssertTrue(row.waitForExistence(timeout: 8), id); row.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap(); settle(); tap(app, value); settle()
+        }
+        seek(app, app.buttons["copy-row"]).tap(); XCTAssertTrue(copy.waitForExistence(timeout: 8))
+        choose("copy-condition", "Moderately played"); choose("copy-version", "Not chosen"); shot(app, "g01-copy", wait: 0.6)
+        let price = any(app, "copy-price")
+        seek(app, price).tap(); dismissKeyboardTip(app); price.typeText("12"); shot(app, "g02-price", wait: 0.6)
+        back(app)   // straight from the keyboard: what was typed counts
+
+        openCollection(app); shot(app, "g03-something-to-do", wait: 0.9)
+        tap(app, "Insights")
+        func open(_ id: String, _ title: String) { seek(app, app.buttons[id].firstMatch).tap(); XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 8), title); settle() }
+        open("open-paid", "What you paid"); shot(app, "g04-paid", wait: 0.6)
+        seek(app, blastoise).tap(); XCTAssertTrue(copy.waitForExistence(timeout: 8), "a price without a day is listed")
+        seek(app, app.buttons["Add purchase date"]).tap(); back(app)
+        XCTAssertTrue(app.navigationBars["What you paid"].waitForExistence(timeout: 8)); XCTAssertTrue(wait { !blastoise.exists }, "and has one now"); shot(app, "g05-paid-dated", wait: 0.6); back(app)
+        open("open-planner", "Missing-card planner"); shot(app, "g06-planner", wait: 0.6); seek(app, blastoise); shot(app, "g06b-worth-upgrading", wait: 0.6); back(app)
+        open("open-activity", "Activity"); XCTAssertTrue(contains(app, "Added ").exists); shot(app, "g07-activity", wait: 0.6); back(app)
+        open("open-quality", "Quality Center"); shot(app, "g08-quality", wait: 0.6)
+        blastoise.tap(); XCTAssertTrue(copy.waitForExistence(timeout: 8)); choose("copy-version", "Unlimited"); back(app)
+        XCTAssertTrue(contains(app, "All in order").waitForExistence(timeout: 8)); shot(app, "g09-all-in-order", wait: 0.6)
+    }
+
+    /// From a card's page onto a list, and into the reports of wrong pictures. Then the profile and a backup.
+    func testListsReportsAndBackup() {
+        let app = launch(["-openCard", "english/base-set/4"])
+        tap(app, "Add to list")
+        func list(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+        let trades = list("Up for trade")
+        XCTAssertTrue(trades.waitForExistence(timeout: 8)); let before = trades.label
+        trades.tap(); XCTAssertTrue(wait { trades.isSelected && trades.label != before }, "one card more: \(trades.label), \(before)"); shot(app, "g10-lists", wait: 0.6)
+        tap(app, "New list with this card")
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); dismissKeyboardTip(app); name.typeText("Dragons"); app.alerts.buttons["Create"].tap()
+        XCTAssertTrue(list("Dragons").waitForExistence(timeout: 5)); XCTAssertTrue(list("Dragons").isSelected); shot(app, "g11-new-list", wait: 0.6); tap(app, "Done"); settle()
+        press(app.buttons["More"].firstMatch); press(app.buttons["Report wrong image"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Report wrong image"].waitForExistence(timeout: 8)); settle(); press(contains(app, "Wrong set or number")); shot(app, "g12-report", wait: 0.6); tap(app, "Save"); settle()
+
+        tab(app, "profile"); tap(app, "Edit profile"); XCTAssertTrue(app.navigationBars["Edit profile"].waitForExistence(timeout: 8)); shot(app, "g13-edit-profile", wait: 0.6)
+        let me = app.textFields["profile-name"]
+        me.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap(); dismissKeyboardTip(app); me.typeText("son"); back(app)
+        XCTAssertTrue(contains(app, "Robinson").waitForExistence(timeout: 5), "the new name is on the profile")
+        tap(app, "open-settings"); seek(app, app.buttons["open-image-review"]).tap()
+        XCTAssertTrue(contains(app, "Wrong set or number").waitForExistence(timeout: 8)); shot(app, "g14-image-review", wait: 0.6)
+        tap(app, "Delete report"); XCTAssertTrue(contains(app, "No reports").waitForExistence(timeout: 5)); shot(app, "g15-no-reports", wait: 0.6); back(app)
+        seek(app, app.buttons["open-backup"], down: false).tap(); shot(app, "g16-backup", wait: 0.6)
+        tap(app, "Create backup file"); XCTAssertTrue(app.buttons["Save or share backup"].waitForExistence(timeout: 20)); shot(app, "g17-backup-written", wait: 0.6)
+        tab(app, "pokedex"); tab(app, "profile"); XCTAssertTrue(app.buttons["Create backup file"].waitForExistence(timeout: 8), "a file made earlier isn't offered as if it were new")
+    }
+
+    /// A year of the museum, its releases by name, the printings of one artwork and all cards of one finish.
+    func testReferencePages() {
+        let app = launch(["-openRoute", "page:museum"])
+        seek(app, app.buttons["year-2023"]).tap(); XCTAssertTrue(any(app, "set-english/scarlet-violet-151").waitForExistence(timeout: 8) || contains(app, "151").exists); shot(app, "g20-year", wait: 0.6); back(app)
+        for _ in 0..<3 { app.swipeDown(velocity: 2500) }
+        tap(app, "Releases")
+        let field = app.textFields["Find a release"], found = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'release-'"))
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); shot(app, "g21-releases", wait: 0.6); field.tap(); dismissKeyboardTip(app); field.typeText("tin mini\n")
+        XCTAssertTrue(wait { found.count == 2 }, "both boxes with these words in their name: \(found.count)"); shot(app, "g22-found", wait: 0.6)
+        found.firstMatch.tap(); XCTAssertTrue(contains(app, "4 cards from 2023").waitForExistence(timeout: 8), "it says from when its cards are"); shot(app, "g23-release", wait: 0.6)
+        tab(app, "explore"); settle()
+        seek(app, app.buttons["explore-printingExplorer"]).tap()
+        let art = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'printings-'")).firstMatch
+        XCTAssertTrue(art.waitForExistence(timeout: 10)); art.tap(); XCTAssertTrue(contains(app, "with this artwork").waitForExistence(timeout: 8)); pages(app, "g24-printings", 1)
+        back(app); back(app)
+        seek(app, app.buttons["explore-finishGuide"]).tap(); seek(app, app.buttons["finish-holo"]).tap()
+        XCTAssertTrue(contains(app, "cards, newest first").waitForExistence(timeout: 10)); pages(app, "g25-finish", 1)
+    }
+
     /// The pages and sheets one step further in: editors, comparison, printing and single museum, artist and list pages.
     func testDetailScreens() {
         var app = launch(["-openCard", "english/base-set/4"])

@@ -207,7 +207,7 @@ struct ListDetailView: View {
                 Button(list.holdsCards ? "Edit list" : "Rename", systemImage: "pencil") { editing = true }
                 if !cards.isEmpty {
                     Section {
-                        Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: list.name, cards: Array(cards.prefix(400))) }
+                        Button("Design a spread", systemImage: "book.pages") { composing = BinderSeed(title: list.name, cards: cards, source: .list(list.id)) }
                         Button("Make a binder", systemImage: "book.closed") { makeBinder(cards) }
                     }
                 }

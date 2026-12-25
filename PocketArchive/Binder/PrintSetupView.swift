@@ -391,7 +391,9 @@ struct PrintSetup: Equatable {
         func mm(_ v: Double) -> String { "\(Int(v.rounded(.up)))" }
         let one = large.count == 1
         let title = one ? "\(pages[large[0]].title(at: large[0])) is larger than \(planner.paper.title)" : "\(large.count) pages are larger than \(planner.paper.title)"
+        let big = planner.largerPaper(columns: page.columns, rows: page.rows)
         let reason = "\(page.columns) × \(page.rows) cards at actual size take \(mm(g.width)) × \(mm(g.height)) mm, and margins around that. \(planner.paper.title) is \(mm(s.w)) × \(mm(s.h)) mm."
+            + (big == nil ? " With these margins no paper here holds them in one piece." : "")
         func sheets(_ p: PrintPlanner, _ c: OversizeChoice) -> [PrintSheet] { p.sheets(pages, chosen: [worst], choice: c, wanted: wanted) }
         var ways: [Way] = []
         if let t = planner.tighter(columns: page.columns, rows: page.rows), large.allSatisfy({ t.fits(columns: pages[$0].columns, rows: pages[$0].rows) }) {
@@ -404,7 +406,7 @@ struct PrintSetup: Equatable {
                         detail: !one ? "\(large.count) pages at actual size, divided between pockets, never through a card."
                             : n < planner.tiles(columns: page.columns, rows: page.rows).count ? "Actual size, divided between pockets. Parts without cards aren't printed." : "Actual size, divided between pockets, never through a card.",
                         choice: .split, sheets: split, planner: planner))
-        if let big = planner.largerPaper(columns: page.columns, rows: page.rows) {
+        if let big {
             ways.append(Way(id: "larger", title: "On \(big.title)", detail: "Actual size, in one piece, if your printer takes \(big.measure).", choice: .largerPaper, sheets: sheets(planner, .largerPaper), planner: planner))
         }
         let o = planner.overview(columns: page.columns, rows: page.rows)

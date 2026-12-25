@@ -37,14 +37,11 @@ struct CompareView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: "Compare with")
-                        RowPanel {
-                            ForEach(family) { c in
-                                Button { withAnimation(.snappy) { right = c } } label: {
-                                    CardRow(card: c) { Image(systemName: right?.id == c.id ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(right?.id == c.id ? theme.accent : Color.primary.opacity(0.25)) }
-                                }
-                                .buttonStyle(.plain).accessibilityAddTraits(right?.id == c.id ? .isSelected : [])
-                                if c != family.last { RowDivider(inset: 74) }
+                        LongPanel(items: family) { c in
+                            Button { withAnimation(.snappy) { right = c } } label: {
+                                CardRow(card: c) { Image(systemName: right?.id == c.id ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(right?.id == c.id ? theme.accent : Color.primary.opacity(0.25)) }
                             }
+                            .buttonStyle(.plain).accessibilityAddTraits(right?.id == c.id ? .isSelected : [])
                         }
                     }
                 }

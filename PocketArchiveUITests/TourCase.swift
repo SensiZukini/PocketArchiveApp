@@ -46,7 +46,11 @@ class TourCase: XCTestCase {
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    func back(_ app: XCUIApplication) { app.navigationBars.buttons.firstMatch.tap(); settle(); settle() }
+    /// The first button of the bar in view. The bars of the other tabs are in the tree too.
+    func back(_ app: XCUIApplication) {
+        let all = app.navigationBars.buttons
+        (app.navigationBars.count > 1 ? all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch : all.firstMatch).tap(); settle(); settle()
+    }
 
     func contains(_ app: XCUIApplication, _ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
