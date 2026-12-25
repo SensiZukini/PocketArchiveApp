@@ -34,11 +34,11 @@ struct SpreadStart: View {
     @State private var composing: SpreadComposerModel?
     @State private var saved: Saved?
 
-    struct Saved { let binder: Binder; let before: BinderLayout?; let draft: SpreadDraft }
+    struct Saved { let binder: Binder; let before: BinderLayout?; let draft: SpreadDraft; let wished: [WishlistEntry] }
 
     var body: some View {
         Group {
-            if let saved { SpreadSaved(binder: saved.binder, before: saved.before, draft: saved.draft, again: { withAnimation(.snappy) { self.saved = nil } }, close: { dismiss() }) }
+            if let saved { SpreadSaved(binder: saved.binder, before: saved.before, draft: saved.draft, wished: saved.wished, again: { withAnimation(.snappy) { self.saved = nil } }, close: { dismiss() }) }
             else if let m = composing { SpreadComposer(m, save: finish, close: { dismiss() }).id(ObjectIdentifier(m)) }
             else if let seed { choosing(seed) }
             else { theme.paper.ignoresSafeArea() }
@@ -123,15 +123,17 @@ struct SpreadStart: View {
     }
 
     private func finish(_ d: SpreadDraft) {
+        let wished = composing?.wished ?? []
+        composing?.wished = []
         if let b = binders.first(where: { $0.id == d.binder }) {
             let before = b.layout
             b.layout = d.saved(into: before)
-            withAnimation(.snappy) { saved = Saved(binder: b, before: before, draft: d) }
+            withAnimation(.snappy) { saved = Saved(binder: b, before: before, draft: d, wished: wished) }
         } else {
             let b = Binder(name: d.name, mode: d.mode)
             b.id = d.binder; b.firstPageLeft = d.firstLeft; b.layout = d.saved(into: BinderLayout())
             context.insert(b)
-            withAnimation(.snappy) { saved = Saved(binder: b, before: nil, draft: d) }
+            withAnimation(.snappy) { saved = Saved(binder: b, before: nil, draft: d, wished: wished) }
         }
     }
 }
@@ -230,6 +232,7 @@ private struct SpreadSaved: View {
     let binder: Binder
     let before: BinderLayout?
     let draft: SpreadDraft
+    let wished: [WishlistEntry]
     /// Back to designing, after taking it back.
     let again: () -> Void
     let close: () -> Void
@@ -243,7 +246,7 @@ private struct SpreadSaved: View {
             PageColumn(spacing: 20) {
                 VStack(alignment: .leading, spacing: 3) {
                     Lettering(undone ? "Taken back" : "Saved", .hero)
-                    Text(undone ? (before == nil ? "The new binder is gone again." : "“\(binder.name)” is as it was before.") + " Your design waits under Unfinished, on the Binders page." : "\(draft.spread.title) of “\(binder.name)”")
+                    Text(undone ? asBefore + " Your design waits under Unfinished, on the Binders page." : "\(draft.spread.title) of “\(binder.name)”")
                         .font(.subheadline).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 OpenBinder(pages: undone ? draft.before : draft.state.layout.pages, spread: draft.spread) { _, slot in
@@ -266,10 +269,15 @@ private struct SpreadSaved: View {
         .sensoryFeedback(.success, trigger: undone)
     }
 
-    /// The binder is as it was, and the design is unfinished again.
+    private var asBefore: String {
+        if before == nil { return wished.isEmpty ? "The new binder is gone again." : "The new binder is gone again, and your wishlist is as it was." }
+        return wished.isEmpty ? "“\(binder.name)” is as it was before." : "“\(binder.name)” and your wishlist are as they were before."
+    }
+    /// The binder and the wishlist are as they were, and the design is unfinished again.
     private func takeBack() {
         SpreadDrafts.standard.keep(draft)
         if let before { binder.layout = before } else { app.remove(binder) }
+        for w in wished { app.remove(w) }
         try? context.save()
         withAnimation { undone = true }
     }
@@ -319,7 +327,7 @@ struct SpreadReview: View {
                     }
                     .surface().accessibilityIdentifier("spread-wish")
                 }
-                Note("Saving changes only this binder. Your collection stays as it is, and you can take it back afterwards.")
+                Note("Saving changes \(wishing ? "this binder and your wishlist" : "only this binder"). Your collection stays as it is, and you can take it back afterwards.")
             }
             .navigationTitle(d.isNew ? "New binder" : "What changes").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
@@ -350,14 +358,14 @@ struct SpreadReview: View {
 
     private var needed: [PocketRef] {
         var seen = Set<String>()
-        let cards = Set(wishes.compactMap(\.cardID)), paintings = Set(wishes.compactMap(\.paintingID))
-        return m.refs.filter { !status.isOwned($0) && !cards.contains($0.cardID) && $0.paintingID.map(paintings.contains) != true && seen.insert($0.key).inserted }
+        let wanted = Wanted(wishes)
+        return m.refs.filter { !status.isOwned($0) && !wanted.contains($0) && seen.insert($0.key).inserted }
     }
     private func wish(_ refs: [PocketRef]) {
         for r in refs {
             let name = m.known[r.key]?.card.title ?? r.cardID
-            if r.kind == .artwork, let p = r.paintingID { context.insert(WishlistEntry(artwork: p, language: nil, name: name, sampleCardID: r.cardID)) }
-            else { context.insert(WishlistEntry(printing: r.cardID, variantID: r.variantID, name: name)) }
+            let w = r.kind == .artwork && r.paintingID != nil ? WishlistEntry(artwork: r.paintingID ?? "", language: nil, name: name, sampleCardID: r.cardID) : WishlistEntry(printing: r.cardID, variantID: r.variantID, name: name)
+            context.insert(w); m.wished.append(w)
         }
     }
 }
@@ -473,7 +481,7 @@ struct SpreadSourceSheet: View {
                 RowPanel {
                     NavigationLink { SpeciesChooser(dex: $dex) } label: { RowLabel(title: "One Pokémon", detail: "All of its artwork", symbol: "pawprint.fill", energy: .grass) }.buttonStyle(.plain)
                     RowDivider()
-                    NavigationLink { ArtistChooser(artistID: $artist) } label: { RowLabel(title: "One artist", detail: "Everything they drew", symbol: "paintbrush.pointed.fill", energy: .psychic) }.buttonStyle(.plain)
+                    NavigationLink { ArtistChooser(artistID: $artist) } label: { RowLabel(title: "One illustrator", detail: "Everything by them", symbol: "paintbrush.pointed.fill", energy: .psychic) }.buttonStyle(.plain)
                 }
             }
             .navigationTitle("Cards from").navigationBarTitleDisplayMode(.inline)

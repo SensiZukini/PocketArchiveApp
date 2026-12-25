@@ -45,7 +45,7 @@ struct ListsHome: View {
                 }
             }
             Button { creating = true } label: { Label("New list", systemImage: "plus") }.buttonStyle(.softPill).padding(.top, 4)
-            if lists.isEmpty { Note("Keep cards together your way: trades, favorites, or everything by one artist.") }
+            if lists.isEmpty { Note("Keep cards together your way: trades, favorites, or everything by one illustrator.") }
         }
         .navigationTitle("Lists").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button { creating = true } label: { Label("Create List", systemImage: "plus") }.accessibilityIdentifier("create-list") }

@@ -29,7 +29,7 @@ struct BinderListView: View {
             if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
             if binders.isEmpty {
                 EmptyStateView(symbol: "book.closed.fill", title: "Start a binder",
-                               message: "Lay out a set, an artist or a favorite Pokémon in pockets, then fill it. Binders only arrange cards. They never change your collection.",
+                               message: "Lay out a set, a favorite Pokémon or everything by one illustrator in pockets, then fill it. Binders only arrange cards. They never change your collection.",
                                action: "New binder") { creating = true }
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 28) {
@@ -335,7 +335,7 @@ struct ArtistChooser: View {
             .listRowBackground(theme.surface)
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Illustrator name")
-        .navigationTitle("Choose an artist").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Choose an illustrator").navigationBarTitleDisplayMode(.inline)
         .screenBackground()
     }
 }

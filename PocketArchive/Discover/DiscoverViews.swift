@@ -166,7 +166,7 @@ struct ArtistView: View {
             .navigationTitle(a.name).navigationBarTitleDisplayMode(.inline)
             .toolbar { GridMenu(album: true) }
         } else {
-            EmptyStateView(symbol: "paintbrush.pointed.fill", title: "Artist not found", message: artistID)
+            EmptyStateView(symbol: "paintbrush.pointed.fill", title: "Illustrator not found", message: artistID)
         }
     }
 }

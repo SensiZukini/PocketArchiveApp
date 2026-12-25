@@ -18,6 +18,7 @@ final class SpreadComposerModel {
     private(set) var drawer: [SpreadCard] = []           // the same cards, best match for the selected pocket first
     private(set) var working = false
     private(set) var onlyWay = false                     // another try was asked for, and there is none
+    var wished: [WishlistEntry] = []                     // put on the wishlist along with saving
     private let drafts: SpreadDrafts
 
     init(_ draft: SpreadDraft, added: Int = 0, drafts: SpreadDrafts = .standard) {
@@ -275,13 +276,14 @@ struct SpreadComposer: View {
         case .pages: "These pages"; case .seed: m.draft.seedTitle; case .collection: "My collection"; case .wishlist: "Wishlist"; case .picks: "Art picks"
         case .list(let id): lists.first { $0.id == id }?.name ?? "List"
         case .art(let q): q.isEmpty ? "Whole catalog" : q.title { id in app.catalog?.artScenes(.both).first { $0.id == id }?.label }
-        case .species(let d): app.catalog?.species(d)?.nameEN ?? "Pokémon"; case .artist(let a): app.catalog?.artist(a)?.name ?? "Artist"
+        case .species(let d): app.catalog?.species(d)?.nameEN ?? "Pokémon"; case .artist(let a): app.catalog?.artist(a)?.name ?? "Illustrator"
         }
     }
 
-    /// A pocket for a card: the exact version where the source is about versions, otherwise any printing of the artwork.
-    private func pocket(_ c: Card, exact: Bool) -> PocketRef {
-        exact && m.draft.mode != .artwork ? PocketRef(kind: .printing, cardID: c.id, variantID: holdings.first { $0.cardID == c.id }?.variantID ?? c.defaultVariant) : Picks.refs([c])[0]
+    /// Pockets for exactly these cards, each in the version you have, or else its usual one. A copy whose version isn't chosen yet is yours in any.
+    private func exact(_ cards: [Card]) -> [PocketRef] {
+        let mine = Dictionary(holdings.map { ($0.cardID, $0.variantID) }, uniquingKeysWith: { latest, _ in latest })
+        return cards.map { PocketRef(kind: .printing, cardID: $0.id, variantID: mine[$0.id] ?? $0.defaultVariant) }
     }
 
     private func meet(_ refs: [PocketRef]) async {
@@ -298,17 +300,14 @@ struct SpreadComposer: View {
         let scope = app.scope
         switch m.draft.source {
         case .pages: refs = m.refs
-        case .seed: refs = catalog.cards(ids: m.draft.seed).map { pocket($0, exact: false) }
+        case .seed: refs = Picks.refs(catalog.cards(ids: m.draft.seed))
         case .collection:
-            refs = m.draft.mode == .artwork ? catalog.cards(ids: holdings.map(\.cardID)).map { pocket($0, exact: false) }
-                : holdings.map { PocketRef(kind: .printing, cardID: $0.cardID, variantID: $0.variantID ?? catalog.card($0.cardID)?.defaultVariant) }
-        case .wishlist:
-            refs = wishes.compactMap { w in
-                guard let id = w.cardID else { return nil }
-                return w.kind == .artwork ? PocketRef(kind: .artwork, cardID: id, paintingID: w.paintingID) : PocketRef(kind: .printing, cardID: id, variantID: w.variantID ?? catalog.card(id)?.defaultVariant)
-            }
+            refs = m.draft.mode == .artwork ? Picks.refs(catalog.cards(ids: holdings.map(\.cardID))) : holdings.map { PocketRef(kind: .printing, cardID: $0.cardID, variantID: $0.variantID) }
+        case .wishlist: refs = wishes.compactMap(\.pocket)
         case .picks: refs = Picks.refs(Picks.arts(picks.filter { !$0.isSecret }, catalog).map(\.card))
-        case .list(let id): refs = lists.first { $0.id == id }.map { $0.cards(in: catalog, scope: scope, holdings: holdings).map { pocket($0, exact: true) } } ?? []
+        case .list(let id):
+            let cards = lists.first { $0.id == id }?.cards(in: catalog, scope: scope, holdings: holdings) ?? []
+            refs = m.draft.mode == .artwork ? Picks.refs(cards) : exact(cards)
         case .art(let q): query = { catalog.gallery(q, scope: scope, order: .varied).map(\.card) }
         case .species(let d): query = { catalog.cards(species: d, scope: scope) }
         case .artist(let a): query = { catalog.cards(artist: a, scope: scope) }

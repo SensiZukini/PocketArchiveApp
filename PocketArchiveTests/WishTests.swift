@@ -99,6 +99,14 @@ final class WishTests: XCTestCase {
         XCTAssertTrue(UserList(name: "", kind: .masterSet).holdsCards); XCTAssertFalse(UserList(name: "", kind: .species).holdsCards)
     }
 
+    func testAPocketIsWantedWhenSomethingOnTheWishlistFillsIt() {
+        let wanted = Wanted([WishlistEntry(artwork: "forest", language: nil, name: "Any printing", sampleCardID: "a1"), WishlistEntry(printing: "b1", variantID: nil, name: "This card")])
+        XCTAssertTrue(wanted.contains(PocketRef(kind: .artwork, cardID: "a2", paintingID: "forest")), "another printing stands for the same artwork")
+        XCTAssertTrue(wanted.contains(PocketRef(kind: .printing, cardID: "a1", variantID: "holo"))); XCTAssertTrue(wanted.contains(PocketRef(kind: .printing, cardID: "b1", variantID: "holo")))
+        XCTAssertFalse(wanted.contains(PocketRef(kind: .printing, cardID: "a2", variantID: "holo", paintingID: "forest")), "a pocket for one printing isn't filled by any other")
+        XCTAssertFalse(wanted.contains(PocketRef(kind: .artwork, cardID: "c1", paintingID: "sea"))); XCTAssertFalse(Wanted([]).contains(PocketRef(kind: .artwork, cardID: "a1")))
+    }
+
     func testAmountsUseTheChosenCurrency() {
         let before = UserDefaults.standard.string(forKey: "currency")
         defer { UserDefaults.standard.set(before, forKey: "currency") }

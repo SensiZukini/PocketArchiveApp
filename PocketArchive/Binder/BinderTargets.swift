@@ -1,6 +1,5 @@
 import Foundation
 
-/// Turns a set of catalog cards into binder pocket targets for a mode.
 /// What a binder gives a pocket to: each artwork, each printing, or the cards you pick.
 struct BinderRule: Equatable { var mode: BinderMode, shows: RepresentativePreference, championships: Bool, jumbo: Bool, errors: Bool }
 
@@ -11,6 +10,7 @@ extension Binder {
     }
 }
 
+/// Turns a set of catalog cards into binder pocket targets for a mode.
 enum BinderTargets {
     static func refs(cards: [Card], mode: BinderMode, binder: Binder, catalog: CatalogStore, ownedKeys: Set<String>) -> [PocketRef] {
         let ownedCards = Set(ownedKeys.map { String($0.split(separator: "#").first ?? "") })

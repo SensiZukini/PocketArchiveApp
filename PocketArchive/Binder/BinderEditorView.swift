@@ -295,11 +295,11 @@ struct PocketStatusResolver {
     let ownedTargets: Set<String>
     let ownedCards: Set<String>
     let ownedPaintings: Set<String>
-    let wanted: Set<String>
+    let wanted: Wanted
     init(holdings: [Holding], wishes: [WishlistEntry], catalog: CatalogStore?) {
         ownedTargets = Set(holdings.map(\.targetKey)); ownedCards = Set(holdings.map(\.cardID))
         ownedPaintings = catalog?.paintingIDs(cardIDs: ownedCards) ?? []
-        wanted = Set(wishes.compactMap(\.cardID))
+        wanted = Wanted(wishes)
     }
     /// Printing pockets need that exact variant, or any if none was chosen; artwork pockets are owned by any printing of the painting.
     func isOwned(_ r: PocketRef) -> Bool {
@@ -311,7 +311,7 @@ struct PocketStatusResolver {
     func status(_ slot: PocketSlot) -> PocketStatus {
         guard let r = slot.ref else { return slot.locked ? .locked : .empty }
         if isOwned(r) { return .owned }
-        return wanted.contains(r.cardID) ? .wanted : .need
+        return wanted.contains(r) ? .wanted : .need
     }
 }
 

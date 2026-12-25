@@ -39,6 +39,13 @@ extension WishlistEntry {
     var pocket: PocketRef? { cardID.map { PocketRef(kind: kind == .artwork ? .artwork : .printing, cardID: $0, variantID: variantID, paintingID: paintingID) } }
     func toggle() { setState(state == .wanted ? .fulfilled : .wanted, note: "Changed manually") }
 }
+/// What is on the wishlist, asked by pocket.
+struct Wanted {
+    private let cards: Set<String>, paintings: Set<String>
+    init(_ wishes: [WishlistEntry]) { cards = Set(wishes.compactMap(\.cardID)); paintings = Set(wishes.compactMap(\.paintingID)) }
+    /// A pocket for an artwork is wanted with any of its printings, one for a printing with that card.
+    func contains(_ r: PocketRef) -> Bool { cards.contains(r.cardID) || (r.kind == .artwork && r.paintingID.map(paintings.contains) == true) }
+}
 extension BinderLayout {
     /// Whether there is a pocket for what a wish asks for, or it waits in the tray.
     func has(_ w: WishlistEntry) -> Bool {

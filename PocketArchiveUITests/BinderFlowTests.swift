@@ -67,9 +67,14 @@ final class BinderFlowTests: DemoCase {
         tap(app, "These pages, Rearrange the cards already on them"); shot(app, "l25-rearrange", wait: 1.5)
         tap(app, "idea-flow"); XCTAssertTrue(any(app, "spread-reasons").waitForExistence(timeout: 20)); shot(app, "l26-rearranged", wait: 1)
         let arranged = who(a)
-        tap(app, "spread-review"); tap(app, "spread-save"); XCTAssertTrue(app.buttons["spread-take-back"].waitForExistence(timeout: 8)); settle()
+        let wish = app.switches["spread-wish"].firstMatch
+        tap(app, "spread-review"); XCTAssertTrue(wish.waitForExistence(timeout: 5)); settle(); wish.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(wait { wish.value as? String == "1" }, "what is still to find goes on the wishlist too")
+        tap(app, "spread-save"); XCTAssertTrue(app.buttons["spread-take-back"].waitForExistence(timeout: 8)); settle()
         reach(app, app.buttons["spread-take-back"]).tap(); XCTAssertTrue(contains(app, "Taken back").waitForExistence(timeout: 5)); shot(app, "l27-taken-back", wait: 0.6)
+        XCTAssertTrue(contains(app, "and your wishlist are as they were before").exists)
         tap(app, "spread-again"); XCTAssertTrue(a.waitForExistence(timeout: 10)); XCTAssertTrue(wait { who(a) == arranged }, "the design isn't lost: \(who(a)), not \(arranged)")
+        tap(app, "spread-review"); XCTAssertTrue(wish.waitForExistence(timeout: 5), "the cards aren't on the wishlist any more, so they are offered again"); settle(); tap(app, "Back"); settle()
         tap(app, "spread-close"); tap(app, "Keep it for later"); XCTAssertTrue(app.buttons["resume-spread"].waitForExistence(timeout: 8), "it is unfinished again")
         tap(app, "Options for this spread"); tap(app, "Discard…"); tap(app, "Discard"); XCTAssertTrue(wait { !app.buttons["resume-spread"].exists }, "nothing is unfinished any more")
         openBinder(app, "Charizard"); tap(app, "Next page"); settle(); reach(app, app.buttons["compose-spread"]).tap()
@@ -123,12 +128,15 @@ final class BinderFlowTests: DemoCase {
         tap(app, "open-pdf"); XCTAssertTrue(wait(40) { drawn(app) }, "the PDF shows its pages"); shot(app, "m10-pdf", wait: 1)
 
         let second = launch()
-        openBinder(second, "Charizard")
+        openBinder(second, "Base Set holos")
         press(second.buttons["binder-menu"]); press(second.buttons["Print / PDF…"])
         XCTAssertTrue(second.buttons["create-pdf"].waitForExistence(timeout: 15)); XCTAssertFalse(second.buttons["fit-split"].exists, "three across fit"); shot(second, "m11-three-by-three", wait: 1.5)
         second.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Missing '")).firstMatch.tap(); shot(second, "m12-missing", wait: 1.5)
         let pack = second.switches["print-packed"].firstMatch
-        if pack.waitForExistence(timeout: 3) { reach(second, pack); pack.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); shot(second, "m13-packed", wait: 1.5) }
+        XCTAssertTrue(pack.waitForExistence(timeout: 5), "the three missing cards of two pages fit on one sheet")
+        // Only what lies below the sheets scrolls.
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76)).press(forDuration: 0.05, thenDragTo: second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))); settle()
+        pack.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); XCTAssertTrue(wait { pack.value as? String == "1" }, "packed together"); shot(second, "m13-packed", wait: 1.5)
         tap(second, "Look"); seek(second, second.buttons["style-checklist"]).tap(); shot(second, "m14-checklist", wait: 1.5)
     }
 

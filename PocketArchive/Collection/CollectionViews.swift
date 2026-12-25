@@ -199,7 +199,7 @@ struct CollectionHome: View {
         }
         RowPanel {
             if model.gates.isOpen(.catalog) {
-                NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Rarities, artists, conditions and more", symbol: "chart.bar.fill", energy: .water) }
+                NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Rarities, illustrators, conditions and more", symbol: "chart.bar.fill", energy: .water) }
                     .buttonStyle(.plain).accessibilityIdentifier("open-stats")
                 RowDivider()
             }
