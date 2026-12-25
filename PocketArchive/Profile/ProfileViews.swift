@@ -173,12 +173,13 @@ struct ProfileEditor: View {
     @State private var avatarItem: PhotosPickerItem?
     @State private var bannerItem: PhotosPickerItem?
     @State private var unreadable = false
+    static let languages: [(name: String, value: LanguageScope)] = [("English", .en), ("Japanese", .ja), ("Both", .both)]
     var body: some View {
         Form {
             Section {
                 TextField("Name", text: $profile.name).accessibilityIdentifier("profile-name")
                 TextField("A line about your collection", text: $profile.bio, axis: .vertical)
-                Picker("Card language", selection: Binding(get: { app.scope }, set: { app.scope = $0; profile.preferredLanguage = $0.rawValue })) { ForEach(LanguageScope.allCases) { Text($0.label).tag($0) } }
+                MenuRow("Card language", Binding(get: { app.scope }, set: { app.scope = $0; profile.preferredLanguage = $0.rawValue }), Self.languages)
             }
             .listRowBackground(theme.surface)
             Section("Portrait") {
@@ -276,13 +277,13 @@ struct SettingsView: View {
             }
             group("Defaults") {
                 RowPanel {
-                    choice("Card language", $app.scope) { Text("English").tag(LanguageScope.en); Text("Japanese").tag(LanguageScope.ja); Text("Both").tag(LanguageScope.both) }
+                    choice("Card language", $app.scope, ProfileEditor.languages)
                     RowDivider(inset: 16)
-                    choice("Condition of new copies", $defaultCondition) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
+                    choice("Condition of new copies", $defaultCondition, CardCondition.choices)
                     RowDivider(inset: 16)
-                    choice("Currency", $currency) { ForEach(Money.choices(with: currency), id: \.self) { Text(Money.name($0)).tag($0) } }
+                    choice("Currency", $currency, Money.menu(with: currency))
                     RowDivider(inset: 16)
-                    choice("Paper for binder inserts", $paper) { ForEach(Paper.allCases) { Text($0.title).tag($0.rawValue) } }
+                    choice("Paper for binder inserts", $paper, Paper.allCases.map { ($0.title, $0.rawValue) })
                 }
             }
             RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info", energy: .normal) }.buttonStyle(.plain) }
@@ -315,13 +316,8 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 11)
     }
-    private func choice<V: Hashable, C: View>(_ title: String, _ value: Binding<V>, @ViewBuilder _ options: () -> C) -> some View {
-        HStack {
-            Text(title).font(.body)
-            Spacer(minLength: 8)
-            Picker(title, selection: value, content: options).pickerStyle(.menu).labelsHidden()
-        }
-        .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 50)
+    private func choice<V: Hashable>(_ title: String, _ value: Binding<V>, _ options: [(name: String, value: V)]) -> some View {
+        MenuRow(title, value, options).font(.body).padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50)
     }
 }
 

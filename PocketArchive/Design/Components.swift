@@ -768,6 +768,39 @@ struct MenuPill: View {
     }
 }
 
+/// A row that opens a menu to choose from. In a form, Apple's own row stays as wide as its first choice was and cuts a longer one
+/// ("Modera…y played"), also when it is made anew. So the words are drawn here, and the menu lies over the row without any words of its own.
+struct MenuRow<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(name: String, value: Value)]
+    init(_ title: String, _ selection: Binding<Value>, _ options: [(name: String, value: Value)]) { self.title = title; _selection = selection; self.options = options }
+    @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        let chosen = options.first { $0.value == selection }?.name ?? "Choose"
+        let large = type.isAccessibilitySize
+        let row = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        row {
+            Text(title)
+            HStack(spacing: 5) {
+                Text(chosen).multilineTextAlignment(large ? .leading : .trailing)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .foregroundStyle(theme.accent)
+            .frame(maxWidth: .infinity, alignment: large ? .leading : .trailing)
+        }
+        .accessibilityHidden(true)
+        .overlay {
+            Menu {
+                Picker(title, selection: $selection) { ForEach(options, id: \.value) { Text($0.name).tag($0.value) } }
+            } label: { Rectangle().fill(.clear).contentShape(Rectangle()) }
+            .accessibilityLabel(title).accessibilityValue(chosen)
+            .padding(.vertical, -12).padding(.horizontal, -8)   // as tall as a finger, into the row's own margins
+        }
+    }
+}
+
 /// English, Japanese or both, for the whole app. A pill, so it can share a line with a page's own filter.
 struct ScopePicker: View {
     @Environment(AppModel.self) private var model

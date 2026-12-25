@@ -467,13 +467,8 @@ struct HoldingEditor: View {
         Form {
             Section { FormCardHeader(card: model.catalog?.card(holding.cardID), fallback: holding.cardID) }
             Section {
-                Picker("Version", selection: $holding.variantID) {
-                    Text("Not chosen").tag(String?.none)
-                    ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) }
-                }
-                .accessibilityIdentifier("copy-version").id(holding.variantID)
-                // A menu in a form stays as wide as its first choice was and cuts longer ones, so it is made anew with each choice.
-                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }.accessibilityIdentifier("copy-condition").id(holding.conditionRaw)
+                MenuRow("Version", $holding.variantID, [("Not chosen", nil)] + variants.map { ($0.name, $0.variantID) }).accessibilityIdentifier("copy-version")
+                MenuRow("Condition", $holding.conditionRaw, CardCondition.choices).accessibilityIdentifier("copy-condition")
                 Stepper("Copies: \(holding.quantity)", value: $holding.quantity, in: 1...999)
             }
             .listRowBackground(theme.surface)
@@ -485,7 +480,7 @@ struct HoldingEditor: View {
             .listRowBackground(theme.surface)
             Section("Purchase") {
                 LabeledContent("Price each") { PriceField(prompt: "Not recorded", price: $holding.purchasePrice, typing: field == .price).focused($field, equals: .price).multilineTextAlignment(.trailing).accessibilityIdentifier("copy-price") }
-                Picker("Currency", selection: $holding.currency) { ForEach(Money.choices(with: holding.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
+                MenuRow("Currency", $holding.currency, Money.menu(with: holding.currency))
                 if holding.purchaseDate == nil {
                     Button("Add purchase date") { holding.purchaseDate = Date() }
                 } else {

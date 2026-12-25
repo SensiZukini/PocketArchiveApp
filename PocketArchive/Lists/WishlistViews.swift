@@ -181,22 +181,18 @@ struct WishEditor: View {
             Section { FormCardHeader(card: entry.cardID.flatMap { app.catalog?.card($0) }, fallback: entry.displayName) }
             Section {
                 if entry.kind == .printing, let id = entry.cardID {
-                    Picker("Version", selection: $entry.variantID) {
-                        Text("Any version").tag(String?.none)
-                        ForEach(app.catalog?.variants(card: id) ?? []) { Text($0.name).tag(Optional($0.variantID)) }
-                    }
-                    .id(entry.variantID)   // see the copy's own page
+                    MenuRow("Version", $entry.variantID, [("Any version", nil)] + (app.catalog?.variants(card: id) ?? []).map { ($0.name, $0.variantID) })
                 } else {
-                    Picker("Language", selection: $entry.languageLimit) { Text("Any").tag(String?.none); Text("English").tag(Optional("en")); Text("Japanese").tag(Optional("ja")) }
+                    MenuRow("Language", $entry.languageLimit, [("Any", nil), ("English", "en"), ("Japanese", "ja")])
                 }
             } header: { Text("Looking for") } footer: { Text(entry.kind == .artwork ? "Any printing of this artwork counts." : entry.variantID == nil ? "Only this card counts, in any version." : "Only this version of the card counts.") }
             .listRowBackground(theme.surface)
             Section("Details") {
-                Picker("Condition at least", selection: $entry.minConditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }.id(entry.minConditionRaw)
+                MenuRow("Condition at least", $entry.minConditionRaw, CardCondition.choices)
                 Stepper("Copies: \(entry.quantity)", value: $entry.quantity, in: 1...99)
-                Picker("Priority", selection: $entry.priority) { Text("High").tag(1); Text("Medium").tag(2); Text("Low").tag(3) }
+                MenuRow("Priority", $entry.priority, [("High", 1), ("Medium", 2), ("Low", 3)])
                 LabeledContent("Top price") { PriceField(prompt: "No limit", price: $entry.targetPrice, typing: field == .price).focused($field, equals: .price).multilineTextAlignment(.trailing).accessibilityIdentifier("wish-price") }
-                Picker("Currency", selection: $entry.currency) { ForEach(Money.choices(with: entry.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
+                MenuRow("Currency", $entry.currency, Money.menu(with: entry.currency))
                 TextField("Notes", text: $entry.notes, axis: .vertical).focused($field, equals: .notes)
             }
             .listRowBackground(theme.surface)

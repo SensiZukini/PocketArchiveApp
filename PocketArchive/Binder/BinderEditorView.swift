@@ -514,7 +514,7 @@ struct ModeChangeSheet: View {
                 Section("One pocket for each") {
                     Picker("Mode", selection: $mode) { Text("Artwork").tag(BinderMode.artwork); Text("Printing").tag(BinderMode.printing); Text("Card I pick").tag(BinderMode.custom) }
                         .pickerStyle(.segmented).labelsHidden()
-                    if mode == .artwork { Picker("Show the", selection: $rep) { ForEach(RepresentativePreference.allCases) { Text($0.title).tag($0) } } }
+                    if mode == .artwork { MenuRow("Show the", $rep, RepresentativePreference.allCases.map { ($0.title, $0) }) }
                     if mode == .printing {
                         Toggle("World Championship decks", isOn: $wcd)
                         Toggle("Jumbo cards", isOn: $jumbo)

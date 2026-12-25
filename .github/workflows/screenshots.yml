@@ -12,9 +12,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    # Four machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog,
-    # "binders" and "artwork" go through whole tasks there. A failing step doesn't stop the next one, and the last one reports them all.
-    # "photos" builds the app optimised, as it is on a phone: such code can behave differently. The others can't show that.
+    # Five machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog,
+    # "binders" and "artwork" go through whole tasks there, and "walk" has the app go through its pages with a catalog of full size.
+    # A failing step doesn't stop the next one, and the last one reports them all.
+    # "photos" and "walk" build the app optimised, as it is on a phone: such code can behave differently. The others can't show that.
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
     name: test (${{ matrix.part }})
     runs-on: macos-15-intel
@@ -27,6 +28,7 @@ jobs:
           - {part: photos, shots: demo-shots, log: demo.log}
           - {part: binders, shots: binder-shots, log: binders.log}
           - {part: artwork, shots: artwork-shots, log: artwork.log}
+          - {part: walk, shots: walk-shots, log: speed.log}
     env:
       STANDSTILLS: ${{ matrix.shots }}   # where scripts/ui_tests.sh keeps what an app that stands still was doing
     steps:
@@ -55,7 +57,7 @@ jobs:
               "https://raw.githubusercontent.com/cardcorpus/pokemon-card-dataset/2026-12-16/v1/$f"
           done
           "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
-          ${{ matrix.part == 'photos' && 'python3 scripts/make_big_catalog.py --demo /tmp/demo --out /tmp/big' || '' }}
+          ${{ matrix.part == 'walk' && 'python3 scripts/make_big_catalog.py --demo /tmp/demo --out /tmp/big' || '' }}
       - name: Build
         run: |
           set -o pipefail
@@ -66,7 +68,7 @@ jobs:
           done
           xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-            ${{ matrix.part == 'photos' && 'SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule' || '' }} 2>&1 | tee test.log
+            ${{ (matrix.part == 'photos' || matrix.part == 'walk') && 'SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule' || '' }} 2>&1 | tee test.log
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
 
       # 1. Installs the app like a fresh device, launches it, then installs a catalog pack through the app's own
@@ -113,11 +115,11 @@ jobs:
       - name: Walk through the app with a catalog and a collection of full size
         # On the optimised build. What it prints is for a person to read; it only fails when the app doesn't get to the end.
         id: speed
-        if: ${{ !cancelled() && matrix.part == 'photos' }}
+        if: ${{ !cancelled() && matrix.part == 'walk' }}
         timeout-minutes: 25
         run: |
           scripts/speed_tour.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/PocketArchive.app /tmp/demo /tmp/big \
-            ${{ matrix.shots }}/speed 2>&1 | tee speed.log
+            ${{ matrix.shots }} 2>&1 | tee speed.log
           exit "${PIPESTATUS[0]}"
       - name: Install a pack through the app (UI test, production mode)
         id: pack
@@ -145,7 +147,7 @@ jobs:
       # 3. The same app on the demo catalog: every page photographed, or whole tasks from the first tap to the result.
       - name: Tests on the demo catalog
         id: demo
-        if: ${{ !cancelled() && matrix.part != 'checks' }}
+        if: ${{ !cancelled() && matrix.part != 'checks' && matrix.part != 'walk' }}
         env:
           TEST_RUNNER_DEMO_CATALOG: /tmp/demo
         run: |
@@ -206,11 +208,8 @@ jobs:
         if: always()
         run: |
           case "${{ matrix.part }}" in
-            photos)
-              echo "With a full catalog: ${{ steps.speed.outcome }}"
-              echo "On the demo catalog: ${{ steps.demo.outcome }}"
-              [ "${{ steps.speed.outcome }} ${{ steps.demo.outcome }}" = "success success" ] ;;
-            binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
+            walk) echo "With a full catalog: ${{ steps.speed.outcome }}"; [ "${{ steps.speed.outcome }}" = success ] ;;
+            photos|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
             *)
               echo "Install and launch: ${{ steps.install.outcome }}"
               echo "Pack through the app: ${{ steps.pack.outcome }}"

@@ -9,8 +9,11 @@ import UIKit
 @MainActor final class SpeedTour {
     private let model: AppModel, context: ModelContext, file: FileHandle, watch = StallWatch()
 
+    private static var begun = false
+
     static func start(_ model: AppModel, _ context: ModelContext) {
-        guard let path = model.launch.speedTour, FileManager.default.createFile(atPath: path, contents: nil), let file = FileHandle(forWritingAtPath: path) else { return }
+        guard !begun, let path = model.launch.speedTour, FileManager.default.createFile(atPath: path, contents: nil), let file = FileHandle(forWritingAtPath: path) else { return }
+        begun = true   // the first page appears again whenever one that covered all of it goes away
         let tour = SpeedTour(model, context, file)
         Task { if !model.launch.demoCollection { await tour.run() }; tour.note("done") }   // the first of two launches only fills the store
     }
@@ -145,7 +148,8 @@ import UIKit
         report(name)
         try? await Task.sleep(for: .seconds(0.9))   // for its picture
     }
-    /// As after a quick flick: three thousand points a second.
+    /// As after a quick flick: three thousand points a second. Thirty steps in one, because a Mac without a graphics chip draws every
+    /// step however late it is: with a hundred and fifty, the screen was minutes behind the app, and then the app had to wait for it.
     private func scroll(_ name: String) async {
         guard let page = front() else { return note("\(name), moving | nothing to move") }
         let from = page.contentOffset.y, began = Date()
@@ -153,7 +157,7 @@ import UIKit
         _ = watch.take()
         while t < 2.5 {
             page.contentOffset.y = min(from + 3000 * t, max(from, page.contentSize.height - page.bounds.height + page.adjustedContentInset.bottom))
-            try? await Task.sleep(for: .milliseconds(6))
+            try? await Task.sleep(for: .milliseconds(33))
             t = Date().timeIntervalSince(began)
         }
         report("\(name), moving")

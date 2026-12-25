@@ -7,6 +7,8 @@ enum CardCondition: String, CaseIterable, Codable, Identifiable {
     case nm = "NM", lp = "LP", mp = "MP", hp = "HP", damaged = "Damaged"
     var id: String { rawValue }
     var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+    /// For a menu, as they are saved.
+    static var choices: [(name: String, value: String)] { allCases.map { ($0.title, $0.rawValue) } }
 }
 
 /// Amounts you note down: what you paid for a copy, and the most you would pay for a card you want.
@@ -17,6 +19,7 @@ enum Money {
                         "MYR", "PHP", "INR", "MXN", "BRL"]
     /// What there is to choose from. A code typed in an older version stays, whatever it is.
     static func choices(with code: String) -> [String] { usual.contains(code) ? usual : usual + [code] }
+    static func menu(with code: String) -> [(name: String, value: String)] { choices(with: code).map { (name($0), $0) } }
     /// "Euro (EUR)"
     static func name(_ code: String) -> String {
         code.isEmpty ? "None" : Locale.current.localizedString(forCurrencyCode: code).map { "\($0) (\(code))" } ?? code
