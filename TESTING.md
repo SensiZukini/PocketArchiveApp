@@ -22,7 +22,7 @@
 | Prices: once a day, many sets to a request, offline | `PocketArchiveTests/PriceRenewalTests.swift` | iOS Simulator (CI) |
 | Installing a pack through the app: a whole one, then a newer one in parts with one part missing at first | `PocketArchiveUITests/PackInstallTests.swift`, `scripts/make_ci_packs.py` | iOS Simulator (CI `checks` job) |
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
-| Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`) |
+| Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`), with the app built optimised like the one for the phone |
 | Whole tasks: composing a spread and saving it, printing it, scanning into a binder | `PocketArchiveUITests/BinderFlowTests.swift` | iOS Simulator (CI part `binders`) |
 | Whole tasks: a list from its name to a binder, the wishlist and a wish that came true, pages of records that were taken out elsewhere | `PocketArchiveUITests/ListFlowTests.swift` | iOS Simulator (CI part `binders`) |
 | Pages open at their top, stay there while their rows change, and are where they were left | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |

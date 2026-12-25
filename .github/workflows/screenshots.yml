@@ -14,6 +14,7 @@ jobs:
   test:
     # Four machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog,
     # "binders" and "artwork" go through whole tasks there. A failing step doesn't stop the next one, and the last one reports them all.
+    # "photos" builds the app optimised, as it is on a phone: such code can behave differently. The others can't show that.
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
     name: test (${{ matrix.part }})
     runs-on: macos-15-intel
@@ -63,7 +64,8 @@ jobs:
             echo "Xcode doesn't see the simulator yet"; sleep 10
           done
           xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            ${{ matrix.part == 'photos' && 'SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule' || '' }} 2>&1 | tee test.log
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
 
       # 1. Installs the app like a fresh device, launches it, then installs a catalog pack through the app's own
