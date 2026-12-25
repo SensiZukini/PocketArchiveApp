@@ -86,7 +86,8 @@ jobs:
           ls -l "$DATA/Documents"
       - name: Draw the home page once before the tests
         # The first time a brand-new Intel simulator draws a full home page it can stand still for a minute, and a UI test
-        # gives up on an app that doesn't answer for 30 seconds. What the app was doing meanwhile is kept with the pictures.
+        # gives up on an app that doesn't answer for 30 seconds. What the app was doing meanwhile is kept with the pictures,
+        # and so is what it said last if it stopped altogether.
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 6   # it only warms up; a simulator that hangs here must not hold up the tests
@@ -95,11 +96,17 @@ jobs:
           OUT=${{ matrix.shots }}
           mkdir -p "$OUT"
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
-          PID=$(xcrun simctl launch "$UDID" app.pocketarchive.ios -demoCatalog ${{ matrix.part == 'checks' && '/tmp/cipack/whole' || '/tmp/demo' }} | awk '{print $2}')
+          PID=$(xcrun simctl launch --stderr="$PWD/$OUT/first-draw-errors.txt" "$UDID" app.pocketarchive.ios -demoCatalog ${{ matrix.part == 'checks' && '/tmp/cipack/whole' || '/tmp/demo' }} | awk '{print $2}')
           sudo sample "$PID" 60 20 -mayDie -file "$PWD/$OUT/first-draw.txt" > /dev/null || true
           sudo chmod a+r "$OUT/first-draw.txt"
           xcrun simctl io "$UDID" screenshot "$OUT/00-first-draw.png"
-          xcrun simctl terminate "$UDID" app.pocketarchive.ios
+          if kill -0 "$PID" 2>/dev/null; then
+            xcrun simctl terminate "$UDID" app.pocketarchive.ios
+          else
+            echo "::error::The app stopped while it drew its first page."
+            tail -20 "$OUT/first-draw-errors.txt" || true
+            python3 scripts/crash_reports.py "$OUT" 5
+          fi
       - name: Install a pack through the app (UI test, production mode)
         id: pack
         if: matrix.part == 'checks'

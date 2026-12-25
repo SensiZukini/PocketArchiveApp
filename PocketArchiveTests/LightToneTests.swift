@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(UIKit)
+import UIKit
+#endif
 @testable import PocketArchive
 
 /// Text on the colored light at the top of a page has to stay readable, whatever card the light comes from.
@@ -39,6 +42,47 @@ final class LightToneTests: XCTestCase {
             XCTAssertGreaterThan(red.x, red.y + 0.1); XCTAssertEqual(red.y, red.z, accuracy: 0.05)
         }
     }
+
+    /// A page's light is worked out in the background. With a vector among its values the app stopped here, on the way there or back.
+    func testALightGoesThroughTheBackground() async {
+        let picture = [UInt8](repeating: 200, count: 8 * 12 * 4)
+        for (paper, dark) in papers {
+            for depth in 0..<5 {
+                let tone = LightTone(paper: paper, isDark: dark, amount: LightTone.amount(dark: dark))
+                let light = await Studio().light(picture, tone: tone, depth: depth)
+                XCTAssertEqual(light, tone.spread(picture, width: 8, height: 12, blur: 2))
+            }
+        }
+    }
+    /// The same steps as ImageLoader, which needs a phone: an actor that waits for a picture, then for the work on it.
+    private actor Studio {
+        private func ready() async -> Bool { await Task.yield(); return true }
+        func light(_ picture: [UInt8], tone: LightTone, depth: Int) async -> [UInt8] {
+            if depth > 0 { return await light(picture, tone: tone, depth: depth - 1) }
+            guard await ready() else { return [] }
+            let made = await Task.detached { tone.spread(picture, width: 8, height: 12, blur: 2) }.value
+            return tone.amount > 0 ? made : []
+        }
+    }
+
+    #if canImport(UIKit)
+    /// The whole way in the app: from a card's picture on disk to the light on the page, red above and blue below.
+    func testAPageGetsItsLight() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("light-\(UUID().uuidString).png"); defer { try? FileManager.default.removeItem(at: url) }
+        let format = UIGraphicsImageRendererFormat(), whole = CGRect(x: 0, y: 0, width: 126, height: 176); format.scale = 1
+        try UIGraphicsImageRenderer(size: whole.size, format: format).pngData { c in
+            UIColor.blue.setFill(); c.fill(whole); UIColor.red.setFill(); c.fill(CGRect(x: 0, y: 0, width: 126, height: 88))
+        }.write(to: url)
+        for (paper, dark) in papers {
+            let made = await ImageLoader.shared.light(at: url, tone: LightTone(paper: paper, isDark: dark, amount: LightTone.amount(dark: dark)), height: 940)
+            let light = try XCTUnwrap(made?.cgImage), bytes = try XCTUnwrap(light.dataProvider?.data) as Data
+            XCTAssertEqual([light.width, light.height], [56, 132])
+            let top = 4 * light.bytesPerRow + 28 * 4, bottom = 127 * light.bytesPerRow + 28 * 4
+            XCTAssertGreaterThan(Int(bytes[top]), Int(bytes[top + 2]) + 25, "red above, dark \(dark)")
+            XCTAssertGreaterThan(Int(bytes[bottom + 2]), Int(bytes[bottom]) + 25, "blue below, dark \(dark)")
+        }
+    }
+    #endif
 
     /// Two halves of a picture run into each other, and beyond the edges its outermost color goes on.
     func testAPictureIsSpreadSmoothly() {

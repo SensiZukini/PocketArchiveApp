@@ -3,12 +3,17 @@ import Foundation
 /// The colors of the light at the top of a page. Text sits right on that light, so it is worked out on the paper it
 /// falls on, and never gets too bright behind white text or too dark behind ink. Hues stay; only brightness gives way.
 struct LightTone: Hashable, Sendable {
-    typealias RGB = SIMD3<Double>   // sRGB, 0 to 1
+    typealias RGB = SIMD3<Double>   // sRGB, 0 to 1. For arithmetic only, see below.
 
-    var paper: RGB
-    var isDark: Bool
+    // The light is worked out in the background, and Swift can't carry a vector of 32 bytes across an `await`: unoptimised code
+    // stops there with "freed pointer was not the last allocation". So the paper is kept as three plain numbers.
+    private let red: Double, green: Double, blue: Double
+    var paper: RGB { RGB(red, green, blue) }
+    let isDark: Bool
     /// How much of the paper the light covers, 0 to 1.
-    var amount: Double
+    let amount: Double
+
+    init(paper: RGB, isDark: Bool, amount: Double) { red = paper.x; green = paper.y; blue = paper.z; self.isDark = isDark; self.amount = amount }
 
     /// The relative luminance the light stays under in dark mode and over in light mode. The quiet text color (Theme.swift)
     /// then keeps a contrast of 4.5 to 1, whatever the card; links and other colored words keep 3 to 1.

@@ -3,7 +3,8 @@
 # Now and then a simulator hangs on a hosted Mac, and xcodebuild waits for it for ever without beginning a single test. When no
 # test has begun after ten minutes, the simulator is started afresh and the same tests run, once more. Tests that have begun are
 # never cut short and never repeated, so a failure stays a failure. KEEP_APP=1 leaves the installed app and its files as they are.
-# STANDSTILLS=<folder> keeps there what the app is doing whenever a test has had nothing to report for 45 seconds.
+# STANDSTILLS=<folder> keeps there what the app is doing whenever a test has had nothing to report for 45 seconds. When tests fail,
+# the app's crash reports are kept there too, and shown.
 UDID=$1; RESULT=$2; LOG=$3; shift 3
 WAIT=${WAIT:-600}
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS has no timeout command
@@ -29,7 +30,7 @@ watch_app() {
     size=$(wc -c < "$LOG")
     if [ "$size" != "$last" ]; then last=$size; since=$SECONDS; continue; fi
     [ $((SECONDS - since)) -ge 45 ] && grep "Test Case" "$LOG" | tail -1 | grep -q "started" || continue
-    pid=$(pgrep -x PocketArchive | head -1); [ -n "$pid" ] || continue
+    pid=$(pgrep -f 'PocketArchive\.app/PocketArchive' | head -1); [ -n "$pid" ] || continue
     n=$((n + 1)); file=$STANDSTILLS/standstill-$(date +%H%M%S).txt; since=$SECONDS
     sudo sample "$pid" 5 -mayDie -file "$file" > /dev/null 2>&1
     sudo chmod a+r "$file"
@@ -55,4 +56,5 @@ if ! begun && kill -0 "$TESTS" 2>/dev/null; then
 fi
 wait "$TESTS"; STATUS=$?
 sleep 1; kill "$SHOW" $WATCH 2>/dev/null
+[ "$STATUS" = 0 ] || python3 "$(dirname "$0")/crash_reports.py" "${STANDSTILLS:-.}" $((SECONDS / 60 + 1))
 exit "$STATUS"
