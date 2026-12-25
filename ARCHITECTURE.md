@@ -70,8 +70,9 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   the bar needs. `Screen` lists the pages reached with one of the user's own records; `Route` lists the ones that can be deep-linked.
   Such records are taken out with `AppModel.remove`, and their pages stand in a `RecordPage`: it closes when its record is gone, so no page
   that waits behind another one or on another tab reads a record that no longer exists. `AppModel.made` tells what was just made of some cards.
-- `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter. `CatalogStore.search`: every word must
-  fit a card's name, set or number.
+- `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter. `Typed`: what is typed into a search
+  field. Every word must fit a card's name, set, set code or number, in any order and in the spelling people use; the other lists one can filter
+  by name follow the same rules.
 - `Scanner/` the card scanner and its screens; which file does what is in `docs/SCANNER_RESEARCH.md`. It covers the whole screen
   (`AppModel.isScanning`) and is opened from Home and the collection, not from a tab. Scanned cards wait in `ScanBasket`
   (Application Support/Scans) until they are added.

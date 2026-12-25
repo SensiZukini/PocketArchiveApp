@@ -102,7 +102,8 @@ Done:
   `compute_artwork.py`, `scenes.py`, `build_artwork.py`.
 - Blind gallery, two-page composer, scanning into a binder, and a print page that shows the real sheet before anything is made.
 - Lists and the wishlist take many cards at once, can be put in order, and become a spread or a binder. The app says which wishes came true.
-- Search takes words in any order: “pikachu 151”, “charizard 4/102”.
+- Search takes words in any order and spelling, set codes and numbers as printed: “pikachu 151”, “farfetchd”, “OBF 125”, “charizard 6”.
+- Lists that ended early without a word are whole: the cards of a finish, releases, the cards a spread is designed from.
 - Backups hold everything and restoring doubles nothing. An unfinished spread is only lost when it is discarded.
 - Long pages stay where they are: galleries used to slide when their view changed, and lists stood elsewhere after a visit to another tab.
 - Tests for old saved data, backups, the finished PDF, and every new flow; the CI runs the parts side by side (`scripts/ui_tests.sh`).
