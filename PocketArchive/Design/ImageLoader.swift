@@ -206,7 +206,7 @@ struct CatalogImage: View {
             if let image = shown.image {
                 Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
             } else if url != nil && !shown.failed {
-                CardShape().fill(theme.well)
+                CardShape().fill(theme.surface).overlay(CardShape().fill(theme.well))   // solid: in a fan, the cards behind it must not show through
             } else {
                 CardSlip(energy: energy, number: number, reason: shown.failed ? .notInstalled : absence, explains: explains).clipShape(CardShape())
             }

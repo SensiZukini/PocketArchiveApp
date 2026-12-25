@@ -72,7 +72,7 @@ struct ListRow: View {
     var body: some View {
         HStack(spacing: 14) {
             if !typeSize.isAccessibilitySize {
-                Group { if cards.isEmpty { PocketFan(symbol: empty, width: 34) } else { CardFan(cards: cards, width: 40) } }.frame(width: 84, height: 62)
+                Group { if cards.isEmpty { PocketFan(symbol: empty, width: 34) } else { CardFan(cards: cards, width: 38) } }.frame(width: 90, height: 62)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Lettering(name, .row).lineLimit(2).multilineTextAlignment(.leading)
@@ -189,7 +189,7 @@ struct ListDetailView: View {
         let unknown = list.holdsCards && app.catalog != nil ? Set(list.cardIDs).count - cards.count : 0
         PageColumn(light: app.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 380) } }) {
             VStack(alignment: .leading, spacing: 12) {
-                Lettering(list.name, .title).lineLimit(3).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+                Lettering(list.name, .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
                 if !cards.isEmpty { ProgressRow(title: list.kind.title, have: cards.filter { owned[$0.id] != nil }.count, total: cards.count) }
             }
             if cards.isEmpty {
@@ -296,7 +296,7 @@ struct EditListSheet: View {
             Group { if let card { CardPicture(card: card, maxPixel: 120) } else { CardShape().fill(theme.well).aspectRatio(63.0 / 88.0, contentMode: .fit) } }.frame(width: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text(card?.title ?? id).font(.body.weight(.medium)).lineLimit(2)
-                Text(card.map { c in [app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ") } ?? "Not in the installed catalog").font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+                Text(card.map { c in [app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ") } ?? "Not in the installed catalog").font(.footnote).foregroundStyle(.quiet).lineLimit(2)
             }
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("list-row-\(id)")

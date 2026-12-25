@@ -148,7 +148,7 @@ private struct CardLabel: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if model.hasLogo(set) { SetLogo(set: set, height: 48, alignment: .leading).padding(.trailing, 6) }
                         (Text(set.englishName) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundStyle(.quiet))
-                            .font(.footnote.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+                            .font(.footnote.weight(.semibold)).fits(3, downTo: 0.85).multilineTextAlignment(.leading)
                     }
                     .contentShape(Rectangle())
                 }
@@ -179,7 +179,7 @@ private struct CardLabel: View {
         VStack(alignment: .leading, spacing: 1) {
             if let prices {
                 if let v = version?.variantID, let p = MarketPrice.main(prices[v] ?? []) {
-                    Text(p.formatted(p.price)).font(.system(.title2, design: .rounded).weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(p.formatted(p.price)).font(.system(.title2, design: .rounded).weight(.bold)).fits(downTo: 0.6)
                     Text(p.source + (versions > 1 ? ", this version" : "")).font(.caption).foregroundStyle(.quiet).lineLimit(2)
                 } else {
                     Text("No price").font(.system(.headline, design: .rounded))
@@ -243,7 +243,7 @@ private struct CardHeading: View {
             ViewThatFits(in: .horizontal) {
                 Lettering(card.title, .hero).lineLimit(1)
                 Lettering(card.title, .title).lineLimit(1)
-                Lettering(card.title, .title).lineLimit(3).minimumScaleFactor(0.75)
+                Lettering(card.title, .title).fits(3, downTo: 0.75)
             }
             if let ja = card.subtitle { Text(ja).font(.title3.weight(.medium)).foregroundStyle(.quiet).lineLimit(2) }
         }
@@ -277,7 +277,7 @@ struct VersionPicker: View {
                 Text(v.name).fontWeight(.semibold)
                 Text("The only version documented").foregroundStyle(.quiet)
             }
-            .font(.footnote).lineLimit(1).minimumScaleFactor(0.8).accessibilityElement(children: .combine)
+            .font(.footnote).fits(downTo: 0.8).accessibilityElement(children: .combine)
         }
     }
 

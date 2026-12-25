@@ -50,8 +50,11 @@ struct Backdrop: View {
 struct PageColumn<Content: View>: View {
     var light: PageLight? = nil
     var spacing: CGFloat = 28
-    /// What is in the page's search field. Other words bring other cards, so they are read from the top, where the best answer is.
-    var typed = ""
+    /// What the page is about at the moment, such as the words in its search field. When that changes it starts at its top again,
+    /// where the best answer is.
+    var about = ""
+    /// Whether one sees it go there.
+    var glides = false
     @ViewBuilder let content: () -> Content
     @Environment(\.theme) private var theme
     var body: some View {
@@ -65,7 +68,7 @@ struct PageColumn<Content: View>: View {
                     .id(pageStart)
             }
             .scrollDismissesKeyboard(.immediately)
-            .fromTheTop(typed, proxy)
+            .startsOver(about, proxy, glides: glides)
         }
     }
 }
@@ -74,9 +77,12 @@ struct PageColumn<Content: View>: View {
 let pageStart = "page-start"
 
 extension View {
-    /// Goes to the top of a page (`pageStart`), or of a list (its first row), when something else is typed into its search field.
-    func fromTheTop(_ typed: String, _ proxy: ScrollViewProxy, first: AnyHashable? = pageStart) -> some View {
-        onChange(of: typed) { if !typed.isEmpty, let first { proxy.scrollTo(first, anchor: .top) } }
+    /// Goes to the top of a page (`pageStart`), or of a list (its first row), when it is about something else.
+    func startsOver(_ about: String, _ proxy: ScrollViewProxy, first: AnyHashable? = pageStart, glides: Bool = false) -> some View {
+        onChange(of: about) {
+            guard !about.isEmpty, let first else { return }
+            withAnimation(glides ? .snappy : nil) { proxy.scrollTo(first, anchor: .top) }
+        }
     }
 }
 
@@ -157,7 +163,7 @@ struct QuickActionLabel: View {
                 .foregroundStyle(solid ? theme.onInk : on ? theme.goldText : Color.primary)
                 .frame(width: 50, height: 50).background(solid ? theme.ink : theme.surface, in: Circle())
                 .overlay(Circle().strokeBorder(theme.hairline, lineWidth: 0.5))
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.primary).fits(downTo: 0.75)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // up to four share a row; past this the names would shrink unevenly
         .frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -192,7 +198,7 @@ struct CardTitle: View {
     var large = false
     var body: some View {
         VStack(alignment: .leading, spacing: large ? 3 : 1) {
-            Lettering(card.title, large ? .hero : .card).lineLimit(large ? 3 : 1).minimumScaleFactor(large ? 0.7 : 1)
+            Lettering(card.title, large ? .hero : .card).fits(large ? 3 : 1, downTo: large ? 0.7 : 1)
             if let ja = card.subtitle {
                 Text(ja).font(large ? .title3.weight(.medium) : .caption2).foregroundStyle(.quiet).lineLimit(1)
             }
@@ -266,9 +272,10 @@ struct CardTile: View {
     var lines = CaptionLines()
     @Environment(\.theme) private var theme
 
-    /// How much of a tile stands under its picture.
-    static func caption(_ card: Card, named: Bool, _ lines: CaptionLines) -> CGFloat {
-        named ? 7 + lines.name + (card.subtitle == nil ? 0 : 1 + lines.second) + 1 + lines.number : 5 + lines.number
+    /// What stands under the picture. A name that is too long for one line takes another.
+    static func caption(_ card: Card, named: Bool, _ lines: CaptionLines) -> WallPlan.Caption {
+        guard named else { return .init(height: 5 + lines.number) }
+        return lines.caption(7 + lines.name + (card.subtitle == nil ? 0 : 1 + lines.second) + 1 + lines.number, name: card.title)
     }
 
     var body: some View {
@@ -279,7 +286,7 @@ struct CardTile: View {
                 .overlay(alignment: .bottomTrailing) { if owned > 0 { OwnedSeal(count: owned).offset(x: 5, y: 5) } }
             VStack(alignment: .leading, spacing: 1) {
                 if showsName {
-                    Lettering(card.title, .card).lineLimit(1).frame(height: lines.name)
+                    Lettering(card.title, .card).fits(CaptionLines.most, downTo: 0.8).frame(minHeight: lines.name, alignment: .top)
                     if let second = card.subtitle { Text(second).font(.caption2).foregroundStyle(.quiet).lineLimit(1).frame(height: lines.second) }
                 }
                 HStack(spacing: 4) {
@@ -348,7 +355,7 @@ struct CardGrid: View {
     var body: some View {
         let ghosting = album && ghostMissing && cards.contains { owned[$0.id] != nil }
         let density = theme.density, columns = typeSize.isAccessibilitySize ? max(1, density.columns - 1) : density.columns
-        let asked = Question(cards: cards, columns: columns, density: density, sizes: [lines.name, lines.second, lines.number])
+        let asked = Question(cards: cards, columns: columns, density: density, sizes: lines.sizes)
         Wall(items: cards, plan: plan.to(asked) {
             .grid(cards.map { CardTile.caption($0, named: density.showsNames, lines) }, columns: columns, shape: 63.0 / 88, gap: density.spacing, between: density.spacing + 6)
         }) { c in
@@ -361,10 +368,14 @@ struct CardGrid: View {
 /// Full-width row that scrolls sideways, running off both edges of the page.
 struct Carousel<Content: View>: View {
     var spacing: CGFloat = 14
+    /// For a few tiles that differ in height: the shelf is as high as the tallest from the start. Otherwise it only knows the tiles on
+    /// the screen, and would push the page about while it is being moved.
+    var uneven = false
     @ViewBuilder let content: () -> Content
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: spacing) { content() }.scrollTargetLayout()
+            if uneven { HStack(alignment: .top, spacing: spacing) { content() }.scrollTargetLayout() }
+            else { LazyHStack(alignment: .top, spacing: spacing) { content() }.scrollTargetLayout() }
         }
         .contentMargins(.horizontal, Metrics.margin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
@@ -379,7 +390,7 @@ struct CardFan: View {
     var width: CGFloat = 78
     @Environment(\.theme) private var theme
     var body: some View {
-        let hand = cards.faces()
+        let hand = cards.faces(), size: (wide: CGFloat, high: CGFloat, low: CGFloat) = hand.count > 2 ? (2.36, 1.57, 0.063) : hand.count == 2 ? (1.69, 1.49, 0.028) : (1, 1.4, 0)
         ZStack {
             ForEach(Array(hand.enumerated()), id: \.element.id) { i, c in
                 let k = Double(i) - Double(hand.count - 1) / 2
@@ -390,7 +401,8 @@ struct CardFan: View {
                     .zIndex(-abs(k))
             }
         }
-        .frame(width: width * (hand.count > 1 ? 1.95 : 1.1), height: width * 1.5)
+        .offset(y: -width * size.low)
+        .frame(width: width * size.wide, height: width * size.high)   // as large as the turned cards really are, so that nothing sticks out
         .accessibilityHidden(true)
     }
 }
@@ -411,7 +423,7 @@ struct PocketFan: View {
             }
             Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(theme.accent)
         }
-        .frame(width: width * 2.1, height: width * 1.55)
+        .frame(width: width * 2.36, height: width * 1.57)
         .accessibilityHidden(true)
     }
 }
@@ -487,7 +499,7 @@ struct SymbolTile: View {
     var body: some View {
         HStack(spacing: 10) {
             EnergyOrb(energy: energy, symbol: symbol, size: 32)
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).fits(2, downTo: 0.8).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity).surface(padding: 11)
@@ -525,6 +537,26 @@ struct NameField: View {
     }
 }
 
+/// A price that is taken over with every digit. The number pad has no return key, and a price that only counted once the field is left
+/// could get lost on the way.
+struct PriceField: View {
+    let prompt: String
+    @Binding var price: Double?
+    let typing: FocusState<Bool>.Binding
+    @State private var text: String
+
+    init(prompt: String, price: Binding<Double?>, typing: FocusState<Bool>.Binding) {
+        self.prompt = prompt; _price = price; self.typing = typing
+        _text = State(initialValue: Money.written(price.wrappedValue))
+    }
+    var body: some View {
+        TextField(prompt, text: $text).keyboardType(.decimalPad).focused(typing)
+            .onChange(of: text) { if typing.wrappedValue { price = Money.typed(text) } }
+            .onChange(of: price) { if !typing.wrappedValue { text = Money.written(price) } }
+            .onChange(of: typing.wrappedValue) { _, now in if !now { text = Money.written(price) } }   // what was understood
+    }
+}
+
 /// Two or three figures side by side.
 struct StatRow: View {
     struct Item: Identifiable { let value: String; let label: String; var id: String { label } }
@@ -534,7 +566,7 @@ struct StatRow: View {
         HStack(alignment: .top, spacing: 12) {
             ForEach(items) { i in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(i.value).font(.number).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                    Text(i.value).font(.number).monospacedDigit().fits(downTo: 0.55)
                     Text(i.label).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -620,7 +652,7 @@ struct ProgressRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer()
                 Text("\(have)").font(.subheadline.weight(.bold).monospacedDigit()) + Text(" of \(total)").font(.footnote.monospacedDigit()).foregroundStyle(.quiet)
             }
@@ -653,7 +685,8 @@ struct Segment<T: Hashable>: Identifiable {
     var id: T { value }
 }
 
-/// Every either/or choice on a page: a recessed bar with one solid segment that slides.
+/// Every either/or choice on a page: a recessed bar with one solid segment that slides. Its names stay on one line and only grow as far
+/// as they fit; at the largest text sizes, holding a finger on one shows it large, as in Apple's own bars.
 struct SegmentBar<T: Hashable>: View {
     @Binding var selection: T
     let segments: [Segment<T>]
@@ -666,16 +699,17 @@ struct SegmentBar<T: Hashable>: View {
                 Button { withAnimation(.snappy(duration: 0.24)) { selection = s.value } } label: {
                     Text(s.title).font(.subheadline.weight(on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(on ? theme.onInk : Color.primary.opacity(0.8))
-                        .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 38)
+                        .padding(.horizontal, segments.count > 3 ? 3 : 6).frame(maxWidth: .infinity, minHeight: 38)
                         .background { if on { Capsule().fill(theme.ink).matchedGeometryEffect(id: "on", in: ns) } }
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Text(s.title) }
             }
         }
         .padding(3).background(theme.well, in: Capsule())
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // up to four share the width; past this their names would be cut
+        .dynamicTypeSize(...(segments.count > 3 ? DynamicTypeSize.xxLarge : .accessibility1))   // past this the longest names would shrink, and no two would be alike
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
@@ -894,7 +928,7 @@ struct MadeBar: View {
 struct FixtureBanner: View {
     var body: some View {
         Label("FIXTURE DATA: synthetic test catalog, not the production catalog", systemImage: "testtube.2")
-            .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            .font(.system(size: 10, weight: .semibold)).fits(downTo: 0.7)
             .padding(.vertical, 3).padding(.horizontal, 12).frame(maxWidth: .infinity)
             .background(Color.yellow.opacity(0.85)).foregroundStyle(.black)
             .accessibilityIdentifier("fixture-banner")

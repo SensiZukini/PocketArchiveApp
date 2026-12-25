@@ -21,6 +21,29 @@ enum Money {
     static func name(_ code: String) -> String {
         code.isEmpty ? "None" : Locale.current.localizedString(forCurrencyCode: code).map { "\($0) (\(code))" } ?? code
     }
+
+    /// The price in what someone typed: "12.50", "12,50", "1,234.50" and "1 234,50" alike. Nil when there is no number in it.
+    static func typed(_ text: String, locale: Locale = .current) -> Double? {
+        var digits = "", signs: [(sign: Character, after: Int)] = []
+        for c in text {
+            if c.unicodeScalars.first?.properties.numericType == .decimal, let n = c.wholeNumberValue { digits += "\(n)" }
+            else if c == "." || c == "," { signs.append((c, digits.count)) }
+        }
+        guard !digits.isEmpty else { return nil }
+        guard let last = signs.last else { return Double(digits) }
+        let cents = digits.count - last.after, alike = signs.allSatisfy { $0.sign == last.sign }
+        // The last sign stands before the cents, unless it only groups the thousands.
+        let groups = alike && cents == 3 && (signs.count > 1 || String(last.sign) == locale.groupingSeparator)
+        return groups ? Double(digits) : Double("0" + digits.prefix(last.after) + "." + digits.suffix(cents) + "0")
+    }
+    /// A price as it stands in a field where it can be changed.
+    static func written(_ price: Double?, locale: Locale = .current) -> String {
+        guard let price else { return "" }
+        let f = NumberFormatter()
+        f.locale = locale; f.numberStyle = .decimal; f.usesGroupingSeparator = false
+        f.minimumFractionDigits = price == price.rounded() ? 0 : 2; f.maximumFractionDigits = 6
+        return f.string(from: NSNumber(value: price)) ?? ""
+    }
 }
 
 /// What was paid for some copies, all in one currency. A copy without a purchase date counts toward the total; only the chart needs the day.

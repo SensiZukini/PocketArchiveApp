@@ -131,7 +131,7 @@ struct PalettePicker: View {
             }
             .padding(.horizontal, 6)
             HStack(spacing: 8) {
-                Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(chosen.isEmpty ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary)).lineLimit(2).minimumScaleFactor(0.85)
+                Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(chosen.isEmpty ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary)).fits(2, downTo: 0.85)
                 Spacer(minLength: 8)
                 Button { withAnimation(.snappy(duration: 0.2)) { combine() } } label: {
                     HStack(spacing: 5) { Image(systemName: combining ? "checkmark" : "plus").imageScale(.small); Text("Combine") }
@@ -185,7 +185,7 @@ struct GalleryView: View {
     var body: some View {
         let title = query.title { id in model.catalog?.artScenes(.both).first { $0.id == id }?.label }
         PageColumn(spacing: 14) {
-            Lettering(title, .title).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+            Lettering(title, .title).fits(2, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
             GalleryWall(query: $query)
         }
         .pageTitle(title)

@@ -48,8 +48,8 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
     let segments: [Segment<Tab>]
     /// Off while the page shows something the tabs don't divide, such as search results.
     var showsTabs = true
-    /// What is in the page's search field, as in `PageColumn`.
-    var typed = ""
+    /// What the page is about at the moment, as in `PageColumn`.
+    var about = ""
     @ViewBuilder let top: () -> Top
     @ViewBuilder let content: (Tab) -> Content
     @Environment(\.theme) private var theme
@@ -81,7 +81,7 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 .id(pageStart)
             }
             .scrollDismissesKeyboard(.immediately)
-            .fromTheTop(typed, proxy)
+            .startsOver(about, proxy)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
                     Color.clear.frame(height: 0).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { edge = $0 }

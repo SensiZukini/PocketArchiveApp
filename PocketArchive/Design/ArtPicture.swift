@@ -79,8 +79,8 @@ struct PictureTile: View {
             VStack(alignment: .leading, spacing: 1) {
                 // Above the name, not beside it: the name needs the whole width.
                 if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)).padding(.bottom, 2) }
-                Text(title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
-                if let detail { Text(detail).font(.caption2.weight(.medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8) }
+                Text(title).font(.subheadline.weight(.bold)).fits(2, downTo: 0.8).multilineTextAlignment(.leading)
+                if let detail { Text(detail).font(.caption2.weight(.medium)).opacity(0.9).fits(downTo: 0.8) }
             }
             .foregroundStyle(.white).shadow(color: .black.opacity(0.55), radius: 3.5, y: 1)
             .padding(10)
@@ -103,8 +103,11 @@ struct ArtTile: View {
     var named = true
     var lines = CaptionLines()
     @Environment(\.theme) private var theme
-    /// How much of a named tile stands under its picture.
-    static func caption(_ lines: CaptionLines) -> CGFloat { 5 + lines.label }
+    /// What stands under the picture. The name shares its line with the number of printings.
+    static func caption(_ art: Art, _ lines: CaptionLines) -> WallPlan.Caption {
+        let printings = art.printings > 1 ? 5 + lines.labelSize * (1.4 + 0.62 * CGFloat(String(art.printings).count)) : 0
+        return lines.caption(5 + lines.label, label: art.card.title, beside: 4 + printings)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Group { if wholeCards || art.crop == nil { CardPicture(card: art.card, maxPixel: 560) } else { ArtFrame(card: art.card, crop: art.crop, maxPixel: 600, radius: 12) } }
@@ -113,12 +116,12 @@ struct ArtTile: View {
                     if picked { Image(systemName: "heart.fill").font(.caption2.weight(.bold)).foregroundStyle(.white).padding(5).background(Picks.tint, in: Circle()).padding(6) }
                 }
             if named {
-                HStack(spacing: 5) {
-                    Text(art.card.title).font(.caption.weight(.semibold)).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(art.card.title).font(.caption.weight(.semibold)).fits(CaptionLines.most, downTo: 0.85)
                     Spacer(minLength: 0)
                     if art.printings > 1 { Label("\(art.printings)", systemImage: "square.on.square").labelStyle(TightLabel()).font(.caption2.monospacedDigit()).foregroundStyle(.quiet).fixedSize() }
                 }
-                .padding(.horizontal, 2).frame(height: lines.label)
+                .padding(.horizontal, 2).frame(minHeight: lines.label, alignment: .top)
             }
         }
         .contentShape(Rectangle())
@@ -145,7 +148,7 @@ struct ArtWall<Tile: View>: View {
     private var lines = CaptionLines()
     @State private var plan = LastAnswer<Question, WallPlan>()
 
-    private struct Question: Equatable { let arts: [Art], goal: Double, wholeCards: Bool, caption: Double }
+    private struct Question: Equatable { let arts: [Art], goal: Double, wholeCards: Bool, named: Bool, sizes: [CGFloat] }
 
     init(arts: [Art], wholeCards: Bool = false, named: Bool = true, @ViewBuilder tile: @escaping (Art) -> Tile) {
         self.arts = arts; self.wholeCards = wholeCards; self.named = named; self.tile = tile
@@ -154,13 +157,11 @@ struct ArtWall<Tile: View>: View {
     var body: some View {
         // How wide a row is for its height: two wide pictures, or three upright ones, at the medium card size.
         let goal = typeSize.isAccessibilitySize ? 1.2 : theme.density == .large ? 1.55 : theme.density == .regular ? 2.35 : 3.1
-        let asked = Question(arts: arts, goal: goal, wholeCards: wholeCards, caption: named ? ArtTile.caption(lines) : 0)
-        Wall(items: arts, plan: plan.to(asked) { Self.plan(asked) }, tile: tile)
-    }
-
-    private static func plan(_ q: Question) -> WallPlan {
-        let card = 63.0 / 88
-        if q.wholeCards { return .grid(Array(repeating: q.caption, count: q.arts.count), columns: Int((q.goal / card).rounded()), shape: card, gap: 8, between: 14) }
-        return .album(q.arts.map { $0.crop?.aspect ?? card }, goal: q.goal, caption: q.caption, gap: 8, between: 14)
+        let asked = Question(arts: arts, goal: goal, wholeCards: wholeCards, named: named, sizes: lines.sizes)
+        Wall(items: arts, plan: plan.to(asked) {
+            let captions = named ? arts.map { ArtTile.caption($0, lines) } : Array(repeating: .init(), count: arts.count), card = 63.0 / 88
+            return wholeCards ? .grid(captions, columns: Int((goal / card).rounded()), shape: card, gap: 8, between: 14)
+                : .album(arts.map { $0.crop?.aspect ?? card }, goal: goal, captions: captions, gap: 8, between: 14)
+        }, tile: tile)
     }
 }

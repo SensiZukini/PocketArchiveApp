@@ -96,6 +96,9 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
     your finger or isn't where you left it. A wall of cards or artworks has the place of every tile worked out before anything is drawn
     (`WallPlan`); `LongGrid` and `LongPanel` remember the real height of every row they have shown. Only what is near the screen exists.
     Pages and grids use these instead of `LazyVGrid` and `LazyVStack`.
+  - Names in full: a name that is too long for its picture takes another line. The wall adds up the widths of its letters beforehand
+    (`LetterWidths`, `WallPlan.Caption`), so its rows still stand where they will stay. `fits(_:downTo:)` makes a text smaller only when it is
+    too wide; by itself SwiftUI also shrinks one that is a fraction of a point too high. `Lettering.reserving` keeps room for lines with figures.
   - `Page`: the frame of a page: its light, its heading, and the bar that repeats the heading once it has scrolled away. `LightTone` keeps a
     card's colours but limits how strong they get behind text.
   - `ImageLoader`: ImageIO downsampling, 96 MB NSCache, and the slip shown when a card has no picture of its own.

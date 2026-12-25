@@ -47,14 +47,14 @@ struct ArtistDirectoryView: View {
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let typed = Typed(q), shown = ordered(q.isEmpty ? artists : artists.filter { typed.fits($0.name) })
-        PageColumn(light: q.isEmpty ? model.catalog.flatMap { c in spotlight?.cards.first.map { PageLight.card($0, c, height: 420) } } : nil, spacing: 24, typed: q) {
+        PageColumn(light: q.isEmpty ? model.catalog.flatMap { c in spotlight?.cards.first.map { PageLight.card($0, c, height: 420) } } : nil, spacing: 24, about: q) {
             if q.isEmpty, let s = spotlight {
                 NavigationLink(value: Route.artist(s.artist.id)) {
-                    HStack(spacing: 28) {
-                        CardFan(cards: s.cards, width: 70).padding(.leading, 12)
+                    HStack(spacing: 14) {
+                        CardFan(cards: s.cards, width: 70)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("In the spotlight today").font(.eyebrow).foregroundStyle(.quiet)
-                            Lettering(s.artist.name, .title).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
+                            Lettering(s.artist.name, .title).fits(2, downTo: 0.6).multilineTextAlignment(.leading)
                             Text([cardCount(s.artist.cardCount), s.artist.years].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,9 +125,9 @@ struct ArtistTile: View {
             }
             .frame(height: 104).clipped()
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).padding(.bottom, 8)
-            Lettering(artist.name, .card).lineLimit(1).minimumScaleFactor(0.7)
+            Lettering(artist.name, .card).fits(downTo: 0.7)
             Text(([cardCount(artist.cardCount)] + [artist.years].compactMap { $0 }).joined(separator: " · "))
-                .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
         }
         .surface(padding: 10)
         .contentShape(Rectangle())
@@ -147,10 +147,10 @@ struct ArtistView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     let beside = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 18))
                     beside {
-                        CardFan(cards: [cover].compactMap { $0 } + cards, width: 82)
+                        CardFan(cards: [cover].compactMap { $0 } + cards, width: 74)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Illustrator").font(.eyebrow).foregroundStyle(.quiet)
-                            Lettering(a.name, .title).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).pageHeading()
+                            Lettering(a.name, .title).fits(3, downTo: 0.6).accessibilityAddTraits(.isHeader).pageHeading()
                             if let years = a.years { Text(years).font(.subheadline).foregroundStyle(.quiet) }
                         }
                     }
@@ -241,7 +241,7 @@ struct CameoIndexView: View {
     @State private var loaded = false
     var body: some View {
         let typed = Typed(query), shown = typed.isEmpty ? rows : rows.filter { typed.fits($0.name) || String($0.dex) == typed.text }
-        PageColumn(spacing: 18, typed: query) {
+        PageColumn(spacing: 18, about: query) {
             ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
             HStack { Text(plural(shown.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.quiet); Spacer(); ScopePicker() }
             LongGrid(items: shown, columns: 2, spacing: 12, about: 68) { r in
@@ -249,7 +249,7 @@ struct CameoIndexView: View {
                     HStack(spacing: 11) {
                         if let s = model.catalog?.species(r.dex) { SpeciesThumb(species: s, size: 46) }
                         VStack(alignment: .leading, spacing: 1) {
-                            Lettering(r.name, .card).lineLimit(1).minimumScaleFactor(0.75)
+                            Lettering(r.name, .card).fits(downTo: 0.75)
                             Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.quiet)
                         }
                         Spacer(minLength: 0)
@@ -279,7 +279,7 @@ struct CameoCardsView: View {
                 HStack(spacing: 16) {
                     if let species { SpeciesThumb(species: species, size: 76) }
                     VStack(alignment: .leading, spacing: 3) {
-                        Lettering("\(name) in the background", .title).lineLimit(3).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+                        Lettering("\(name) in the background", .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
                         Text("\(cardCount(cards.count)) where it shows up in another Pokémon's artwork").font(.subheadline).foregroundStyle(.quiet)
                     }
                 }
@@ -386,7 +386,7 @@ struct SameArtworkView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ArtFrame(card: card, maxPixel: 1100, radius: 18).frame(maxWidth: .infinity).frame(maxHeight: 250)
                     VStack(alignment: .leading, spacing: 2) {
-                        Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
+                        Lettering(card.title, .title).fits(2, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
                         Text(all.isEmpty ? "No other card is known to carry this illustration." : "\(cardCount(all.count + 1)) carry this one illustration. Each is listed by what it is to \([catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " ")).")
                             .font(.subheadline).foregroundStyle(.quiet)
                     }
@@ -435,45 +435,42 @@ struct LookalikesView: View {
     @State private var trail: [Art] = []
     @State private var loaded = false
     var body: some View {
-        ScrollViewReader { proxy in
-            PageColumn(light: model.catalog.flatMap { c in trail.last.map { PageLight.card($0.card, c, height: 460) } }, spacing: 18) {
-                if let art = trail.last, let catalog = model.catalog {
-                    VStack(spacing: 12) {
-                        NavigationLink(value: Route.card(art.card.id)) {
-                            ArtFrame(card: art.card, crop: art.crop, maxPixel: 1000, radius: 20).shadow(color: .black.opacity(0.26), radius: 14, y: 8).frame(maxWidth: .infinity).frame(maxHeight: 270)
-                        }
-                        .buttonStyle(.pressable).accessibilityLabel("Open \(art.card.title)")
-                        .id(art.key).transition(.scale(scale: 0.92).combined(with: .opacity))
-                        VStack(spacing: 1) {
-                            Lettering(art.card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
-                            if let c = art.card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.quiet) }
-                        }
-                        HStack(spacing: 10) { PickButton(card: art.card); NavigationLink(value: Route.card(art.card.id)) { Text("Open card") }.buttonStyle(.softPill) }
+        PageColumn(light: model.catalog.flatMap { c in trail.last.map { PageLight.card($0.card, c, height: 460) } }, spacing: 18, about: trail.last?.key ?? "", glides: true) {
+            if let art = trail.last, let catalog = model.catalog {
+                VStack(spacing: 12) {
+                    NavigationLink(value: Route.card(art.card.id)) {
+                        ArtFrame(card: art.card, crop: art.crop, maxPixel: 1000, radius: 20).shadow(color: .black.opacity(0.26), radius: 14, y: 8).frame(maxWidth: .infinity).frame(maxHeight: 270)
                     }
-                    .id("top")
-                    if trail.count > 1 {
-                        Carousel(spacing: 8) {
-                            ForEach(Array(trail.enumerated()), id: \.offset) { i, a in
-                                Button { withAnimation(.snappy) { trail = Array(trail.prefix(i + 1)) } } label: {
-                                    ArtFill(card: a.card, maxPixel: 180).frame(width: 52, height: 44).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.ink, lineWidth: i == trail.count - 1 ? 2 : 0).padding(-3))
-                                }
-                                .buttonStyle(.pressable).accessibilityLabel("Back to step \(i + 1), \(a.card.title)")
-                            }
-                        }
+                    .buttonStyle(.pressable).accessibilityLabel("Open \(art.card.title)")
+                    .id(art.key).transition(.scale(scale: 0.92).combined(with: .opacity))
+                    VStack(spacing: 1) {
+                        Lettering(art.card.title, .section).fits(downTo: 0.7)
+                        if let c = art.card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.quiet) }
                     }
-                    let next = catalog.lookalikes(of: art.card, scope: model.scope, limit: 14)
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Looks like this", subtitle: "Tap one to go on from there")
-                        if next.isEmpty { Note("Nothing in this language looks enough like it.") }
-                        ArtWall(arts: next) { a in
-                            Button { withAnimation(.snappy) { trail.append(a); proxy.scrollTo("top", anchor: .top) } } label: { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityHint("Shows what looks like this one")
-                        }
-                    }
-                    Note("Matched on the illustration alone by an image model. It isn't an official connection, and two printings of one artwork are never matched to each other.")
-                } else if loaded {
-                    EmptyStateView(symbol: "sparkle.magnifyingglass", title: "Nothing to follow yet", message: "This catalog has no look-alikes in the chosen language.")
+                    HStack(spacing: 10) { PickButton(card: art.card); NavigationLink(value: Route.card(art.card.id)) { Text("Open card") }.buttonStyle(.softPill) }
                 }
+                if trail.count > 1 {
+                    Carousel(spacing: 8) {
+                        ForEach(Array(trail.enumerated()), id: \.offset) { i, a in
+                            Button { withAnimation(.snappy) { trail = Array(trail.prefix(i + 1)) } } label: {
+                                ArtFill(card: a.card, maxPixel: 180).frame(width: 52, height: 44).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.ink, lineWidth: i == trail.count - 1 ? 2 : 0).padding(-3))
+                            }
+                            .buttonStyle(.pressable).accessibilityLabel("Back to step \(i + 1), \(a.card.title)")
+                        }
+                    }
+                }
+                let next = catalog.lookalikes(of: art.card, scope: model.scope, limit: 14)
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "Looks like this", subtitle: "Tap one to go on from there")
+                    if next.isEmpty { Note("Nothing in this language looks enough like it.") }
+                    ArtWall(arts: next) { a in
+                        Button { withAnimation(.snappy) { trail.append(a) } } label: { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityHint("Shows what looks like this one")
+                    }
+                }
+                Note("Matched on the illustration alone by an image model. It isn't an official connection, and two printings of one artwork are never matched to each other.")
+            } else if loaded {
+                EmptyStateView(symbol: "sparkle.magnifyingglass", title: "Nothing to follow yet", message: "This catalog has no look-alikes in the chosen language.")
             }
         }
         .sensoryFeedback(.selection, trigger: trail.count)

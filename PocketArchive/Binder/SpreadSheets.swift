@@ -419,7 +419,7 @@ struct SpreadPeek: View {
             PageColumn(light: app.catalog.map { .card(card, $0, height: 420) }, spacing: 14) {
                 CardPicture(card: card, maxPixel: 1100, explains: true).frame(maxWidth: 290).shadow(color: .black.opacity(0.28), radius: 18, y: 10).frame(maxWidth: .infinity)
                 VStack(spacing: 2) {
-                    Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                    Lettering(card.title, .title).fits(2, downTo: 0.7).multilineTextAlignment(.center)
                     Text([app.catalog?.set(card.setID)?.englishName, card.number, card.rarity].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
                     if let c = card.credit { Text("Art by \(c)").font(.footnote).foregroundStyle(.quiet) }
                 }

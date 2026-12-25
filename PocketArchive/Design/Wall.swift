@@ -133,8 +133,10 @@ private struct RowsLayout<ID: Hashable>: Layout {
         let w = width(bounds.width), tops = heights.tops
         for v in subviews {
             let row = v[Place.self] / columns, column = v[Place.self] % columns
-            guard row < tops.count else { continue }
-            v.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (w + spacing), y: bounds.minY + tops[row]), proposal: ProposedViewSize(width: w, height: nil))
+            guard row + 1 < tops.count else { continue }
+            // A tile that likes to fill its row can. A hair more than that, so that no text in the tallest one has to give way.
+            let height: CGFloat? = columns > 1 ? CGFloat(tops[row + 1] - tops[row]) - between + 0.1 : nil
+            v.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (w + spacing), y: bounds.minY + tops[row]), proposal: ProposedViewSize(width: w, height: height))
         }
     }
 }
@@ -157,4 +159,45 @@ struct CaptionLines: DynamicProperty {
     @ScaledMetric(relativeTo: .caption2) var second: CGFloat = 14
     /// Number, rarity and language.
     @ScaledMetric(relativeTo: .caption2) var number: CGFloat = 16
+    /// How large the letters of both kinds of names are.
+    @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = LetteringStyle.card.size
+    @ScaledMetric(relativeTo: .caption) var labelSize: CGFloat = 12
+
+    /// How many lines a name may take. In three columns one card in eight needs two, and one in a hundred needs three.
+    static let most = 3
+    /// What all of this depends on: at another text size, a wall is planned anew.
+    var sizes: [CGFloat] { [name, label, second, number, nameSize, labelSize] }
+
+    /// Lines as high as `height`, under a picture that may be too narrow for this name in the lettering of cards.
+    @MainActor func caption(_ height: CGFloat, name title: String) -> WallPlan.Caption {
+        let needs = LetterWidths.names(nameSize).needs(title)
+        return .init(height: height, line: name, one: needs.one, two: needs.two)
+    }
+    /// The same for a name in a gallery, with something as wide as `beside` on its line.
+    @MainActor func caption(_ height: CGFloat, label title: String, beside: CGFloat) -> WallPlan.Caption {
+        let needs = LetterWidths.labels(labelSize).needs(title)
+        return .init(height: height, line: label, one: needs.one + beside, two: needs.two + beside)
+    }
+}
+
+extension LetterWidths {
+    @MainActor private static var known: [String: LetterWidths] = [:]
+    @MainActor private static func at(_ key: String, _ font: @escaping (Unicode.Scalar) -> UIFont) -> LetterWidths {
+        if let there = known[key] { return there }
+        let new = LetterWidths { NSAttributedString(string: String($0), attributes: [.font: font($0)]).size().width }
+        known[key] = new
+        return new
+    }
+    /// In the lettering of card names, whose figures come from another font than its letters.
+    @MainActor static func names(_ size: CGFloat) -> LetterWidths {
+        let faces = LetteringStyle.card.faces
+        let letters = UIFont(name: faces.letters, size: size) ?? .systemFont(ofSize: size, weight: .semibold)
+        let figures = UIFont(name: faces.figures, size: size * LetteringStyle.figureScale) ?? letters
+        return at("names \(size)") { ("0"..."9").contains($0) ? figures : letters }
+    }
+    /// In the small letters under a gallery's pictures.
+    @MainActor static func labels(_ size: CGFloat) -> LetterWidths {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        return at("labels \(size)") { _ in font }
+    }
 }

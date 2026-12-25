@@ -203,7 +203,7 @@ private struct RoundEnd: View {
         let secret = mine.filter(\.isSecret)
         PageColumn(light: PageLight(colors: [Picks.tint.opacity(0.8), .orange.opacity(0.5)], height: 340), spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Lettering(mine.isEmpty ? "None of these ten" : "You saved \(mine.count) of \(of)", .hero).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Lettering(mine.isEmpty ? "None of these ten" : "You saved \(mine.count) of \(of)", .hero).fits(2, downTo: 0.7).accessibilityAddTraits(.isHeader)
                 Text(mine.isEmpty ? "Skipped artwork stays in your art picks, in case you change your mind." : secret.isEmpty ? "They're in your art picks." : "Turn them over to see what they are, or keep them secret for now.")
                     .font(.subheadline).foregroundStyle(.quiet)
             }

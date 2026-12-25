@@ -98,7 +98,7 @@ struct BinderCover: View {
             }
             .shadow(color: .black.opacity(0.3), radius: 8, y: 5)
             .padding(.horizontal, 22)
-            Lettering(name, .row).foregroundStyle(.white).lineLimit(typeSize.isAccessibilitySize ? 3 : 2, reservesSpace: true).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+            Lettering(name, .row).reserving(typeSize.isAccessibilitySize ? 3 : 2, downTo: 0.7).foregroundStyle(.white).multilineTextAlignment(.center)
         }
         .padding(.top, 20).padding(.bottom, 12).padding(.leading, 26).padding(.trailing, 10)
         .frame(maxWidth: .infinity)
@@ -307,7 +307,7 @@ struct SpeciesChooser: View {
                 }
                 .listRowBackground(theme.surface)
             }
-            .fromTheTop(query, proxy, first: shown.first?.id)
+            .startsOver(query, proxy, first: shown.first?.id)
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
         .navigationTitle("Choose a Pokémon").navigationBarTitleDisplayMode(.inline)
@@ -336,7 +336,7 @@ struct ArtistChooser: View {
                 }
                 .listRowBackground(theme.surface)
             }
-            .fromTheTop(query, proxy, first: shown.first?.id)
+            .startsOver(query, proxy, first: shown.first?.id)
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Illustrator name")
         .navigationTitle("Choose an illustrator").navigationBarTitleDisplayMode(.inline)

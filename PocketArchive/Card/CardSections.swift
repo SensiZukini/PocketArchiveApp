@@ -57,7 +57,7 @@ struct MarketPanel: View {
     private func quote(_ q: MarketPrice, change: Double?, on: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(q.source).font(.caption.weight(.semibold)).foregroundStyle(.quiet)
-            Text(q.formatted(q.price)).font(.system(.title2, design: .rounded).weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(q.formatted(q.price)).font(.system(.title2, design: .rounded).weight(.bold)).fits(downTo: 0.6)
             if let change { ChangeLabel(change: change).font(.caption) }
             if let lo = q.low {
                 Text(q.high.map { "Listed \(q.formatted(lo)) to \(q.formatted($0))" } ?? "Listed from \(q.formatted(lo))").font(.caption2).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
@@ -228,8 +228,8 @@ struct MarketLinks: View {
                     Link(destination: url) {
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(s.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
-                                Text(s.detail).font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(s.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).fits(downTo: 0.8)
+                                Text(s.detail).font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
@@ -271,6 +271,7 @@ struct CardArtwork: View {
     let card: Card
     let onCompare: () -> Void
     @Environment(AppModel.self) private var model
+    @ScaledMetric(relativeTo: .caption) private var labelSize: CGFloat = 12
 
     var body: some View {
         if let catalog = model.catalog {
@@ -298,7 +299,7 @@ struct CardArtwork: View {
                 if artists.count > 2 {
                     Menu {
                         ForEach(artists) { a in Button(a.name) { model.open(.artist(a.id)) } }
-                    } label: { Label("\(artists.count) illustrators", systemImage: "paintbrush.pointed.fill").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity) }
+                    } label: { Label("\(artists.count) illustrators", systemImage: "paintbrush.pointed.fill").fits(downTo: 0.75).frame(maxWidth: .infinity) }
                     .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityIdentifier("open-illustrators")
                 }
                 PickButton(card: card)
@@ -307,7 +308,7 @@ struct CardArtwork: View {
     }
     private func by(_ a: ArtistInfo) -> some View {
         NavigationLink(value: Route.artist(a.id)) {
-            Label(a.name, systemImage: "paintbrush.pointed.fill").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity)
+            Label(a.name, systemImage: "paintbrush.pointed.fill").fits(downTo: 0.75).frame(maxWidth: .infinity)
         }
         .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityLabel("All cards by \(a.name)")
     }
@@ -318,7 +319,7 @@ struct CardArtwork: View {
                 SectionHeader(title: "Same artwork", subtitle: "The very same illustration on \(all.count == 1 ? "another card" : "\(all.count) other cards")") {
                     Button("Compare", action: onCompare).font(.subheadline.weight(.semibold)).hitTarget().accessibilityLabel("Compare printings")
                 }
-                Carousel(spacing: 12) {
+                Carousel(spacing: 12, uneven: true) {
                     ForEach(all.prefix(10)) { PrintingTile(printing: $0).frame(width: 112) }
                     if all.count > 10 {
                         NavigationLink(value: Route.familyTree(card.id)) {
@@ -375,6 +376,7 @@ struct CardArtwork: View {
     @ViewBuilder private func alike(_ catalog: CatalogStore) -> some View {
         let cards = catalog.knowsArtwork ? catalog.lookalikes(of: card).map(\.card) : catalog.similar(to: card.id)
         if !cards.isEmpty {
+            let lines = min(2, LetterWidths.labels(labelSize).lines(cards.map(\.title), at: 150))   // the same for all, so that the shelf keeps its height
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: "Looks similar", subtitle: "Other illustrations, matched by an image model. Not an official connection.") {
                     NavigationLink("Follow", value: Route.lookalikes(card.id)).font(.subheadline.weight(.semibold)).hitTarget().accessibilityLabel("Follow look-alikes from here")
@@ -384,7 +386,7 @@ struct CardArtwork: View {
                         NavigationLink(value: Route.card(c.id)) {
                             VStack(alignment: .leading, spacing: 5) {
                                 ArtFill(card: c, energy: catalog.energy(of: c)).frame(width: 150, height: 108).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                Text(c.title).font(.caption.weight(.semibold)).lineLimit(1)
+                                Text(c.title).font(.caption.weight(.semibold)).lineLimit(lines, reservesSpace: true)
                             }
                             .frame(width: 150).contentShape(Rectangle())
                         }

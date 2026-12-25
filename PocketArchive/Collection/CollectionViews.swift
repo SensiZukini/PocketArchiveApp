@@ -59,7 +59,7 @@ struct CollectionHome: View {
                 PageColumn { empty }
             } else {
                 TabbedPage(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 380) } }, tab: $tab,
-                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching, typed: query) {
+                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching, about: query) {
                     if !searching {
                         figures(owned)
                         attention
@@ -123,15 +123,15 @@ struct CollectionHome: View {
     }
     private func figure(_ n: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(n).font(.number).lineLimit(1).minimumScaleFactor(0.5)
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.quiet).lineLimit(2).minimumScaleFactor(0.8)
+            Text(n).font(.number).fits(downTo: 0.5)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.quiet).fits(2, downTo: 0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 
     /// Only when something is waiting for you.
     @ViewBuilder private var attention: some View {
-        let waiting = holdings.filter { $0.variantID == nil }.count
+        let waiting = holdings.reduce(0) { $0 + ($1.variantID == nil ? $1.quantity : 0) }
         if model.gates.isOpen(.scanner) && model.basket.count(for: nil) > 0 {
             Button { model.scanForCollection() } label: {
                 RowLabel(title: "\(cardCount(model.basket.count(for: nil))) scanned", detail: "Check them and add them to your collection", symbol: "camera.viewfinder", energy: .water).surface(padding: 0)
@@ -140,7 +140,7 @@ struct CollectionHome: View {
         }
         if waiting > 0 {
             NavigationLink(value: Screen.quality) {
-                RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which version you own so it counts.", symbol: "questionmark", energy: .electric).surface(padding: 0)
+                RowLabel(title: "\(plural(waiting, "copy", "copies")) without a version", detail: "Choose which one you own, for its price and your level.", symbol: "questionmark", energy: .electric).surface(padding: 0)
             }
             .buttonStyle(.pressable).accessibilityIdentifier("without-version")
         }
@@ -324,7 +324,7 @@ struct AddHoldingSheet: View {
     @State private var variant: CardVariant
     @State private var condition = CardCondition.nm
     @State private var quantity = 1
-    @State private var price = ""
+    @State private var price: Double?
     @FocusState private var pricing: Bool
 
     init(card: Card, variant: CardVariant, variants: [CardVariant], onAdded: @escaping (Holding) -> Void = { _ in }) {
@@ -339,7 +339,7 @@ struct AddHoldingSheet: View {
                     HStack(spacing: 16) {
                         CardPicture(card: card, maxPixel: 320).frame(width: 84).shadow(color: theme.shadow, radius: 6, y: 4)
                         VStack(alignment: .leading, spacing: 3) {
-                            Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7)
+                            Lettering(card.title, .title).fits(2, downTo: 0.7)
                             Text([card.subtitle, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                         }
                     }
@@ -374,7 +374,7 @@ struct AddHoldingSheet: View {
                             Text("Paid each").font(.headline)
                             HStack(spacing: 8) {
                                 Text(currency).font(.subheadline.weight(.semibold)).foregroundStyle(.quiet)
-                                TextField("Optional", text: $price).keyboardType(.decimalPad).focused($pricing)
+                                PriceField(prompt: "Optional", price: $price, typing: $pricing)
                             }
                             .padding(.horizontal, 16).frame(height: 50).background(theme.surface, in: Capsule())
                         }
@@ -401,7 +401,7 @@ struct AddHoldingSheet: View {
 
     private func add() {
         let h = Holding(cardID: card.id, variantID: variant.variantID, condition: condition, quantity: quantity)
-        h.purchasePrice = Double(price.replacingOccurrences(of: ",", with: "."))
+        h.purchasePrice = price
         if h.purchasePrice != nil { h.purchaseDate = Date() }
         context.insert(h)
         context.insert(ActivityEvent(kind: "add", summary: "Added \(quantity)× \(card.title) (\(variant.name))", cardID: card.id))
@@ -437,7 +437,7 @@ struct FormCardHeader: View {
         HStack(spacing: 16) {
             if let card { CardPicture(card: card, maxPixel: 320).frame(width: 78) }
             VStack(alignment: .leading, spacing: 3) {
-                Lettering(card?.title ?? fallback, .title).lineLimit(3).minimumScaleFactor(0.7)
+                Lettering(card?.title ?? fallback, .title).fits(3, downTo: 0.7)
                 Text([card?.subtitle, card?.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
             }
         }
@@ -452,6 +452,16 @@ struct HoldingEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    /// Typing a note is one change, not one for every letter.
+    @State private var touched = false
+    @FocusState private var pricing: Bool
+
+    /// What else can be changed here, beside the number of copies and the version.
+    private var details: [String] {
+        let grading = [holding.conditionRaw, holding.gradingCompany, holding.grade, holding.certNumber]
+        let bought = [Money.written(holding.purchasePrice), holding.currency, holding.purchaseDate?.description ?? "", holding.seller]
+        return grading + bought + [holding.storageLocation, holding.notes]
+    }
 
     var body: some View {
         let variants = model.catalog?.variants(card: holding.cardID) ?? []
@@ -474,7 +484,7 @@ struct HoldingEditor: View {
             }
             .listRowBackground(theme.surface)
             Section("Purchase") {
-                LabeledContent("Price each") { TextField("Not recorded", value: $holding.purchasePrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing).accessibilityIdentifier("copy-price") }
+                LabeledContent("Price each") { PriceField(prompt: "Not recorded", price: $holding.purchasePrice, typing: $pricing).multilineTextAlignment(.trailing).accessibilityIdentifier("copy-price") }
                 Picker("Currency", selection: $holding.currency) { ForEach(Money.choices(with: holding.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
                 if holding.purchaseDate == nil {
                     Button("Add purchase date") { holding.purchaseDate = Date() }
@@ -493,9 +503,13 @@ struct HoldingEditor: View {
         }
         .tint(theme.accent)
         .navigationTitle("Copy").navigationBarTitleDisplayMode(.inline)
-        .toolbar { NavigationLink("Open card", value: Route.card(holding.cardID)) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { NavigationLink("Open card", value: Route.card(holding.cardID)) }
+            ToolbarItemGroup(placement: .keyboard) { if pricing { Spacer(); Button("Done") { pricing = false } } }
+        }
         .onChange(of: holding.quantity) { holding.updatedAt = Date() }
         .onChange(of: holding.variantID) { holding.updatedAt = Date() }      // another version has another price
+        .onChange(of: details) { if !touched { touched = true; holding.updatedAt = Date() } }
         .confirmationDialog("Remove this copy from your collection?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 context.insert(ActivityEvent(kind: "remove", summary: "Removed \(model.catalog?.card(holding.cardID)?.title ?? holding.cardID)", cardID: holding.cardID))
@@ -520,7 +534,7 @@ struct QualityCenterView: View {
             }
             if !needs.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Choose a version", subtitle: "\(plural(needs.count, "copy", "copies")) where the exact printing isn't recorded yet")
+                    SectionHeader(title: "Choose a version", subtitle: "\(plural(needs.reduce(0) { $0 + $1.quantity }, "copy", "copies")) where the exact printing isn't recorded yet")
                     LongPanel(items: needs) { h in NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain) }
                 }
             }

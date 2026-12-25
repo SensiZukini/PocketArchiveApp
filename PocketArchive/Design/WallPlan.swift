@@ -5,43 +5,47 @@ import Foundation
 /// SwiftUI's lazy stacks guess how tall the rows are that aren't there yet, and move the whole page when a guess was wrong:
 /// a heading slid under the bar, a gap opened above it, and the place one came back to was another one than before.
 struct WallPlan: Equatable {
+    /// What stands under a picture. Its name takes a second line, or a third, where the picture is too narrow for it.
+    struct Caption: Equatable {
+        /// How high all of it is with the name on one line, and how much every other line adds.
+        var height = 0.0, line = 0.0
+        /// The least width at which the name takes one line, and the least at which it takes two.
+        var one = 0.0, two = 0.0
+        func height(_ width: Double) -> Double { height + (width >= one ? 0 : width >= two ? line : 2 * line) }
+    }
     struct Row: Equatable {
         let tiles: Range<Int>
         /// Width to height of the pictures that fill the page's width, added up, and the gaps between them.
         let wide: Double, gaps: Double
-        /// The height of what stands under the pictures.
-        let caption: Double
     }
-    /// Width to height of every picture.
-    let shapes: [Double]
+    /// Width to height of every picture, and what stands under it.
+    let shapes: [Double], captions: [Caption]
     let rows: [Row]
     let gap: Double, between: Double
     private let rowOf: [Int]
 
-    private init(shapes: [Double], rows: [Row], gap: Double, between: Double) {
-        self.shapes = shapes; self.rows = rows; self.gap = gap; self.between = between
+    private init(shapes: [Double], captions: [Caption], rows: [Row], gap: Double, between: Double) {
+        self.shapes = shapes; self.captions = captions; self.rows = rows; self.gap = gap; self.between = between
         rowOf = rows.enumerated().flatMap { n, r in Array(repeating: n, count: r.tiles.count) }
     }
 
-    /// Pictures of one shape, `columns` to a row, each with its own height of lines under it. A last row that isn't full
-    /// keeps to the left.
-    static func grid(_ captions: [Double], columns: Int, shape: Double, gap: Double, between: Double) -> WallPlan {
+    /// Pictures of one shape, `columns` to a row. A last row that isn't full keeps to the left.
+    static func grid(_ captions: [Caption], columns: Int, shape: Double, gap: Double, between: Double) -> WallPlan {
         let n = max(columns, 1)
         let rows = stride(from: 0, to: captions.count, by: n).map { from in
-            let tiles = from..<min(from + n, captions.count)
-            return Row(tiles: tiles, wide: shape * Double(n), gaps: gap * Double(n - 1), caption: captions[tiles].max() ?? 0)
+            Row(tiles: from..<min(from + n, captions.count), wide: shape * Double(n), gaps: gap * Double(n - 1))
         }
-        return WallPlan(shapes: Array(repeating: shape, count: captions.count), rows: rows, gap: gap, between: between)
+        return WallPlan(shapes: Array(repeating: shape, count: captions.count), captions: captions, rows: rows, gap: gap, between: between)
     }
 
     /// Pictures at their own proportions, like photos in an album: in reading order, every row as close to `goal` times as wide
     /// as it is high as they come.
-    static func album(_ shapes: [Double], goal: Double, caption: Double, gap: Double, between: Double) -> WallPlan {
+    static func album(_ shapes: [Double], goal: Double, captions: [Caption], gap: Double, between: Double) -> WallPlan {
         var rows: [Row] = [], from = 0, sum = 0.0
         func close(_ to: Int) {
             guard to > from else { return }
             // One that isn't nearly full stays about as low as the others instead of filling the width.
-            rows.append(Row(tiles: from..<to, wide: max(sum, goal * 0.72), gaps: gap * Double(to - from - 1), caption: caption))
+            rows.append(Row(tiles: from..<to, wide: max(sum, goal * 0.72), gaps: gap * Double(to - from - 1)))
             from = to; sum = 0
         }
         for (i, s) in shapes.enumerated() {
@@ -50,7 +54,7 @@ struct WallPlan: Equatable {
             if sum >= goal { close(i + 1) }
         }
         close(shapes.count)
-        return WallPlan(shapes: shapes, rows: rows, gap: gap, between: between)
+        return WallPlan(shapes: shapes, captions: captions, rows: rows, gap: gap, between: between)
     }
 
     /// How high the pictures of a row are on a page this wide.
@@ -60,7 +64,12 @@ struct WallPlan: Equatable {
     func tops(_ width: Double) -> [Double] {
         var out: [Double] = [], y = 0.0
         out.reserveCapacity(rows.count + 1)
-        for r in rows { out.append(y); y += high(r, width) + r.caption + between }
+        for r in rows {
+            let h = high(r, width)
+            var under = 0.0
+            for t in r.tiles { under = max(under, captions[t].height(h * shapes[t])) }   // a row is as tall as its tallest
+            out.append(y); y += h + under + between
+        }
         out.append(y)
         return out
     }
@@ -93,6 +102,51 @@ struct WallPlan: Equatable {
         var low = 0, high = count
         while low < high { let mid = (low + high) / 2; if holds(mid) { high = mid } else { low = mid + 1 } }
         return low
+    }
+}
+
+/// How wide names are in a font, without laying any of them out. Every letter is measured once, so thirty thousand names take no
+/// longer than a few milliseconds. A name may come out a little narrower than this, where two of its letters go well together, but
+/// not wider: at worst there is a line's space left under it.
+final class LetterWidths {
+    private let measure: (Unicode.Scalar) -> Double
+    private var latin = [Double](repeating: -1, count: 128), others: [Unicode.Scalar: Double] = [:]
+    /// Where the words of the name end, measured from its beginning.
+    private var ends: [Double] = []
+
+    init(_ measure: @escaping (Unicode.Scalar) -> Double) { self.measure = measure }
+
+    private func width(_ letter: Unicode.Scalar) -> Double {
+        let n = Int(letter.value)
+        if n < 128 {
+            if latin[n] < 0 { latin[n] = measure(letter) }
+            return latin[n]
+        }
+        if let known = others[letter] { return known }
+        let w = measure(letter)
+        others[letter] = w
+        return w
+    }
+
+    /// The least width at which a name takes one line, and the least at which it takes two.
+    func needs(_ name: String) -> (one: Double, two: Double) {
+        ends.removeAll(keepingCapacity: true)
+        var all = 0.0
+        for letter in name.unicodeScalars {
+            if letter == " " { ends.append(all) }
+            all += width(letter)
+        }
+        guard !ends.isEmpty else { return (all, all) }
+        let blank = width(" ")
+        return (all, ends.reduce(all) { min($0, max($1, all - $1 - blank)) })
+    }
+
+    /// How many lines the longest of these names takes at a width: one, two or more. For tiles in a row that should be equally tall.
+    func lines(_ names: some Sequence<String>, at width: Double) -> Int {
+        names.reduce(1) { most, name in
+            let n = needs(name)
+            return max(most, width >= n.one ? 1 : width >= n.two ? 2 : 3)
+        }
     }
 }
 

@@ -224,8 +224,8 @@ struct SpreadComposer: View {
             HStack(spacing: 6) {
                 if let card = m.card(slot) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(card.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(slot.locked ? "Locked in your binder" : "Tap a pocket to move it").font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(card.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)   // the strip keeps its height
+                        Text(slot.locked ? "Locked in your binder" : "Tap a pocket to move it").font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
                     }
                     Spacer(minLength: 2)
                     tool("eye", "Look at \(card.title)") { peek = card }
@@ -234,7 +234,7 @@ struct SpreadComposer: View {
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Free pocket").font(.subheadline.weight(.semibold))
-                        Text(m.pool?.isEmpty == false ? "Best matches for it come first below" : "Choose a card for it below").font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(m.pool?.isEmpty == false ? "Best matches for it come first below" : "Choose a card for it below").font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
                     }
                     Spacer(minLength: 2)
                 }
@@ -246,7 +246,7 @@ struct SpreadComposer: View {
                 tool("arrow.uturn.backward", "Undo") { m.undo() }.disabled(!m.history.canUndo).accessibilityIdentifier("spread-undo")
                 tool("arrow.uturn.forward", "Redo") { m.redo() }.disabled(!m.history.canRedo)
                 Text(refs.isEmpty ? "\(BinderEngine.addresses(m.layout).count) free pockets" : have == refs.count ? (have == 1 ? "It's yours" : "All \(refs.count) are yours") : "\(have) of \(refs.count) yours").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet)
-                    .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).accessibilityIdentifier("spread-owned")
+                    .fits(downTo: 0.8).frame(maxWidth: .infinity).accessibilityIdentifier("spread-owned")
                 if m.layout.pages.count == 2 {
                     HStack(spacing: 0) {
                         look("rectangle.lefthalf.inset.filled", 0, "Left page large"); look("rectangle.split.2x1", nil, "Both pages"); look("rectangle.righthalf.inset.filled", 1, "Right page large")

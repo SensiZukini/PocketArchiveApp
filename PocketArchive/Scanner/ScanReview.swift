@@ -32,7 +32,7 @@ struct ScanReview: View {
                 } else {
                     if model.gates.isOpen(.prices) {   // its place is kept while the prices are on their way
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(value.map { $0.text ?? "No prices" } ?? "…").font(.system(size: 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text(value.map { $0.text ?? "No prices" } ?? "…").font(.system(size: 40, weight: .bold, design: .rounded)).fits(downTo: 0.5)
                             Text(covered).font(.subheadline).foregroundStyle(.quiet)
                         }
                         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-worth")
@@ -193,7 +193,7 @@ private struct ScanRow: View {
     }
 
     private func choice(_ t: String) -> some View {
-        HStack(spacing: 4) { Text(t).lineLimit(1); Image(systemName: "chevron.up.chevron.down").imageScale(.small) }
+        HStack(spacing: 4) { Text(t).lineLimit(2).multilineTextAlignment(.leading); Image(systemName: "chevron.up.chevron.down").imageScale(.small) }
             .font(.footnote.weight(.semibold)).foregroundStyle(theme.accent).frame(minHeight: 30).contentShape(Rectangle())
     }
     private func bind<T>(_ key: WritableKeyPath<ScanItem, T>) -> Binding<T> {
@@ -280,7 +280,7 @@ struct ScanItemSheet: View {
                             side("The match") { CardPicture(card: card, maxPixel: 700) }
                         }
                         VStack(alignment: .leading, spacing: 3) {
-                            Lettering(card.title, .title).lineLimit(2).minimumScaleFactor(0.7)
+                            Lettering(card.title, .title).fits(2, downTo: 0.7)
                             Text([card.subtitle, catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                             if let l = item.otherLanguage, let name = CardLanguage.names[l] {
                                 Text("Your card looks \(name). It is recorded as its \(card.language.label) print, with a note.").font(.subheadline).foregroundStyle(.quiet).padding(.top, 6)

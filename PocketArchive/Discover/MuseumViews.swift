@@ -163,7 +163,7 @@ private struct ExhibitsSection: View {
                             Text(cardCount(c.count)).font(.footnote.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        CardFan(cards: model.catalog?.cards(ids: (model.catalog?.collectionItems(c.id) ?? []).prefix(24).map(\.cardID)) ?? [], width: 58)
+                        CardFan(cards: model.catalog?.cards(ids: (model.catalog?.collectionItems(c.id) ?? []).prefix(24).map(\.cardID)) ?? [], width: 52)
                     }
                     .surface().contentShape(Rectangle())
                 }

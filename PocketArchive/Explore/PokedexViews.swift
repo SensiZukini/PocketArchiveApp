@@ -31,7 +31,7 @@ struct PokedexView: View {
                 && (region == 0 || s.generation == region) && (type == nil || s.energies.contains(type!)) && (!collectedOnly || have.contains(s.dex))
         }
         let inRegion = region == 0 ? all : all.filter { $0.generation == region }
-        PageColumn(spacing: 20, typed: query) {
+        PageColumn(spacing: 20, about: query) {
             VStack(alignment: .leading, spacing: 18) {
                 if typed.isEmpty {   // while searching, the matches come first
                     ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
@@ -89,7 +89,7 @@ struct SpeciesTile: View {
                 else { Image(systemName: species.energy.symbol).font(.system(size: 34, weight: .bold)).opacity(0.9) }
             }
             .frame(height: 66)
-            Lettering(species.nameEN, .card).lineLimit(1).minimumScaleFactor(0.7)
+            Lettering(species.nameEN, .card).fits(downTo: 0.7)
         }
         .foregroundStyle(.white)
         .padding(10).frame(maxWidth: .infinity)
@@ -186,9 +186,9 @@ struct SpeciesView: View {
             .frame(width: 148, height: 148)
             VStack(alignment: .leading, spacing: 3) {
                 Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet)
-                Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader).pageHeading()
-                Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
-                if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7) }
+                Lettering(s.nameEN, .hero).fits(downTo: 0.5).accessibilityAddTraits(.isHeader).pageHeading()
+                Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.quiet).fits(downTo: 0.7)
+                if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.quiet).fits(downTo: 0.7) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
                     VStack(alignment: .leading, spacing: 6) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
@@ -234,7 +234,7 @@ struct PrintingExplorerView: View {
     @State private var results: [Card]?
     var body: some View {
         let often = query.isEmpty ? model.catalog?.mostPrinted(model.scope) ?? [] : []
-        PageColumn(spacing: 18, typed: query) {
+        PageColumn(spacing: 18, about: query) {
             if !often.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "One artwork, many cards", subtitle: "These Pokémon artworks came back most often. Search for any other card to see its printings.")
@@ -302,7 +302,7 @@ struct PrintingFamilyView: View {
         let family = card.paintingID.flatMap { model.catalog?.cards(painting: $0) } ?? [card]
         PageColumn(light: model.catalog.map { PageLight.card(card, $0, height: 380) }, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Lettering(card.title, .hero).lineLimit(2).minimumScaleFactor(0.7)
+                Lettering(card.title, .hero).fits(2, downTo: 0.7)
                 Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.quiet)
             }
             LongGrid(items: family, spacing: 16, about: 160) { c in
@@ -411,7 +411,7 @@ private struct FinishColumn: View {
             Menu {
                 Picker("Finish", selection: $selection) { ForEach(finishes) { x in Text(x.entry.label).tag(Optional(x.id)) } }
             } label: {
-                HStack { Text(f?.entry.label ?? "Choose").lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 2); Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.quiet) }
+                HStack { Text(f?.entry.label ?? "Choose").fits(downTo: 0.8); Spacer(minLength: 2); Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.quiet) }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     .padding(.horizontal, 14).frame(minHeight: 44).background(Color.primary.opacity(0.07), in: Capsule())
             }

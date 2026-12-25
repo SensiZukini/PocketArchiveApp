@@ -49,7 +49,7 @@ struct SetLogo: View {
                 if logos, let symbol = model.catalog?.setSymbolURL(set.id) {
                     LogoPicture(url: symbol, maxPixel: 120) { EmptyView() }.frame(height: height * 0.36)
                 }
-                Lettering(set.englishName, name).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
+                Lettering(set.englishName, name).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7)
             }
         }
         .frame(maxWidth: .infinity, alignment: alignment).frame(height: height, alignment: alignment)
@@ -124,12 +124,12 @@ struct EraTile: View {
             VStack(spacing: wide ? 16 : 12) {
                 EraLogo(era: era, height: wide ? 96 : 66, maxPixel: wide ? 760 : 480).padding(.horizontal, wide ? 24 : 0)
                 VStack(spacing: 2) {
-                    if model.hasLogo(era) { Lettering(era.title, .card).lineLimit(1).minimumScaleFactor(0.75) }   // without a logo the name already stands in its place
+                    if model.hasLogo(era) { Lettering(era.title, .card).fits(downTo: 0.75) }   // without a logo the name already stands in its place
                     HStack(spacing: 6) {
                         Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.quiet)
                         if have > 0 { Label(have.formatted(), systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(theme.goldText).fontWeight(.semibold) }
                     }
-                    .font(.caption).lineLimit(1).minimumScaleFactor(0.65)
+                    .font(.caption).fits(downTo: 0.65)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -183,7 +183,7 @@ struct EraView: View {
                 VStack(spacing: 14) {
                     if model.hasLogo(era) { EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10) }
                     VStack(spacing: 3) {
-                        Lettering(era.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).pageHeading()
+                        Lettering(era.title, .title).fits(2, downTo: 0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).pageHeading()
                         if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.quiet) }
                         Text([era.language.label, era.years, plural(sets.count, "set")].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                     }
@@ -234,12 +234,15 @@ struct SetGrid: View {
     }
 }
 
-/// A set as a tile: its official logo, then its name and size. Without a logo the name takes the logo's place.
+/// A set as a tile: its official logo, then its name and size. Without a logo the name takes the logo's place. One set in four has a
+/// name of three lines or more, like "2004 World Championships Deck: Blaziken Tech"; its tile gets higher, and the one beside it too.
 struct SetTile: View {
     let set: CardSet
     var have = 0
     var total = 0
     var logoHeight: CGFloat = 78
+    /// In a shelf, whose tiles are equally tall: room for this many lines of a name, and no more.
+    var nameLines: Int? = nil
     var lines = CaptionLines()
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -250,8 +253,9 @@ struct SetTile: View {
             VStack(spacing: 12) {
                 VStack(spacing: 12) {
                     if hasLogo { SetLogo(set: set, height: logoHeight) } else { Color.clear.frame(height: logoHeight) }
-                    Lettering(set.englishName, .card).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).opacity(hasLogo ? 1 : 0).accessibilityHidden(!hasLogo)
+                    Lettering(hasLogo ? set.englishName : "", .card).reserving(nameLines ?? 2, upTo: nameLines ?? 4, downTo: nameLines == nil ? 0.85 : 0.7).multilineTextAlignment(.center)
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
                 .overlay { if !hasLogo { SetLogo(set: set, height: logoHeight + 34) } }   // the same height either way, so rows line up
                 // How many cards it has or, once you have some of them, how far along you are: one line, so that the tiles are one height.
                 HStack(spacing: 6) {
@@ -261,7 +265,7 @@ struct SetTile: View {
                         ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
                         Text("\(have)/\(total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).fixedSize()
                     } else {
-                        Text([year, set.cardCount.map(cardCount) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.65)
+                        Text([year, set.cardCount.map(cardCount) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.quiet).fits(downTo: 0.65)
                     }
                     if set.language == .ja { LanguageBadge(language: .ja) }
                 }
@@ -284,6 +288,8 @@ struct SetTile: View {
 /// A set you have started: its logo and how far along you are.
 struct SetProgressTile: View {
     let progress: SetProgress
+    /// As in `SetTile`: room for this many lines of a name, so that all tiles of a shelf are equally tall.
+    var nameLines = 1
     @Environment(AppModel.self) private var model
     var body: some View {
         NavigationLink(value: Route.set(progress.id)) {
@@ -293,9 +299,9 @@ struct SetProgressTile: View {
                     LogoPicture(url: symbol, maxPixel: 160) { EmptyView() }.frame(width: 36, height: 36)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                    Lettering(progress.set.englishName, .card).lineLimit(1).minimumScaleFactor(0.8)
+                    Lettering(progress.set.englishName, .card).reserving(nameLines, downTo: 0.75)
                     ProgressTrack(value: progress.fraction, height: 6)
-                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).fits(downTo: 0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

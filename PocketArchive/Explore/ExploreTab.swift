@@ -36,6 +36,7 @@ struct ExploreHome: View {
     /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
     @AppStorage("browseLanguage") private var browse = ""
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
+    @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = LetteringStyle.card.size
 
     var body: some View {
         let entries = ExploreEntry.visible(model.gates).filter { $0 != .blind || model.catalog?.knowsArtwork == true }, large = typeSize.isAccessibilitySize
@@ -53,7 +54,9 @@ struct ExploreHome: View {
                     if !started.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader(title: "Sets in progress")
-                            Carousel(spacing: 12) { ForEach(started.prefix(12)) { p in SetProgressTile(progress: p).containerRelativeFrame(.horizontal) { w, _ in w * (large ? 0.88 : 0.66) } } }
+                            // Beside its logo a name has about 105 points on an iPhone this app is made for.
+                            let shown = started.prefix(12), lines = min(2, LetterWidths.names(nameSize).lines(shown.map(\.set.englishName), at: large ? 150 : 100))
+                            Carousel(spacing: 12) { ForEach(shown) { p in SetProgressTile(progress: p, nameLines: lines).containerRelativeFrame(.horizontal) { w, _ in w * (large ? 0.88 : 0.66) } } }
                         }
                     }
                     BrowseSets(language: Binding(get: { language }, set: { browse = $0.rawValue }))
@@ -84,6 +87,7 @@ private struct BrowseSets: View {
     @Binding var language: CatalogLanguage
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .caption) private var scaled: CGFloat = 156
+    @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = LetteringStyle.card.size
     /// As wide as the names of eras and sets need, and never so wide that the next one is out of sight.
     private var wide: CGFloat { min(scaled, 280) }
     var body: some View {
@@ -98,7 +102,8 @@ private struct BrowseSets: View {
             Carousel(spacing: 12) { ForEach(eras) { EraTile(era: $0).frame(width: wide) } }.id("eras \(language.rawValue)")
             if !latest.isEmpty {
                 Text("New sets").font(.eyebrow).foregroundStyle(.quiet).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                Carousel(spacing: 12) { ForEach(latest) { SetTile(set: $0, logoHeight: 58).frame(width: wide) } }.id("new \(language.rawValue)")
+                let lines = max(2, LetterWidths.names(nameSize).lines(latest.map(\.englishName), at: wide - 24))
+                Carousel(spacing: 12) { ForEach(latest) { SetTile(set: $0, logoHeight: 58, nameLines: lines).frame(width: wide) } }.id("new \(language.rawValue)")
             }
         }
     }
@@ -214,9 +219,9 @@ private struct Showcase: View {
             .padding(.horizontal, -Metrics.margin)
 
             VStack(spacing: 2) {
-                Lettering(card.title, .section).lineLimit(1).minimumScaleFactor(0.7)
+                Lettering(card.title, .section).fits(downTo: 0.7)
                 Text([model.catalog?.set(card.setID)?.englishName, card.credit.map { "Art by \($0)" }].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.footnote.weight(.medium)).foregroundStyle(.quiet).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                    .font(.footnote.weight(.medium)).foregroundStyle(.quiet).fits(typeSize.isAccessibilitySize ? 2 : 1, downTo: 0.8).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .animation(.snappy(duration: 0.25), value: card.id)
@@ -390,7 +395,7 @@ struct CatalogSetsView: View {
                 .padding(.horizontal, Metrics.margin).padding(.bottom, 28).id(pageStart)
             }
             .tint(theme.accent)
-            .fromTheTop(query, proxy)
+            .startsOver(query, proxy)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if groups.count > 1 && query.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -480,7 +485,7 @@ struct SearchView: View {
     @AppStorage("recentSearches") private var recents = ""
 
     var body: some View {
-        PageColumn(spacing: 24, typed: query) {
+        PageColumn(spacing: 24, about: query) {
             if query.allSatisfy(\.isWhitespace) {
                 recentList
             } else if answered {   // until then it isn't known whether there is nothing

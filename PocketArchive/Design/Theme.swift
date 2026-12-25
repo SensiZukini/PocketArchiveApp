@@ -139,8 +139,11 @@ enum LetteringStyle {
     var relativeTo: Font.TextStyle {
         switch self { case .hero: .largeTitle; case .title: .title; case .section: .title3; case .card: .subheadline; case .row: .body }
     }
-    var letters: Font { .custom(self == .card || self == .row ? "GillSans-SemiBold" : "GillSans-Bold", size: size, relativeTo: relativeTo) }
-    var figures: Font { .custom(self == .card || self == .row ? "AvenirNext-DemiBold" : "AvenirNext-Bold", size: size * 0.9, relativeTo: relativeTo) }
+    /// The names of both fonts. Figures are drawn a tenth smaller, which makes them as high as the letters beside them.
+    var faces: (letters: String, figures: String) { self == .card || self == .row ? ("GillSans-SemiBold", "AvenirNext-DemiBold") : ("GillSans-Bold", "AvenirNext-Bold") }
+    static let figureScale: CGFloat = 0.9
+    var letters: Font { .custom(faces.letters, size: size, relativeTo: relativeTo) }
+    var figures: Font { .custom(faces.figures, size: size * Self.figureScale, relativeTo: relativeTo) }
 }
 
 struct Lettering: View {
@@ -149,6 +152,15 @@ struct Lettering: View {
     init(_ text: String, _ style: LetteringStyle) { self.text = text; self.style = style }
 
     var body: some View { Text(Self.attributed(text, style)) }
+
+    /// At least as high as this many lines, however few the text takes. SwiftUI's own way of reserving lines counts lines of letters:
+    /// one with figures in it is higher, didn't fit any more, and "McDonald's Collection 2026" ended after "Coll…".
+    func reserving(_ lines: Int, upTo most: Int? = nil, downTo scale: CGFloat = 1) -> some View {
+        ZStack(alignment: .top) {
+            Lettering(Array(repeating: "0", count: lines).joined(separator: "\n"), style).hidden()
+            fits(most ?? lines, downTo: scale)
+        }
+    }
 
     static func attributed(_ text: String, _ style: LetteringStyle) -> AttributedString {
         var out = AttributedString()
@@ -166,6 +178,15 @@ struct Lettering: View {
         }
         flush()
         return out
+    }
+}
+
+extension View {
+    /// At most this many lines, in smaller letters where the name would be cut otherwise. Only its width can make a text smaller
+    /// here: by itself, SwiftUI also shrinks one that is a fraction of a point too high for its place, down to the smallest size
+    /// allowed, and names of equal tiles came out in different sizes.
+    func fits(_ lines: Int = 1, downTo scale: CGFloat) -> some View {
+        lineLimit(lines).minimumScaleFactor(scale).fixedSize(horizontal: false, vertical: true)
     }
 }
 

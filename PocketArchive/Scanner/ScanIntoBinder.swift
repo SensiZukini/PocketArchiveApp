@@ -216,7 +216,7 @@ struct PocketSheet: View {
         let title = model.catalog?.card(step.ref.cardID)?.title ?? "this card"
         return VStack(spacing: 14) {
             VStack(spacing: 2) {
-                Lettering("Which pocket for \(title)?", .section).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                Lettering("Which pocket for \(title)?", .section).multilineTextAlignment(.center).fits(2, downTo: 0.8)
                 Text(now(placing, step)).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
             }
             .padding(.horizontal, Metrics.margin)
@@ -395,7 +395,7 @@ struct ScanBinderReview: View {
 
     @ViewBuilder private func review(_ p: ScanPlacing) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Lettering("Into \(p.binder.name)", .title).lineLimit(2).minimumScaleFactor(0.7)
+            Lettering("Into \(p.binder.name)", .title).fits(2, downTo: 0.7)
             Text(summary(p)).font(.subheadline).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-placing-summary")
@@ -578,7 +578,7 @@ private struct ScanCopyRow: View {
                     Menu {
                         Picker("Version", selection: Binding(get: { item.variantID }, set: { basket.chooseVersion($0, for: item.id) })) { ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) } }
                     } label: {
-                        HStack(spacing: 4) { Text(variants.first { $0.variantID == item.variantID }?.name ?? "Choose version").lineLimit(1); Image(systemName: "chevron.up.chevron.down").imageScale(.small) }
+                        HStack(spacing: 4) { Text(variants.first { $0.variantID == item.variantID }?.name ?? "Choose version").lineLimit(2).multilineTextAlignment(.leading); Image(systemName: "chevron.up.chevron.down").imageScale(.small) }
                             .font(.footnote.weight(.semibold)).foregroundStyle(theme.accent).frame(minHeight: 30).contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("scan-version")

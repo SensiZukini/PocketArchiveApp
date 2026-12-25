@@ -79,7 +79,7 @@ struct BarList: View {
                 VStack(alignment: .leading, spacing: 13) {
                     ForEach(slices.prefix(limit)) { s in
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(s.id).font(.subheadline).lineLimit(1)
+                            Text(s.id).font(.subheadline).lineLimit(2)
                             GeometryReader { g in
                                 HStack(spacing: 8) {
                                     UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4).fill(theme.chart)
@@ -136,7 +136,7 @@ struct ValuePanel: View {
             if let value {
                 if value.totals.isEmpty { Text("No priced copies").font(.bigNumber) }
                 ForEach(value.totals.keys.sorted().reversed(), id: \.self) { cur in
-                    Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.system(size: short ? 32 : 40, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.system(size: short ? 32 : 40, weight: .bold, design: .rounded)).fits(downTo: 0.5)
                 }
                 Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". Prices of \(longDate(value.day))").")
                     .font(.subheadline).foregroundStyle(.quiet)

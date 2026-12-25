@@ -105,6 +105,7 @@ Done:
 - Search takes words in any order and spelling, set codes and numbers as printed: “pikachu 151”, “farfetchd”, “OBF 125”, “charizard 6”.
 - Lists that ended early without a word are whole: the cards of a finish, releases, the cards a spread is designed from.
 - Backups hold everything and restoring doubles nothing. An unfinished spread is only lost when it is discarded.
+- Long names are written out: under cards, on set tiles, in lists and in the scanner's version menus. Prices count from the first digit typed.
 - Long pages stay where they are: galleries used to slide when their view changed, and lists stood elsewhere after a visit to another tab.
 - Tests for old saved data, backups, the finished PDF, and every new flow; the CI runs the parts side by side (`scripts/ui_tests.sh`).
 

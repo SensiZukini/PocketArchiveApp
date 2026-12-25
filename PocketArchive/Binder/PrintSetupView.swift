@@ -122,7 +122,7 @@ struct PrintSetupView: View {
             if let now {
                 VStack(spacing: 1) {
                     Text(plan.title(now)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Text(plan.detail(now)).font(.footnote).foregroundStyle(.quiet).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                    Text(plan.detail(now)).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.center).fits(2, downTo: 0.85)
                 }
                 .padding(.horizontal, Metrics.margin)
             }
@@ -169,7 +169,7 @@ struct PrintSetupView: View {
                                         Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 19, weight: .semibold)).symbolRenderingMode(.palette)
                                             .foregroundStyle(on ? theme.onInk : Color.secondary, on ? theme.ink : Color.clear).background(theme.surface, in: Circle()).offset(x: 5, y: -5)
                                     }
-                                Text(page.title(at: i)).font(.caption).lineLimit(1).minimumScaleFactor(0.55).frame(width: 72)
+                                Text(page.title(at: i)).font(.caption).fits(downTo: 0.55).frame(width: 72)
                             }
                             .padding(.top, 6)
                         }
@@ -203,7 +203,7 @@ struct PrintSetupView: View {
                 Button { withAnimation(.snappy) { paperKept = p.rawValue } } label: {
                     HStack(spacing: 11) {
                         RoundedRectangle(cornerRadius: 2).strokeBorder(on ? theme.onInk : Color.secondary, lineWidth: 1.4).frame(width: p.sizeMM.w / 13, height: p.sizeMM.h / 13).frame(width: 24, height: 34)
-                        VStack(alignment: .leading, spacing: 0) { Text(p.title).font(.subheadline.weight(.semibold)); Text(p.measure).font(.caption).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8) }
+                        VStack(alignment: .leading, spacing: 0) { Text(p.title).font(.subheadline.weight(.semibold)); Text(p.measure).font(.caption).opacity(0.7).fits(downTo: 0.8) }
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(on ? theme.onInk : Color.primary)
@@ -290,7 +290,7 @@ struct PrintSetupView: View {
                     Button { withAnimation(.snappy) { if let p = w.tighter { marginKept = p.marginMM; gap = p.gapMM } else { choice = w.choice } } } label: {
                         VStack(alignment: .leading, spacing: 7) {
                             SheetSketch(sheets: w.sheets, planner: w.planner).frame(height: 62).frame(maxWidth: .infinity)
-                            Text(w.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(w.title).font(.subheadline.weight(.semibold)).fits(downTo: 0.8)
                             Text(w.detail).font(.caption).foregroundStyle(.quiet).multilineTextAlignment(.leading).lineLimit(4).minimumScaleFactor(0.85)
                             Spacer(minLength: 0)
                         }

@@ -201,7 +201,7 @@ struct BinderEditorContent: View {
             VStack(spacing: 1) {
                 Text("Page \(m.pageIndex + 1) of \(m.layout.pages.count), \(m.spread.left == m.pageIndex ? "left" : "right")").font(.subheadline.weight(.semibold).monospacedDigit())
                 Text(refs.isEmpty ? "Tap a pocket to fill it" : "\(here) of \(refs.count) collected" + (all.count == refs.count ? "" : " here, \(all.filter(status.isOwned).count) of \(all.count) in all"))
-                    .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
             }
             Spacer()
             Button { m.pageIndex += 1 } label: { Image(systemName: "chevron.right").hitTarget() }.disabled(m.pageIndex >= m.layout.pages.count - 1).accessibilityLabel("Next page")
@@ -648,7 +648,7 @@ struct CardPickerSheet: View {
                     .padding(.horizontal, Metrics.margin).padding(.vertical, 6).id(pageStart)
                 }
                 .scrollDismissesKeyboard(.immediately)
-                .fromTheTop(query, proxy)
+                .startsOver(query, proxy)
                 .onChange(of: source) { proxy.scrollTo(pageStart, anchor: .top) } }
             }
             .tint(theme.accent)

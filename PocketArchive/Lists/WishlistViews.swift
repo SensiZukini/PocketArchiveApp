@@ -109,7 +109,7 @@ struct CameTrue: View {
             let cards = (app.catalog?.cards(ids: mine.compactMap(\.cardID)) ?? []).faces()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    if !cards.isEmpty { CardFan(cards: cards, width: 40).frame(width: cards.count > 1 ? 84 : 50, height: 62) }
+                    if !cards.isEmpty { CardFan(cards: cards, width: 38) }
                     VStack(alignment: .leading, spacing: 3) {
                         Lettering(mine.count == 1 ? "A wish came true" : "\(mine.count) wishes came true", .row)
                         Text("\(names(mine)) \(mine.count == 1 ? "is" : "are") in your collection now.").font(.footnote).foregroundStyle(.quiet)
@@ -174,6 +174,7 @@ struct WishEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var removing = false
+    @FocusState private var pricing: Bool
     var body: some View {
         Form {
             Section { FormCardHeader(card: entry.cardID.flatMap { app.catalog?.card($0) }, fallback: entry.displayName) }
@@ -192,7 +193,7 @@ struct WishEditor: View {
                 Picker("Condition at least", selection: $entry.minConditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
                 Stepper("Copies: \(entry.quantity)", value: $entry.quantity, in: 1...99)
                 Picker("Priority", selection: $entry.priority) { Text("High").tag(1); Text("Medium").tag(2); Text("Low").tag(3) }
-                LabeledContent("Top price") { TextField("No limit", value: $entry.targetPrice, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                LabeledContent("Top price") { PriceField(prompt: "No limit", price: $entry.targetPrice, typing: $pricing).multilineTextAlignment(.trailing) }
                 Picker("Currency", selection: $entry.currency) { ForEach(Money.choices(with: entry.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
                 TextField("Notes", text: $entry.notes, axis: .vertical)
             }
@@ -212,7 +213,10 @@ struct WishEditor: View {
         }
         .tint(theme.accent)
         .navigationTitle("Wishlist target").navigationBarTitleDisplayMode(.inline)
-        .toolbar { if let id = entry.cardID { NavigationLink("Open card", value: Route.card(id)) } }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { if let id = entry.cardID { NavigationLink("Open card", value: Route.card(id)) } }
+            ToolbarItemGroup(placement: .keyboard) { if pricing { Spacer(); Button("Done") { pricing = false } } }
+        }
         .onAppear { if entry.targetPrice == nil { entry.currency = Money.yours } }
         .confirmationDialog("Remove “\(entry.displayName)” from your wishlist?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { app.remove(entry, leaving: dismiss) }

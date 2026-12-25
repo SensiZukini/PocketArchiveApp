@@ -7,7 +7,7 @@ final class WallPlanTests: XCTestCase {
 
     func testAGridFillsTheWidth() {
         // Seven cards, three to a row, on a page 362 points wide. The fourth has a second line under it.
-        let captions: [Double] = [30, 30, 30, 44, 30, 30, 30]
+        let captions = [30.0, 30, 30, 44, 30, 30, 30].map { WallPlan.Caption(height: $0) }
         let p = WallPlan.grid(captions, columns: 3, shape: card, gap: 12, between: 18)
         let w = (362.0 - 24) / 3, h = w / card, tops = p.tops(362)
         XCTAssertEqual(p.rows.map(\.tiles), [0..<3, 3..<6, 6..<7])
@@ -19,7 +19,7 @@ final class WallPlanTests: XCTestCase {
             XCTAssertEqual(t.x, x, accuracy: 1e-9); XCTAssertEqual(t.width, w, accuracy: 1e-9); XCTAssertEqual(t.y, tops[n / 3])
         }
         // A single card is as large as in a full row.
-        let one = WallPlan.grid([30], columns: 3, shape: card, gap: 12, between: 18)
+        let one = WallPlan.grid([.init(height: 30)], columns: 3, shape: card, gap: 12, between: 18)
         XCTAssertEqual(one.place(0, 362, one.tops(362)).width, w, accuracy: 1e-9)
     }
 
@@ -27,7 +27,7 @@ final class WallPlanTests: XCTestCase {
         var rng = Seeded(state: 7)
         let shapes = (0..<400).map { _ in Double.random(in: 0.6...1.7, using: &rng) }
         for goal in [1.2, 1.55, 2.35, 3.1] {
-            let p = WallPlan.album(shapes, goal: goal, caption: 21, gap: 8, between: 14), tops = p.tops(362)
+            let p = WallPlan.album(shapes, goal: goal, captions: Array(repeating: .init(height: 21), count: 400), gap: 8, between: 14), tops = p.tops(362)
             XCTAssertEqual(p.rows.flatMap { Array($0.tiles) }, Array(0..<400), "every picture once, in order")
             for (n, r) in p.rows.enumerated() {
                 let end = p.place(r.tiles.upperBound - 1, 362, tops), start = p.place(r.tiles.lowerBound, 362, tops)
@@ -39,12 +39,12 @@ final class WallPlanTests: XCTestCase {
             }
         }
         // One small picture alone doesn't fill the page.
-        let one = WallPlan.album([0.716], goal: 2.35, caption: 21, gap: 8, between: 14)
+        let one = WallPlan.album([0.716], goal: 2.35, captions: [.init(height: 21)], gap: 8, between: 14)
         XCTAssertLessThan(one.place(0, 362, one.tops(362)).width, 170)
     }
 
     func testTheTilesNearTheScreen() {
-        let p = WallPlan.grid(Array(repeating: 30, count: 10_000), columns: 3, shape: card, gap: 12, between: 18), tops = p.tops(362)
+        let p = WallPlan.grid(Array(repeating: .init(height: 30), count: 10_000), columns: 3, shape: card, gap: 12, between: 18), tops = p.tops(362)
         for from in stride(from: -3000.0, through: tops.last! + 3000, by: 977) {
             let there = p.tiles(from: from, to: from + 2400, tops)
             let slow = p.rows.indices.filter { tops[$0 + 1] > from && tops[$0] < from + 2400 }
@@ -55,8 +55,39 @@ final class WallPlanTests: XCTestCase {
     }
 
     func testAnEmptyWall() {
-        for p in [WallPlan.grid([], columns: 3, shape: card, gap: 12, between: 18), .album([], goal: 2, caption: 0, gap: 8, between: 14)] {
+        for p in [WallPlan.grid([], columns: 3, shape: card, gap: 12, between: 18), .album([], goal: 2, captions: [], gap: 8, between: 14)] {
             XCTAssertEqual(p.tops(362), [0]); XCTAssertEqual(p.height(p.tops(362)), 0); XCTAssertEqual(p.tiles(from: 0, to: 900, p.tops(362)), 0..<0)
+        }
+    }
+
+    /// A name that is too long for its picture gets another line, and only then.
+    func testLongNamesGetTheirRoom() {
+        // Every letter ten points wide, a blank five.
+        let letters = LetterWidths { $0 == " " ? 5 : 10 }
+        XCTAssertEqual(letters.needs("Pikachu").one, 70); XCTAssertEqual(letters.needs("Pikachu").two, 70, "one word stays in one piece")
+        XCTAssertEqual(letters.needs("Mr. Mime").one, 75); XCTAssertEqual(letters.needs("Mr. Mime").two, 40)
+        XCTAssertEqual(letters.needs("Team Rocket's Mewtwo ex").two, 125, "Team Rocket's, and Mewtwo ex below it")
+        XCTAssertEqual(letters.needs("ピカチュウ").one, 50); XCTAssertEqual(letters.needs("").one, 0)
+
+        func caption(_ name: String, lines: Int = 2) -> WallPlan.Caption {
+            let n = letters.needs(name)
+            return .init(height: 40, line: 18, one: n.one, two: lines > 2 ? n.two : 0)
+        }
+        let long = caption("Team Rocket's Mewtwo ex"), three = caption("Team Rocket's Mewtwo ex", lines: 3)
+        XCTAssertEqual([240, 215, 214, 125, 124, 10].map(long.height), [40, 40, 58, 58, 58, 58])
+        XCTAssertEqual([240, 215, 214, 125, 124, 10].map(three.height), [40, 40, 58, 58, 76, 76])
+
+        // Only its own row gets higher, and only where the pictures are narrower than the name.
+        let names = ["Gastly", "Switch", "Mew ex", "Giovanni's Charisma", "Gastly", "Switch", "Gastly"].map { caption($0) }
+        for (page, more) in [(362.0, 18.0), (900, 0)] {
+            let p = WallPlan.grid(names, columns: 3, shape: card, gap: 12, between: 18), tops = p.tops(page), h = (page - 24) / 3 / card
+            for (row, extra) in [0, more, 0].enumerated() { XCTAssertEqual(tops[row + 1] - tops[row], h + 58 + extra, accuracy: 1e-9, "row \(row), page \(page)") }
+        }
+        // In an album every picture has its own width: the same name fits under the wide one, but not under the narrow one.
+        let two = [caption("Lapras ex"), caption("Lapras ex")]
+        for (shapes, more) in [([1.4, 1.4], 0.0), ([1.9, 0.6], 18)] {
+            let p = WallPlan.album(shapes, goal: 2.35, captions: two, gap: 8, between: 14), tops = p.tops(362), h = 354 / shapes.reduce(0, +)
+            XCTAssertEqual(tops[1], h + 40 + more + 14, accuracy: 1e-9)
         }
     }
 
@@ -109,7 +140,7 @@ final class WallPlanTests: XCTestCase {
 
     /// A page that hasn't been laid out yet has no width.
     func testNoWidth() {
-        let p = WallPlan.grid([30, 30, 30, 30], columns: 3, shape: card, gap: 12, between: 18), tops = p.tops(0)
+        let p = WallPlan.grid(Array(repeating: .init(height: 30), count: 4), columns: 3, shape: card, gap: 12, between: 18), tops = p.tops(0)
         XCTAssertTrue(tops.allSatisfy(\.isFinite)); XCTAssertEqual(p.place(1, 0, tops).width, 0)
     }
 

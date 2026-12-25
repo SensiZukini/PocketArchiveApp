@@ -103,7 +103,7 @@ struct BottomBar: View {
                             else { Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none) }
                         }
                         .frame(height: 23)
-                        Text(tab.title).font(.system(size: 10.5, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(tab.title).font(.system(size: 10.5, weight: on ? .bold : .medium)).fits(downTo: 0.8)
                     }
                     .foregroundStyle(on ? theme.accent : Color.primary.opacity(0.55))
                     .frame(maxWidth: .infinity, minHeight: Self.height - 12)
@@ -114,6 +114,7 @@ struct BottomBar: View {
                 .accessibilityIdentifier("tab-\(tab.rawValue)")
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.symbol) }   // the bar itself stays small, whatever the text size
             }
         }
         .padding(6)
