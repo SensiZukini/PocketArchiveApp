@@ -94,7 +94,7 @@ struct ErasView: View {
             Text("\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))").font(.subheadline).foregroundStyle(.quiet)
             VStack(spacing: 12) {
                 ForEach(Self.rows(eras, single: typeSize.isAccessibilitySize), id: \.first?.id) { row in
-                    HStack(spacing: 12) { ForEach(row) { e in EraTile(era: e, wide: row.count == 1, have: have[e.id] ?? 0) } }
+                    HStack(spacing: 12) { ForEach(row) { e in EraTile(era: e, wide: row.count == 1, have: have[e.id] ?? 0) } }.fixedSize(horizontal: false, vertical: true)
                 }
             }
             .id(language).transition(.opacity)
@@ -125,14 +125,14 @@ struct EraTile: View {
                 EraLogo(era: era, height: wide ? 96 : 66, maxPixel: wide ? 760 : 480).padding(.horizontal, wide ? 24 : 0)
                 VStack(spacing: 2) {
                     if model.hasLogo(era) { Lettering(era.title, .card).fits(downTo: 0.75) }   // without a logo the name already stands in its place
-                    HStack(spacing: 6) {
-                        Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.quiet)
-                        if have > 0 { Label(have.formatted(), systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(theme.goldText).fontWeight(.semibold) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { figures }
+                        VStack(spacing: 3) { figures.fits(downTo: 0.65) }
                     }
-                    .font(.caption).fits(downTo: 0.65)
+                    .font(.caption)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 12).padding(.top, wide ? 22 : 18).padding(.bottom, 14)
             .background { EraLight(era: era) }
             .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
@@ -144,6 +144,11 @@ struct EraTile: View {
         .accessibilityLabel([era.title, era.years, plural(era.setCount, "set"), have > 0 ? "\(cardCount(have)) in your collection" : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("era-\(era.id)")
+    }
+    /// How large the era is, and how much of it is collected: beside each other where there is room, or below.
+    @ViewBuilder private var figures: some View {
+        Text([era.years, plural(era.setCount, "set")].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.quiet)
+        if have > 0 { Label(have.formatted(), systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(theme.goldText).fontWeight(.semibold) }
     }
 }
 

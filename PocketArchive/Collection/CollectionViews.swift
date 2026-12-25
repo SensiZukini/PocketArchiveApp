@@ -471,8 +471,9 @@ struct HoldingEditor: View {
                     Text("Not chosen").tag(String?.none)
                     ForEach(variants) { Text($0.name).tag(Optional($0.variantID)) }
                 }
-                .accessibilityIdentifier("copy-version")
-                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }.accessibilityIdentifier("copy-condition")
+                .accessibilityIdentifier("copy-version").id(holding.variantID)
+                // A menu in a form stays as wide as its first choice was and cuts longer ones, so it is made anew with each choice.
+                Picker("Condition", selection: $holding.conditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }.accessibilityIdentifier("copy-condition").id(holding.conditionRaw)
                 Stepper("Copies: \(holding.quantity)", value: $holding.quantity, in: 1...999)
             }
             .listRowBackground(theme.surface)

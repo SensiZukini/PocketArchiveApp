@@ -185,13 +185,14 @@ struct WishEditor: View {
                         Text("Any version").tag(String?.none)
                         ForEach(app.catalog?.variants(card: id) ?? []) { Text($0.name).tag(Optional($0.variantID)) }
                     }
+                    .id(entry.variantID)   // see the copy's own page
                 } else {
                     Picker("Language", selection: $entry.languageLimit) { Text("Any").tag(String?.none); Text("English").tag(Optional("en")); Text("Japanese").tag(Optional("ja")) }
                 }
-            } header: { Text("Looking for") } footer: { Text(entry.kind == .artwork ? "Any printing of this artwork counts." : "Only this exact printing counts.") }
+            } header: { Text("Looking for") } footer: { Text(entry.kind == .artwork ? "Any printing of this artwork counts." : entry.variantID == nil ? "Only this card counts, in any version." : "Only this version of the card counts.") }
             .listRowBackground(theme.surface)
             Section("Details") {
-                Picker("Condition at least", selection: $entry.minConditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
+                Picker("Condition at least", selection: $entry.minConditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }.id(entry.minConditionRaw)
                 Stepper("Copies: \(entry.quantity)", value: $entry.quantity, in: 1...99)
                 Picker("Priority", selection: $entry.priority) { Text("High").tag(1); Text("Medium").tag(2); Text("Low").tag(3) }
                 LabeledContent("Top price") { PriceField(prompt: "No limit", price: $entry.targetPrice, typing: field == .price).focused($field, equals: .price).multilineTextAlignment(.trailing).accessibilityIdentifier("wish-price") }

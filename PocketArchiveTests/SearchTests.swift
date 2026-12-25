@@ -67,6 +67,8 @@ final class SearchTests: XCTestCase {
         func found(_ q: String) -> Set<String> { let t = Typed(q); return Set(sets.filter { t.fits($0.englishName, $0.name, $0.code ?? "") }.map(\.id)) }
         XCTAssertEqual(found("violet scarlet"), ["english/scarlet-violet-151"]); XCTAssertEqual(found("Scarlet & Violet"), found("violet scarlet")); XCTAssertEqual(found("pokemon card"), ["japanese/pokemon-card-151"])
         XCTAssertEqual(found("拡張パック"), ["japanese/expansion-pack-base-set"]); XCTAssertEqual(found("sv2A"), ["japanese/pokemon-card-151"]); XCTAssertEqual(found("  ").count, 5); XCTAssertEqual(found("scarlet base"), [])
+        XCTAssertEqual(found("151"), ["english/scarlet-violet-151", "japanese/pokemon-card-151"]); XCTAssertEqual(found("15"), found("151")); XCTAssertEqual(found("51"), [], "in the middle of a number"); XCTAssertEqual(found("2a"), ["japanese/pokemon-card-151"], "after a letter")
+        XCTAssertFalse(Typed("6").fits("2006 World Championships Deck: Mewtrick")); XCTAssertTrue(Typed("20 mew").fits("2006 World Championships Deck: Mewtrick")); XCTAssertTrue(Typed("6").fits("Series 16, 26 and 6"))
         let species = store.allSpecies()
         func pokemon(_ q: String) -> [Int] { let t = Typed(q); return species.filter { t.fits($0.nameEN, $0.nameJA) }.map(\.dex) }
         XCTAssertEqual(pokemon("farfetchd"), pokemon("Farfetch’d")); XCTAssertEqual(pokemon("farfetchd").first, 83); XCTAssertEqual(pokemon("flabebe"), [669]); XCTAssertEqual(pokemon("ポリゴン2"), [233], "written ポリゴン２")

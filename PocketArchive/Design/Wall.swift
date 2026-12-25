@@ -181,10 +181,12 @@ struct CaptionLines: DynamicProperty {
 }
 
 extension LetterWidths {
+    /// Drawn names come out a hair wider than their letters added up. Where it is that close, a wall leaves room for one more line.
+    static let spare = 1.02
     @MainActor private static var known: [String: LetterWidths] = [:]
     @MainActor private static func at(_ key: String, _ font: @escaping (Unicode.Scalar) -> UIFont) -> LetterWidths {
         if let there = known[key] { return there }
-        let new = LetterWidths { NSAttributedString(string: String($0), attributes: [.font: font($0)]).size().width }
+        let new = LetterWidths { NSAttributedString(string: String($0), attributes: [.font: font($0)]).size().width * spare }
         known[key] = new
         return new
     }

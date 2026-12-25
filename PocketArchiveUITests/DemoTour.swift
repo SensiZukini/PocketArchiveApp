@@ -171,7 +171,8 @@ final class DemoTour: DemoCase {
     /// A year of the museum, its releases by name, the printings of one artwork and all cards of one finish.
     func testReferencePages() {
         let app = launch(["-openRoute", "page:museum"])
-        seek(app, app.buttons["year-2023"]).tap(); XCTAssertTrue(any(app, "set-english/scarlet-violet-151").waitForExistence(timeout: 8) || contains(app, "151").exists); shot(app, "g20-year", wait: 0.6); back(app)
+        seek(app, app.buttons["year-2023"]).tap(); XCTAssertTrue(app.staticTexts["2023"].firstMatch.waitForExistence(timeout: 8)); shot(app, "g20-year", wait: 0.9)
+        seek(app, any(app, "set-english/scarlet-violet-151")); back(app)
         for _ in 0..<3 { app.swipeDown(velocity: 2500) }
         tap(app, "Releases")
         let field = app.textFields["Find a release"], found = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'release-'"))

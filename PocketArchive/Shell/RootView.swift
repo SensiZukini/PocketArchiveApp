@@ -106,7 +106,7 @@ struct BottomBar: View {
                     }
                     .foregroundStyle(on ? theme.accent : Color.primary.opacity(0.55))
                     .frame(maxWidth: .infinity, minHeight: Self.height - 12)
-                    .background { if on { Capsule().fill(theme.accent.opacity(theme.isDark ? 0.20 : 0.11)).matchedGeometryEffect(id: "tab", in: ns) } }
+                    .background { if on { Capsule().fill(theme.accent.opacity(theme.isDark ? 0.20 : 0.06)).matchedGeometryEffect(id: "tab", in: ns) } }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

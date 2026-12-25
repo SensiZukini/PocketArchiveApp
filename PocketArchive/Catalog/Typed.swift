@@ -10,7 +10,17 @@ struct Typed {
     func fits(_ names: [String]) -> Bool {
         guard !words.isEmpty else { return true }
         let names = names.map(\.plain)
-        return words.allSatisfy { w in names.contains { $0.contains(w) } }
+        return words.allSatisfy { w in names.contains { Self.stands(w, in: $0) } }
+    }
+    /// A number counts from its first digit on: “6” is not in “2006”, but “20” is.
+    private static func stands(_ word: String, in name: String) -> Bool {
+        guard let first = word.first, first.isASCII, first.isNumber else { return name.contains(word) }
+        var from = name.startIndex
+        while let r = name.range(of: word, range: from..<name.endIndex) {
+            if r.lowerBound == name.startIndex || !("0"..."9").contains(name[name.index(before: r.lowerBound)]) { return true }
+            from = name.index(after: r.lowerBound)
+        }
+        return false
     }
     func fits(_ names: String...) -> Bool { fits(names) }
     var text: String { words.joined(separator: " ") }

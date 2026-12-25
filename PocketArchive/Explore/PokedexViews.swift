@@ -305,6 +305,7 @@ struct PrintingFamilyView: View {
                 Lettering(card.title, .hero).fits(2, downTo: 0.7)
                 Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.quiet)
             }
+            .pageHeading()
             LongGrid(items: family, spacing: 16, about: 160) { c in
                 RowPanel {
                     NavigationLink(value: Route.card(c.id)) { CardRow(card: c) }.buttonStyle(.plain)
@@ -322,7 +323,7 @@ struct PrintingFamilyView: View {
                 }
             }
         }
-        .navigationTitle("Printings").navigationBarTitleDisplayMode(.inline)
+        .pageTitle(card.title)
     }
 }
 

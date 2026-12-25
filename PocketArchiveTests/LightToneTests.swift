@@ -23,13 +23,21 @@ final class LightToneTests: XCTestCase {
             for amount in [LightTone.amount(dark: dark), LightTone.amount(dark: dark) * 0.35] {
                 let tone = LightTone(paper: paper, isDark: dark, amount: amount)
                 let ink = dark ? rgb(0xF4F3FA) : rgb(0x1A1830), strength = LightTone.quiet(dark: dark)
-                let accents = (dark ? [0xFF7363, 0x68A9FF, 0x55D08E] : [0xD2331F, 0x1C61C9, 0x1A7A48]).map(rgb)
+                let accents = (dark ? [0xFF7363, 0x68A9FF, 0x55D08E] : [0xC92C19, 0x1C61C9, 0x187242]).map(rgb)
                 for c in colors {
                     let light = tone.on(c)
                     XCTAssertGreaterThanOrEqual(contrast(light + (ink - light) * strength, light), 4.5, "\(c) at \(amount), dark \(dark)")
                     for a in accents { XCTAssertGreaterThanOrEqual(contrast(a, light), 3, "accent on \(c) at \(amount), dark \(dark)") }
                 }
             }
+        }
+    }
+
+    /// The selected tab's name stands on a little of its own color, and links stand on the bare paper.
+    func testLinksAndTheSelectedTabAreReadable() {
+        for (paper, accent) in [(0xF3F3F8, 0xC92C19), (0xEFF4FA, 0x1C61C9), (0xEFF5F2, 0x187242)] {
+            let bar = rgb(0xF6F6F7), a = rgb(accent)
+            XCTAssertGreaterThanOrEqual(contrast(a, rgb(paper)), 4.5); XCTAssertGreaterThanOrEqual(contrast(a, bar + (a - bar) * 0.06), 4.5)
         }
     }
 

@@ -48,7 +48,8 @@ final class ListFlowTests: DemoCase {
         let r = rows(), edge = app.frame.maxX - 42
         func at(_ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: edge, dy: y)) }
         if r.count == 4 {
-            at(r[0].frame.midY).press(forDuration: 0.7, thenDragTo: at(r[2].frame.maxY - 6)); settle()
+            // Lets go once the card is there, as a finger does. Without the pause a slow Mac drops it while the other rows still move.
+            at(r[0].frame.midY).press(forDuration: 0.7, thenDragTo: at(r[2].frame.maxY - 6), withVelocity: .slow, thenHoldForDuration: 1); settle()
             XCTAssertTrue(wait { order().first == first[1] }, "the first card was dragged down: \(order())")
         }
         let dragged = order()

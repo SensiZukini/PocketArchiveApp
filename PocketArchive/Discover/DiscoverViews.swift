@@ -387,7 +387,7 @@ struct SameArtworkView: View {
                     ArtFrame(card: card, maxPixel: 1100, radius: 18).frame(maxWidth: .infinity).frame(maxHeight: 250)
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering(card.title, .title).fits(2, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
-                        Text(all.isEmpty ? "No other card is known to carry this illustration." : "\(cardCount(all.count + 1)) carry this one illustration. Each is listed by what it is to \([catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " ")).")
+                        Text(all.isEmpty ? "No other card is known to carry this illustration." : "\(cardCount(all.count + 1)) carry this one illustration. Each is listed by how it relates to \([catalog.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " ")).")
                             .font(.subheadline).foregroundStyle(.quiet)
                     }
                 }

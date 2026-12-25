@@ -36,7 +36,7 @@ final class NameWidthTests: XCTestCase {
             var more = 0
             for n in names {
                 let real = Int(((height(Lettering(n, style).fits(CaptionLines.most, downTo: 0.8), width) - one) / (two - one)).rounded()) + 1, counted = widths.lines([n], at: width)
-                XCTAssertLessThanOrEqual(real, counted, "\(n) at \(width)")
+                XCTAssertLessThanOrEqual(real, counted, "\(n) at \(width), counted \(widths.needs(n))")
                 if counted > real { more += 1; print("TOP a line too many for \(n) at \(width)") }
                 let label = Int((height(Text(n).font(.caption.weight(.semibold)).fits(CaptionLines.most, downTo: 0.85), width) / small).rounded()), said = labels.lines([n], at: width)
                 XCTAssertLessThanOrEqual(label, said, "label \(n) at \(width)")

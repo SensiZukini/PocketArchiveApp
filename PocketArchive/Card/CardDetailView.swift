@@ -448,8 +448,8 @@ struct ReportImageSheet: View {
                     Picker("What's wrong?", selection: $reason) {
                         ForEach(["Image shows a different printing", "Wrong language", "Wrong set or number", "Image damaged or cropped", "Other"], id: \.self) { Text($0) }
                     }
-                    .pickerStyle(.inline)
-                } footer: { Text("Saved on this device in Image review. Nothing is sent anywhere.") }
+                    .pickerStyle(.inline).labelsHidden()
+                } header: { Text("What's wrong?") } footer: { Text("Saved on this device in Image review. Nothing is sent anywhere.") }
                 .listRowBackground(theme.surface)
             }
             .tint(theme.accent)

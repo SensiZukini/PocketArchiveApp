@@ -13,9 +13,9 @@ enum Palette: String, CaseIterable, Identifiable {
 
     func accent(_ scheme: ColorScheme) -> Color {
         switch self {
-        case .gallery: scheme == .dark ? Color(hex: "FF7363") : Color(hex: "D2331F")
+        case .gallery: scheme == .dark ? Color(hex: "FF7363") : Color(hex: "C92C19")
         case .slate: scheme == .dark ? Color(hex: "68A9FF") : Color(hex: "1C61C9")
-        case .archive: scheme == .dark ? Color(hex: "55D08E") : Color(hex: "1A7A48")
+        case .archive: scheme == .dark ? Color(hex: "55D08E") : Color(hex: "187242")
         }
     }
     /// Chart marks. A step darker than the accent in dark mode, so a line doesn't glare against the panel.
@@ -157,7 +157,7 @@ struct Lettering: View {
     /// one with figures in it is higher, didn't fit any more, and "McDonald's Collection 2026" ended after "Coll…".
     func reserving(_ lines: Int, upTo most: Int? = nil, downTo scale: CGFloat = 1) -> some View {
         ZStack(alignment: .top) {
-            Lettering(Array(repeating: "0", count: lines).joined(separator: "\n"), style).hidden()
+            Lettering(Array(repeating: "A0", count: lines).joined(separator: "\n"), style).hidden()   // a line with letters and figures is the tallest
             fits(most ?? lines, downTo: scale)
         }
     }
