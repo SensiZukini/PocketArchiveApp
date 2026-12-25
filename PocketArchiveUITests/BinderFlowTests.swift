@@ -96,6 +96,12 @@ final class BinderFlowTests: DemoCase {
         for _ in 0..<3 { app.swipeDown(velocity: 2500) }
         settle(); app.buttons["Undo"].firstMatch.tap(); reach(app, menu); XCTAssertEqual(contains(app, "Tray (").label, lying, "undone")
         press(menu); press(app.buttons["Put them into free pockets"]); XCTAssertTrue(wait { !menu.exists }, "they are on pages again")
+        // The rule it follows is a step like any other.
+        for _ in 0..<3 { app.swipeDown(velocity: 2500) }
+        settle(); press(app.buttons["binder-menu"]); press(app.buttons["Change mode…"]); tap(app, "Card I pick"); shot(app, "j05-mode", wait: 0.8); tap(app, "Apply"); settle()
+        XCTAssertTrue(wait { contains(app, "Arranged by you").exists }, "the binder follows another rule now")
+        for _ in 0..<3 { app.swipeDown(velocity: 2500) }
+        settle(); app.buttons["Undo"].firstMatch.tap(); XCTAssertTrue(wait { contains(app, "One pocket per printing").exists }, "the rule is back too")
     }
 
     // MARK: Printing

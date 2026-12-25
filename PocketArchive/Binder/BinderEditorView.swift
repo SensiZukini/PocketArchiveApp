@@ -1,12 +1,13 @@
 import SwiftUI
 import SwiftData
 
-/// Editor state: every edit snapshots for undo, then autosaves to the binder.
+/// Editor state: every edit snapshots for undo, then autosaves to the binder. A step is the pages and the rule they follow.
 @Observable @MainActor
 final class BinderEditorModel {
     let binder: Binder
     var layout: BinderLayout
-    var history = UndoHistory()
+    struct Step: Equatable { let layout: BinderLayout, rule: BinderRule }
+    var history = History<Step>()
     var pageIndex = 0
     var selected: SlotAddress?
     var selectedTray: Int?
@@ -14,21 +15,26 @@ final class BinderEditorModel {
 
     init(binder: Binder) { self.binder = binder; layout = binder.layout; if layout.pages.isEmpty { BinderEngine.addPage(&layout) } }
 
-    func edit(_ f: (inout BinderLayout) -> Void) {
+    func edit(rule: BinderRule? = nil, _ f: (inout BinderLayout) -> Void) {
         var l = layout; f(&l)
-        guard l != layout else { return }
-        history.record(layout); layout = l
-        binder.layout = layout     // autosave
+        let before = now, next = Step(layout: l, rule: rule ?? before.rule)
+        guard next != before else { return }
+        history.record(before); take(next)
         pageIndex = min(pageIndex, max(layout.pages.count - 1, 0))
     }
-    func undo() { if let l = history.undo(layout) { layout = l; binder.layout = l; settle() } }
-    func redo() { if let l = history.redo(layout) { layout = l; binder.layout = l; settle() } }
+    func undo() { if let s = history.undo(now) { take(s); settle() } }
+    func redo() { if let s = history.redo(now) { take(s); settle() } }
+    private var now: Step { Step(layout: layout, rule: binder.rule) }
+    private func take(_ s: Step) {     // autosave
+        if layout != s.layout { layout = s.layout; binder.layout = s.layout }
+        if binder.rule != s.rule { binder.rule = s.rule }
+    }
 
     /// The binder was changed elsewhere, by the scanner or from a card's page. Taken over as a step that can be undone.
     func adopt() {
         let l = binder.layout
         guard l != layout, !l.pages.isEmpty else { return }
-        history.record(layout); layout = l; settle()
+        history.record(now); layout = l; settle()
     }
     private func settle() { selected = nil; selectedTray = nil; turn(to: pageIndex) }
     func turn(to page: Int) { pageIndex = min(max(page, 0), max(layout.pages.count - 1, 0)) }
@@ -556,26 +562,19 @@ struct ModeChangeSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
-                        apply()
-                        if let p = preview { m.edit { $0 = p.0 } }
-                        dismiss()
-                    }
+                    Button("Apply") { m.edit(rule: rule) { if let p = preview { $0 = p.0 } }; dismiss() }
                 }
             }
         }
     }
 
-    func apply() {
-        m.binder.mode = mode; m.binder.representative = rep
-        m.binder.includeWorldChampionship = wcd; m.binder.includeJumbo = jumbo; m.binder.includeErrors = errors
-    }
+    private var rule: BinderRule { BinderRule(mode: mode, shows: rep, championships: wcd, jumbo: jumbo, errors: errors) }
 
     func computed() -> (BinderLayout, ModeChangePreview)? {
         guard let catalog = app.catalog, let src = m.binder.source, src.kind == .species, let dex = Int(src.parameter) else { return nil }
         let scope: LanguageScope = src.languages.count == 2 ? .both : (src.languages.first == "ja" ? .ja : .en)
         let probe = Binder(name: "", mode: mode)
-        probe.representative = rep; probe.includeWorldChampionship = wcd; probe.includeJumbo = jumbo; probe.includeErrors = errors
+        probe.rule = rule
         let refs = BinderTargets.refs(cards: catalog.cards(species: dex, scope: scope), mode: mode, binder: probe, catalog: catalog,
                                       ownedKeys: Set(holdings.map(\.targetKey)))
         let first = m.layout.pages.first
