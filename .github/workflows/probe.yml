@@ -1,0 +1,46 @@
+name: Card finder on macOS 26 (temporary)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  # The card finder ends the app inside Apple's own code on macOS 26. This says which chip, picture size and form of the model do that.
+  probe:
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 60
+    concurrency: { group: "probe-${{ github.ref }}", cancel-in-progress: true }
+    env:
+      CODE: e30a65f3f28e8b11aa3baff370ce0ef3fe1da4ef   # the same as in pipeline/build_scanner.py
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: |
+          set -o pipefail
+          sw_vers; swiftc -O -target arm64-apple-macos15 -o "$RUNNER_TEMP/detector" tools/scanner-check/probe/detector.swift
+          mkdir "$RUNNER_TEMP/mamba" && cd "$RUNNER_TEMP/mamba"
+          curl -sSfL --retry 5 --retry-all-errors -o mamba.tar.bz2 https://conda.anaconda.org/conda-forge/osx-arm64/micromamba-2.10.0-1.tar.bz2
+          echo "9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f  mamba.tar.bz2" | shasum -a 256 -c -
+          tar xjf mamba.tar.bz2 bin/micromamba
+          ./bin/micromamba create -q -y -r "$PWD" -p "$RUNNER_TEMP/venv" -c conda-forge --override-channels \
+            python=3.13 pytorch=2.7.0 torchvision=0.22.0 timm=1.0.32 numpy=2.5.5 safetensors=0.8.0 pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install -q coremltools==9.0 onnx==1.24.0 onnxruntime==1.23.2 opencv-python-headless==5.1.0.95
+          git init -q "$RUNNER_TEMP/code" && cd "$RUNNER_TEMP/code"
+          git fetch -q --depth 1 https://github.com/cardcorpus/pokemon-card-scanner "$CODE" && git checkout -q FETCH_HEAD
+      - name: The card finder in several forms
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/venv/bin/python" - <<'P'
+          import os, pathlib, sys
+          sys.path.insert(0, 'pipeline')
+          import build_scanner
+          for name in ('pipeline.json', 'models/detector.safetensors'):
+              build_scanner.fetch(name, None, pathlib.Path(os.environ['RUNNER_TEMP']) / 'weights')
+          P
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/probe/detector.py make "$RUNNER_TEMP/forms" "$RUNNER_TEMP/code" "$RUNNER_TEMP/weights" 2>&1 | grep -a PROBE
+      - name: Each on each chip
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" tools/scanner-check/probe/detector.py try "$RUNNER_TEMP/forms" "$RUNNER_TEMP/detector"
+          sleep 10
+          for r in $(find ~/Library/Logs/DiagnosticReports -name 'detector*.ips' | sort | head -3); do python3 tools/scanner-check/crash.py "$r"; done
