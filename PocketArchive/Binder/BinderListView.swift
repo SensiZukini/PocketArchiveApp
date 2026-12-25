@@ -292,8 +292,8 @@ struct SpeciesChooser: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     var body: some View {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let shown = (model.catalog?.allSpecies() ?? []).filter { q.isEmpty || $0.nameEN.localizedCaseInsensitiveContains(q) || $0.nameJA.contains(q) || String($0.dex) == q }
+        let typed = Typed(query)
+        let shown = (model.catalog?.allSpecies() ?? []).filter { typed.fits($0.nameEN, $0.nameJA) || String($0.dex) == typed.text }
         List(shown) { s in
             Button { dex = String(s.dex); dismiss() } label: {
                 HStack(spacing: 13) {
@@ -319,7 +319,8 @@ struct ArtistChooser: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     var body: some View {
-        List((model.catalog?.artistDirectory(scope: model.scope) ?? []).filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { a in
+        let typed = Typed(query)
+        List((model.catalog?.artistDirectory(scope: model.scope) ?? []).filter { typed.fits($0.name) }) { a in
             Button { artistID = a.id; dismiss() } label: {
                 HStack {
                     Text(a.name).foregroundStyle(.primary)

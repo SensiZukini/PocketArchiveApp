@@ -416,10 +416,7 @@ struct CatalogSetsView: View {
 
     private func series() -> [Series] {
         guard let catalog = model.catalog else { return [] }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let sets = catalog.sets(language: language).filter {
-            q.isEmpty || $0.englishName.localizedCaseInsensitiveContains(q) || $0.name.localizedCaseInsensitiveContains(q) || ($0.code ?? "").localizedCaseInsensitiveContains(q)
-        }
+        let typed = Typed(query), sets = catalog.sets(language: language).filter { typed.fits($0.englishName, $0.name, $0.code ?? "") }
         let byEra = Dictionary(grouping: sets) { $0.eraID ?? Era.otherID(language) }
         let out = catalog.eras(language).compactMap { e in byEra[e.id].map { Series(id: e.id, name: e.title, sets: newestFirst ? $0.reversed() : $0) } }
         return newestFirst ? out.reversed() : out
@@ -477,19 +474,21 @@ struct SearchView: View {
     @State private var query = ""
     @State private var focused = true
     @State private var results: [Card] = []
-    @State private var species: [Species] = []
-    @State private var sets: [CardSet] = []
+    @State private var places: [Place] = []
+    @State private var answered = false
     @AppStorage("recentSearches") private var recents = ""
 
     var body: some View {
         PageColumn(spacing: 24) {
-            if query.isEmpty {
+            if query.allSatisfy(\.isWhitespace) {
                 recentList
-            } else {
-                if !species.isEmpty || !sets.isEmpty {
+            } else if answered {   // until then it isn't known whether there is nothing
+                if !places.isEmpty {
                     Carousel(spacing: 8) {
-                        ForEach(species) { s in NavigationLink(value: Route.species(s.dex)) { Chip(title: s.nameEN, energy: s.energy) }.buttonStyle(.pressable) }
-                        ForEach(sets) { s in NavigationLink(value: Route.set(s.id)) { Chip(title: s.englishName, symbol: "books.vertical") }.buttonStyle(.pressable) }
+                        ForEach(places) { p in
+                            NavigationLink(value: p.route) { Chip(title: p.title, symbol: p.energy == nil ? "books.vertical" : nil, energy: p.energy) }
+                                .buttonStyle(.pressable).accessibilityIdentifier("place-\(p.id)")
+                        }
                     }
                 }
                 HStack {
@@ -508,31 +507,46 @@ struct SearchView: View {
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember(query) }
         .task(id: query + model.scope.rawValue) {
+            guard !query.allSatisfy(\.isWhitespace) else { answered = false; return }
             try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled, let catalog = model.catalog else { return }
+            let q = query, scope = model.scope, pokedex = model.gates.isOpen(.pokedex)
+            let found = await Task.detached(priority: .userInitiated) { (catalog.search(q, scope: scope), Self.places(q, catalog, scope, pokedex: pokedex)) }.value
             guard !Task.isCancelled else { return }
-            results = model.catalog?.search(query, scope: model.scope) ?? []
-            let q = query.trimmingCharacters(in: .whitespaces)
-            guard q.count >= 2 else { species = []; sets = []; return }
-            species = model.gates.isOpen(.pokedex) ? Self.named(q, model.catalog?.allSpecies() ?? []) { [$0.nameEN, $0.nameJA] } : []
-            sets = Self.named(q, model.scope.languages.flatMap { model.catalog?.sets(language: $0) ?? [] }) { [$0.englishName, $0.name] }
+            (results, places) = found; answered = true
         }
         .navigationTitle("Search").navigationBarTitleDisplayMode(.inline)
         .toolbar { GridMenu() }
     }
 
-    /// What goes by this name. Of several words that aren't a name together, such as “pikachu 151”, what goes by one of them.
-    private static func named<T: Identifiable>(_ q: String, _ all: [T], _ names: (T) -> [String]) -> [T] {
-        func fits(_ w: String) -> [T] { all.filter { names($0).contains { $0.localizedCaseInsensitiveContains(w) } } }
-        let whole = fits(q), words = q.split(separator: " ").map(String.init)
-        guard whole.isEmpty && words.count > 1 else { return Array(whole.prefix(6)) }
-        var seen = Set<T.ID>()
-        return Array(words.filter { $0.count >= 3 }.flatMap(fits).filter { seen.insert($0.id).inserted }.prefix(6))
+    /// The page of a Pokémon or a set.
+    private struct Place: Identifiable { let id: String, title: String, route: Route, energy: Energy?, rank: Int }
+
+    /// The pages that go by what was typed: what is called exactly this, then what begins with it, then the rest.
+    /// Of several words that aren't a name together, such as “pikachu 151”, the pages that go by one of them.
+    nonisolated private static func places(_ text: String, _ catalog: CatalogStore, _ scope: LanguageScope, pokedex: Bool) -> [Place] {
+        func named(_ typed: Typed) -> [Place] {
+            func rank(_ names: [String]) -> Int {
+                let names = names.map { Typed($0).text }
+                return names.contains(typed.text) ? 0 : names.contains { $0.hasPrefix(typed.text) } ? 1 : 2
+            }
+            let pokemon = (pokedex ? catalog.allSpecies() : []).filter { typed.fits($0.nameEN, $0.nameJA) }
+            let sets = scope.languages.flatMap(catalog.sets(language:)).filter { typed.fits($0.englishName, $0.name) || $0.code?.lowercased() == typed.text }
+            return pokemon.map { Place(id: "\($0.dex)", title: $0.nameEN, route: .species($0.dex), energy: $0.energy, rank: rank([$0.nameEN, $0.nameJA])) }
+                + sets.map { Place(id: $0.id, title: $0.englishName + (scope == .both && $0.language == .ja ? " · JP" : ""), route: .set($0.id), energy: nil,
+                                   rank: rank([$0.englishName, $0.name, $0.code ?? ""])) }
+        }
+        let typed = Typed(text)
+        guard typed.text.count >= 2 else { return [] }
+        var found = named(typed), seen = Set<String>()
+        if found.isEmpty && typed.words.count > 1 { found = typed.words.filter { $0.count >= 3 }.flatMap { named(Typed($0)) } }
+        return found.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element).filter { seen.insert($0.id).inserted }
     }
 
     @ViewBuilder private var recentList: some View {
         let list = recents.split(separator: "\n").map(String.init)
         if list.isEmpty {
-            EmptyStateView(symbol: "magnifyingglass", title: "Find a card", message: "Search by English or Japanese name, by set or by number, or by some of each: “pikachu 151”.")
+            EmptyStateView(symbol: "magnifyingglass", title: "Find a card", message: "Search by name, set or number, or by some of each: “pikachu 151”. The code in the corner of a newer card works too: “OBF 125”.")
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Recent searches") { Button("Clear") { recents = "" }.font(.subheadline.weight(.semibold)) }

@@ -76,6 +76,7 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
+                .id(Self.start)
             }
             .scrollDismissesKeyboard(.immediately)
             .overlay(alignment: .top) {
@@ -89,10 +90,11 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .onChange(of: tab) { if pinned { proxy.scrollTo(Self.mark, anchor: .top) } }   // a new tab starts at its beginning
+            .onChange(of: tab) { if pinned { proxy.scrollTo(Top.self == EmptyView.self ? Self.start : Self.mark, anchor: .top) } }   // a new tab starts at its beginning
         }
     }
     private static var mark: String { "page-tabs" }
+    private static var start: String { "page-start" }
 }
 
 /// Two or more things side by side that belong to one row of a page, stacked when the text is very large.

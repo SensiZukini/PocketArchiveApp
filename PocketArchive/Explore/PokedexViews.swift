@@ -25,15 +25,15 @@ struct PokedexView: View {
     var body: some View {
         let all = model.catalog?.allSpecies() ?? []
         let have = model.catalog?.species(ownedCards: Set(copies.keys)) ?? []
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let typed = Typed(query)
         let shown = all.filter { s in
-            (q.isEmpty || s.nameEN.localizedCaseInsensitiveContains(q) || s.nameJA.contains(q) || String(s.dex) == q)
+            (typed.fits(s.nameEN, s.nameJA) || String(s.dex) == typed.text)
                 && (region == 0 || s.generation == region) && (type == nil || s.energies.contains(type!)) && (!collectedOnly || have.contains(s.dex))
         }
         let inRegion = region == 0 ? all : all.filter { $0.generation == region }
         PageColumn(spacing: 20) {
             VStack(alignment: .leading, spacing: 18) {
-                if q.isEmpty {   // while searching, the matches come first
+                if typed.isEmpty {   // while searching, the matches come first
                     ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
                                 have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
                 }

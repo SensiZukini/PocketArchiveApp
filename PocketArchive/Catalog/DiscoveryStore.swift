@@ -208,9 +208,8 @@ extension CatalogStore {
     /// The ones with the newest cards first. Every word has to be in the name, in any order.
     func distributions(category: String? = nil, words: String = "") -> [Distribution] {
         let all = once("distributions") { distributions("", [], order: "MAX(c.released_sort) DESC, d.name") }
-        let words = words.split(separator: " ")
-        return category == nil && words.isEmpty ? all
-            : all.filter { d in (category == nil || d.category == category) && words.allSatisfy { d.name.localizedStandardContains($0) } }
+        let typed = Typed(words)
+        return category == nil && typed.isEmpty ? all : all.filter { (category == nil || $0.category == category) && typed.fits($0.name) }
     }
     func distribution(_ id: String) -> Distribution? { distributions("WHERE d.id=?", [.text(id)], order: "d.id").first }
     /// Every way this card reached people, the ones with the oldest cards first.

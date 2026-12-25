@@ -46,9 +46,9 @@ struct SceneIndex: View {
 
     var body: some View {
         let all = model.catalog?.artScenes(model.scope) ?? []
-        let q = words.trimmingCharacters(in: .whitespaces)
-        let found = q.isEmpty ? all : all.filter { $0.label.localizedCaseInsensitiveContains(q) || SceneWords.of($0.id).contains { $0.hasPrefix(q.lowercased()) } }
-        VStack(alignment: .leading, spacing: 28) { groups(found); ending(found, searching: !q.isEmpty) }
+        let typed = Typed(words)
+        let found = typed.isEmpty ? all : all.filter { s in typed.words.allSatisfy { w in s.label.plain.contains(w) || SceneWords.of(s.id).contains { $0.hasPrefix(w) } } }
+        VStack(alignment: .leading, spacing: 28) { groups(found); ending(found, searching: !typed.isEmpty) }
     }
 
     private func groups(_ found: [ArtScene]) -> some View {

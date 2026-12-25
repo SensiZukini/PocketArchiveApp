@@ -21,6 +21,11 @@ final class DemoTour: DemoCase {
             field.tap(); field.typeText("char")
             dismissKeyboardTip(app)
             shot(app, "a09-search-results", wait: 0.9)
+            func search(_ text: String) { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24) + text) }
+            search("farfetchd"); XCTAssertTrue(any(app, "card-english/base-set/27").waitForExistence(timeout: 8), "Farfetch'd without its apostrophe")
+            XCTAssertTrue(any(app, "place-83").exists, "and its page"); shot(app, "a09b-search-spelling", wait: 0.6)
+            search("MEW 6"); XCTAssertTrue(any(app, "card-english/scarlet-violet-151/006").waitForExistence(timeout: 8), "the code and number in the corner of Charizard ex"); shot(app, "a09c-search-code", wait: 0.6)
+            search("zzzz"); XCTAssertTrue(app.staticTexts["No matches"].waitForExistence(timeout: 8)); shot(app, "a09d-search-nothing")
         }
     }
 
