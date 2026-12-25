@@ -13,6 +13,8 @@ struct BlindGallery: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var picks: [ArtPick]
     @State private var round: [Art]?
+    /// The mix this round was drawn from.
+    @State private var drawnFrom: String?
     @State private var at = 0
     @State private var kept: [String] = []
     @State private var left = 0
@@ -28,7 +30,7 @@ struct BlindGallery: View {
         }
         .navigationTitle("Blind gallery").navigationBarTitleDisplayMode(.inline)
         .toolbar { mix }
-        .task(id: "\(query) \(model.scope.rawValue)") { await start() }
+        .task(id: chosen) { if drawnFrom != chosen { await start() } }   // back from a card or the art picks, it's still the same ten
         .sensoryFeedback(.selection, trigger: bump)
     }
 
@@ -141,16 +143,17 @@ struct BlindGallery: View {
 
     // MARK: Rounds
 
+    private var chosen: String { "\(query) \(model.scope.rawValue)" }
     private func start() async {
         guard let catalog = model.catalog else { round = []; return }
-        let q = query, scope = model.scope, decided = Set(picks.map(\.artKey))
+        let from = chosen, q = query, scope = model.scope, decided = Set(picks.map(\.artKey))
         let (drawn, count) = await Task.detached(priority: .userInitiated) {
             let pool = BlindRound.pool(catalog.arts(q, scope: scope), kind: q.kind, decided: decided)
             var rng = SystemRandomNumberGenerator()
             return (BlindRound.draw(pool, using: &rng), pool.count)
         }.value
         guard !Task.isCancelled else { return }
-        withAnimation(.snappy) { round = drawn; at = 0; kept = []; left = count; drag = .zero; leaving = nil }
+        withAnimation(.snappy) { round = drawn; drawnFrom = from; at = 0; kept = []; left = count; drag = .zero; leaving = nil }
     }
     private func start() { Task { await start() } }
 
@@ -230,8 +233,8 @@ struct RevealGrid: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let arts = Dictionary(Picks.arts(picks, model.catalog).map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 18) {
-            ForEach(picks) { p in if let a = arts[p.artKey] { RevealTile(pick: p, art: a) } }
+        LongGrid(items: picks.filter { arts[$0.artKey] != nil }, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 14, between: 18, about: 260) { p in
+            if let a = arts[p.artKey] { RevealTile(pick: p, art: a) }
         }
     }
 }

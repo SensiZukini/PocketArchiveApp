@@ -86,13 +86,8 @@ struct ScanReview: View {
     private func list(_ title: String, _ note: String, _ items: [ScanItem]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: title, subtitle: note)
-            RowPanel(long: true) {
-                ForEach(items) { item in
-                    if let card = model.catalog?.card(item.cardID) {
-                        ScanRow(item: item, card: card, basket: session.basket) { editing = item }
-                        if item.id != items.last?.id { RowDivider(inset: 16) }
-                    }
-                }
+            LongPanel(items: items.filter { model.catalog?.card($0.cardID) != nil }, inset: 16) { item in
+                if let card = model.catalog?.card(item.cardID) { ScanRow(item: item, card: card, basket: session.basket) { editing = item } }
             }
         }
     }
@@ -301,18 +296,16 @@ struct ScanItemSheet: View {
                         if !others.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
                                 SectionHeader(title: "Is it one of these?", subtitle: "Check the set and the number at the foot of your card.")
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 18) {
-                                    ForEach(others) { c in
-                                        Button { withAnimation(.snappy) { session.basket.choose(c.id, for: id, catalog: catalog) } } label: {
-                                            VStack(alignment: .leading, spacing: 5) {
-                                                CardPicture(card: c, maxPixel: 320)
-                                                Text(catalog.set(c.setID)?.englishName ?? "").font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                                                Text(c.number ?? "").font(.caption).foregroundStyle(.quiet)
-                                            }
+                                LongGrid(items: others, columns: 3, spacing: 12, between: 18, about: 190) { c in
+                                    Button { withAnimation(.snappy) { session.basket.choose(c.id, for: id, catalog: catalog) } } label: {
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            CardPicture(card: c, maxPixel: 320)
+                                            Text(catalog.set(c.setID)?.englishName ?? "").font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                                            Text(c.number ?? "").font(.caption).foregroundStyle(.quiet)
                                         }
-                                        .buttonStyle(.pressable).accessibilityLabel([c.title, catalog.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: ", "))
-                                        .accessibilityIdentifier("scan-choice")
                                     }
+                                    .buttonStyle(.pressable).accessibilityLabel([c.title, catalog.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: ", "))
+                                    .accessibilityIdentifier("scan-choice")
                                 }
                             }
                         }

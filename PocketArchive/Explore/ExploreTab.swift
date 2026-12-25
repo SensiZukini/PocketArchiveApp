@@ -247,11 +247,9 @@ private struct ArtDoors: View {
                             .accessibilityLabel("Your art picks, \(picks) saved").accessibilityIdentifier("open-picks")
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 2 : 3), spacing: 10) {
-                    ForEach(doors) { e in
-                        e.link { PictureTile(title: e.title, symbol: e.symbol, card: cover(e), energy: e.energy) }
-                            .buttonStyle(.pressable).accessibilityHint(e.detail).accessibilityIdentifier("explore-\(e.rawValue)")
-                    }
+                LongGrid(items: doors, columns: typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 2 : 3, spacing: 10, about: 96) { e in
+                    e.link { PictureTile(title: e.title, symbol: e.symbol, card: cover(e), energy: e.energy) }
+                        .buttonStyle(.pressable).accessibilityHint(e.detail).accessibilityIdentifier("explore-\(e.rawValue)")
                 }
             }
         }
@@ -381,7 +379,7 @@ struct CatalogSetsView: View {
         let groups = series()
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 14) {   // the grids in it only have what is near the screen
                     ForEach(groups) { g in
                         SectionHeader(title: g.name, subtitle: [CatalogStore.years(g.sets), plural(g.sets.count, "set")].compactMap { $0 }.joined(separator: " · "))
                             .padding(.top, g.id == groups.first?.id ? 10 : 20).id(g.id)

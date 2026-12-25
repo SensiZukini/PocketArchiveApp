@@ -104,20 +104,16 @@ private struct ZoomPane: View {
     let link: ZoomLink
     @Binding var close: Bool
     @Environment(AppModel.self) private var app
-    @State private var image: UIImage?
+    @State private var shown = LoadedPicture()
     var body: some View {
         GeometryReader { g in
-            if let image { ZoomPicture(image: image, rest: g.size, label: [card.title, card.number].compactMap { $0 }.joined(separator: ", "), link: link, onClose: { close = $0 }) }
-            else { CardPicture(card: card, maxPixel: 700) }
+            // The same picture twice, small and then large: nothing to fade between.
+            if let image = shown.image { ZoomPicture(image: image, rest: g.size, label: [card.title, card.number].compactMap { $0 }.joined(separator: ", "), link: link, onClose: { close = $0 }).transition(.identity) }
+            else { CardPicture(card: card, maxPixel: 700).transition(.identity) }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit).frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .task(id: card.id) {
-            image = nil
-            guard card.imageExact, let url = app.catalog?.imageURL(card.imageID) else { return }
-            let loaded = await ImageLoader.shared.image(at: url, maxPixel: 2400, card: true)
-            if !Task.isCancelled { image = loaded }
-        }
+        .loads(card.imageExact ? app.catalog?.imageURL(card.imageID).map { PictureRequest(url: $0, maxPixel: 2400, form: .card) } : nil, into: $shown)
     }
 }
 

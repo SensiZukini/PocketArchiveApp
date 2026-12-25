@@ -44,13 +44,10 @@ struct PokedexView: View {
                     }
                 }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 3), spacing: 10) {
-                ForEach(shown) { s in
-                    NavigationLink(value: Route.species(s.dex)) { SpeciesTile(species: s, collected: have.contains(s.dex)) }
-                        .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
-                }
+            LongGrid(items: shown, columns: typeSize.isAccessibilitySize ? 2 : 3, spacing: 10, about: 120) { s in
+                NavigationLink(value: Route.species(s.dex)) { SpeciesTile(species: s, collected: have.contains(s.dex)) }
+                    .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
             }
-            .holdsPage(when: [shown.count, shown.first?.dex ?? 0])
             if shown.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
                     query = ""; region = 0; type = nil; collectedOnly = false
@@ -169,7 +166,7 @@ struct SpeciesView: View {
                 }
                 FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
             }
-            .navigationTitle(s.nameEN).navigationBarTitleDisplayMode(.inline)
+            .pageTitle(s.nameEN)
             .toolbar { GridMenu(album: true) }
             .task(id: model.scope) { hidden = model.gates.isOpen(.cameos) ? catalog.cameoCards(dex: dex, scope: model.scope).count : 0 }
         } else {
@@ -189,7 +186,7 @@ struct SpeciesView: View {
             .frame(width: 148, height: 148)
             VStack(alignment: .leading, spacing: 3) {
                 Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet)
-                Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.5)
+                Lettering(s.nameEN, .hero).lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader).pageHeading()
                 Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7)
                 if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.7) }
                 ViewThatFits(in: .horizontal) {
@@ -247,12 +244,7 @@ struct PrintingExplorerView: View {
                                message: query.isEmpty ? "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese."
                                                       : "Try the English or Japanese name, the set, or the number printed on the card.")
             } else {
-                RowPanel(long: true) {
-                    ForEach(results) { c in
-                        NavigationLink(value: Screen.printings(c)) { CardRow(card: c) }.buttonStyle(.plain)
-                        if c != results.last { RowDivider(inset: 74) }
-                    }
-                }
+                LongPanel(items: results) { c in NavigationLink(value: Screen.printings(c)) { CardRow(card: c) }.buttonStyle(.plain) }
                 if results.count >= 200 { Note("These are the first 200. Add the set or the number to find the others.") }
             }
         }

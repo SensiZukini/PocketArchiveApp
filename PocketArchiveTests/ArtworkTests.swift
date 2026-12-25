@@ -237,6 +237,17 @@ final class ArtStoreTests: XCTestCase {
         go.signal(); wait(for: [over], timeout: 20)
     }
 
+    func testAFanShowsDifferentPictures() {
+        func card(_ n: Int, _ painting: String?, picture: Bool = true, type: String = "pokemon") -> Card {
+            Card(id: "english/a/\(n)", setID: "english/a", language: .en, name: "\(n)", englishName: "\(n)", number: "\(n)", rarity: nil, cardType: type, credit: nil, paintingID: painting,
+                 defaultVariant: nil, imageID: "\(n)", imageVariant: nil, imageExact: picture)
+        }
+        func numbers(_ c: [Card]) -> [Int] { c.compactMap { Int($0.name) } }
+        XCTAssertEqual(numbers([card(1, "p"), card(2, "p"), card(3, "q"), card(4, "e", type: "energy"), card(5, nil, picture: false), card(6, nil), card(7, "r")].faces()), [1, 3, 6], "one printing of each artwork")
+        XCTAssertEqual(numbers([card(1, "p", picture: false), card(2, "e", type: "energy"), card(3, "p"), card(4, "e", type: "energy")].faces()), [3, 2], "no artwork twice, and an Energy card only for want of others")
+        XCTAssertEqual(numbers([card(1, nil, picture: false), card(2, nil, picture: false)].faces()), [1, 2]); XCTAssertEqual([Card]().faces(), [])
+    }
+
     func testNamesOfWhatWasAskedFor() {
         XCTAssertEqual(ArtQuery(names: ["beach", "sky", "moon"]), ArtQuery(scenes: ["beach", "moon"], colors: ["sky"]))
         XCTAssertEqual(ArtQuery(scenes: ["beach"], colors: ["blue"], tone: .vivid).title { _ in "Beach" }, "Beach, blue, vivid"); XCTAssertEqual(ArtQuery().title { _ in nil }, "All artwork")

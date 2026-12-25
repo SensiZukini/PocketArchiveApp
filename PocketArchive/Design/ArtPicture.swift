@@ -10,19 +10,13 @@ struct ArtPicture: View {
     var maxPixel: CGFloat = 640
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var image: UIImage?
+    @State private var shown = LoadedPicture()
 
     var body: some View {
         theme.well
-            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }
+            .overlay { if let image = shown.image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }
             .clipped()
-            .task(id: card.imageID) {
-                image = nil
-                guard let url = model.catalog?.imageURL(card.imageID) else { return }
-                let loaded = await ImageLoader.shared.artwork(at: url, crop: crop, maxPixel: maxPixel)
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.18)) { image = loaded }
-            }
+            .loads(model.catalog?.imageURL(card.imageID).map { PictureRequest(url: $0, maxPixel: maxPixel, form: .artwork(crop)) }, into: $shown)
             .accessibilityHidden(true)
     }
 }
@@ -107,7 +101,10 @@ struct ArtTile: View {
     var picked = false
     var wholeCards = false
     var named = true
+    var lines = CaptionLines()
     @Environment(\.theme) private var theme
+    /// How much of a named tile stands under its picture.
+    static func caption(_ lines: CaptionLines) -> CGFloat { 5 + lines.label }
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Group { if wholeCards || art.crop == nil { CardPicture(card: art.card, maxPixel: 560) } else { ArtFrame(card: art.card, crop: art.crop, maxPixel: 600, radius: 12) } }
@@ -121,7 +118,7 @@ struct ArtTile: View {
                     Spacer(minLength: 0)
                     if art.printings > 1 { Label("\(art.printings)", systemImage: "square.on.square").labelStyle(TightLabel()).font(.caption2.monospacedDigit()).foregroundStyle(.quiet).fixedSize() }
                 }
-                .padding(.horizontal, 2)
+                .padding(.horizontal, 2).frame(height: lines.label)
             }
         }
         .contentShape(Rectangle())
@@ -140,62 +137,30 @@ private struct TightLabel: LabelStyle {
 struct ArtWall<Tile: View>: View {
     let arts: [Art]
     var wholeCards = false
+    /// The tiles have a name under them.
+    var named = true
     @ViewBuilder let tile: (Art) -> Tile
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
+    private var lines = CaptionLines()
+    @State private var plan = LastAnswer<Question, WallPlan>()
+
+    private struct Question: Equatable { let arts: [Art], goal: Double, wholeCards: Bool, caption: Double }
+
+    init(arts: [Art], wholeCards: Bool = false, named: Bool = true, @ViewBuilder tile: @escaping (Art) -> Tile) {
+        self.arts = arts; self.wholeCards = wholeCards; self.named = named; self.tile = tile
+    }
 
     var body: some View {
         // How wide a row is for its height: two wide pictures, or three upright ones, at the medium card size.
         let goal = typeSize.isAccessibilitySize ? 1.2 : theme.density == .large ? 1.55 : theme.density == .regular ? 2.35 : 3.1
-        let rows = Self.rows(arts, goal: goal) { wholeCards ? 63.0 / 88 : $0.crop?.aspect ?? 63.0 / 88 }
-        let full = wholeCards ? rows.first?.aspects ?? [] : []        // cards are all one size, also in a short last row
-        LazyVStack(alignment: .leading, spacing: 14) {
-            ForEach(rows) { row in
-                JustifiedRow(aspects: row.aspects, like: full.count > row.aspects.count ? full : row.aspects, goal: goal) { ForEach(row.arts) { tile($0) } }
-            }
-        }
-        .holdsPage(when: [Double(arts.count), Double(arts.first?.id ?? 0), wholeCards ? -goal : goal])
+        let asked = Question(arts: arts, goal: goal, wholeCards: wholeCards, caption: named ? ArtTile.caption(lines) : 0)
+        Wall(items: arts, plan: plan.to(asked) { Self.plan(asked) }, tile: tile)
     }
 
-    struct Line: Identifiable { let arts: [Art]; let aspects: [Double]; var id: Int { arts[0].id } }
-
-    /// Breaks the pictures into rows as close to `goal` as they come, in reading order.
-    static func rows(_ arts: [Art], goal: Double, aspect: (Art) -> Double) -> [Line] {
-        var out: [Line] = [], row: [Art] = [], widths: [Double] = [], sum = 0.0
-        func close() { if !row.isEmpty { out.append(Line(arts: row, aspects: widths)) }; row = []; widths = []; sum = 0 }
-        for a in arts {
-            let w = aspect(a)
-            if sum > 0 && sum + w > goal && goal - sum < sum + w - goal { close() }
-            row.append(a); widths.append(w); sum += w
-            if sum >= goal { close() }
-        }
-        close()
-        return out
-    }
-}
-
-/// Pictures side by side at one height, together exactly as wide as the page. A row that isn't full keeps to its size.
-struct JustifiedRow: Layout {
-    let aspects: [Double]
-    /// The row it is as tall as: itself, or a full one.
-    let like: [Double]
-    var goal: Double
-    var spacing: CGFloat = 8
-
-    private func height(_ width: CGFloat) -> CGFloat {
-        (width - spacing * CGFloat(max(like.count - 1, 0))) / max(like.reduce(0, +), goal * 0.72)
-    }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 360, h = height(width)
-        let tallest = zip(subviews, aspects).map { v, a in v.sizeThatFits(ProposedViewSize(width: h * a, height: nil)).height }.max() ?? 0
-        return CGSize(width: width, height: tallest)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let h = height(bounds.width)
-        var x = bounds.minX
-        for (v, a) in zip(subviews, aspects) {
-            v.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: h * a, height: nil))
-            x += h * a + spacing
-        }
+    private static func plan(_ q: Question) -> WallPlan {
+        let card = 63.0 / 88
+        if q.wholeCards { return .grid(Array(repeating: q.caption, count: q.arts.count), columns: Int((q.goal / card).rounded()), shape: card, gap: 8, between: 14) }
+        return .album(q.arts.map { $0.crop?.aspect ?? card }, goal: q.goal, caption: q.caption, gap: 8, between: 14)
     }
 }

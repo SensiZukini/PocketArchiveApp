@@ -89,10 +89,10 @@ struct ProfileHome: View {
         .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 58).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 
-    /// The first three different cards, in the order given.
+    /// The first cards in the order given, enough for a hand of different ones.
     private func newest(_ ids: [String]) -> [Card] {
         var first: [String] = []
-        for id in ids where !first.contains(id) { first.append(id); if first.count == 3 { break } }
+        for id in ids where !first.contains(id) { first.append(id); if first.count == 24 { break } }
         return app.catalog?.cards(ids: first) ?? []
     }
 
@@ -105,7 +105,7 @@ struct ProfileHome: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Lettering(title, .section).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(detail).font(.footnote).foregroundStyle(.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                    Text(detail).font(.footnote).foregroundStyle(.quiet).lineLimit(2, reservesSpace: !typeSize.isAccessibilitySize).multilineTextAlignment(.leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).surface(padding: 14).contentShape(Rectangle())
@@ -332,7 +332,7 @@ struct ImageHealthView: View {
                     SectionHeader(title: "Cards")
                     VStack(alignment: .leading, spacing: 14) {
                         ProgressRow(title: "With a picture of that exact card", have: h.cardsExact, total: h.cards)
-                        Note("\(plural(h.cards - h.cardsExact, "card has", "cards have")) no picture published by the source.")
+                        Note(h.cards == h.cardsExact ? "Every card has one." : "\(plural(h.cards - h.cardsExact, "card has", "cards have")) no picture published by the source.")
                     }
                     .surface()
                 }
@@ -340,7 +340,9 @@ struct ImageHealthView: View {
                     SectionHeader(title: "Versions")
                     VStack(alignment: .leading, spacing: 14) {
                         ProgressRow(title: "With their own picture", have: h.variantsExact, total: h.variants)
-                        Note("\(h.variantsNoSource.formatted()) have no picture at the source. For \(h.variantsBorrowed.formatted()) the source only reuses another version's picture.")
+                        Note(h.variants == h.variantsExact ? "Every version has one." : [
+                            h.variantsNoSource > 0 ? "\(plural(h.variantsNoSource, "version has", "versions have")) no picture at the source." : nil,
+                            h.variantsBorrowed > 0 ? "For \(h.variantsBorrowed.formatted()) the source only reuses another version's picture." : nil].compactMap { $0 }.joined(separator: " "))
                     }
                     .surface()
                 }

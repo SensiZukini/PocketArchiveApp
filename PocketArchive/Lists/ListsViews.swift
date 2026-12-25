@@ -32,7 +32,7 @@ struct ListsHome: View {
                 let cards = l.cards(in: model.catalog, scope: model.scope, holdings: holdings)
                 let have = cards.filter { owned[$0.id] != nil }.count
                 NavigationLink(value: Screen.list(l)) {
-                    ListRow(name: l.name, detail: cards.isEmpty ? l.kind.title : "\(have) of \(cardCount(cards.count)) collected", cards: Array(cards.prefix(3)), empty: "list.bullet",
+                    ListRow(name: l.name, detail: cards.isEmpty ? l.kind.title : "\(have) of \(cardCount(cards.count)) collected", cards: cards, empty: "list.bullet",
                             progress: cards.isEmpty ? nil : Double(have) / Double(cards.count), menu: true)
                 }
                 .buttonStyle(.pressable)
@@ -56,7 +56,7 @@ struct ListsHome: View {
         } message: { _ in Text("The cards stay in your collection and binders.") }
     }
 
-    private func first(_ ids: [String]) -> [Card] { model.catalog?.cards(ids: Array(ids.prefix(3))) ?? [] }
+    private func first(_ ids: [String]) -> [Card] { model.catalog?.cards(ids: Array(ids.prefix(24))) ?? [] }
 }
 
 /// One list, whatever kind it is: a few of its cards, its name, and how far along it is.

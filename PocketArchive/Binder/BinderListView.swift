@@ -32,11 +32,7 @@ struct BinderListView: View {
                                message: "Lay out a set, a favorite Pokémon or everything by one illustrator in pockets, then fill it. Binders only arrange cards. They never change your collection.",
                                action: "New binder") { creating = true }
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 28) {
-                    ForEach(binders) { b in shelfItem(b, status) }
-                }
-                .holdsPage(when: binders.count)
-                .padding(.top, 6)
+                LongGrid(items: binders, columns: 2, spacing: 18, between: 28, about: 230) { b in shelfItem(b, status) }.padding(.top, 6)
             }
         }
         .navigationTitle("Binders").navigationBarTitleDisplayMode(.large)

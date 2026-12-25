@@ -338,3 +338,19 @@ enum Variety {
         }
     }
 }
+
+extension Sequence<Card> {
+    /// A few of these cards to stand for all of them: the first ones, each with another artwork. One without a picture, or an
+    /// Energy card, only where there is nothing else.
+    func faces(_ most: Int = 3) -> [Card] {
+        var seen = Set<String>(), out: [Card] = [], rest: [Card] = []
+        for c in self {
+            if c.imageExact && c.cardType != "energy" {
+                if seen.insert(CatalogStore.artKey(c)).inserted { out.append(c) }
+                if out.count == most { return out }
+            } else if rest.count < 60 { rest.append(c) }
+        }
+        for c in rest.filter(\.imageExact) + rest.filter({ !$0.imageExact }) where out.count < most && seen.insert(CatalogStore.artKey(c)).inserted { out.append(c) }
+        return out
+    }
+}

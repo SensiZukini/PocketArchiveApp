@@ -126,6 +126,7 @@ struct SpreadComposer: View {
     @State private var panel = Panel.cards
     @State private var choosingSource = false
     @State private var finding = false
+    @State private var found: PocketRef?
     @State private var reviewing = false
     @State private var inspecting = false
     @State private var leaving = false
@@ -159,7 +160,7 @@ struct SpreadComposer: View {
         .task(id: Ask(source: m.draft.source, scope: app.scope, onlyMine: onlyMine, owned: holdings.count, pages: m.isRearranging ? m.refs.count : 0)) { await gather() }
         .task(id: Fit(at: m.selected, layout: m.layout, count: m.pool?.count ?? -1)) { await m.sortDrawer() }
         .sheet(isPresented: $choosingSource) { SpreadSourceSheet(current: m.draft.source, seed: m.draft.seed.isEmpty ? nil : (m.draft.seedTitle, m.draft.seed.count), filled: !m.refs.isEmpty) { m.use($0) } }
-        .sheet(isPresented: $finding) { CardPickerSheet { ref in Task { await meet([ref]); if !m.place(ref) { full = true } } } }
+        .sheet(isPresented: $finding, onDismiss: putFound) { CardPickerSheet { found = $0 } }
         .sheet(isPresented: $reviewing) { SpreadReview(m: m, status: status) { save(m.draft); m.forget() } }
         .sheet(item: $peek) { SpreadPeek(card: $0) }
         .fullScreenCover(isPresented: $inspecting) { SpreadInspect(m: m, status: status) }
@@ -290,6 +291,13 @@ struct SpreadComposer: View {
         guard let catalog = app.catalog else { return }
         let status = PocketStatusResolver(holdings: holdings, wishes: wishes, catalog: catalog)
         m.learn(await Task.detached(priority: .userInitiated) { catalog.spreadCards(refs, owned: status.isOwned) }.value)
+    }
+
+    /// The card chosen in the picker goes to its pocket once the picker is gone: an alert shown while a sheet still closes gets lost.
+    private func putFound() {
+        guard let ref = found else { return }
+        found = nil
+        Task { await meet([ref]); if !m.place(ref) { full = true } }
     }
 
     private func gather() async {

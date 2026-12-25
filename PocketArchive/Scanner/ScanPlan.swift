@@ -32,7 +32,7 @@ struct ScanPlan: Equatable {
 
         var address: SlotAddress? { switch self { case .waiting(let a), .pocket(let a, _): a; case .tray: nil } }
     }
-    struct Step: Hashable { let copy: Copy; let ref: PocketRef; let place: Place }
+    struct Step: Hashable, Identifiable { let copy: Copy; let ref: PocketRef; let place: Place; var id: Copy { copy } }
     /// One copy as the binder records it.
     struct Card {
         let copy: Copy

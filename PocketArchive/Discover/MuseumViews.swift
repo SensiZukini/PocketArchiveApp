@@ -84,11 +84,11 @@ struct YearView: View {
     var body: some View {
         let sets = model.catalog?.sets(year: year, scope: model.scope) ?? []
         PageColumn(spacing: 18) {
-            HStack(alignment: .firstTextBaseline) { Lettering(year, .hero); Spacer(); ScopePicker() }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 12) { ForEach(sets) { SetTile(set: $0) } }
+            HStack(alignment: .firstTextBaseline) { Lettering(year, .hero).accessibilityAddTraits(.isHeader).pageHeading(); Spacer(); ScopePicker() }
+            SetGrid(sets: sets)
             if sets.isEmpty { EmptyStateView(symbol: "calendar", title: "No sets that year", message: "None in the chosen language.") }
         }
-        .navigationTitle(year).navigationBarTitleDisplayMode(.inline)
+        .pageTitle(year)
     }
 }
 
@@ -105,23 +105,20 @@ private struct ReleasesSection: View {
                 Button { category = nil } label: { Chip(title: "All", selected: category == nil) }.buttonStyle(.pressable)
                 ForEach(cats) { c in Button { category = c.id } label: { Chip(title: "\(c.label) \(c.count)", selected: category == c.id) }.buttonStyle(.pressable) }
             }
-            RowPanel(long: true) {
-                ForEach(rows) { d in
-                    NavigationLink(value: Route.distribution(d.id)) {
-                        HStack(spacing: 14) {
-                            Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet).frame(width: 42, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(d.name).font(.body.weight(.medium)).multilineTextAlignment(.leading)
-                                Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.quiet)
-                            }
-                            Spacer(minLength: 6)
-                            ChevronMark()
+            LongPanel(items: rows, inset: 72) { d in
+                NavigationLink(value: Route.distribution(d.id)) {
+                    HStack(spacing: 14) {
+                        Text(d.year ?? "–").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet).frame(width: 42, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.name).font(.body.weight(.medium)).multilineTextAlignment(.leading)
+                            Text(cardCount(d.cardCount)).font(.footnote).foregroundStyle(.quiet)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
+                        Spacer(minLength: 6)
+                        ChevronMark()
                     }
-                    .buttonStyle(.plain)
-                    if d != rows.last { RowDivider(inset: 72) }
+                    .padding(.horizontal, 16).padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
             if more { Note("Showing the 300 most recent. Pick a category to narrow.") }
         }
@@ -138,12 +135,12 @@ struct DistributionView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text([catalog.vocab("distribution", d.category)?.label ?? d.category, d.year.map { "first appeared \($0)" }].compactMap { $0 }.joined(separator: " · "))
                         .font(.eyebrow).foregroundStyle(.quiet)
-                    Lettering(d.name, .title)
+                    Lettering(d.name, .title).accessibilityAddTraits(.isHeader).pageHeading()
                     if let t = d.description, !t.isEmpty { ExpandableText(text: t, lines: 4) }
                 }
                 FilteredCards(cards: cards, scoped: false)
             }
-            .navigationTitle(d.name).navigationBarTitleDisplayMode(.inline)
+            .pageTitle(d.name)
             .toolbar { GridMenu(album: true) }
         } else {
             EmptyStateView(symbol: "shippingbox.fill", title: "Not found", message: id)
@@ -167,7 +164,7 @@ private struct ExhibitsSection: View {
                             Text(cardCount(c.count)).font(.footnote.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        CardFan(cards: model.catalog?.cards(ids: (model.catalog?.collectionItems(c.id) ?? []).prefix(3).map(\.cardID)) ?? [], width: 58)
+                        CardFan(cards: model.catalog?.cards(ids: (model.catalog?.collectionItems(c.id) ?? []).prefix(24).map(\.cardID)) ?? [], width: 58)
                     }
                     .surface().contentShape(Rectangle())
                 }
@@ -188,7 +185,7 @@ struct CuratedView: View {
         PageColumn(light: model.catalog.flatMap { c in first.map { PageLight.card($0, c, height: 420) } }) {
             if let col {
                 VStack(alignment: .leading, spacing: 10) {
-                    Lettering(col.title, .hero)
+                    Lettering(col.title, .hero).accessibilityAddTraits(.isHeader).pageHeading()
                     Text(col.description).font(.callout).foregroundStyle(.quiet)
                     if !col.coverage.isEmpty { Note(col.coverage) }
                 }
@@ -200,7 +197,7 @@ struct CuratedView: View {
                 }
             }
         }
-        .navigationTitle(col?.title ?? "Exhibit").navigationBarTitleDisplayMode(.inline)
+        .pageTitle(col?.title ?? "Exhibit")
         .toolbar { GridMenu(album: true) }
     }
 }
@@ -217,11 +214,8 @@ private struct ErrorsSection: View {
             }
             if rows.isEmpty { EmptyStateView(symbol: "exclamationmark.triangle.fill", title: "No documented errors", message: "None in the chosen language.") }
             else {
-                RowPanel(long: true) {
-                    ForEach(rows) { r in
-                        NavigationLink(value: Route.card(r.card.id)) { CardRow(card: r.card, detail: r.errors.joined(separator: " · ")) }.buttonStyle(.plain)
-                        if r != rows.last { RowDivider(inset: 74) }
-                    }
+                LongPanel(items: rows) { r in
+                    NavigationLink(value: Route.card(r.card.id)) { CardRow(card: r.card, detail: r.errors.joined(separator: " · ")) }.buttonStyle(.plain)
                 }
             }
         }

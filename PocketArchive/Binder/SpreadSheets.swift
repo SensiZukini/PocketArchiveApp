@@ -60,7 +60,7 @@ struct SpreadStart: View {
         PaperNavigationStack {
             PageColumn(spacing: 24) {
                 HStack(spacing: 16) {
-                    CardFan(cards: Array(seed.cards.prefix(3)), width: 54)
+                    CardFan(cards: seed.cards, width: 54)
                     VStack(alignment: .leading, spacing: 2) {
                         Lettering("Where should it go?", .section)
                         Text("\(cardCount(seed.cards.count)) from \(seed.title) to choose from").font(.subheadline).foregroundStyle(.quiet)
@@ -202,25 +202,23 @@ struct SpreadChooser: View {
         let l = binder.layout
         PageColumn(spacing: 18) {
             Button { pick(nil) } label: { Label("Two new pages at the end", systemImage: "plus") }.buttonStyle(.softPill).accessibilityIdentifier("spread-new-pages")
-            LazyVStack(spacing: 14) {
-                ForEach(BinderEngine.spreads(l.pages.count, firstLeft: binder.firstPageLeft)) { s in
-                    Button { pick(s.pages.first) } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            OpenBinder(pages: s.pages.map { l.pages[$0] }, spread: s, small: true) { _, slot in
-                                SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true, maxPixel: 120)
-                            }
-                            .frame(maxHeight: 170)
-                            HStack {
-                                Text(s.title).font(.subheadline.weight(.semibold))
-                                Spacer()
-                                Text(cardCount(s.pages.reduce(0) { $0 + l.pages[$1].slots.filter { $0.ref != nil }.count })).font(.footnote).foregroundStyle(.quiet)
-                                ChevronMark()
-                            }
+            LongGrid(items: BinderEngine.spreads(l.pages.count, firstLeft: binder.firstPageLeft), spacing: 14, about: 230) { s in
+                Button { pick(s.pages.first) } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        OpenBinder(pages: s.pages.map { l.pages[$0] }, spread: s, small: true) { _, slot in
+                            SpreadPocket(slot: slot, card: slot.ref.flatMap { app.catalog?.card($0.cardID) }, plain: true, maxPixel: 120)
                         }
-                        .foregroundStyle(.primary).surface(padding: 14)
+                        .frame(maxHeight: 170)
+                        HStack {
+                            Text(s.title).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(cardCount(s.pages.reduce(0) { $0 + l.pages[$1].slots.filter { $0.ref != nil }.count })).font(.footnote).foregroundStyle(.quiet)
+                            ChevronMark()
+                        }
                     }
-                    .buttonStyle(.pressable).accessibilityElement(children: .ignore).accessibilityLabel(s.title).accessibilityAddTraits(.isButton)
+                    .foregroundStyle(.primary).surface(padding: 14)
                 }
+                .buttonStyle(.pressable).accessibilityElement(children: .ignore).accessibilityLabel(s.title).accessibilityAddTraits(.isButton)
             }
         }
         .navigationTitle(binder.name).navigationBarTitleDisplayMode(.inline)
@@ -446,6 +444,7 @@ struct SpreadSourceSheet: View {
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     @Query(sort: \UserList.createdAt) private var lists: [UserList]
     @State private var query = ArtQuery()
+    @State private var begun = false
     @State private var dex = ""
     @State private var artist = ""
 
@@ -497,7 +496,10 @@ struct SpreadSourceSheet: View {
             }
             .onChange(of: dex) { if let d = Int(dex) { pick(.species(d)); dismiss() } }
             .onChange(of: artist) { if !artist.isEmpty { pick(.artist(artist)); dismiss() } }
-            .onAppear { if case .art(let q) = current { query = q } }
+            .onAppear {   // also comes when one goes back from the illustrators
+                if !begun, case .art(let q) = current { query = q }
+                begun = true
+            }
         }
     }
 

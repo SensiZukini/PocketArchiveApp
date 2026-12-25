@@ -29,15 +29,12 @@ struct WishlistView: View {
                     EmptyStateView(symbol: "star.fill", title: stateFilter == "fulfilled" ? "None found yet" : "Nothing here", message: "No entry matches these filters.",
                                    action: "Show everything") { stateFilter = "all"; language = "all"; kind = "all" }
                 } else {
-                    RowPanel(long: true) {
-                        ForEach(shown) { w in
-                            NavigationLink(value: Screen.wish(w)) { WishRow(entry: w) }.buttonStyle(.plain).accessibilityIdentifier("wish-row")
-                                .contextMenu {
-                                    Button(w.state == .wanted ? "Mark as found" : "Mark as wanted again", systemImage: w.state == .wanted ? "checkmark.circle" : "star") { withAnimation { w.toggle() } }
-                                    Button("Remove…", systemImage: "trash", role: .destructive) { removing = w }
-                                }
-                            if w != shown.last { RowDivider(inset: 74) }
-                        }
+                    LongPanel(items: shown) { w in
+                        NavigationLink(value: Screen.wish(w)) { WishRow(entry: w) }.buttonStyle(.plain).accessibilityIdentifier("wish-row")
+                            .contextMenu {
+                                Button(w.state == .wanted ? "Mark as found" : "Mark as wanted again", systemImage: w.state == .wanted ? "checkmark.circle" : "star") { withAnimation { w.toggle() } }
+                                Button("Remove…", systemImage: "trash", role: .destructive) { removing = w }
+                            }
                     }
                 }
             }
@@ -109,7 +106,7 @@ struct CameTrue: View {
     var body: some View {
         let mine = app.catalog.map { WishMatcher.cameTrue(wanted, holdings, catalog: $0) } ?? []
         if !mine.isEmpty {
-            let cards = app.catalog?.cards(ids: mine.compactMap(\.cardID)) ?? []
+            let cards = (app.catalog?.cards(ids: mine.compactMap(\.cardID)) ?? []).faces()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
                     if !cards.isEmpty { CardFan(cards: cards, width: 40).frame(width: cards.count > 1 ? 84 : 50, height: 62) }

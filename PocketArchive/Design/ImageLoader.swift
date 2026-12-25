@@ -5,13 +5,23 @@ import Accelerate
 /// Lazy, downsampled, bounded-cache image loading. AVIF decodes natively via ImageIO (iOS 16+).
 actor ImageLoader {
     static let shared = ImageLoader()
-    private let cache: NSCache<NSString, UIImage> = {
+    private nonisolated(unsafe) let cache: NSCache<NSString, UIImage> = {   // may be asked from any thread
         let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 96 * 1024 * 1024; return c
     }()
 
+    func picture(_ p: PictureRequest) async -> UIImage? {
+        switch p.form {
+        case .whole: await image(at: p.url, maxPixel: p.maxPixel)
+        case .card: await image(at: p.url, maxPixel: p.maxPixel, card: true)
+        case .artwork(let crop): await artwork(at: p.url, crop: crop, maxPixel: p.maxPixel)
+        }
+    }
+    /// A picture that is in memory, without waiting.
+    nonisolated func ready(_ p: PictureRequest) -> UIImage? { cache.object(forKey: p.key) }
+
     /// `card` gives the picture a card's round corners. They are part of the bitmap, so nothing has to mask it on screen.
     func image(at url: URL, maxPixel: CGFloat, card: Bool = false) async -> UIImage? {
-        let key = "\(url.path)@\(Int(maxPixel))\(card ? "c" : "")" as NSString
+        let key = PictureRequest(url: url, maxPixel: maxPixel, form: card ? .card : .whole).key
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
         let opts: [CFString: Any] = [kCGImageSourceShouldCache: false]
@@ -31,7 +41,7 @@ actor ImageLoader {
 
     /// Only the illustration of a card's picture, as its own small bitmap.
     func artwork(at url: URL, crop: Crop, maxPixel: CGFloat) async -> UIImage? {
-        let key = "\(url.path)@\(Int(maxPixel))a" as NSString
+        let key = PictureRequest(url: url, maxPixel: maxPixel, form: .artwork(crop)).key
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
         guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
@@ -93,6 +103,59 @@ actor ImageLoader {
     }
 }
 
+/// A picture as a view needs it.
+struct PictureRequest: Hashable {
+    enum Form: Hashable { case whole, card, artwork(Crop) }   // as it is, with a card's round corners, or a card's illustration alone
+    let url: URL
+    let maxPixel: CGFloat
+    var form = Form.whole
+    /// What it is kept under in memory.
+    var key: NSString {
+        let mark = switch form { case .whole: ""; case .card: "c"; case .artwork: "a" }
+        let name = "\(url.path)@\(Int(maxPixel))\(mark)"
+        return name as NSString
+    }
+    /// The same picture, in another size perhaps.
+    func shows(_ p: PictureRequest) -> Bool { url == p.url && form == p.form }
+}
+
+/// What a view shows, and which picture that is.
+struct LoadedPicture {
+    var image: UIImage?
+    var of: PictureRequest?
+    var failed = false
+}
+
+/// Loads a view's picture. One that is in memory is there from the first frame on. A page that comes back into view keeps the
+/// pictures it had: SwiftUI starts a view's tasks again then, and everything used to go blank and fade in once more.
+private struct Loads: ViewModifier {
+    let wanted: PictureRequest?
+    @Binding var shown: LoadedPicture
+    /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
+    let keeps: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if shown.of != wanted { atOnce() } }
+            .task(id: wanted) {
+                if shown.of == wanted && (shown.image != nil || wanted == nil) || atOnce() { return }
+                guard let wanted else { shown = LoadedPicture(); return }
+                if !keeps && shown.of?.shows(wanted) != true { shown = LoadedPicture() }
+                let loaded = await ImageLoader.shared.picture(wanted)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.18)) { shown = LoadedPicture(image: loaded, of: wanted, failed: loaded == nil) }
+            }
+    }
+    @discardableResult private func atOnce() -> Bool {
+        guard let wanted, let there = ImageLoader.shared.ready(wanted) else { return false }
+        shown = LoadedPicture(image: there, of: wanted)
+        return true
+    }
+}
+extension View {
+    func loads(_ wanted: PictureRequest?, into shown: Binding<LoadedPicture>, keeps: Bool = false) -> some View { modifier(Loads(wanted: wanted, shown: shown, keeps: keeps)) }
+}
+
 /// Why a card image is not shown; "missing from collection" is a different, separate state.
 enum ImageAbsence: String {
     case notPublished = "No image published by source"
@@ -135,31 +198,23 @@ struct CatalogImage: View {
     var explains = false
     /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
     var keeps = false
-    @State private var image: UIImage?
-    @State private var failed = false
+    @State private var shown = LoadedPicture()
     @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
-            if let image {
+            if let image = shown.image {
                 Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
-            } else if url != nil && !failed {
+            } else if url != nil && !shown.failed {
                 CardShape().fill(theme.well)
             } else {
-                CardSlip(energy: energy, number: number, reason: failed ? .notInstalled : absence, explains: explains).clipShape(CardShape())
+                CardSlip(energy: energy, number: number, reason: shown.failed ? .notInstalled : absence, explains: explains).clipShape(CardShape())
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
         .overlay(CardShape().strokeBorder(theme.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5))
-        .task(id: url) {
-            if !keeps || url == nil { image = nil }
-            failed = false
-            guard let url else { return }
-            let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel, card: true)
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.18)) { image = loaded; failed = loaded == nil }
-        }
-        .accessibilityHidden(image == nil)
+        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel, form: .card) }, into: $shown, keeps: keeps)
+        .accessibilityHidden(shown.image == nil)
     }
 }
 
@@ -198,17 +253,13 @@ struct CardSlip: View {
 struct FreeImage: View {
     let url: URL?
     var maxPixel: CGFloat = 400
-    @State private var image: UIImage?
+    @State private var shown = LoadedPicture()
     var body: some View {
         ZStack {
             Color.clear
-            if let image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
+            if let image = shown.image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
         }
-        .task(id: url) {
-            guard let url else { image = nil; return }
-            let loaded = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
-            withAnimation(.easeOut(duration: 0.18)) { image = loaded }
-        }
+        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel) }, into: $shown, keeps: true)
         .accessibilityHidden(true)
     }
 }

@@ -178,36 +178,33 @@ struct VersionTable: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "All versions", subtitle: "The colored part is where each one shines")
-            RowPanel(long: variants.count > 12) {
-                ForEach(variants) { v in
-                    let q = holdings.filter { $0.variantID == v.variantID }.reduce(0) { $0 + $1.quantity }
-                    let price = MarketPrice.main(prices[v.variantID] ?? [])
-                    HStack(spacing: 8) {
-                        Button { choose(v.variantID) } label: {
-                            HStack(spacing: 13) {
-                                FoilSwatch(foil: Foil(finish: v.finish), width: 30).overlay(alignment: .bottomTrailing) { if q > 0 { OwnedSeal(count: q, size: 17).offset(x: 6, y: 4) } }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(v.name).font(.body.weight(v.variantID == chosen ? .bold : .medium)).fixedSize(horizontal: false, vertical: true)
-                                    Text([v.editionLabel, v.finishLabel, v.stamp, v.distribution].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.footnote).foregroundStyle(.quiet)
-                                }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 4)
-                                if let price { Text(price.formatted(price.price)).font(.subheadline.weight(.semibold).monospacedDigit()) }
+            LongPanel(items: variants, inset: 59) { v in
+                let q = holdings.filter { $0.variantID == v.variantID }.reduce(0) { $0 + $1.quantity }
+                let price = MarketPrice.main(prices[v.variantID] ?? [])
+                HStack(spacing: 8) {
+                    Button { choose(v.variantID) } label: {
+                        HStack(spacing: 13) {
+                            FoilSwatch(foil: Foil(finish: v.finish), width: 30).overlay(alignment: .bottomTrailing) { if q > 0 { OwnedSeal(count: q, size: 17).offset(x: 6, y: 4) } }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(v.name).font(.body.weight(v.variantID == chosen ? .bold : .medium)).fixedSize(horizontal: false, vertical: true)
+                                Text([v.editionLabel, v.finishLabel, v.stamp, v.distribution].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.footnote).foregroundStyle(.quiet)
                             }
-                            .contentShape(Rectangle())
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 4)
+                            if let price { Text(price.formatted(price.price)).font(.subheadline.weight(.semibold).monospacedDigit()) }
                         }
-                        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(v.variantID == chosen ? .isSelected : [])
-                        Button { onAdd(v) } label: {
-                            Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(theme.well, in: Circle())
-                        }
-                        .buttonStyle(.pressable).hitTarget()
-                        .accessibilityLabel("Add \(v.name) to collection").accessibilityIdentifier("add-\(v.variantID)")
+                        .contentShape(Rectangle())
                     }
-                    .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 8)
-                    .background(v.variantID == chosen ? theme.well : .clear)
-                    if v != variants.last { RowDivider(inset: 59) }
+                    .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(v.variantID == chosen ? .isSelected : [])
+                    Button { onAdd(v) } label: {
+                        Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(theme.well, in: Circle())
+                    }
+                    .buttonStyle(.pressable).hitTarget()
+                    .accessibilityLabel("Add \(v.name) to collection").accessibilityIdentifier("add-\(v.variantID)")
                 }
+                .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 8)
+                .background(v.variantID == chosen ? theme.well : .clear)
             }
         }
     }
@@ -226,22 +223,20 @@ struct MarketLinks: View {
         let sites = sites(PriceService.queryValue("\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)"))
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Find one", subtitle: "Product pages are for the chosen version. Searches may include other printings.")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                ForEach(sites) { s in
-                    if let url = URL(string: s.url) {
-                        Link(destination: url) {
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(s.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
-                                    Text(s.detail).font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+            LongGrid(items: sites.filter { URL(string: $0.url) != nil }, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 10, about: 58) { s in
+                if let url = URL(string: s.url) {
+                    Link(destination: url) {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(s.detail).font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
                             }
-                            .surface(padding: 12).contentShape(Rectangle())
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
                         }
-                        .buttonStyle(.pressable)
+                        .surface(padding: 12).contentShape(Rectangle())
                     }
+                    .buttonStyle(.pressable)
                 }
             }
         }

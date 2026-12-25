@@ -90,6 +90,7 @@ struct ScanDestinationSheet: View {
     @Environment(\.dynamicTypeSize) private var type
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var creating = false
+    @State private var created: Binder?
     @State private var moving: Move?
     /// The binder that was chosen when this opened. It stands first; nothing changes places while one chooses.
     @State private var first: UUID?
@@ -122,7 +123,7 @@ struct ScanDestinationSheet: View {
         }
         .presentationDetents([.large])
         .sensoryFeedback(.selection, trigger: now)
-        .sheet(isPresented: $creating) { NewBinderSheet { b in go(ScanTarget(binder: b.id), b.name) } }
+        .sheet(isPresented: $creating, onDismiss: { if let b = created { created = nil; go(ScanTarget(binder: b.id), b.name) } }) { NewBinderSheet { created = $0 } }   // a question asked while a sheet still closes gets lost
         .confirmationDialog(one ? "Take the card you've scanned along?" : "Take the \(cardCount(session.basket.currentCount)) you've scanned along?", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible, presenting: moving) { m in
             Button("Yes, put \(one ? "it" : "them") into \(m.name)") { aim(m, taking: true) }
             Button(one ? "No, it waits where it is" : "No, they wait where they are") { aim(m, taking: false) }
@@ -427,14 +428,12 @@ struct ScanBinderReview: View {
     }
 
     private func list(_ title: String, _ note: String, _ steps: [ScanPlan.Step], _ p: ScanPlacing) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let items = Dictionary(session.basket.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: title, subtitle: note)
-            RowPanel(long: true) {
-                ForEach(steps, id: \.copy) { s in
-                    if let item = session.basket.items.first(where: { $0.id == s.copy.item }), let card = model.catalog?.card(item.cardID) {
-                        ScanCopyRow(item: item, step: s, card: card, words: p.words(s, model.catalog), basket: session.basket, onOpen: { editing = item }, onPocket: { pocketing = s.copy })
-                        if s.copy != steps.last?.copy { RowDivider(inset: 16) }
-                    }
+            LongPanel(items: steps.filter { s in items[s.copy.item].map { model.catalog?.card($0.cardID) != nil } ?? false }, inset: 16) { s in
+                if let item = items[s.copy.item], let card = model.catalog?.card(item.cardID) {
+                    ScanCopyRow(item: item, step: s, card: card, words: p.words(s, model.catalog), basket: session.basket, onOpen: { editing = item }, onPocket: { pocketing = s.copy })
                 }
             }
         }

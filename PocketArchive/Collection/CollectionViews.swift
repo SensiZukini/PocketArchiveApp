@@ -161,15 +161,9 @@ struct CollectionHome: View {
             if owned.isEmpty && !query.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass", title: "Not in your collection", message: "No card you own matches “\(query)”.")
             } else if asList {
-                RowPanel(long: true) {
-                    ForEach(owned) { o in
-                        ForEach(o.holdings) { h in
-                            NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
-                            if h.id != owned.last?.holdings.last?.id { RowDivider(inset: 74) }
-                        }
-                    }
+                LongPanel(items: owned.flatMap(\.holdings)) { h in
+                    NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain).accessibilityIdentifier("open-copy")
                 }
-                .holdsPage(when: owned.count)
             } else {
                 CardGrid(cards: owned.map(\.card))
             }
@@ -241,24 +235,21 @@ struct StartedSets: View {
     let sets: [SetProgress]
     @Environment(AppModel.self) private var model
     var body: some View {
-        RowPanel(long: true) {
-            ForEach(sets) { p in
-                NavigationLink(value: Route.set(p.id)) {
-                    HStack(spacing: 14) {
-                        ProgressRing(value: p.fraction, size: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Lettering(p.set.englishName, .row).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.quiet)
-                        }
-                        Spacer(minLength: 6)
-                        if model.hasLogo(p.set) { SetLogo(set: p.set, height: 34, maxPixel: 240).frame(width: 64) }
-                        ChevronMark()
+        LongPanel(items: sets, inset: 70) { p in
+            NavigationLink(value: Route.set(p.id)) {
+                HStack(spacing: 14) {
+                    ProgressRing(value: p.fraction, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Lettering(p.set.englishName, .row).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.quiet)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
+                    Spacer(minLength: 6)
+                    if model.hasLogo(p.set) { SetLogo(set: p.set, height: 34, maxPixel: 240).frame(width: 64) }
+                    ChevronMark()
                 }
-                .buttonStyle(.plain)
-                if p != sets.last { RowDivider(inset: 70) }
+                .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -522,22 +513,14 @@ struct QualityCenterView: View {
             if !needs.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "Choose a version", subtitle: "\(plural(needs.count, "copy", "copies")) where the exact printing isn't recorded yet")
-                    RowPanel(long: true) {
-                        ForEach(needs) { h in
-                            NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain)
-                            if h != needs.last { RowDivider(inset: 74) }
-                        }
-                    }
+                    LongPanel(items: needs) { h in NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain) }
                 }
             }
             if !unknown.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "Not in the installed catalog", subtitle: "Kept in your collection. A newer catalog pack may have them.")
-                    RowPanel(long: true) {
-                        ForEach(unknown) { h in
-                            NavigationLink(value: Screen.holding(h)) { RowLabel(title: h.cardID, value: h.quantity > 1 ? "×\(h.quantity)" : nil) }.buttonStyle(.plain)
-                            if h != unknown.last { RowDivider(inset: 16) }
-                        }
+                    LongPanel(items: unknown, inset: 16) { h in
+                        NavigationLink(value: Screen.holding(h)) { RowLabel(title: h.cardID, value: h.quantity > 1 ? "×\(h.quantity)" : nil) }.buttonStyle(.plain)
                     }
                 }
             }
@@ -622,12 +605,7 @@ struct ActivityLogView: View {
                 let list = days[day] ?? []
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: day.formatted(date: .long, time: .omitted))
-                    RowPanel(long: true) {
-                        ForEach(list) { e in
-                            row(e)
-                            if e != list.last { RowDivider(inset: 74) }
-                        }
-                    }
+                    LongPanel(items: list) { row($0) }
                 }
             }
         }
@@ -671,12 +649,7 @@ struct MissingPlannerView: View {
                 SectionHeader(title: "Worth upgrading", subtitle: "Copies in moderately played condition or worse")
                 if upgrades.isEmpty { Note("None. Every copy is in better shape than that.") }
                 else {
-                    RowPanel(long: true) {
-                        ForEach(upgrades) { h in
-                            NavigationLink(value: Route.card(h.cardID)) { HoldingRow(holding: h) }.buttonStyle(.plain)
-                            if h != upgrades.last { RowDivider(inset: 74) }
-                        }
-                    }
+                    LongPanel(items: upgrades) { h in NavigationLink(value: Route.card(h.cardID)) { HoldingRow(holding: h) }.buttonStyle(.plain) }
                 }
             }
         }

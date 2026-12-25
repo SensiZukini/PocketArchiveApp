@@ -10,26 +10,21 @@ struct LogoPicture<Fallback: View>: View {
     let url: URL?
     var maxPixel: CGFloat = 480
     @ViewBuilder let fallback: () -> Fallback
-    @State private var image: UIImage?
-    @State private var looked = false
+    @State private var shown = LoadedPicture()
     @Environment(\.theme) private var theme
     var body: some View {
         ZStack {
             // Many official logos are solid black: on a dark surface a thin light edge keeps them readable.
-            if let image {
+            if let image = shown.image {
                 Image(uiImage: image).resizable().scaledToFit()
                     .shadow(color: .white.opacity(theme.isDark ? 0.9 : 0), radius: 0.9)
                     .shadow(color: .white.opacity(theme.isDark ? 0.6 : 0), radius: 0.9)
                     .transition(.opacity)
             }
-            else if looked || url == nil { fallback() }
+            else if shown.failed || url == nil { fallback() }
             else { Color.clear }
         }
-        .task(id: url) {
-            guard let url else { image = nil; return }
-            let found = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
-            withAnimation(.easeOut(duration: 0.2)) { image = found; looked = true }
-        }
+        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel) }, into: $shown, keeps: true)
         .accessibilityHidden(true)
     }
 }
@@ -188,7 +183,7 @@ struct EraView: View {
                 VStack(spacing: 14) {
                     if model.hasLogo(era) { EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10) }
                     VStack(spacing: 3) {
-                        Lettering(era.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                        Lettering(era.title, .title).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).pageHeading()
                         if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.quiet) }
                         Text([era.language.label, era.years, plural(sets.count, "set")].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                     }
@@ -207,7 +202,7 @@ struct EraView: View {
                     Note("The catalog has no official logo for \(plural(without, "set")) here, so \(without == 1 ? "it shows its name" : "they show their names").")
                 }
             }
-            .navigationTitle(era.title).navigationBarTitleDisplayMode(.inline)
+            .pageTitle(era.title)
             .toolbar { SetOrderMenu(newestFirst: $newestFirst) }
             .accessibilityIdentifier("era-page")
         } else {
@@ -233,10 +228,9 @@ struct SetGrid: View {
     var progress: [String: SetProgress] = [:]
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-            ForEach(sets) { s in SetTile(set: s, have: progress[s.id]?.have ?? 0, total: progress[s.id]?.total ?? 0) }
+        LongGrid(items: sets, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 12, about: 170) { s in
+            SetTile(set: s, have: progress[s.id]?.have ?? 0, total: progress[s.id]?.total ?? 0)
         }
-        .holdsPage(when: sets.count)
     }
 }
 
@@ -246,6 +240,7 @@ struct SetTile: View {
     var have = 0
     var total = 0
     var logoHeight: CGFloat = 78
+    var lines = CaptionLines()
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
 
@@ -258,19 +253,19 @@ struct SetTile: View {
                     Lettering(set.englishName, .card).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).opacity(hasLogo ? 1 : 0).accessibilityHidden(!hasLogo)
                 }
                 .overlay { if !hasLogo { SetLogo(set: set, height: logoHeight + 34) } }   // the same height either way, so rows line up
-                VStack(spacing: 9) {
-                    HStack(spacing: 6) {
-                        Text([String(set.released.prefix(4)), set.cardCount.map(cardCount)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.65)
-                        if set.language == .ja { LanguageBadge(language: .ja) }
-                    }
+                // How many cards it has or, once you have some of them, how far along you are: one line, so that the tiles are one height.
+                HStack(spacing: 6) {
+                    let year = String(set.released.prefix(4))
                     if have > 0 {
-                        HStack(spacing: 8) {
-                            ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
-                            Text("\(have)/\(total)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet)
-                        }
+                        if !year.isEmpty { Text(year).font(.caption).foregroundStyle(.quiet).fixedSize() }
+                        ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
+                        Text("\(have)/\(total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).fixedSize()
+                    } else {
+                        Text([year, set.cardCount.map(cardCount) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.65)
                     }
+                    if set.language == .ja { LanguageBadge(language: .ja) }
                 }
+                .frame(height: lines.number)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 13)

@@ -431,10 +431,12 @@ struct ScanPrice: View {
     let variantID: String?
     @Environment(AppModel.self) private var model
     @State private var price: MarketPrice?
+    @State private var of = ""
     var body: some View {
+        let version = cardID + (variantID ?? "")
         Text(price.map { $0.formatted($0.price) } ?? " ").font(.system(.footnote, design: .rounded).weight(.bold)).monospacedDigit()
-            .task(id: cardID + (variantID ?? "")) {
-                price = nil
+            .task(id: version) {
+                if of != version { price = nil; of = version }
                 guard model.gates.isOpen(.prices), let variantID else { return }
                 price = await PriceService.shared.price(card: cardID, variant: variantID)
             }

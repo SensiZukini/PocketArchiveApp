@@ -59,7 +59,6 @@ struct PageColumn<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
                 .background(alignment: .top) { if let light { Backdrop(light: light) } }
-                .holdsTop()
         }
         .scrollDismissesKeyboard(.immediately)
     }
@@ -248,7 +247,13 @@ struct CardTile: View {
     var ghosted = false
     var showsName = true
     var maxPixel: CGFloat = 420
+    var lines = CaptionLines()
     @Environment(\.theme) private var theme
+
+    /// How much of a tile stands under its picture.
+    static func caption(_ card: Card, named: Bool, _ lines: CaptionLines) -> CGFloat {
+        named ? 7 + lines.name + (card.subtitle == nil ? 0 : 1 + lines.second) + 1 + lines.number : 5 + lines.number
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: showsName ? 7 : 5) {
@@ -257,13 +262,17 @@ struct CardTile: View {
                 .shadow(color: ghosted ? .clear : theme.shadow, radius: 5, y: 3)
                 .overlay(alignment: .bottomTrailing) { if owned > 0 { OwnedSeal(count: owned).offset(x: 5, y: 5) } }
             VStack(alignment: .leading, spacing: 1) {
-                if showsName { CardTitle(card: card) }
+                if showsName {
+                    Lettering(card.title, .card).lineLimit(1).frame(height: lines.name)
+                    if let second = card.subtitle { Text(second).font(.caption2).foregroundStyle(.quiet).lineLimit(1).frame(height: lines.second) }
+                }
                 HStack(spacing: 4) {
                     if let r = card.rarity { RarityMark(rarity: r) }
                     Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.quiet).lineLimit(1)
                     Spacer(minLength: 0)
                     if card.language == .ja && showsName { LanguageBadge(language: .ja) }
                 }
+                .frame(height: lines.number)
             }
             .opacity(ghosted ? 0.7 : 1)
         }
@@ -313,18 +322,23 @@ struct CardGrid: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("ghostMissing") private var ghostMissing = true
     @Environment(\.ownedCopies) private var owned
+    private var lines = CaptionLines()
+    @State private var plan = LastAnswer<Question, WallPlan>()
+
+    private struct Question: Equatable { let cards: [Card], columns: Int, density: Density, sizes: [CGFloat] }
+
+    init(cards: [Card], album: Bool = false) { self.cards = cards; self.album = album }
 
     var body: some View {
         let ghosting = album && ghostMissing && cards.contains { owned[$0.id] != nil }
-        let n = typeSize.isAccessibilitySize ? max(1, theme.density.columns - 1) : theme.density.columns
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: theme.density.spacing, alignment: .top), count: n), spacing: theme.density.spacing + 6) {
-            ForEach(cards) { c in
-                CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: theme.density.showsNames,
-                           maxPixel: theme.density == .large ? 620 : 420)
-            }
+        let density = theme.density, columns = typeSize.isAccessibilitySize ? max(1, density.columns - 1) : density.columns
+        let asked = Question(cards: cards, columns: columns, density: density, sizes: [lines.name, lines.second, lines.number])
+        Wall(items: cards, plan: plan.to(asked) {
+            .grid(cards.map { CardTile.caption($0, named: density.showsNames, lines) }, columns: columns, shape: 63.0 / 88, gap: density.spacing, between: density.spacing + 6)
+        }) { c in
+            CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
         }
-        .animation(.snappy, value: theme.density)
-        .holdsPage(when: [String(cards.count), cards.first?.id, String(n)])
+        .animation(.snappy, value: density)
     }
 }
 
@@ -349,7 +363,7 @@ struct CardFan: View {
     var width: CGFloat = 78
     @Environment(\.theme) private var theme
     var body: some View {
-        let hand = Array(cards.prefix(3))
+        let hand = cards.faces()
         ZStack {
             ForEach(Array(hand.enumerated()), id: \.element.id) { i, c in
                 let k = Double(i) - Double(hand.count - 1) / 2
@@ -401,12 +415,10 @@ extension View { func surface(padding: CGFloat = 16) -> some View { modifier(Sur
 
 /// Rows in one panel, separated by hairlines.
 struct RowPanel<Content: View>: View {
-    /// For lists that grow with the collection: rows and their pictures load as they scroll into view.
-    var long = false
     @ViewBuilder let content: () -> Content
     @Environment(\.theme) private var theme
     var body: some View {
-        Group { if long { LazyVStack(spacing: 0) { content() } } else { VStack(spacing: 0) { content() } } }
+        VStack(spacing: 0) { content() }
             .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
     }

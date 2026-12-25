@@ -633,12 +633,7 @@ struct CardPickerSheet: View {
                             EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
                                            message: source == .catalog ? "Type a name, a set or the number printed on the card, or some of each: “pikachu 151”." : "No card matches. Try another source or language.")
                         } else {
-                            RowPanel(long: true) {
-                                ForEach(list) { c in
-                                    row(c, on: there.contains(c.id))
-                                    if c != list.last { RowDivider(inset: 74) }
-                                }
-                            }
+                            LongPanel(items: list) { c in row(c, on: there.contains(c.id)) }
                             if source == .catalog && list.count >= Self.most { Note("These are the first \(Self.most). Add the set or the number to find the others.") }
                         }
                     }

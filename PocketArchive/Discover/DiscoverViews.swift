@@ -70,13 +70,9 @@ struct ArtistDirectoryView: View {
                     Spacer(minLength: 0)
                     ScopePicker()
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-                    ForEach(shown) { a in
-                        NavigationLink(value: Route.artist(a.id)) { ArtistTile(artist: a) }.buttonStyle(.pressable)
-                            .accessibilityIdentifier("artist-\(a.id)")
-                    }
+                LongGrid(items: shown, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 12, about: 150) { a in
+                    NavigationLink(value: Route.artist(a.id)) { ArtistTile(artist: a) }.buttonStyle(.pressable).accessibilityIdentifier("artist-\(a.id)")
                 }
-                .holdsPage(when: [shown.first?.id, String(shown.count)])
             }
             if loaded && shown.isEmpty { EmptyStateView(symbol: "paintbrush.pointed.fill", title: "No illustrator found", message: "Try part of the name, or another language.") }
         }
@@ -97,9 +93,9 @@ struct ArtistDirectoryView: View {
         // Someone with a body of work to look through; another person every day.
         let known = artists.filter { $0.cardCount >= 12 && $0.coverCardID != nil }
         let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
-        spotlight = (known.isEmpty ? nil : known[(day * 37) % known.count]).map { a in
-            (artist: a, cards: Array(catalog.cards(artist: a.id, scope: model.scope).filter(\.imageExact).reversed().prefix(3)))
-        }
+        spotlight = known.indices.lazy.map { known[(day * 37 + $0) % known.count] }
+            .map { a in (artist: a, cards: catalog.cards(artist: a.id, scope: model.scope).reversed().faces()) }
+            .first { $0.cards.count == 3 && $0.cards.allSatisfy { $0.imageExact && $0.cardType != "energy" } }
         loaded = true
     }
 
@@ -151,10 +147,10 @@ struct ArtistView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     let beside = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 18))
                     beside {
-                        CardFan(cards: Array(([cover].compactMap { $0 } + cards.filter { $0.id != cover?.id && $0.imageExact == (cover?.imageExact ?? false) }).prefix(3)), width: 82)
+                        CardFan(cards: [cover].compactMap { $0 } + cards, width: 82)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Illustrator").font(.eyebrow).foregroundStyle(.quiet)
-                            Lettering(a.name, .title).lineLimit(3).minimumScaleFactor(0.6)
+                            Lettering(a.name, .title).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).pageHeading()
                             if let years = a.years { Text(years).font(.subheadline).foregroundStyle(.quiet) }
                         }
                     }
@@ -163,7 +159,7 @@ struct ArtistView: View {
                 }
                 FilteredCards(cards: cards)
             }
-            .navigationTitle(a.name).navigationBarTitleDisplayMode(.inline)
+            .pageTitle(a.name)
             .toolbar { GridMenu(album: true) }
         } else {
             EmptyStateView(symbol: "paintbrush.pointed.fill", title: "Illustrator not found", message: artistID)
@@ -248,24 +244,21 @@ struct CameoIndexView: View {
         PageColumn(spacing: 18) {
             ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
             HStack { Text(plural(rows.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.quiet); Spacer(); ScopePicker() }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                ForEach(shown) { r in
-                    NavigationLink(value: Route.cameos(r.dex)) {
-                        HStack(spacing: 11) {
-                            if let s = model.catalog?.species(r.dex) { SpeciesThumb(species: s, size: 46) }
-                            VStack(alignment: .leading, spacing: 1) {
-                                Lettering(r.name, .card).lineLimit(1).minimumScaleFactor(0.75)
-                                Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.quiet)
-                            }
-                            Spacer(minLength: 0)
+            LongGrid(items: shown, columns: 2, spacing: 12, about: 68) { r in
+                NavigationLink(value: Route.cameos(r.dex)) {
+                    HStack(spacing: 11) {
+                        if let s = model.catalog?.species(r.dex) { SpeciesThumb(species: s, size: 46) }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Lettering(r.name, .card).lineLimit(1).minimumScaleFactor(0.75)
+                            Text(cardCount(r.cardCount)).font(.caption).foregroundStyle(.quiet)
                         }
-                        .surface(padding: 11).contentShape(Rectangle())
-                        .accessibilityElement(children: .combine)
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.pressable).accessibilityIdentifier("cameo-\(r.dex)")
+                    .surface(padding: 11).contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
                 }
+                .buttonStyle(.pressable).accessibilityIdentifier("cameo-\(r.dex)")
             }
-            .holdsPage(when: shown.count)
             if loaded && shown.isEmpty { EmptyStateView(symbol: "eye.fill", title: "No cameos found", message: "None recorded for that Pokémon in this language.") }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pokémon or number")
@@ -286,7 +279,7 @@ struct CameoCardsView: View {
                 HStack(spacing: 16) {
                     if let species { SpeciesThumb(species: species, size: 76) }
                     VStack(alignment: .leading, spacing: 3) {
-                        Lettering("\(name) in the background", .title).lineLimit(3).minimumScaleFactor(0.7)
+                        Lettering("\(name) in the background", .title).lineLimit(3).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).pageHeading()
                         Text("\(cardCount(cards.count)) where it shows up in another Pokémon's artwork").font(.subheadline).foregroundStyle(.quiet)
                     }
                 }
@@ -294,7 +287,7 @@ struct CameoCardsView: View {
             }
             FilteredCards(cards: cards)
         }
-        .navigationTitle("\(name) cameos").navigationBarTitleDisplayMode(.inline)
+        .pageTitle("\(name) cameos")
         .toolbar { GridMenu(album: true) }
     }
 }
@@ -314,10 +307,7 @@ struct ConnectingIndexView: View {
                 ScopePicker()
             }
             if loaded && groups.isEmpty { EmptyStateView(symbol: "puzzlepiece.fill", title: "No connecting cards", message: "None in this language in the installed catalog.") }
-            LazyVStack(alignment: .leading, spacing: 18) {
-                ForEach(groups) { g in NavigationLink(value: Route.connecting(g.id)) { PieceGroupRow(group: g) }.buttonStyle(.pressable) }
-            }
-            .holdsPage(when: groups.count)
+            LongGrid(items: groups, spacing: 18, about: 150) { g in NavigationLink(value: Route.connecting(g.id)) { PieceGroupRow(group: g) }.buttonStyle(.pressable) }
         }
         .navigationTitle("Connecting cards").navigationBarTitleDisplayMode(.inline)
         .task(id: model.scope) { groups = model.catalog?.pieceGroups(scope: model.scope) ?? []; loaded = true }
@@ -371,13 +361,13 @@ struct ConnectingGroupView: View {
         PageColumn(light: model.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 420) } }) {
             VStack(alignment: .leading, spacing: 14) {
                 PieceGrid(cards: cards, maxPixel: 900, opens: true).frame(maxWidth: .infinity).shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8)
-                Lettering(cards.first?.title ?? "Connecting cards", .title)
+                Lettering(cards.first?.title ?? "Connecting cards", .title).accessibilityAddTraits(.isHeader).pageHeading()
                 Note(cards.count > 2 ? "The \(cards.count) pieces as they lie on the table: two above, two below." : "The two halves side by side. Turn them a quarter to see the picture upright, the way it is played.")
                 CollectedPanel(name: cards.first?.title ?? "Connecting", cards: cards, source: .init(kind: .cards, parameter: "pieces:\(groupKey)", languages: []))
             }
             CardGrid(cards: cards, album: true)
         }
-        .navigationTitle(cards.first?.title ?? "Connecting cards").navigationBarTitleDisplayMode(.inline)
+        .pageTitle(cards.first?.title ?? "Connecting cards")
     }
 }
 
@@ -404,9 +394,7 @@ struct SameArtworkView: View {
                 ForEach(groups, id: \.key) { kind, list in
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: kind.title(list.count), subtitle: kind.meaning)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 16) {
-                            ForEach(list) { PrintingTile(printing: $0) }
-                        }
+                        LongGrid(items: list, columns: typeSize.isAccessibilitySize ? 1 : 3, spacing: 12, between: 16, about: 190) { PrintingTile(printing: $0) }
                     }
                 }
                 if !all.isEmpty { Note("Documented by CardCorpus, which records which cards share a painting. Illustrations that only look alike are never listed here.") }

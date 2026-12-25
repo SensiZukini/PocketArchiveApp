@@ -48,7 +48,7 @@ struct SceneIndex: View {
         let all = model.catalog?.artScenes(model.scope) ?? []
         let q = words.trimmingCharacters(in: .whitespaces)
         let found = q.isEmpty ? all : all.filter { $0.label.localizedCaseInsensitiveContains(q) || SceneWords.of($0.id).contains { $0.hasPrefix(q.lowercased()) } }
-        VStack(alignment: .leading, spacing: 28) { groups(found); ending(found, searching: !q.isEmpty) }.holdsPage(when: found.count)
+        VStack(alignment: .leading, spacing: 28) { groups(found); ending(found, searching: !q.isEmpty) }
     }
 
     private func groups(_ found: [ArtScene]) -> some View {
@@ -57,13 +57,11 @@ struct SceneIndex: View {
             if !scenes.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionHeader(title: title)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 2 : 3), spacing: 8) {
-                        ForEach(scenes) { s in
-                            NavigationLink(value: Route.gallery(ArtQuery(scenes: [s.id]))) {
-                                PictureTile(title: s.label, detail: s.count.formatted(), card: s.cover.flatMap { model.catalog?.card($0) }, height: 88)
-                            }
-                            .buttonStyle(.pressable).accessibilityLabel("\(s.label), \(plural(s.count, "artwork"))").accessibilityIdentifier("tag-\(s.id)")
+                    LongGrid(items: scenes, columns: typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 2 : 3, spacing: 8, about: 88) { s in
+                        NavigationLink(value: Route.gallery(ArtQuery(scenes: [s.id]))) {
+                            PictureTile(title: s.label, detail: s.count.formatted(), card: s.cover.flatMap { model.catalog?.card($0) }, height: 88)
                         }
+                        .buttonStyle(.pressable).accessibilityLabel("\(s.label), \(plural(s.count, "artwork"))").accessibilityIdentifier("tag-\(s.id)")
                     }
                 }
             }
@@ -119,19 +117,17 @@ struct PalettePicker: View {
     static let most = 3
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: typeSize.isAccessibilitySize ? 4 : 8), spacing: 2) {
-                ForEach(NamedColor.allCases) { c in
-                    let on = chosen.contains(c.rawValue)
-                    Button { withAnimation(.snappy(duration: 0.2)) { take(c) } } label: {
-                        Circle().fill(c.color).frame(width: 34, height: 34)
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
-                            .overlay { if on { Image(systemName: "checkmark").font(.footnote.weight(.heavy)).foregroundStyle(c.ink) } }
-                            .padding(3).overlay(Circle().strokeBorder(on ? theme.ink : .clear, lineWidth: 2))
-                            .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(c.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("color-\(c.rawValue)")
+            LongGrid(items: NamedColor.allCases, columns: typeSize.isAccessibilitySize ? 4 : 8, between: 2, about: 44) { c in
+                let on = chosen.contains(c.rawValue)
+                Button { withAnimation(.snappy(duration: 0.2)) { take(c) } } label: {
+                    Circle().fill(c.color).frame(width: 34, height: 34)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+                        .overlay { if on { Image(systemName: "checkmark").font(.footnote.weight(.heavy)).foregroundStyle(c.ink) } }
+                        .padding(3).overlay(Circle().strokeBorder(on ? theme.ink : .clear, lineWidth: 2))
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(c.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("color-\(c.rawValue)")
             }
             .padding(.horizontal, 6)
             HStack(spacing: 8) {
@@ -243,7 +239,7 @@ struct GalleryWall: View {
             } else if shows == .printings, let printings {
                 CardGrid(cards: arts.flatMap { printings[$0.key] ?? [$0.card] })
             } else {
-                ArtWall(arts: arts, wholeCards: shows != .artwork) { a in
+                ArtWall(arts: arts, wholeCards: shows != .artwork, named: theme.density != .compact) { a in
                     NavigationLink(value: Route.card(a.card.id)) {
                         ArtTile(art: a, owned: copies[a.card.id] ?? 0, picked: saved.contains(a.key), wholeCards: shows != .artwork, named: theme.density != .compact)
                     }
