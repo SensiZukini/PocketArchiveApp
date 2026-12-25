@@ -108,9 +108,8 @@ struct BinderEditorContent: View {
                         pager(page, status)
                     }
                     SideBySide(spacing: 10) {
-                        let two = m.spread.pages.count == 2 ? m.spread.pages.map { $0 + 1 } : nil
-                        Button { compose() } label: { Label(two.map { "Design pages \($0[0])–\($0[1])" } ?? "Design this page", systemImage: "book.pages") }
-                            .buttonStyle(PillStyle(kind: .soft, inset: 10)).accessibilityLabel(two.map { "Design pages \($0[0]) and \($0[1])" } ?? "Design this page").accessibilityIdentifier("compose-spread")
+                        Button { compose() } label: { Label(design("–"), systemImage: "book.pages") }
+                            .buttonStyle(PillStyle(kind: .soft, inset: 10)).accessibilityLabel(design(" and ")).accessibilityIdentifier("compose-spread")
                         if app.gates.isOpen(.scanner) {
                             Button { app.scan(into: m.binder, page: m.pageIndex) } label: { Label("Scan cards in", systemImage: "viewfinder") }.buttonStyle(PillStyle(kind: .soft, inset: 10)).accessibilityIdentifier("binder-scan")
                         }
@@ -210,11 +209,17 @@ struct BinderEditorContent: View {
         .font(.body.weight(.semibold))
     }
 
+    /// Two pages that lie side by side are designed together.
+    private func design(_ and: String) -> String {
+        let open = m.spread.pages.map { $0 + 1 }
+        return open.count == 2 ? "Design pages \(open[0])\(and)\(open[1])" : "Design this page"
+    }
+
     @ToolbarContentBuilder var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Add card…", systemImage: "plus.rectangle.on.rectangle") { picking = PickTarget(slot: nil) }
-                Button("Design both pages…", systemImage: "book.pages") { compose() }
+                Button(design("–") + "…", systemImage: "book.pages") { compose() }
                 if app.gates.isOpen(.scanner) { Button("Scan cards into it…", systemImage: "viewfinder") { app.scan(into: m.binder, page: m.pageIndex) } }
                 Button("Print / PDF…", systemImage: "printer") { printSheet = true }
                 Menu("Page", systemImage: "doc") {
@@ -222,8 +227,8 @@ struct BinderEditorContent: View {
                     Button("Insert page here") { m.edit { BinderEngine.addPage(&$0, at: m.pageIndex) } }
                     Button("Duplicate page") { m.edit { BinderEngine.duplicatePage(&$0, m.pageIndex) } }
                     Button("Rename page") { newName = m.layout.title(m.pageIndex); renaming = true }
-                    Button("Move page left") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex - 1) }; m.pageIndex = max(0, m.pageIndex - 1) }
-                    Button("Move page right") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex + 1) }; m.pageIndex = min(m.layout.pages.count - 1, m.pageIndex + 1) }
+                    Button("Move page left") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex - 1) }; m.pageIndex = max(0, m.pageIndex - 1) }.disabled(m.pageIndex == 0)
+                    Button("Move page right") { m.edit { BinderEngine.movePage(&$0, from: m.pageIndex, to: m.pageIndex + 1) }; m.pageIndex = min(m.layout.pages.count - 1, m.pageIndex + 1) }.disabled(m.pageIndex >= m.layout.pages.count - 1)
                     Button("Delete page (cards go to tray)", role: .destructive) { m.edit { BinderEngine.deletePage(&$0, m.pageIndex) } }
                 }
                 Menu("Pockets on this page", systemImage: "square.grid.3x3") {

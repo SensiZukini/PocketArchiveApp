@@ -104,6 +104,7 @@ Done:
 - Lists and the wishlist take many cards at once, can be put in order, and become a spread or a binder. The app says which wishes came true.
 - Search takes words in any order: “pikachu 151”, “charizard 4/102”.
 - Backups hold everything and restoring doubles nothing. An unfinished spread is only lost when it is discarded.
+- Long pages stay where they are: galleries used to slide when their view changed, and lists stood elsewhere after a visit to another tab.
 - Tests for old saved data, backups, the finished PDF, and every new flow; the CI runs the parts side by side (`scripts/ui_tests.sh`).
 
 Next:

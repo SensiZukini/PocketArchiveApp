@@ -91,6 +91,12 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   - `Foil`: finish diagrams and the tilt-driven sheen on a held card.
   - `Lettering`: Gill Sans for names and headings (it ships with iOS), Avenir Next for its figures.
   - `Components`: the shared kit (card tiles and grids, panels, progress, chips, filters, empty states).
+  - `Wall`: long pages. SwiftUI's lazy stacks guess the height of rows they haven't drawn, and a page whose guesses are wrong moves under
+    your finger or isn't where you left it. A wall of cards or artworks has the place of every tile worked out before anything is drawn
+    (`WallPlan`); `LongGrid` and `LongPanel` remember the real height of every row they have shown. Only what is near the screen exists.
+    Pages and grids use these instead of `LazyVGrid` and `LazyVStack`.
+  - `Page`: the frame of a page: its light, its heading, and the bar that repeats the heading once it has scrolled away. `LightTone` keeps a
+    card's colours but limits how strong they get behind text.
   - `ImageLoader`: ImageIO downsampling, 96 MB NSCache, and the slip shown when a card has no picture of its own.
 
 ## Launch arguments (UI tests)
