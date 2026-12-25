@@ -13,7 +13,8 @@ concurrency:
 jobs:
   test:
     # Five machines at once: "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog,
-    # "binders" and "artwork" go through whole tasks there, and "walk" has the app go through its pages with a catalog of full size.
+    # "binders" and "artwork" go through whole tasks there, and "walk" has the app go through its pages with a catalog of full size,
+    # and Apple's accessibility audit look at them. The audit alone takes three quarters of an hour, too much on top of "artwork".
     # A failing step doesn't stop the next one, and the last one reports them all.
     # "photos" and "walk" build the app optimised, as it is on a phone: such code can behave differently. The others can't show that.
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
@@ -28,7 +29,7 @@ jobs:
           - {part: photos, shots: demo-shots, log: demo.log}
           - {part: binders, shots: binder-shots, log: binders.log}
           - {part: artwork, shots: artwork-shots, log: artwork.log}
-          - {part: walk, shots: walk-shots, log: speed.log}
+          - {part: walk, shots: walk-shots, log: walk.log}
     env:
       STANDSTILLS: ${{ matrix.shots }}   # where scripts/ui_tests.sh keeps what an app that stands still was doing
     steps:
@@ -147,14 +148,15 @@ jobs:
       # 3. The same app on the demo catalog: every page photographed, or whole tasks from the first tap to the result.
       - name: Tests on the demo catalog
         id: demo
-        if: ${{ !cancelled() && matrix.part != 'checks' && matrix.part != 'walk' }}
+        if: ${{ !cancelled() && matrix.part != 'checks' }}
         env:
           TEST_RUNNER_DEMO_CATALOG: /tmp/demo
         run: |
           case "${{ matrix.part }}" in
             photos) TESTS="DemoTour" ;;
             binders) TESTS="BinderFlowTests ListFlowTests" ;;
-            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests AuditTests" ;;
+            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
+            walk) TESTS="AuditTests" ;;
           esac
           scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ matrix.log }} \
             $(for t in $TESTS; do echo "-only-testing:PocketArchiveUITests/$t"; done)
@@ -208,7 +210,10 @@ jobs:
         if: always()
         run: |
           case "${{ matrix.part }}" in
-            walk) echo "With a full catalog: ${{ steps.speed.outcome }}"; [ "${{ steps.speed.outcome }}" = success ] ;;
+            walk)
+              echo "With a full catalog: ${{ steps.speed.outcome }}"
+              echo "Accessibility audit: ${{ steps.demo.outcome }}"
+              [ "${{ steps.speed.outcome }} ${{ steps.demo.outcome }}" = "success success" ] ;;
             photos|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
             *)
               echo "Install and launch: ${{ steps.install.outcome }}"
