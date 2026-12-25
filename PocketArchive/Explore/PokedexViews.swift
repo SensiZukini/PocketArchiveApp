@@ -479,7 +479,7 @@ struct CardShowView: View {
             if wants.isEmpty {
                 EmptyStateView(symbol: "star.fill", title: "No wants yet", message: "Cards on your wishlist appear here in large type, with your minimum condition and top price.")
             }
-            ForEach(wants) { w in
+            LongGrid(items: wants, spacing: 14, about: 160) { w in
                 HStack(alignment: .top, spacing: 16) {
                     if let id = w.cardID, let c = model.catalog?.card(id) { CardPicture(card: c, maxPixel: 320).frame(width: 92) }
                     VStack(alignment: .leading, spacing: 6) {

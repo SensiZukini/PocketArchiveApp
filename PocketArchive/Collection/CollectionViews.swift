@@ -616,16 +616,39 @@ private struct SpendingPanel: View {
 struct ActivityLogView: View {
     @Query(sort: \ActivityEvent.date, order: .reverse) private var events: [ActivityEvent]
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+
+    /// An entry, and whether it is the first or the last of its day. All days are one long list: with a panel for each, a year of
+    /// them would all be drawn before the page came up.
+    private struct Entry: Identifiable {
+        let event: ActivityEvent, day: Date
+        var first = false, last = false
+        var id: ActivityEvent.ID { event.id }
+    }
+    private var entries: [Entry] {
+        var all = events.map { Entry(event: $0, day: Calendar.current.startOfDay(for: $0.date)) }
+        for i in all.indices {
+            all[i].first = i == 0 || all[i - 1].day != all[i].day
+            all[i].last = i == all.count - 1 || all[i + 1].day != all[i].day
+        }
+        return all
+    }
+
     var body: some View {
-        let days = Dictionary(grouping: events) { Calendar.current.startOfDay(for: $0.date) }
+        let entries = entries
         PageColumn {
-            if events.isEmpty { EmptyStateView(symbol: "clock.fill", title: "No activity yet", message: "Cards you add to or remove from your collection are noted here.") }
-            ForEach(days.keys.sorted(by: >), id: \.self) { day in
-                let list = days[day] ?? []
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: day.formatted(date: .long, time: .omitted))
-                    LongPanel(items: list) { row($0) }
+            if entries.isEmpty { EmptyStateView(symbol: "clock.fill", title: "No activity yet", message: "Cards you add to or remove from your collection are noted here.") }
+            LongGrid(items: entries, about: 90) { e in
+                if e.first {
+                    SectionHeader(title: e.day.formatted(date: .long, time: .omitted)).padding(.top, e.id == entries.first?.id ? 0 : 28).padding(.bottom, 14)
                 }
+                VStack(spacing: 0) {
+                    row(e.event)
+                    if !e.last { RowDivider(inset: 74) }
+                }
+                .background(theme.surface, in: UnevenRoundedRectangle(
+                    topLeadingRadius: e.first ? theme.radius : 0, bottomLeadingRadius: e.last ? theme.radius : 0,
+                    bottomTrailingRadius: e.last ? theme.radius : 0, topTrailingRadius: e.first ? theme.radius : 0, style: .continuous))
             }
         }
         .navigationTitle("Activity").navigationBarTitleDisplayMode(.inline)
