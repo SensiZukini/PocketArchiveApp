@@ -15,6 +15,9 @@
   Every field has a default so new versions migrate; `PersistenceTests` open a store that build 47 wrote.
   If a store fails to open, it is moved aside, never deleted. Two things live in files beside the store: scans that wait
   (`Scans/`) and spreads being designed (`Spreads/`, one file each).
+  A backup (`Model/BackupService.swift`) is one JSON file with all of it except waiting scans. Restoring adds what is missing here and
+  changes nothing that is: a record is known by its card and the moment it was made, and a binder or list that looks different
+  comes back beside the present one as “… (backup)”.
 
 Identity: species, cards (printings), variants, paintings (shared artwork), images, artists and owned copies are
 separate records linked by canonical ids. Nothing is derived from filenames or translated names.

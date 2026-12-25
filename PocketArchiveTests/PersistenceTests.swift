@@ -140,8 +140,12 @@ final class BackupTests: XCTestCase {
     private var before: Set<String> = []
     private let day = Date(timeIntervalSince1970: 1_700_000_000)
     private func files() -> Set<String> { Set((try? FileManager.default.contentsOfDirectory(atPath: BackupService.backupDir.path)) ?? []) }
+    private let old = SpreadDrafts(folder: FileManager.default.temporaryDirectory.appendingPathComponent("spreads-" + UUID().uuidString)), new = SpreadDrafts(folder: FileManager.default.temporaryDirectory.appendingPathComponent("spreads-" + UUID().uuidString))
     override func setUp() async throws { before = files() }
-    override func tearDown() async throws { for f in files().subtracting(before) { try? FileManager.default.removeItem(at: BackupService.backupDir.appendingPathComponent(f)) } }
+    override func tearDown() async throws {
+        for f in files().subtracting(before) { try? FileManager.default.removeItem(at: BackupService.backupDir.appendingPathComponent(f)) }
+        for d in [old, new] { try? FileManager.default.removeItem(at: d.folder) }
+    }
 
     private func empty() throws -> ModelContainer {
         let schema = Schema(UserSchema.models)
@@ -156,48 +160,104 @@ final class BackupTests: XCTestCase {
         let l = UserList(name: "Up for trade", kind: .manual); l.cardIDs = ["english/base-set/58"]; l.createdAt = day
         let shown = ArtPick(artKey: "painting-9", cardID: "english/base-set/2", state: .saved, blind: false); shown.revealedAt = day; shown.decidedAt = day
         let secret = ArtPick(artKey: "painting-3", cardID: "english/base-set/3", state: .saved, blind: true); secret.decidedAt = day
-        for m in [h, w, b, l, shown, secret] as [any PersistentModel] { c.insert(m) }
+        let me = UserProfile(); me.name = "Robin"; me.bio = "Holos"; me.avatarData = Data([1, 2, 3]); me.bannerData = Data(repeating: 7, count: 200_000)
+        let event = ActivityEvent(kind: "add", summary: "Added 2× Charizard", cardID: "english/base-set/4"); event.date = day
+        let report = ImageReport(cardID: "english/base-set/9", variantID: nil, imageID: "img-9", reason: "Blurry"); report.date = day
+        for m in [h, w, b, l, shown, secret, me, event, report] as [any PersistentModel] { c.insert(m) }
         try c.save()
+        old.keep(design(b))
+    }
+    private func design(_ b: Binder) -> SpreadDraft {
+        var state = SpreadState(layout: BinderLayout(pages: Array(b.layout.pages.prefix(2)))); state.layout.pages[0].slots[0].ref = PocketRef(kind: .artwork, cardID: "english/base-set/77")
+        return SpreadDraft(binder: b.id, name: b.name, isNew: false, mode: b.mode, firstLeft: true, whole: b.layout, left: 0, right: 1, state: state, source: .collection, changed: day)
     }
     /// Everything a backup holds, in an order of its own, without the moment it was written.
-    private func contents(_ c: ModelContext) throws -> [String] {
-        let s = try BackupService.snapshot(c), e = JSONEncoder(); e.outputFormatting = .sortedKeys; e.dateEncodingStrategy = .iso8601
+    private func contents(_ c: ModelContext, _ spreads: SpreadDrafts) throws -> [String] {
+        let s = try BackupService.snapshot(c, spreads: spreads), e = JSONEncoder(); e.outputFormatting = .sortedKeys; e.dateEncodingStrategy = .iso8601
         func lines<T: Encodable>(_ a: [T]) throws -> [String] { try a.map { String(decoding: try e.encode($0), as: UTF8.self) } }
-        return try (lines(s.holdings) + lines(s.wishes) + lines(s.binders) + lines(s.lists) + lines(s.picks ?? [])).sorted()
+        let designs = try (s.spreads ?? []).map { try JSONDecoder().decode(SpreadDraft.self, from: $0) }
+        return try (lines(s.holdings) + lines(s.wishes) + lines(s.binders) + lines(s.lists) + lines(s.picks ?? []) + lines([s.profile]) + lines(s.activity ?? []) + lines(s.reports ?? []) + lines(designs)).sorted()
     }
 
     func testEverythingComesBack() throws {
-        let old = try empty(), new = try empty()
-        try fill(old.mainContext)
-        let file = try BackupService.export(context: old.mainContext)
-        XCTAssertEqual(try BackupService.restore(from: file, context: new.mainContext), 6)
-        XCTAssertEqual(try contents(new.mainContext), try contents(old.mainContext))
-        let b = try XCTUnwrap(try new.mainContext.fetch(FetchDescriptor<Binder>()).first)
-        XCTAssertTrue(b.firstPageLeft); XCTAssertEqual(b.layout.placedRefs.count, 10)
+        let a = try empty(), b = try empty()
+        try fill(a.mainContext)
+        let file = try BackupService.export(context: a.mainContext, spreads: old)
+        b.mainContext.insert(UserProfile())   // the empty one every new phone has
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 8, kept: 0))
+        XCTAssertEqual(try contents(b.mainContext, new), try contents(a.mainContext, old)); XCTAssertEqual(try contents(a.mainContext, old).count, 10)
+        let binder = try XCTUnwrap(try b.mainContext.fetch(FetchDescriptor<Binder>()).first)
+        XCTAssertTrue(binder.firstPageLeft); XCTAssertEqual(binder.layout.placedRefs.count, 10)
+        XCTAssertEqual(new.all().map(\.binder), [binder.id], "the design still belongs to its binder")
+        XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<UserProfile>()).map(\.name), ["Robin"])
+        // Once more, by mistake.
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 0, kept: 8))
+        XCTAssertEqual(try contents(b.mainContext, new), try contents(a.mainContext, old), "nothing is there twice")
+    }
+
+    /// Deleted things come back. What was changed since stays as it is, and pages that look different come back beside it.
+    func testWhatIsMissingComesBackAndNothingIsDoubled() throws {
+        let c = try empty(), x = c.mainContext
+        try fill(x)
+        for n in 0..<3 { let h = Holding(cardID: "english/base-set/7", variantID: "v\(n)"); h.createdAt = day.addingTimeInterval(0.2 * Double(n)); x.insert(h) }   // three copies of one card, recorded in the same second
+        let file = try BackupService.export(context: x, spreads: old)
+        let all = try x.fetch(FetchDescriptor<Holding>())
+        let zard = try XCTUnwrap(all.first { $0.cardID == "english/base-set/4" }); zard.quantity = 5; zard.variantID = nil
+        x.delete(try XCTUnwrap(all.first { $0.variantID == "v1" })); x.insert(Holding(cardID: "english/base-set/90", variantID: nil))
+        x.delete(try XCTUnwrap(try x.fetch(FetchDescriptor<WishlistEntry>()).first))
+        let binder = try XCTUnwrap(try x.fetch(FetchDescriptor<Binder>()).first), pages = binder.layout; binder.name = "My pages"
+        let list = try XCTUnwrap(try x.fetch(FetchDescriptor<UserList>()).first); list.name = "Trades"
+        let me = try XCTUnwrap(try x.fetch(FetchDescriptor<UserProfile>()).first); me.bio = ""; me.avatarData = Data([9])
+        old.drop(try XCTUnwrap(old.all().first))
+        XCTAssertEqual(try BackupService.restore(from: file, context: x, spreads: old), .init(added: 4, kept: 7), "a copy, the wish, the line in the profile and the design")
+        func counts() throws -> [String: Int] { Dictionary(try x.fetch(FetchDescriptor<Holding>()).map { ($0.cardID, $0.quantity) }, uniquingKeysWith: +) }
+        XCTAssertEqual(try counts(), ["english/base-set/4": 5, "english/base-set/7": 3, "english/base-set/90": 1])
+        XCTAssertEqual(try x.fetchCount(FetchDescriptor<WishlistEntry>()), 1); XCTAssertEqual(old.all().count, 1)
+        XCTAssertEqual([me.name, me.bio], ["Robin", "Holos"]); XCTAssertEqual(me.avatarData, Data([9]), "the portrait chosen since stays")
+        XCTAssertEqual(try x.fetch(FetchDescriptor<Binder>()).map(\.name), ["My pages"]); XCTAssertEqual(try x.fetch(FetchDescriptor<UserList>()).map(\.name), ["Trades"])
+        // Now their contents change as well.
+        var other = pages; BinderEngine.remove(&other, SlotAddress(page: 0, slot: 0)); binder.layout = other; list.cardIDs.append("english/base-set/60")
+        XCTAssertEqual(try BackupService.restore(from: file, context: x, spreads: old), .init(added: 2, kept: 9))
+        XCTAssertEqual(try BackupService.restore(from: file, context: x, spreads: old), .init(added: 0, kept: 11), "and only once")
+        let binders = try x.fetch(FetchDescriptor<Binder>(sortBy: [SortDescriptor(\.name)]))
+        XCTAssertEqual(binders.map(\.name), ["Facing pages (backup)", "My pages"]); XCTAssertEqual(binders.map { $0.layout }, [pages, other]); XCTAssertEqual(Set(binders.map(\.id)).count, 2)
+        XCTAssertEqual(try x.fetch(FetchDescriptor<UserList>(sortBy: [SortDescriptor(\.name)])).map { $0.name + ": \($0.cardIDs.count)" }, ["Trades: 2", "Up for trade (backup): 1"])
+        XCTAssertEqual(try counts().values.reduce(0, +), 9)
+    }
+
+    func testADesignThatCannotBeReadHoldsUpNothing() throws {
+        let a = try empty(), b = try empty()
+        try fill(a.mainContext)
+        let file = try BackupService.export(context: a.mainContext, spreads: old)
+        var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        json["spreads"] = [Data("{}".utf8).base64EncodedString()] + (json["spreads"] as? [String] ?? [])
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 8, kept: 0)); XCTAssertEqual(new.all().count, 1)
     }
 
     /// Files of builds up to 47 know neither art picks nor the side of page 1.
     func testABackupOfAnOlderBuildIsRead() throws {
-        let old = try empty(), new = try empty()
-        try fill(old.mainContext)
-        let file = try BackupService.export(context: old.mainContext)
+        let a = try empty(), b = try empty()
+        try fill(a.mainContext)
+        let file = try BackupService.export(context: a.mainContext, spreads: old)
         var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        json["picks"] = nil
-        json["binders"] = (json["binders"] as? [[String: Any]])?.map { b in var b = b; b["firstPageLeft"] = nil; return b }
+        for new in ["picks", "profile", "activity", "reports", "spreads"] { XCTAssertNotNil(json[new], new); json[new] = nil }
+        json["binders"] = (json["binders"] as? [[String: Any]])?.map { b in var b = b; b["firstPageLeft"] = nil; b["id"] = nil; return b }
         try JSONSerialization.data(withJSONObject: json).write(to: file)
-        XCTAssertEqual(try BackupService.restore(from: file, context: new.mainContext), 4)
-        XCTAssertEqual(try new.mainContext.fetch(FetchDescriptor<Binder>()).map(\.firstPageLeft), [false])
-        XCTAssertEqual(try new.mainContext.fetchCount(FetchDescriptor<ArtPick>()), 0)
-        XCTAssertEqual(try new.mainContext.fetch(FetchDescriptor<Holding>()).map(\.quantity), [2])
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 4, kept: 0))
+        XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Binder>()).map(\.firstPageLeft), [false])
+        XCTAssertEqual(try b.mainContext.fetchCount(FetchDescriptor<ArtPick>()), 0)
+        XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Holding>()).map(\.quantity), [2])
+        XCTAssertEqual(try BackupService.restore(from: file, context: a.mainContext, spreads: old), .init(added: 0, kept: 4), "on the phone it came from")
     }
 
     /// Restoring adds and never takes away, and an artwork has one decision: the one made since.
     func testRestoringLeavesWhatIsThere() throws {
-        let old = try empty(), new = try empty()
-        try fill(old.mainContext)
-        let file = try BackupService.export(context: old.mainContext), c = new.mainContext
+        let a = try empty(), b = try empty()
+        try fill(a.mainContext)
+        let file = try BackupService.export(context: a.mainContext, spreads: old), c = b.mainContext
         c.insert(Holding(cardID: "english/base-set/1", variantID: nil)); c.insert(ArtPick(artKey: "painting-9", cardID: "japanese/base/2", state: .skipped, blind: false)); try c.save()
-        XCTAssertEqual(try BackupService.restore(from: file, context: c), 5)
+        XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: new), .init(added: 7, kept: 1))
         XCTAssertEqual(Set(try c.fetch(FetchDescriptor<Holding>()).map(\.cardID)), ["english/base-set/1", "english/base-set/4"])
         let picks = try c.fetch(FetchDescriptor<ArtPick>(sortBy: [SortDescriptor(\.artKey)]))
         XCTAssertEqual(picks.map(\.artKey), ["painting-3", "painting-9"]); XCTAssertEqual(picks.map(\.state), [.saved, .skipped]); XCTAssertEqual(picks.map(\.isSecret), [true, false])

@@ -167,15 +167,17 @@ struct Avatar: View {
 
 struct ProfileEditor: View {
     @Bindable var profile: UserProfile
+    @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @State private var avatarItem: PhotosPickerItem?
     @State private var bannerItem: PhotosPickerItem?
+    @State private var unreadable = false
     var body: some View {
         Form {
             Section {
                 TextField("Name", text: $profile.name)
                 TextField("A line about your collection", text: $profile.bio, axis: .vertical)
-                Picker("Preferred language", selection: $profile.preferredLanguage) { ForEach(LanguageScope.allCases) { Text($0.label).tag($0.rawValue) } }
+                Picker("Card language", selection: Binding(get: { app.scope }, set: { app.scope = $0; profile.preferredLanguage = $0.rawValue })) { ForEach(LanguageScope.allCases) { Text($0.label).tag($0) } }
             }
             .listRowBackground(theme.surface)
             Section("Portrait") {
@@ -197,8 +199,13 @@ struct ProfileEditor: View {
         }
         .tint(theme.accent)
         .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
-        .onChange(of: avatarItem) { Task { profile.avatarData = await ImageSanitizer.load(avatarItem, aspect: 1, maxSide: 512) } }
-        .onChange(of: bannerItem) { Task { profile.bannerData = await ImageSanitizer.load(bannerItem, aspect: 3, maxSide: 1500) } }
+        .onChange(of: avatarItem) { Task { take(await ImageSanitizer.load(avatarItem, aspect: 1, maxSide: 512), \.avatarData) } }
+        .onChange(of: bannerItem) { Task { take(await ImageSanitizer.load(bannerItem, aspect: 3, maxSide: 1500), \.bannerData) } }
+        .alert("That photo couldn't be read", isPresented: $unreadable) { Button("OK", role: .cancel) {} } message: { Text("It may not be on this iPhone yet. Your profile stays as it is.") }
+    }
+    /// A photo that can't be read never takes the place of the one before.
+    private func take(_ photo: Data?, _ place: ReferenceWritableKeyPath<UserProfile, Data?>) {
+        if let photo { profile[keyPath: place] = photo } else { unreadable = true }
     }
 }
 
@@ -380,7 +387,7 @@ struct BackupView: View {
     var body: some View {
         PageColumn {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Save a backup", subtitle: "One file with your collection, binders, lists, wishlist and profile.")
+                SectionHeader(title: "Save a backup", subtitle: "One file with your collection, binders, unfinished pages, lists, wishlist, art picks and profile.")
                 if let exportURL {
                     ShareLink(item: exportURL) { Label("Save or share backup", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
                 } else {
@@ -391,15 +398,21 @@ struct BackupView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Restore", subtitle: "First saves what's on this iPhone now, then adds the backup's items.")
+                SectionHeader(title: "Restore", subtitle: "Brings back what is missing. Everything you have now stays, and is saved to a file first.")
                 Button("Choose a backup file") { importing = true }.buttonStyle(.softPill)
+                Note("A binder or list you've changed since comes back beside the one you have, marked “(backup)”.")
             }
             if let message { Text(message).font(.callout.weight(.medium)) }
         }
         .navigationTitle("Backup and restore").navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
             guard case .success(let url) = r else { return }
-            do { let n = try BackupService.restore(from: url, context: context); message = "Restored \(plural(n, "item")). A pre-restore backup was saved." }
+            do {
+                let r = try BackupService.restore(from: url, context: context)
+                message = r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
+                    : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are.")
+                exportURL = nil
+            }
             catch { message = error.localizedDescription }
         }
     }
