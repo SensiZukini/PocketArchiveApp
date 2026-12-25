@@ -142,7 +142,7 @@ jobs:
           case "${{ matrix.part }}" in
             photos) TESTS="DemoTour" ;;
             binders) TESTS="BinderFlowTests ListFlowTests" ;;
-            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
+            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests AuditTests" ;;
           esac
           scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ matrix.log }} \
             $(for t in $TESTS; do echo "-only-testing:PocketArchiveUITests/$t"; done)

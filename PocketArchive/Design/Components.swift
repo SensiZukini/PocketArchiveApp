@@ -542,18 +542,22 @@ struct NameField: View {
 struct PriceField: View {
     let prompt: String
     @Binding var price: Double?
-    let typing: FocusState<Bool>.Binding
+    /// Whether the keyboard is writing here. The page says so, because it is also the page that puts the keyboard away.
+    let typing: Bool
     @State private var text: String
 
-    init(prompt: String, price: Binding<Double?>, typing: FocusState<Bool>.Binding) {
+    init(prompt: String, price: Binding<Double?>, typing: Bool) {
         self.prompt = prompt; _price = price; self.typing = typing
         _text = State(initialValue: Money.written(price.wrappedValue))
     }
     var body: some View {
-        TextField(prompt, text: $text).keyboardType(.decimalPad).focused(typing)
-            .onChange(of: text) { if typing.wrappedValue { price = Money.typed(text) } }
-            .onChange(of: price) { if !typing.wrappedValue { text = Money.written(price) } }
-            .onChange(of: typing.wrappedValue) { _, now in if !now { text = Money.written(price) } }   // what was understood
+        TextField(prompt, text: $text).keyboardType(.decimalPad)
+            .onChange(of: text) { if typing { price = Money.typed(text) } }
+            .onChange(of: price) { if !typing { text = Money.written(price) } }
+            .onChange(of: typing) {
+                if !typing { text = Money.written(price) }   // what was understood
+                else if text != Money.written(price) { price = Money.typed(text) }   // a digit that came before the page knew
+            }
     }
 }
 

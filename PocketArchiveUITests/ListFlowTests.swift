@@ -109,6 +109,12 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(app.alerts["Mark as found?"].waitForExistence(timeout: 8)); shot(app, "t07-found-it"); app.alerts.buttons["Not now"].tap(); settle()
         back(app); back(app); XCTAssertTrue(wait { row.count == 1 }, "still wished for")
 
+        // The most one would pay counts as it is typed, even when one leaves straight from the keyboard.
+        seek(app, row.firstMatch).tap()
+        let limit = any(app, "wish-price")
+        seek(app, limit).tap(); dismissKeyboardTip(app); limit.typeText("25"); shot(app, "t08-top-price", wait: 0.6); back(app)
+        XCTAssertTrue(wait { row.firstMatch.label.contains("$25") }, "the top price is on its row: \(row.firstMatch.label)")
+
         // A wish taken back on its own page.
         seek(app, row.firstMatch).tap()
         let remove = app.buttons["Remove from wishlist"]

@@ -374,7 +374,7 @@ struct AddHoldingSheet: View {
                             Text("Paid each").font(.headline)
                             HStack(spacing: 8) {
                                 Text(currency).font(.subheadline.weight(.semibold)).foregroundStyle(.quiet)
-                                PriceField(prompt: "Optional", price: $price, typing: $pricing)
+                                PriceField(prompt: "Optional", price: $price, typing: pricing).focused($pricing)
                             }
                             .padding(.horizontal, 16).frame(height: 50).background(theme.surface, in: Capsule())
                         }
@@ -454,7 +454,8 @@ struct HoldingEditor: View {
     @State private var confirmDelete = false
     /// Typing a note is one change, not one for every letter.
     @State private var touched = false
-    @FocusState private var pricing: Bool
+    @FocusState private var field: Field?
+    private enum Field { case company, grade, certificate, price, seller, place, notes }
 
     /// What else can be changed here, beside the number of copies and the version.
     private var details: [String] {
@@ -478,25 +479,25 @@ struct HoldingEditor: View {
             }
             .listRowBackground(theme.surface)
             Section("Grading") {
-                LabeledContent("Company") { TextField("PSA, BGS, CGC", text: $holding.gradingCompany).multilineTextAlignment(.trailing) }
-                LabeledContent("Grade") { TextField("None", text: $holding.grade).multilineTextAlignment(.trailing) }
-                LabeledContent("Certificate") { TextField("Number", text: $holding.certNumber).multilineTextAlignment(.trailing) }
+                LabeledContent("Company") { TextField("PSA, BGS, CGC", text: $holding.gradingCompany).focused($field, equals: .company).multilineTextAlignment(.trailing) }
+                LabeledContent("Grade") { TextField("None", text: $holding.grade).focused($field, equals: .grade).multilineTextAlignment(.trailing) }
+                LabeledContent("Certificate") { TextField("Number", text: $holding.certNumber).focused($field, equals: .certificate).multilineTextAlignment(.trailing) }
             }
             .listRowBackground(theme.surface)
             Section("Purchase") {
-                LabeledContent("Price each") { PriceField(prompt: "Not recorded", price: $holding.purchasePrice, typing: $pricing).multilineTextAlignment(.trailing).accessibilityIdentifier("copy-price") }
+                LabeledContent("Price each") { PriceField(prompt: "Not recorded", price: $holding.purchasePrice, typing: field == .price).focused($field, equals: .price).multilineTextAlignment(.trailing).accessibilityIdentifier("copy-price") }
                 Picker("Currency", selection: $holding.currency) { ForEach(Money.choices(with: holding.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
                 if holding.purchaseDate == nil {
                     Button("Add purchase date") { holding.purchaseDate = Date() }
                 } else {
                     DatePicker("Date", selection: Binding(get: { holding.purchaseDate ?? Date() }, set: { holding.purchaseDate = $0 }), displayedComponents: .date)
                 }
-                LabeledContent("Seller") { TextField("Not recorded", text: $holding.seller).multilineTextAlignment(.trailing) }
+                LabeledContent("Seller") { TextField("Not recorded", text: $holding.seller).focused($field, equals: .seller).multilineTextAlignment(.trailing) }
             }
             .listRowBackground(theme.surface)
             Section("Storage and notes (private)") {
-                LabeledContent("Kept in") { TextField("Box, shelf, binder", text: $holding.storageLocation).multilineTextAlignment(.trailing) }
-                TextField("Notes", text: $holding.notes, axis: .vertical)
+                LabeledContent("Kept in") { TextField("Box, shelf, binder", text: $holding.storageLocation).focused($field, equals: .place).multilineTextAlignment(.trailing) }
+                TextField("Notes", text: $holding.notes, axis: .vertical).focused($field, equals: .notes)
             }
             .listRowBackground(theme.surface)
             Section { Button("Remove from collection", role: .destructive) { confirmDelete = true } }.listRowBackground(theme.surface)
@@ -505,7 +506,7 @@ struct HoldingEditor: View {
         .navigationTitle("Copy").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { NavigationLink("Open card", value: Route.card(holding.cardID)) }
-            ToolbarItemGroup(placement: .keyboard) { if pricing { Spacer(); Button("Done") { pricing = false } } }
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { field = nil } }
         }
         .onChange(of: holding.quantity) { holding.updatedAt = Date() }
         .onChange(of: holding.variantID) { holding.updatedAt = Date() }      // another version has another price

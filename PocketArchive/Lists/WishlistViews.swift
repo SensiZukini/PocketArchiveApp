@@ -174,7 +174,8 @@ struct WishEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var removing = false
-    @FocusState private var pricing: Bool
+    @FocusState private var field: Field?
+    private enum Field { case price, notes }
     var body: some View {
         Form {
             Section { FormCardHeader(card: entry.cardID.flatMap { app.catalog?.card($0) }, fallback: entry.displayName) }
@@ -193,9 +194,9 @@ struct WishEditor: View {
                 Picker("Condition at least", selection: $entry.minConditionRaw) { ForEach(CardCondition.allCases) { Text($0.title).tag($0.rawValue) } }
                 Stepper("Copies: \(entry.quantity)", value: $entry.quantity, in: 1...99)
                 Picker("Priority", selection: $entry.priority) { Text("High").tag(1); Text("Medium").tag(2); Text("Low").tag(3) }
-                LabeledContent("Top price") { PriceField(prompt: "No limit", price: $entry.targetPrice, typing: $pricing).multilineTextAlignment(.trailing) }
+                LabeledContent("Top price") { PriceField(prompt: "No limit", price: $entry.targetPrice, typing: field == .price).focused($field, equals: .price).multilineTextAlignment(.trailing).accessibilityIdentifier("wish-price") }
                 Picker("Currency", selection: $entry.currency) { ForEach(Money.choices(with: entry.currency), id: \.self) { Text(Money.name($0)).tag($0) } }
-                TextField("Notes", text: $entry.notes, axis: .vertical)
+                TextField("Notes", text: $entry.notes, axis: .vertical).focused($field, equals: .notes)
             }
             .listRowBackground(theme.surface)
             Section {
@@ -215,7 +216,7 @@ struct WishEditor: View {
         .navigationTitle("Wishlist target").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { if let id = entry.cardID { NavigationLink("Open card", value: Route.card(id)) } }
-            ToolbarItemGroup(placement: .keyboard) { if pricing { Spacer(); Button("Done") { pricing = false } } }
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { field = nil } }
         }
         .onAppear { if entry.targetPrice == nil { entry.currency = Money.yours } }
         .confirmationDialog("Remove “\(entry.displayName)” from your wishlist?", isPresented: $removing, titleVisibility: .visible) {
