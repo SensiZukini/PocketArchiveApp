@@ -76,9 +76,12 @@ extension String {
 
 extension CatalogStore {
     /// Cards by English or Japanese name, number, set or set code, in any mixture: “pikachu 151”, “charizard 4/102”, “OBF 125”.
+    /// As many cards as one search shows, and all that most of them find: there are 839 cards with Pikachu in the name.
+    static let mostFound = 2000
+
     /// Every word must fit. First what has exactly this number or name, then names with these words in them (Mew ex, Shining Mew), then names
     /// that begin with them or hold them (Mewtwo), then the rest, each by release.
-    func search(_ raw: String, scope: LanguageScope, limit: Int = 200) -> [Card] {
+    func search(_ raw: String, scope: LanguageScope, limit: Int = CatalogStore.mostFound) -> [Card] {
         let words = raw.searchWords.map { $0.lowercased() }
         guard !words.isEmpty else { return [] }
         let known = words.map(written), byName = having(words, known, scope), best = order(words, known)

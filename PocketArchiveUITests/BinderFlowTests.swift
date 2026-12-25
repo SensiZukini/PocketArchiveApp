@@ -64,7 +64,7 @@ final class BinderFlowTests: DemoCase {
             tap(app, "Find a card")
             let field = app.textFields["Name, set or number"]
             XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); dismissKeyboardTip(app); field.typeText("eevee\n")
-            tap(app, "pick-english/legendary-treasures/rc14")
+            settle(); tap(app, "pick-english/legendary-treasures/rc14")
         }
         find(); XCTAssertTrue(app.alerts["Every pocket is taken"].waitForExistence(timeout: 8)); app.alerts.buttons["OK"].tap(); settle()
         XCTAssertTrue(who(a) == first && who(b) == second, "nothing was replaced")

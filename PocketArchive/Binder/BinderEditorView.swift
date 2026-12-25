@@ -605,10 +605,11 @@ struct CardPickerSheet: View {
     @State private var wished: [String: WishlistEntry] = [:]
     @State private var taps = 0
     @FocusState private var typing: Bool
-    @State private var found = LastAnswer<Search, [Card]>()
+    /// The last answer, until the next one is there. None before the first.
+    @State private var found: Found?
 
     private struct Search: Equatable { let source: PickSource, query: String, scope: LanguageScope, notOwned: Bool, copies: Int, wishes: Int }
-    private static let most = 300
+    private struct Found { let cards: [Card], isAll: Bool }
 
     init(onPick: @escaping (PocketRef) -> Void) { target = .pocket(onPick) }
     init(_ target: Target) { self.target = target }
@@ -618,7 +619,7 @@ struct CardPickerSheet: View {
     private var sources: [PickSource] { if case .wishlist = target { [.catalog, .owned] } else { PickSource.allCases } }
 
     var body: some View {
-        let list = found.to(Search(source: source, query: query, scope: app.scope, notOwned: notOwned, copies: holdings.count, wishes: source == .wishlist ? wishes.count : 0)) { results }, there = present
+        let list = found?.cards ?? [], there = present
         PaperNavigationStack {
             // The search stays in reach over the results, and “Done” beside it: a search in the bar would hide it while one types.
             VStack(spacing: 0) {
@@ -635,11 +636,13 @@ struct CardPickerSheet: View {
                             Button { notOwned.toggle() } label: { Chip(title: "Only ones I need", selected: notOwned) }.buttonStyle(.pressable)
                         }
                         if list.isEmpty {
-                            EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
-                                           message: source == .catalog ? "Type a name, a set or the number printed on the card, or some of each: “pikachu 151”." : "No card matches. Try another source or language.")
+                            if found != nil {
+                                EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
+                                               message: source == .catalog ? "Type a name, a set or the number printed on the card, or some of each: “pikachu 151”." : "No card matches. Try another source or language.")
+                            }
                         } else {
                             LongPanel(items: list) { c in row(c, on: there.contains(c.id)) }
-                            if source == .catalog && list.count >= Self.most { Note("These are the first \(Self.most). Add the set or the number to find the others.") }
+                            if found?.isAll == false { Note("Not all that fit are here. Add the set or the number to find the others.") }
                         }
                     }
                     .padding(.horizontal, Metrics.margin).padding(.vertical, 6)
@@ -648,6 +651,12 @@ struct CardPickerSheet: View {
             }
             .tint(theme.accent)
             .task { typing = source == .catalog }
+            .task(id: Search(source: source, query: query, scope: app.scope, notOwned: notOwned, copies: holdings.count, wishes: source == .wishlist ? wishes.count : 0)) {
+                if !query.isEmpty { try? await Task.sleep(for: .milliseconds(120)) }   // while one types
+                guard !Task.isCancelled else { return }
+                let answer = await results()
+                if !Task.isCancelled { found = answer }
+            }
             .onChange(of: source) { if source != .catalog { typing = false } }
             .navigationTitle(many ? "Add cards" : "Add card").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -703,19 +712,15 @@ struct CardPickerSheet: View {
         dismiss()
     }
 
-    private var results: [Card] {
-        guard let cat = app.catalog else { return [] }
-        let owned = notOwned ? Set(holdings.map(\.cardID)) : []
-        var list: [Card]
-        switch source {
-        case .catalog: list = cat.search(query, scope: app.scope, limit: notOwned ? 2000 : Self.most)
-        case .owned: list = cat.cards(ids: holdings.map(\.cardID))   // the latest first
-        case .wishlist: list = cat.cards(ids: wishes.compactMap(\.cardID))
-        }
-        if source != .catalog {
-            list = list.filter { app.scope.includes($0.language) }
-            if !query.trimmingCharacters(in: .whitespaces).isEmpty { let fits = cat.matching(query, scope: app.scope); list = list.filter { fits.contains($0.id) } }
-        }
-        return Array((notOwned ? list.filter { !owned.contains($0.id) } : list).prefix(source == .catalog ? Self.most : .max))
+    private func results() async -> Found {
+        guard let cat = app.catalog else { return Found(cards: [], isAll: true) }
+        let source = source, query = query, scope = app.scope, own = holdings.map(\.cardID), owned = notOwned ? Set(own) : []   // the latest first
+        let wanted = source == .wishlist ? wishes.compactMap(\.cardID) : []
+        return await Task.detached(priority: .userInitiated) {
+            var list = source == .catalog ? cat.search(query, scope: scope) : cat.cards(ids: source == .owned ? own : wanted).filter { scope.includes($0.language) }
+            let isAll = source != .catalog || list.count < CatalogStore.mostFound
+            if source != .catalog && !Typed(query).isEmpty { let fits = cat.matching(query, scope: scope); list = list.filter { fits.contains($0.id) } }
+            return Found(cards: owned.isEmpty ? list : list.filter { !owned.contains($0.id) }, isAll: isAll)
+        }.value
     }
 }

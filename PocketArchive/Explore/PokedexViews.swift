@@ -230,8 +230,9 @@ private struct EvolutionLine: View {
 struct PrintingExplorerView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    /// What fits the text, until the next answer is there. None before the first.
+    @State private var results: [Card]?
     var body: some View {
-        let results = model.catalog?.search(query, scope: model.scope) ?? []
         let often = query.isEmpty ? model.catalog?.mostPrinted(model.scope) ?? [] : []
         PageColumn(spacing: 18) {
             if !often.isEmpty {
@@ -239,16 +240,23 @@ struct PrintingExplorerView: View {
                     SectionHeader(title: "One artwork, many cards", subtitle: "These Pokémon artworks came back most often. Search for any other card to see its printings.")
                     ArtWall(arts: often) { a in NavigationLink(value: Screen.printings(a.card)) { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityIdentifier("printings-\(a.card.id)") }
                 }
-            } else if results.isEmpty {
-                EmptyStateView(symbol: query.isEmpty ? "square.on.square.fill" : "magnifyingglass", title: query.isEmpty ? "One artwork, many cards" : "No matches",
-                               message: query.isEmpty ? "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese."
-                                                      : "Try the English or Japanese name, the set, or the number printed on the card.")
-            } else {
+            } else if query.isEmpty {
+                EmptyStateView(symbol: "square.on.square.fill", title: "One artwork, many cards", message: "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese.")
+            } else if let results, results.isEmpty {
+                EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try the English or Japanese name, the set, or the number printed on the card.")
+            } else if let results {
                 LongPanel(items: results) { c in NavigationLink(value: Screen.printings(c)) { CardRow(card: c) }.buttonStyle(.plain) }
-                if results.count >= 200 { Note("These are the first 200. Add the set or the number to find the others.") }
+                if results.count >= CatalogStore.mostFound { Note("These are the first \(results.count.formatted()). Add the set or the number to find the others.") }
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")
+        .task(id: query + model.scope.rawValue) {
+            guard !query.isEmpty else { results = nil; return }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let catalog = model.catalog else { return }
+            let q = query, scope = model.scope, found = await Task.detached(priority: .userInitiated) { catalog.search(q, scope: scope) }.value
+            if !Task.isCancelled { results = found }
+        }
         .navigationTitle("Printings").navigationBarTitleDisplayMode(.inline)
         .toolbar { ScopeButton() }
     }

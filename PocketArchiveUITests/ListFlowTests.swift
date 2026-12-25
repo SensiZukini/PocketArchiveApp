@@ -9,7 +9,7 @@ final class ListFlowTests: DemoCase {
         let field = app.textFields["Name, set or number"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(); field.typeText(name); dismissKeyboardTip(app); field.typeText("\n")
-        XCTAssertTrue(found(app).firstMatch.waitForExistence(timeout: 8), "\(name) is found")
+        XCTAssertTrue(found(app).firstMatch.waitForExistence(timeout: 8), "\(name) is found"); settle()   // the answer to the whole word, not to its beginning
     }
     private func openLists(_ app: XCUIApplication) { tab(app, "profile"); tap(app, "open-lists"); XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 8)); settle() }
 

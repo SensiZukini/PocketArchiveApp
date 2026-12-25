@@ -492,7 +492,7 @@ struct SearchView: View {
                     }
                 }
                 HStack {
-                    Text(results.count >= 200 ? "First 200 cards. Add a set or number." : cardCount(results.count)).font(.subheadline).foregroundStyle(.quiet)
+                    Text(results.count >= CatalogStore.mostFound ? "First \(cardCount(results.count)). Add a set or number." : cardCount(results.count)).font(.subheadline).foregroundStyle(.quiet)
                     Spacer()
                     ScopePicker()
                 }
