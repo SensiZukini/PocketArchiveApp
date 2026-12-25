@@ -109,9 +109,9 @@ final class PrintPDFTests: XCTestCase {
             XCTAssertEqual(Int(way.title.prefix { $0.isNumber }), s.sheets.count, "\(cards): \(way.title)")
             return way
         }
-        XCTAssertEqual(try split(7).title, "1 sheet is enough"); XCTAssertTrue(try split(7).detail.contains("Parts without cards"))
-        XCTAssertEqual(try split(16).title, "2 sheets"); XCTAssertFalse(try split(16).detail.contains("Parts without cards"))
-        XCTAssertEqual(try split(16, 7).title, "3 sheets")
+        XCTAssertEqual(try split(7).title, "1 sheet is enough"); XCTAssertTrue(try split(7).detail.contains("Empty parts"))
+        XCTAssertEqual(try split(16).title, "2 sheets"); XCTAssertFalse(try split(16).detail.contains("Empty parts"))
+        XCTAssertEqual(try split(16, 7).title, "3 sheets"); XCTAssertTrue(try split(16, 7).detail.contains("Empty parts"))
     }
 
     /// The first sheet shows whether the printer keeps to the size: a square of 50 mm, a ruler of 100 mm and the outline of a card.

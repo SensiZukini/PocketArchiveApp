@@ -628,7 +628,7 @@ struct CardPickerSheet: View {
                     SegmentBar(selection: $source, segments: sources.map { Segment(value: $0, title: $0.rawValue) })
                 }
                 .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 10)
-                ScrollView {
+                ScrollViewReader { proxy in ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             ScopePicker()
@@ -645,9 +645,11 @@ struct CardPickerSheet: View {
                             if found?.isAll == false { Note("Not all that fit are here. Add the set or the number to find the others.") }
                         }
                     }
-                    .padding(.horizontal, Metrics.margin).padding(.vertical, 6)
+                    .padding(.horizontal, Metrics.margin).padding(.vertical, 6).id(pageStart)
                 }
                 .scrollDismissesKeyboard(.immediately)
+                .fromTheTop(query, proxy)
+                .onChange(of: source) { proxy.scrollTo(pageStart, anchor: .top) } }
             }
             .tint(theme.accent)
             .task { typing = source == .catalog }

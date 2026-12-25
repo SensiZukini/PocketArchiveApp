@@ -57,6 +57,12 @@ class TourCase: XCTestCase {
     }
     func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// The search field in view; those of the other tabs are in the tree too.
+    func searchField(_ app: XCUIApplication) -> XCUIElement {
+        let all = app.searchFields
+        return all.count > 1 ? all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch : all.firstMatch
+    }
+
     @discardableResult func wait(_ seconds: TimeInterval = 8, until done: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while !done() { if Date() > end { return false }; usleep(200_000) }

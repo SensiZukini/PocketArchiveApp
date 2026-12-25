@@ -82,7 +82,10 @@ final class ListFlowTests: DemoCase {
         yes.tap(); XCTAssertTrue(wait { !yes.exists })
         press(app.buttons["Found"]); shot(app, "t02-found", wait: 0.8); press(app.buttons["Wanted"]); settle()
 
-        tap(app, "wish-add"); look(app, for: "eevee")
+        tap(app, "wish-add"); look(app, for: "151")
+        for _ in 0..<3 { app.swipeUp(velocity: 1200) }
+        tap(app, "Clear"); look(app, for: "eevee")
+        XCTAssertLessThan(found(app).firstMatch.frame.minY, 420, "other words begin with their best answer, wherever the list stood")
         let ids = (0..<2).map { found(app).element(boundBy: $0).identifier }
         for id in ids { app.buttons[id].tap() }
         XCTAssertTrue(wait { ids.allSatisfy { app.buttons[$0].isSelected } })

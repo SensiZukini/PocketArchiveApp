@@ -31,7 +31,7 @@ struct PokedexView: View {
                 && (region == 0 || s.generation == region) && (type == nil || s.energies.contains(type!)) && (!collectedOnly || have.contains(s.dex))
         }
         let inRegion = region == 0 ? all : all.filter { $0.generation == region }
-        PageColumn(spacing: 20) {
+        PageColumn(spacing: 20, typed: query) {
             VStack(alignment: .leading, spacing: 18) {
                 if typed.isEmpty {   // while searching, the matches come first
                     ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
@@ -234,7 +234,7 @@ struct PrintingExplorerView: View {
     @State private var results: [Card]?
     var body: some View {
         let often = query.isEmpty ? model.catalog?.mostPrinted(model.scope) ?? [] : []
-        PageColumn(spacing: 18) {
+        PageColumn(spacing: 18, typed: query) {
             if !often.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "One artwork, many cards", subtitle: "These Pokémon artworks came back most often. Search for any other card to see its printings.")

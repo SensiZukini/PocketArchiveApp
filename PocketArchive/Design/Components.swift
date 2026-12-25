@@ -50,17 +50,33 @@ struct Backdrop: View {
 struct PageColumn<Content: View>: View {
     var light: PageLight? = nil
     var spacing: CGFloat = 28
+    /// What is in the page's search field. Other words bring other cards, so they are read from the top, where the best answer is.
+    var typed = ""
     @ViewBuilder let content: () -> Content
     @Environment(\.theme) private var theme
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: spacing) { content() }
-                .tint(theme.accent)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
-                .background(alignment: .top) { if let light { Backdrop(light: light) } }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: spacing) { content() }
+                    .tint(theme.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
+                    .background(alignment: .top) { if let light { Backdrop(light: light) } }
+                    .id(pageStart)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .fromTheTop(typed, proxy)
         }
-        .scrollDismissesKeyboard(.immediately)
+    }
+}
+
+/// The beginning of a page, for `ScrollViewProxy.scrollTo`.
+let pageStart = "page-start"
+
+extension View {
+    /// Goes to the top of a page (`pageStart`), or of a list (its first row), when something else is typed into its search field.
+    func fromTheTop(_ typed: String, _ proxy: ScrollViewProxy, first: AnyHashable? = pageStart) -> some View {
+        onChange(of: typed) { if !typed.isEmpty, let first { proxy.scrollTo(first, anchor: .top) } }
     }
 }
 

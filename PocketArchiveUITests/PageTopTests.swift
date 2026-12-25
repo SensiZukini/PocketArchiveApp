@@ -94,20 +94,30 @@ final class PageTopTests: DemoCase {
         comesBack(mine, "Collection", "card-", tab: "profile", swipes: 5)
         for _ in 0..<8 { mine.swipeDown(velocity: 2500) }
         tap(mine, "Show as a list"); comesBack(mine, "Collection as a list", "open-copy", tab: "profile", swipes: 5)
+        startsOver(mine, "Collection", "pikachu", mine.buttons.matching(NSPredicate(format: "identifier == 'open-copy' AND label CONTAINS 'Pikachu'")).firstMatch); shot(mine, "t04-found-in-collection")
+    }
+
+    /// Other words are typed far down a page: what fits them best is in sight, not somewhere above.
+    private func startsOver(_ app: XCUIApplication, _ page: String, _ words: String, _ best: XCUIElement) {
+        let field = searchField(app)
+        XCTAssertTrue(field.isHittable, "\(page): the search field stays in reach"); field.tap(); dismissKeyboardTip(app)
+        if let old = field.value as? String, old != field.placeholderValue { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        field.typeText(words)
+        XCTAssertTrue(wait { best.exists && best.isHittable && best.frame.minY < 400 }, "\(page), \(words): \(best.exists ? "\(best.frame)" : "not there")")
     }
 
     /// What someone searched for, after one of the cards was opened: the same place, the same words, and no keyboard over it.
     func testComingBackToSearch() {
         let app = launch()
         tap(app, "explore-search")
-        let field = app.searchFields.firstMatch
+        let field = searchField(app)
         XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); dismissKeyboardTip(app); field.typeText("151\n")
         comesBack(app, "Search", "card-", tab: "explore", swipes: 4)
         shot(app, "t02-back-to-search")
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away"); XCTAssertEqual(field.value as? String, "151")
 
         // A search that led to a card is there next time, also when the search key was never pressed.
-        field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "farfetchd")
+        startsOver(app, "Search", "farfetchd", app.buttons["card-english/base-set/27"])
         tap(app, "card-english/base-set/27"); settle(); back(app)
         field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
         XCTAssertTrue(app.buttons["farfetchd"].waitForExistence(timeout: 8) && app.buttons["151"].exists, "both are among the recent searches"); shot(app, "t03-recent-searches", wait: 0.6)
@@ -119,5 +129,6 @@ final class PageTopTests: DemoCase {
         tab(app, "artists"); comesBack(app, "Artists", "artist-", tab: "artists", swipes: 4)
         tab(app, "explore"); seek(app, app.buttons["all-sets"]).tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'All '")).firstMatch.waitForExistence(timeout: 8)); settle()
         comesBack(app, "All sets", "set-", tab: "explore", swipes: 5)
+        startsOver(app, "All sets", "151", app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'set-' AND identifier ENDSWITH '151'")).firstMatch); shot(app, "t05-found-set")
     }
 }

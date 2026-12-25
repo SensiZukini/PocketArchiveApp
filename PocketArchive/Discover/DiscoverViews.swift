@@ -47,7 +47,7 @@ struct ArtistDirectoryView: View {
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let typed = Typed(q), shown = ordered(q.isEmpty ? artists : artists.filter { typed.fits($0.name) })
-        PageColumn(light: q.isEmpty ? model.catalog.flatMap { c in spotlight?.cards.first.map { PageLight.card($0, c, height: 420) } } : nil, spacing: 24) {
+        PageColumn(light: q.isEmpty ? model.catalog.flatMap { c in spotlight?.cards.first.map { PageLight.card($0, c, height: 420) } } : nil, spacing: 24, typed: q) {
             if q.isEmpty, let s = spotlight {
                 NavigationLink(value: Route.artist(s.artist.id)) {
                     HStack(spacing: 28) {
@@ -241,9 +241,9 @@ struct CameoIndexView: View {
     @State private var loaded = false
     var body: some View {
         let typed = Typed(query), shown = typed.isEmpty ? rows : rows.filter { typed.fits($0.name) || String($0.dex) == typed.text }
-        PageColumn(spacing: 18) {
+        PageColumn(spacing: 18, typed: query) {
             ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
-            HStack { Text(plural(rows.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.quiet); Spacer(); ScopePicker() }
+            HStack { Text(plural(shown.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.quiet); Spacer(); ScopePicker() }
             LongGrid(items: shown, columns: 2, spacing: 12, about: 68) { r in
                 NavigationLink(value: Route.cameos(r.dex)) {
                     HStack(spacing: 11) {

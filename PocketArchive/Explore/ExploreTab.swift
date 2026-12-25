@@ -387,9 +387,10 @@ struct CatalogSetsView: View {
                     }
                     if groups.isEmpty { EmptyStateView(symbol: "magnifyingglass", title: "No set by that name", message: "Try part of the name, or the set code printed on the card.") }
                 }
-                .padding(.horizontal, Metrics.margin).padding(.bottom, 28)
+                .padding(.horizontal, Metrics.margin).padding(.bottom, 28).id(pageStart)
             }
             .tint(theme.accent)
+            .fromTheTop(query, proxy)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if groups.count > 1 && query.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -479,7 +480,7 @@ struct SearchView: View {
     @AppStorage("recentSearches") private var recents = ""
 
     var body: some View {
-        PageColumn(spacing: 24) {
+        PageColumn(spacing: 24, typed: query) {
             if query.allSatisfy(\.isWhitespace) {
                 recentList
             } else if answered {   // until then it isn't known whether there is nothing

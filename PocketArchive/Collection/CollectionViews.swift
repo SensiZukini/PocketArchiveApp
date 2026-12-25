@@ -59,7 +59,7 @@ struct CollectionHome: View {
                 PageColumn { empty }
             } else {
                 TabbedPage(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 380) } }, tab: $tab,
-                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching) {
+                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching, typed: query) {
                     if !searching {
                         figures(owned)
                         attention

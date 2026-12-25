@@ -402,9 +402,9 @@ struct PrintSetup: Equatable {
         }
         // As many sheets as have cards on them: half a page may be all there is to print.
         let split = sheets(planner, .split), n = one ? split.count : planner.sheets(pages, chosen: large, choice: .split, wanted: wanted).count
+        let parts = large.reduce(0) { $0 + planner.tiles(columns: pages[$1].columns, rows: pages[$1].rows).count }
         ways.append(Way(id: "split", title: n == 1 ? "1 sheet is enough" : "\(n) sheets",
-                        detail: !one ? "\(large.count) pages at actual size, divided between pockets, never through a card."
-                            : n < planner.tiles(columns: page.columns, rows: page.rows).count ? "Actual size, divided between pockets. Parts without cards aren't printed." : "Actual size, divided between pockets, never through a card.",
+                        detail: "Actual size, divided between pockets" + (n < parts ? ". Empty parts are left out." : ", never through a card."),
                         choice: .split, sheets: split, planner: planner))
         if let big {
             ways.append(Way(id: "larger", title: "On \(big.title)", detail: "Actual size, in one piece, if your printer takes \(big.measure).", choice: .largerPaper, sheets: sheets(planner, .largerPaper), planner: planner))

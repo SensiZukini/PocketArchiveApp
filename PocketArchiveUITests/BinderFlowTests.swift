@@ -180,7 +180,7 @@ final class BinderFlowTests: DemoCase {
             if anyway.waitForExistence(timeout: 3) { shot(app, "n06-still-unsure"); anyway.tap() }
             XCTAssertTrue(any(app, "scan-placed").waitForExistence(timeout: 8)); XCTAssertTrue(any(app, "scan-placed").label.contains("Your collection hasn't changed"), any(app, "scan-placed").label)
         }
-        place(); shot(app, "n07-placed", wait: 1)
+        place(); shot(app, "n07-placed", wait: 2.5)
         seek(app, app.buttons["scan-undo"]).tap(); XCTAssertTrue(app.buttons["scan-place"].waitForExistence(timeout: 8), "undo brings the scans back"); settle()
         place(); seek(app, app.buttons["scan-open-binder"]).tap()
         XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10)); shot(app, "n08-binder", wait: 1.2)

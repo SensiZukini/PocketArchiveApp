@@ -294,17 +294,20 @@ struct SpeciesChooser: View {
     var body: some View {
         let typed = Typed(query)
         let shown = (model.catalog?.allSpecies() ?? []).filter { typed.fits($0.nameEN, $0.nameJA) || String($0.dex) == typed.text }
-        List(shown) { s in
-            Button { dex = String(s.dex); dismiss() } label: {
-                HStack(spacing: 13) {
-                    SpeciesThumb(species: s, size: 40)
-                    Text(s.nameEN).foregroundStyle(.primary)
-                    Spacer()
-                    if String(s.dex) == dex { Image(systemName: "checkmark").fontWeight(.semibold) }
-                    Text("#\(s.dex)").font(.footnote).foregroundStyle(.quiet)
+        ScrollViewReader { proxy in
+            List(shown) { s in
+                Button { dex = String(s.dex); dismiss() } label: {
+                    HStack(spacing: 13) {
+                        SpeciesThumb(species: s, size: 40)
+                        Text(s.nameEN).foregroundStyle(.primary)
+                        Spacer()
+                        if String(s.dex) == dex { Image(systemName: "checkmark").fontWeight(.semibold) }
+                        Text("#\(s.dex)").font(.footnote).foregroundStyle(.quiet)
+                    }
                 }
+                .listRowBackground(theme.surface)
             }
-            .listRowBackground(theme.surface)
+            .fromTheTop(query, proxy, first: shown.first?.id)
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, 名前 or number")
         .navigationTitle("Choose a Pokémon").navigationBarTitleDisplayMode(.inline)
@@ -320,16 +323,20 @@ struct ArtistChooser: View {
     @State private var query = ""
     var body: some View {
         let typed = Typed(query)
-        List((model.catalog?.artistDirectory(scope: model.scope) ?? []).filter { typed.fits($0.name) }) { a in
-            Button { artistID = a.id; dismiss() } label: {
-                HStack {
-                    Text(a.name).foregroundStyle(.primary)
-                    Spacer()
-                    if a.id == artistID { Image(systemName: "checkmark").fontWeight(.semibold) }
-                    Text(cardCount(a.cardCount)).font(.footnote).foregroundStyle(.quiet)
+        let shown = (model.catalog?.artistDirectory(scope: model.scope) ?? []).filter { typed.fits($0.name) }
+        ScrollViewReader { proxy in
+            List(shown) { a in
+                Button { artistID = a.id; dismiss() } label: {
+                    HStack {
+                        Text(a.name).foregroundStyle(.primary)
+                        Spacer()
+                        if a.id == artistID { Image(systemName: "checkmark").fontWeight(.semibold) }
+                        Text(cardCount(a.cardCount)).font(.footnote).foregroundStyle(.quiet)
+                    }
                 }
+                .listRowBackground(theme.surface)
             }
-            .listRowBackground(theme.surface)
+            .fromTheTop(query, proxy, first: shown.first?.id)
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Illustrator name")
         .navigationTitle("Choose an illustrator").navigationBarTitleDisplayMode(.inline)
