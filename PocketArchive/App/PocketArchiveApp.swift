@@ -32,10 +32,7 @@ struct PocketArchiveApp: App {
                     if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c, pile: model.launch.demoPile) }
                     SpeedTour.start(model, container.mainContext)
                     BarTour.start(model, list: (try? container.mainContext.fetch(FetchDescriptor<UserList>()))?.max { $0.cardIDs.count < $1.cardIDs.count })
-                    if let text = model.launch.demoImport {
-                        let url = FileManager.default.temporaryDirectory.appendingPathComponent("export.csv")
-                        if (try? Data(text.utf8).write(to: url)) != nil { model.takeCollection(url) }
-                    }
+                    if let file = model.launch.demoImport { model.takeCollection(URL(fileURLWithPath: file)) }
                     #endif
                     model.applyLaunchRoutes()
                     // iOS only lists the app under Files → On My iPhone once its Documents folder has something in it.

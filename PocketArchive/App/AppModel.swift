@@ -15,7 +15,7 @@ struct LaunchOptions {
     var demoScan = false          // the scanner on drawn cards, with a stand-in for the camera and the models
     var keepData = false          // a demo run that writes to the simulator's real store, to see that it's all there next time
     var demoPile = false          // as much as someone may have after many years, on top of the demo collection
-    var demoImport: String?       // the text of a made-up Collectr export, taken in like a file shared to the app
+    var demoImport: String?       // a file with a made-up Collectr export, taken in like one shared to the app
     var speedTour: String?        // the file `SpeedTour` writes to
     let began = Date()            // about when the app's own code began
     #endif
