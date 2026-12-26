@@ -8,6 +8,7 @@ struct CollectrView: View {
     @Environment(\.theme) private var theme
     @Query private var holdings: [Holding]
     @Query private var wishes: [WishlistEntry]
+    @Environment(\.portfolios) private var portfolios
     @State private var plan: CollectrPlan?
     @State private var choosing = false
     @State private var reading = false
@@ -36,7 +37,7 @@ struct CollectrView: View {
         .onAppear(perform: takeWaiting)
         .onChange(of: app.waitingImport) { takeWaiting() }
         .onChange(of: app.catalog == nil) { takeWaiting() }
-        .sensoryFeedback(.success, trigger: saved?.copies)
+        .sensoryFeedback(.success, trigger: saved.map { $0.copies + $0.sorted })
     }
 
     // MARK: Before
@@ -71,7 +72,7 @@ struct CollectrView: View {
 
     @ViewBuilder private func review(_ plan: CollectrPlan) -> some View {
         let open = plan.items.filter { $0.state == .open }, lost = plan.items.filter { $0.state == .missing }, out = plan.items.filter { $0.state == .leftOut }
-        let known = plan.items.filter { $0.state == .known }, new = plan.newCopies(have: have)
+        let known = plan.items.filter { $0.state == .known }, new = plan.change(have: have, here: portfolios).new
         VStack(alignment: .leading, spacing: 6) {
             Lettering(known.count == plan.items.count ? "All \(plan.items.count.formatted()) entries recognized" : "\(known.count.formatted()) of \(plan.items.count.formatted()) entries recognized", .title)
             Text("Collectr has one entry for each card and version.").font(.subheadline).foregroundStyle(.quiet)
@@ -79,17 +80,17 @@ struct CollectrView: View {
         .accessibilityElement(children: .combine).accessibilityIdentifier("collectr-found")
         if !open.isEmpty { list("Which card is it?", "The file doesn't say enough about \(open.count == 1 ? "this one" : "these"). Tap to choose.", open, new) }
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Where they go", subtitle: plan.portfolios.count > 1 ? "Your portfolios in Collectr." : nil)
+            SectionHeader(title: "Where they go", subtitle: "Your portfolios in Collectr, and where each one goes here.")
             RowPanel {
-                ForEach(plan.portfolios) { p in
-                    MenuRow("\(p.name.isEmpty ? "No portfolio" : p.name) (\(p.count.formatted()))", goal(p.name), CollectrPlan.Goal.allCases.map { ($0.title, $0) })
+                ForEach(plan.groups) { p in
+                    MenuRow("\(p.name.isEmpty ? "No portfolio" : p.name) (\(p.count.formatted()))", goal(p.name), goals(p))
                         .font(.body).padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50)
                     RowDivider(inset: 16)
                 }
                 Toggle(isOn: Binding(get: { self.plan?.onlyMissing ?? true }, set: { self.plan?.onlyMissing = $0 })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Only add what's missing here").font(.body.weight(.medium))
-                        Text("Skips copies you have already, so you can import again after your next export.").font(.footnote).foregroundStyle(.quiet)
+                        Text("Copies you have already aren't added twice. If they are in no portfolio yet, they go into theirs.").font(.footnote).foregroundStyle(.quiet)
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 11).accessibilityIdentifier("collectr-missing")
@@ -132,7 +133,7 @@ struct CollectrView: View {
             Spacer(minLength: 6)
             if known, let plan {
                 switch plan.goal(of: i) {
-                case .collection, .listed:
+                case .own, .into, .collection:
                     if let new { if new > 1 { Text("\(new)×").font(.subheadline.weight(.semibold)) } } else { Text("Have it").font(.footnote.weight(.medium)).foregroundStyle(.quiet) }
                 case .wishlist: Image(systemName: "star.fill").font(.footnote).foregroundStyle(theme.gold).accessibilityLabel("Wish")
                 case .nowhere: Text("Left out").font(.footnote.weight(.medium)).foregroundStyle(.quiet)
@@ -146,19 +147,24 @@ struct CollectrView: View {
     private func mark(_ t: String) -> some View { Label(t, systemImage: "questionmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(theme.goldText) }
 
     private func goal(_ portfolio: String) -> Binding<CollectrPlan.Goal> {
-        Binding(get: { plan?.portfolios.first { $0.name == portfolio }?.goal ?? .collection },
-                set: { g in if let i = plan?.portfolios.firstIndex(where: { $0.name == portfolio }) { plan?.portfolios[i].goal = g } })
+        Binding(get: { plan?.groups.first { $0.name == portfolio }?.goal ?? .collection },
+                set: { g in if let i = plan?.groups.firstIndex(where: { $0.name == portfolio }) { plan?.groups[i].goal = g } })
     }
-    private var have: [CollectrPlan.Have] { holdings.map { CollectrPlan.Have(card: $0.cardID, version: $0.variantID, count: $0.quantity) } }
+    /// Its own portfolio first, then those you have, then what isn't one.
+    private func goals(_ g: CollectrPlan.Group) -> [(name: String, value: CollectrPlan.Goal)] {
+        [("Its own portfolio", .own)] + portfolios.filter { $0.name != g.title }.map { ("“\($0.name)”", .into($0.id)) } + [("No portfolio", .collection), ("Wishlist", .wishlist), ("Leave out", .nowhere)]
+    }
+    private var have: [CollectrPlan.Have] { holdings.map(CollectrPlan.have) }
     private var open: [CollectrPlan.Item] { (plan?.items ?? []).filter { $0.state == .open } }
     private var stillOpen: String { "\(plural(open.count, "entry", "entries")) still \(open.count == 1 ? "needs" : "need") a look" }
 
     private func addBar(_ plan: CollectrPlan) -> some View {
-        let copies = plan.newCopies(have: have).values.reduce(0, +), wished = plan.newWishes(have: CollectrPlan.wished(wishes)).count
+        let change = plan.change(have: have, here: portfolios), copies = change.newCopies, sorted = change.sortedCopies, wished = plan.newWishes(have: CollectrPlan.wished(wishes)).count
         let parts = [copies > 0 ? cardCount(copies) : nil, wished > 0 ? plural(wished, "wish", "wishes") : nil].compactMap { $0 }
+        let words = parts.isEmpty ? sorted > 0 ? "Sort \(cardCount(sorted)) into portfolios" : "Nothing new to add" : "Add \(parts.joined(separator: " and "))" + (sorted > 0 ? ", sort \(sorted.formatted())" : "")
         return ActionBar {
-            Button { if open.isEmpty { add() } else { asking = true } } label: { Text(parts.isEmpty ? "Nothing new to add" : "Add \(parts.joined(separator: " and "))") }
-                .buttonStyle(.pill).disabled(parts.isEmpty).accessibilityIdentifier("collectr-add")
+            Button { if open.isEmpty { add() } else { asking = true } } label: { Text(words) }
+                .buttonStyle(.pill).disabled(parts.isEmpty && sorted == 0).accessibilityIdentifier("collectr-add")
         }
     }
 
@@ -169,12 +175,14 @@ struct CollectrView: View {
         return VStack(spacing: 14) {
             Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color(hex: "14121F"))
                 .frame(width: 84, height: 84).background(theme.gold, in: Circle()).accessibilityHidden(true)
-            Lettering(s.copies > 0 ? "\(cardCount(s.copies)) added" : "\(plural(s.wishes, "wish", "wishes")) added", .title).accessibilityIdentifier("collectr-done")
+            Lettering(s.copies > 0 ? "\(cardCount(s.copies)) added" : s.sorted > 0 ? "\(cardCount(s.sorted)) sorted" : "\(plural(s.wishes, "wish", "wishes")) added", .title).accessibilityIdentifier("collectr-done")
             Text(told(s)).font(.subheadline).foregroundStyle(.quiet).multilineTextAlignment(.center)
             CameTrue()
             VStack(spacing: 10) {
-                Button("See my \(s.copies > 0 ? "collection" : "wishlist")") {
-                    app.selectedTab = .profile; app.profilePath = NavigationPath(s.copies > 0 ? [Route.collection] : [Route.lists, .wishlist])
+                let owned = s.copies + s.sorted > 0
+                Button("See my \(owned ? "collection" : "wishlist")") {
+                    app.portfolio = nil
+                    app.selectedTab = .profile; app.profilePath = NavigationPath(owned ? [Route.collection] : [Route.lists, .wishlist])
                 }
                 .buttonStyle(.pill)
                 if left > 0 { Button("Go on with \(plural(left, "entry", "entries")) left out") { withAnimation { saved = nil } }.buttonStyle(.softPill) }
@@ -185,8 +193,9 @@ struct CollectrView: View {
         .frame(maxWidth: .infinity).padding(.top, 60)
     }
     private func told(_ s: CollectrPlan.Saved) -> String {
-        [s.copies > 0 && s.wishes > 0 ? "And \(plural(s.wishes, "wish", "wishes")) on your wishlist." : nil,
-                s.lists.isEmpty ? nil : "\(s.lists.map { "“\($0)”" }.formatted(.list(type: .and))) \(s.lists.count == 1 ? "is a list" : "are lists") now.",
+        [s.copies > 0 && s.sorted > 0 ? "\(cardCount(s.sorted)) you had already went into their portfolios." : nil,
+                s.copies + s.sorted > 0 && s.wishes > 0 ? "And \(plural(s.wishes, "wish", "wishes")) on your wishlist." : nil,
+                s.portfolios.isEmpty ? nil : "You find them in \(s.portfolios.map { "“\($0.name)”" }.formatted(.list(type: .and))).",
                 s.unsorted == 0 ? nil : "\(plural(s.unsorted, "entry has", "entries have")) no version yet: Collectr didn't say which. Your collection shows them on top."]
             .compactMap { $0 }.joined(separator: " ")
     }
@@ -227,7 +236,7 @@ struct CollectrView: View {
     }
 
     private func undo(_ s: CollectrPlan.Saved) {
-        s.shortenLists()
+        s.unsort()
         for r in s.records { app.remove(r) }
         try? context.save()
         withAnimation(.snappy) { saved = nil }

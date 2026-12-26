@@ -32,13 +32,32 @@ struct CollectionHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.owned) private var mine
-    @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
+    @Environment(\.portfolios) private var portfolios
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Holding.updatedAt, order: .reverse) private var all: [Holding]
+    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @AppStorage(PortfolioChoice.key) private var addTo = ""
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
     @AppStorage("collectionAsList") private var asList = false
     @State private var tab = Part.cards
     @State private var query = ""
-    @State private var value: CollectionValue?
+    @State private var worth: Worth?
     @State private var shelf = LastAnswer<Shelf, [OwnedCard]>()
+    @State private var tally = LastAnswer<Shelf, Owned>()
+    @State private var picking: Picking?
+    @State private var naming: PortfolioNaming?
+    @State private var asking: Question?
+
+    private struct Worth { let portfolio: UUID?, value: CollectionValue }
+    /// Copies being chosen, to do something with all of them at once.
+    private struct Picking {
+        /// What the page showed when it began.
+        let portfolio: UUID?
+        /// Where they go, if that is settled.
+        var goal: PortfolioName? = nil
+        var on = Set<UUID>()
+    }
+    private enum Question { case empty, delete, drop }
 
     /// What the list of owned cards depends on.
     private struct Shelf: Equatable { let records: [ObjectIdentifier], changed: Date?, order: String, catalog: ObjectIdentifier? }
@@ -52,43 +71,150 @@ struct CollectionHome: View {
     }
 
     var body: some View {
-        let owned = shelf.to(Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init))) { ownedCards() }
+        let shown = portfolios[model.portfolio], left = model.gone, outside = picking?.goal?.id
+        let holdings = all.filter { h in
+            (shown == nil || h.portfolioID == shown?.id) && (left.isEmpty || !left.contains(h.persistentModelID)) && (outside == nil || h.portfolioID != outside)
+        }
+        let key = Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init))
+        let owned = shelf.to(key) { ownedCards(holdings) }
+        let counts = shown == nil && outside == nil ? mine : tally.to(key) { Owned(holdings, catalog: model.catalog) }
+        let value = worth.flatMap { $0.portfolio == shown?.id ? $0.value : nil }
         let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         Group {
-            if holdings.isEmpty {
+            if holdings.isEmpty && portfolios.isEmpty {
                 PageColumn { empty }
             } else {
                 TabbedPage(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 380) } }, tab: $tab,
-                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching, about: query) {
+                           segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching && !holdings.isEmpty, about: query) {
                     if !searching {
-                        figures(owned)
-                        attention
+                        PortfolioBar { naming = PortfolioNaming() }
+                        if !holdings.isEmpty {
+                            figures(owned, counts, value, shown)
+                            if shown == nil { attention }
+                        }
                     }
                 } content: { tab in
-                    if searching { cards(matches(owned)) }
+                    if holdings.isEmpty { if let shown, mine.count > 0 { bare(shown) } else { empty } }
+                    else if searching { cards(matches(owned), counts, shown) }
                     else {
                         switch tab {
-                        case .cards: cards(owned); strangers(owned)
-                        case .sets: sets
-                        case .insights: insights
+                        case .cards: cards(owned, counts, shown); if picking == nil { strangers(owned, counts) }
+                        case .sets: sets(counts)
+                        case .insights: insights(holdings, counts, value, shown)
                         }
                     }
                 }
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")   // a page opened from Profile would hide the field until pulled
-        .navigationTitle("Collection").navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(holdings.count) \(holdings.first?.updatedAt.timeIntervalSince1970 ?? 0) \(model.pricesRenewed)") {
+        .safeAreaInset(edge: .bottom) { if let picking { actions(picking, holdings.filter { picking.on.contains($0.id) }, shown) } }
+        .navigationTitle(picking == nil ? "Collection" : picking?.goal.map { "Add to “\($0.name)”" } ?? "Select cards").navigationBarTitleDisplayMode(.inline)
+        .task(id: "\(holdings.count) \(holdings.first?.updatedAt.timeIntervalSince1970 ?? 0) \(model.pricesRenewed) \(shown?.id.uuidString ?? "")") {
             guard model.gates.isOpen(.prices) else { return }
-            value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) })
+            let v = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) })
+            if !Task.isCancelled { worth = Worth(portfolio: shown?.id, value: v) }
         }
         .toolbar {
-            if model.gates.isOpen(.scanner) {
-                Button { model.scanForCollection() } label: { Image(systemName: "camera.viewfinder") }.accessibilityLabel("Scan cards").accessibilityIdentifier("collection-scan")
+            if picking != nil {
+                Button("Cancel") { withAnimation(.snappy) { picking = nil } }.accessibilityIdentifier("select-cancel")
+            } else {
+                if model.gates.isOpen(.scanner) {
+                    Button { if let shown { addTo = shown.id.uuidString }; model.scanForCollection() } label: { Image(systemName: "camera.viewfinder") }.accessibilityLabel("Scan cards").accessibilityIdentifier("collection-scan")
+                }
+                Menu { menu(holdings, shown) } label: { Image(systemName: "ellipsis.circle").hitTarget() }.accessibilityLabel("More").accessibilityIdentifier("collection-menu")
             }
-            GridMenu()
         }
+        .modifier(AsksPortfolioName(asked: $naming) { picking = nil })
+        .confirmationDialog(question(holdings, shown), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { q in
+            let picked = holdings.filter { picking?.on.contains($0.id) ?? false }
+            switch q {
+            case .empty: Button("Remove \(cardCount(sum(holdings)))", role: .destructive) { model.remove(holdings, in: context) }
+            case .drop: Button("Remove \(cardCount(sum(picked)))", role: .destructive) { model.remove(picked, in: context); picking = nil }
+            case .delete:
+                if let shown {
+                    Button(holdings.isEmpty ? "Delete portfolio" : "Delete it, keep the cards") { model.dissolve(shown, in: context); model.portfolio = nil }
+                    if !holdings.isEmpty { Button("Delete it and its \(cardCount(sum(holdings)))", role: .destructive) { model.remove(holdings, and: shown, in: context); model.portfolio = nil } }
+                }
+            }
+        } message: { q in
+            Text(q == .delete ? "Cards you keep stay in your collection." : "They leave your collection. Your binders, lists and wishlist stay as they are. A backup is saved first.")
+        }
+        .onChange(of: tab) { picking = nil }
+        .onChange(of: model.portfolio) { if picking?.portfolio != model.portfolio { picking = nil } }
         .accessibilityIdentifier("collection-list")
+    }
+
+    private func sum(_ copies: [Holding]) -> Int { copies.reduce(0) { $0 + $1.quantity } }
+    private func question(_ holdings: [Holding], _ shown: PortfolioName?) -> String {
+        switch asking {
+        case .delete: "Delete “\(shown?.name ?? "")”?"
+        case .drop: "Remove \(cardCount(sum(holdings.filter { picking?.on.contains($0.id) ?? false })))?"
+        default: shown.map { "Remove all \(cardCount(sum(holdings))) in “\($0.name)”?" } ?? "Remove all \(cardCount(sum(holdings)))?"
+        }
+    }
+
+    /// What can be done with everything the page shows.
+    @ViewBuilder private func menu(_ holdings: [Holding], _ shown: PortfolioName?) -> some View {
+        if !holdings.isEmpty {
+            Button("Select cards", systemImage: "checkmark.circle") { choose() }
+            Menu(shown == nil ? "Put all into a binder" : "Put into a binder", systemImage: "book.closed") { binderChoices(holdings, shown) }
+        }
+        Section {
+            if let shown {
+                if mine.count > sum(holdings) { Button("Add cards you have", systemImage: "square.stack") { choose(for: shown) } }
+                Button("Rename portfolio", systemImage: "pencil") { naming = PortfolioNaming(renames: shown) }
+            }
+            Button("New portfolio", systemImage: "folder.badge.plus") { naming = PortfolioNaming() }
+        }
+        Section { CardSizeChoice().pickerStyle(.menu) }
+        Section {
+            if !holdings.isEmpty { Button(shown == nil ? "Remove all cards" : "Remove its cards", systemImage: "trash", role: .destructive) { asking = .empty } }
+            if shown != nil { Button("Delete portfolio", systemImage: "folder.badge.minus", role: .destructive) { asking = .delete } }
+        }
+    }
+    private func binderChoices(_ copies: [Holding], _ shown: PortfolioName?) -> some View {
+        IntoBinderChoices(binders: binders.filter { !model.gone.contains($0.persistentModelID) },
+                          new: { model.makeBinder(of: copies, named: shown?.name ?? "My cards", among: binders.map(\.name), in: context); picking = nil },
+                          into: { model.put(copies, into: $0); picking = nil })
+    }
+
+    /// Begins to choose cards. For a portfolio, from all those that aren't in it.
+    private func choose(for goal: PortfolioName? = nil) {
+        withAnimation(.snappy) {
+            if goal != nil { model.portfolio = nil }
+            picking = Picking(portfolio: model.portfolio, goal: goal); tab = .cards
+        }
+    }
+
+    /// What becomes of the chosen ones.
+    private func actions(_ p: Picking, _ copies: [Holding], _ shown: PortfolioName?) -> some View {
+        let n = sum(copies)
+        return ActionBar {
+            if let goal = p.goal {
+                Button(n == 0 ? "Tap the cards to add" : "Add \(cardCount(n)) to “\(goal.name)”") { model.move(copies, to: goal); picking = nil; model.portfolio = goal.id }
+                    .buttonStyle(.pill).disabled(n == 0).accessibilityIdentifier("select-add")
+            } else {
+                HStack(spacing: 10) {
+                    Menu {
+                        Button("New portfolio", systemImage: "folder.badge.plus") { naming = PortfolioNaming(takes: copies) }
+                        Section { ForEach(portfolios.filter { $0 != shown }) { t in Button(t.name) { model.move(copies, to: t); picking = nil } } }
+                        if copies.contains(where: { $0.portfolioID != nil }) { Button("No portfolio", systemImage: "folder.badge.minus") { model.move(copies, to: nil); picking = nil } }
+                    } label: { PillLabel(title: "Move to") }
+                    .accessibilityLabel("Move to a portfolio").accessibilityIdentifier("select-move")
+                    Menu { binderChoices(copies, shown) } label: { PillLabel(title: "Binder", soft: true) }
+                        .accessibilityLabel("Put into a binder").accessibilityIdentifier("select-binder")
+                    Button("Remove") { asking = .drop }.buttonStyle(PillStyle(kind: .soft, inset: 10)).accessibilityIdentifier("select-remove")
+                }
+                .disabled(n == 0)
+            }
+        }
+    }
+
+    /// A portfolio with nothing in it yet.
+    private func bare(_ p: PortfolioName) -> some View {
+        VStack(spacing: 10) {
+            EmptyStateView(symbol: "folder.fill", title: "Nothing in here yet", message: "Choose from the cards you have. When you add or scan new ones, you can pick “\(p.name)” as well.", action: "Choose from my cards") { choose(for: p) }
+        }
     }
 
     private var empty: some View {
@@ -105,9 +231,9 @@ struct CollectionHome: View {
     }
 
     /// How many, how many different, and what they are worth: one line.
-    private func figures(_ owned: [OwnedCard]) -> some View {
+    private func figures(_ owned: [OwnedCard], _ mine: Owned, _ value: CollectionValue?, _ shown: PortfolioName?) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            figure(mine.count.formatted(), mine.count == 1 ? "card" : "cards").accessibilityLabel("\(cardCount(mine.count)) in your collection")
+            figure(mine.count.formatted(), mine.count == 1 ? "card" : "cards").accessibilityLabel("\(cardCount(mine.count)) in \(shown.map { "“\($0.name)”" } ?? "your collection")")
             figure(owned.count.formatted(), "different")
             if let value, let total = value.text {
                 // A sum that leaves some copies out says so; Insights has the whole count.
@@ -145,34 +271,55 @@ struct CollectionHome: View {
         }
     }
 
-    private func cards(_ owned: [OwnedCard]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func cards(_ owned: [OwnedCard], _ counts: Owned, _ shown: PortfolioName?) -> some View {
+        let ids = picking == nil ? [:] : Dictionary(owned.map { ($0.id, Set($0.holdings.map(\.id))) }, uniquingKeysWith: { a, _ in a })
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                if !query.isEmpty { Text("Matches: \(plural(owned.count, "different card"))").font(.subheadline.weight(.semibold)) }
+                if let picking {
+                    let here = ids.values.reduce(into: Set<UUID>()) { $0.formUnion($1) }, every = !here.isEmpty && here.isSubset(of: picking.on)
+                    Text(picking.on.isEmpty ? "Tap cards to select them" : "\(cardCount(sum(owned.flatMap(\.holdings).filter { picking.on.contains($0.id) }))) selected")
+                        .font(.subheadline.weight(.semibold)).accessibilityIdentifier("select-count")
+                    Spacer(minLength: 0)
+                    Button(every ? "None" : "All") { if every { self.picking?.on.subtract(here) } else { self.picking?.on.formUnion(here) } }
+                        .font(.subheadline.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 44).accessibilityLabel(every ? "Select none" : "Select all").accessibilityIdentifier("select-all")
+                }
+                else if !query.isEmpty { Text("Matches: \(plural(owned.count, "different card"))").font(.subheadline.weight(.semibold)) }
                 else {
                     Menu {
                         Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
                     } label: { MenuPill(title: (Sorting(rawValue: sortRaw) ?? .recent).short) }
                     .accessibilityLabel("Order: \((Sorting(rawValue: sortRaw) ?? .recent).title)")
                 }
-                Spacer(minLength: 0)
+                if picking == nil { Spacer(minLength: 0) }
                 Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").font(.body.weight(.semibold)).foregroundStyle(Color.primary).hitTarget() }
                     .accessibilityLabel(asList ? "Show as pictures" : "Show as a list")
             }
             if owned.isEmpty && !query.isEmpty {
-                EmptyStateView(symbol: "magnifyingglass", title: "Not in your collection", message: "No card you own matches “\(query)”.")
+                EmptyStateView(symbol: "magnifyingglass", title: shown == nil ? "Not in your collection" : "Not in “\(shown?.name ?? "")”", message: "No card \(shown == nil ? "you own" : "in it") matches “\(query)”.")
             } else if asList {
                 LongPanel(items: owned.flatMap(\.holdings)) { h in
-                    NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h) }.buttonStyle(.plain).accessibilityIdentifier("open-copy")
+                    if let picking {
+                        let on = picking.on.contains(h.id)
+                        Button { toggle([h.id]) } label: { HoldingRow(holding: h, chevron: false, places: shown == nil).overlay(alignment: .trailing) { PickMark(on: on).padding(.trailing, 16) } }
+                            .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("pick-copy")
+                    } else {
+                        NavigationLink(value: Screen.holding(h)) { HoldingRow(holding: h, places: shown == nil) }.buttonStyle(.plain).accessibilityIdentifier("open-copy")
+                    }
                 }
             } else {
-                CardGrid(cards: owned.map(\.card))
+                CardGrid(cards: owned.map(\.card), picks: picking.map { p in ({ c in ids[c.id]?.isSubset(of: p.on) ?? false }, { c in toggle(ids[c.id] ?? []) }) })
+                    .environment(\.owned, counts)   // how many copies are in what the page shows
             }
         }
     }
 
+    private func toggle(_ copies: Set<UUID>) {
+        guard let on = picking?.on else { return }
+        picking?.on = copies.isSubset(of: on) ? on.subtracting(copies) : on.union(copies)
+    }
+
     /// Copies the installed catalog can't name.
-    @ViewBuilder private func strangers(_ owned: [OwnedCard]) -> some View {
+    @ViewBuilder private func strangers(_ owned: [OwnedCard], _ mine: Owned) -> some View {
         let known = Set(owned.map(\.id))
         let unknown = mine.copies.reduce(0) { known.contains($1.key) ? $0 : $0 + $1.value }
         if unknown > 0 {
@@ -181,17 +328,18 @@ struct CollectionHome: View {
         }
     }
 
-    @ViewBuilder private var sets: some View {
+    @ViewBuilder private func sets(_ mine: Owned) -> some View {
         let started = model.catalog?.progress(owned: Set(mine.cards)) ?? []
         if started.isEmpty { EmptyStateView(symbol: "books.vertical.fill", title: "No sets started", message: "The sets of the cards you own show up here.") }
         else { StartedSets(sets: started) }
     }
 
-    @ViewBuilder private var insights: some View {
+    @ViewBuilder private func insights(_ holdings: [Holding], _ mine: Owned, _ value: CollectionValue?, _ shown: PortfolioName?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if model.gates.isOpen(.prices) { ValuePanel(value: value, short: true) }
-            LevelBar(targets: mine.printings).surface()
+            if shown == nil { LevelBar(targets: mine.printings).surface() }
         }
+        if shown == nil && !portfolios.isEmpty { PortfolioList(holdings: holdings) }
         RowPanel {
             if model.gates.isOpen(.catalog) {
                 NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Rarities, illustrators, conditions and more", symbol: "chart.bar.fill", energy: .water) }
@@ -219,7 +367,7 @@ struct CollectionHome: View {
         return owned.filter { fits.contains($0.id) }
     }
 
-    private func ownedCards() -> [OwnedCard] {
+    private func ownedCards(_ holdings: [Holding]) -> [OwnedCard] {
         guard let catalog = model.catalog, !holdings.isEmpty else { return [] }
         let pairs = holdings.map { ($0.cardID, $0) }                      // last changed first, as they come
         let byCard = Dictionary(grouping: pairs) { $0.0 }.mapValues { $0.map(\.1) }
@@ -287,7 +435,10 @@ struct LevelBar: View {
 struct HoldingRow: View {
     let holding: Holding
     var chevron = true
+    /// Whether it says which portfolio the copy is in.
+    var places = true
     @Environment(AppModel.self) private var model
+    @Environment(\.portfolios) private var portfolios
     var body: some View {
         let card = model.catalog?.card(holding.cardID)
         let variant = holding.variantID.map { id in model.catalog?.variants(card: holding.cardID).first { $0.variantID == id }?.name ?? id }
@@ -296,7 +447,7 @@ struct HoldingRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(card?.title ?? holding.cardID, .row).lineLimit(2).multilineTextAlignment(.leading)
                 if let ja = card?.subtitle { Text(ja).font(.caption).foregroundStyle(.quiet) }
-                Text([variant ?? "Version not chosen", holding.gradingCompany.isEmpty ? holding.condition.rawValue : "\(holding.gradingCompany) \(holding.grade)"].joined(separator: " · "))
+                Text([variant ?? "Version not chosen", holding.gradingCompany.isEmpty ? holding.condition.rawValue : "\(holding.gradingCompany) \(holding.grade)", places ? portfolios[holding.portfolioID]?.name : nil].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 6)
@@ -320,6 +471,8 @@ struct AddHoldingSheet: View {
     @Environment(\.theme) private var theme
     @AppStorage("defaultCondition") private var defaultCondition = CardCondition.nm.rawValue
     @AppStorage("currency") private var currency = "USD"
+    @AppStorage(PortfolioChoice.key) private var addTo = ""
+    @Environment(\.portfolios) private var portfolios
     @State private var variant: CardVariant
     @State private var condition = CardCondition.nm
     @State private var quantity = 1
@@ -378,6 +531,7 @@ struct AddHoldingSheet: View {
                             .padding(.horizontal, 16).frame(height: 50).background(theme.surface, in: Capsule())
                         }
                     }
+                    PortfolioChoice()
                 }
                 .padding(Metrics.margin).pageWide()
             }
@@ -402,6 +556,7 @@ struct AddHoldingSheet: View {
         let h = Holding(cardID: card.id, variantID: variant.variantID, condition: condition, quantity: quantity)
         h.purchasePrice = price
         if h.purchasePrice != nil { h.purchaseDate = Date() }
+        h.portfolioID = portfolios.chosen(addTo)?.id
         context.insert(h)
         context.insert(ActivityEvent(kind: "add", summary: "Added \(quantity)× \(card.title) (\(variant.name))", cardID: card.id))
         onAdded(h)
@@ -450,6 +605,7 @@ struct HoldingEditor: View {
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.portfolios) private var portfolios
     @State private var confirmDelete = false
     /// Typing a note is one change, not one for every letter.
     @State private var touched = false
@@ -471,6 +627,7 @@ struct HoldingEditor: View {
                 MenuRow("Version", $holding.variantID, [("Not chosen", nil)] + variants.map { ($0.name, $0.variantID) }).accessibilityIdentifier("copy-version")
                 MenuRow("Condition", $holding.conditionRaw, CardCondition.choices).accessibilityIdentifier("copy-condition")
                 Stepper("Copies: \(holding.quantity)", value: $holding.quantity, in: 1...999)
+                if !portfolios.isEmpty { MenuRow("Portfolio", $holding.portfolioID, portfolios.choices).accessibilityIdentifier("copy-portfolio") }
             }
             .listRowBackground(theme.surface)
             Section("Grading") {
@@ -549,12 +706,17 @@ struct QualityCenterView: View {
 
 /// What you recorded paying, added up over time. One chart per currency: amounts in different currencies are never summed.
 struct ValueChartView: View {
-    @Query(sort: \Holding.purchaseDate) private var holdings: [Holding]
+    @Environment(AppModel.self) private var model
+    @Environment(\.portfolios) private var portfolios
+    @Query(sort: \Holding.purchaseDate) private var all: [Holding]
     var body: some View {
+        let shown = portfolios[model.portfolio]
+        let holdings = shown == nil ? all : all.filter { $0.portfolioID == shown?.id }
         let priced = holdings.filter { $0.purchasePrice != nil }
         let undated = priced.filter { $0.purchaseDate == nil }
         let byCurrency = Dictionary(grouping: priced, by: \.currency)
         PageColumn {
+            PortfolioBar()
             if priced.isEmpty {
                 EmptyStateView(symbol: "chart.line.uptrend.xyaxis", title: "No prices recorded", message: "Fill in what you paid for a copy to see your spending build up here.")
             } else {

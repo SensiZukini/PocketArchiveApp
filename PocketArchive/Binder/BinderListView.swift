@@ -133,6 +133,9 @@ struct NewBinderSheet: View {
     @State private var rows = 3
     @State private var dex = ""
     @State private var param = ""
+    @State private var portfolio: UUID?
+    @Environment(\.portfolios) private var portfolios
+    @Query private var holdings: [Holding]
 
     var body: some View {
         PaperNavigationStack {
@@ -150,7 +153,7 @@ struct NewBinderSheet: View {
                     }
                     if template != .blank && template != .wishlist {
                         RowPanel { subject }
-                        Note(needsSubject ? "Choose one to fill the binder. Without it, the binder starts empty." : "\(plural(previewCount, "pocket")) will be filled.")
+                        Note(template == .portfolio && mine.isEmpty ? "There are no cards in it yet. The binder starts empty." : needsSubject ? "Choose one to fill the binder. Without it, the binder starts empty." : "\(plural(previewCount, "pocket")) will be filled.")
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -161,6 +164,7 @@ struct NewBinderSheet: View {
             .navigationTitle("New binder").navigationBarTitleDisplayMode(.inline)
             .onChange(of: template) {
                 param = ""
+                if template == .portfolio { mode = .custom }
                 if template == .pokemonArtwork { mode = .artwork } else if template == .masterSet || template == .artist || template == .cameo || template == .connecting { mode = .printing }
             }
             .toolbar {
@@ -174,12 +178,18 @@ struct NewBinderSheet: View {
         switch template {
         case .pokemonArtwork, .masterSet, .cameo: Int(dex) == nil
         case .artist: param.isEmpty
-        case .blank, .wishlist, .connecting: false
+        case .blank, .portfolio, .wishlist, .connecting: false
         }
     }
 
+    /// The copies of the chosen portfolio, or all of them.
+    private var mine: [Holding] { portfolio == nil ? holdings : holdings.filter { $0.portfolioID == portfolio } }
+
     @ViewBuilder private var subject: some View {
         switch template {
+        case .portfolio:
+            MenuRow("From", $portfolio, [("All my cards", nil)] + portfolios.map { ($0.name, Optional($0.id)) })
+                .font(.body).padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50).accessibilityIdentifier("binder-portfolio")
         case .pokemonArtwork, .masterSet, .cameo:
             NavigationLink { SpeciesChooser(dex: $dex) } label: { RowLabel(title: "Pokémon", value: Int(dex).flatMap { model.catalog?.species($0)?.nameEN } ?? "Choose") }.buttonStyle(.plain)
         case .artist:
@@ -196,6 +206,7 @@ struct NewBinderSheet: View {
         switch template {
         case .pokemonArtwork, .masterSet: return Int(dex).map { c.cards(species: $0, scope: model.scope) } ?? []
         case .wishlist: return c.cards(ids: wishes.compactMap(\.cardID))
+        case .portfolio: return c.cards(ids: mine.map(\.cardID))
         case .artist: return param.isEmpty ? [] : c.cards(artist: param, scope: model.scope)
         case .cameo: return Int(dex).map { c.cameoCards(dex: $0, scope: model.scope) } ?? []
         case .connecting:
@@ -206,13 +217,16 @@ struct NewBinderSheet: View {
     }
     var previewCount: Int {
         guard let c = model.catalog else { return 0 }
+        if template == .portfolio && mode == .custom { return model.pockets(mine).count }
         let b = Binder(name: name.typed(or: "My binder"), mode: mode)
         return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned).count
     }
 
     func create() {
         let b = Binder(name: name.typed(or: "My binder"), mode: mode)
-        if let c = model.catalog, !cards.isEmpty {
+        if template == .portfolio && mode == .custom && !mine.isEmpty {   // the versions you own
+            b.layout = BinderEngine.build(refs: model.pockets(mine), columns: columns, rows: rows)
+        } else if let c = model.catalog, !cards.isEmpty {
             b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned), columns: columns, rows: rows)
             let langs = model.scope.languages.map(\.rawValue)
             switch template {
@@ -221,7 +235,7 @@ struct NewBinderSheet: View {
             case .cameo: b.source = BinderSource(kind: .cards, parameter: "cameo:\(dex)", languages: langs)
             case .connecting: b.source = BinderSource(kind: .cards, parameter: "pieces:\(param)", languages: langs)
             case .wishlist: b.source = BinderSource(kind: .wishlist, parameter: "", languages: langs)
-            case .blank: break
+            case .blank, .portfolio: break
             }
         } else {
             var l = BinderLayout(); BinderEngine.addPage(&l, columns: columns, rows: rows); b.layout = l
@@ -234,20 +248,20 @@ struct NewBinderSheet: View {
 extension BinderTemplate {
     var detail: String {
         switch self {
-        case .blank: "Empty pockets to fill yourself"; case .pokemonArtwork: "Every different picture of one Pokémon"
+        case .blank: "Empty pockets to fill yourself"; case .portfolio: "All your cards, or one portfolio"; case .pokemonArtwork: "Every different picture of one Pokémon"
         case .masterSet: "Every printing of one Pokémon"; case .artist: "Everything by one illustrator"
         case .cameo: "Where one Pokémon hides in the background"; case .connecting: "Cards that form one picture"; case .wishlist: "The cards you want"
         }
     }
     var symbol: String {
         switch self {
-        case .blank: "square.dashed"; case .pokemonArtwork: "photo.stack"; case .masterSet: "square.grid.3x3.fill"; case .artist: "paintbrush.pointed.fill"
+        case .blank: "square.dashed"; case .portfolio: "folder.fill"; case .pokemonArtwork: "photo.stack"; case .masterSet: "square.grid.3x3.fill"; case .artist: "paintbrush.pointed.fill"
         case .cameo: "eye.fill"; case .connecting: "puzzlepiece.fill"; case .wishlist: "star.fill"
         }
     }
     var energy: Energy {
         switch self {
-        case .blank: .normal; case .pokemonArtwork: .grass; case .masterSet: .fire; case .artist: .psychic; case .cameo: .fighting; case .connecting: .ice; case .wishlist: .electric
+        case .blank: .normal; case .portfolio: .water; case .pokemonArtwork: .grass; case .masterSet: .fire; case .artist: .psychic; case .cameo: .fighting; case .connecting: .ice; case .wishlist: .electric
         }
     }
 }

@@ -5,7 +5,7 @@ import SwiftUI
 struct CountsCollection: ViewModifier {
     @Environment(AppModel.self) private var app
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
-    func body(content: Content) -> some View { content.environment(\.owned, Owned(holdings, catalog: app.catalog)).modifier(CountsWishes()) }
+    func body(content: Content) -> some View { content.environment(\.owned, Owned(holdings, catalog: app.catalog)).modifier(CountsWishes()).modifier(CountsPortfolios()) }
 }
 private struct CountsWishes: ViewModifier {
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]

@@ -241,14 +241,49 @@ final class BackupTests: XCTestCase {
         try fill(a.mainContext)
         let file = try BackupService.export(context: a.mainContext, spreads: old)
         var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        for new in ["picks", "profile", "activity", "reports", "spreads"] { XCTAssertNotNil(json[new], new); json[new] = nil }
+        for new in ["picks", "profile", "activity", "reports", "spreads", "portfolios"] { XCTAssertNotNil(json[new], new); json[new] = nil }
         json["binders"] = (json["binders"] as? [[String: Any]])?.map { b in var b = b; b["firstPageLeft"] = nil; b["id"] = nil; return b }
+        json["holdings"] = (json["holdings"] as? [[String: Any]])?.map { h in var h = h; h["updatedAt"] = nil; h["portfolio"] = nil; return h }
         try JSONSerialization.data(withJSONObject: json).write(to: file)
         XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 4, kept: 0))
         XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Binder>()).map(\.firstPageLeft), [false])
         XCTAssertEqual(try b.mainContext.fetchCount(FetchDescriptor<ArtPick>()), 0)
         XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Holding>()).map(\.quantity), [2])
         XCTAssertEqual(try BackupService.restore(from: file, context: a.mainContext, spreads: old), .init(added: 0, kept: 4), "on the phone it came from")
+    }
+
+    /// Portfolios come back with their cards. One of the same name is the same one, and a copy you have put elsewhere stays there.
+    func testPortfoliosComeBack() throws {
+        let a = try empty(), b = try empty(), c = a.mainContext
+        let trades = Portfolio(name: "Trades"), slabs = Portfolio(name: "Slabs"); trades.createdAt = day; slabs.createdAt = day
+        c.insert(trades); c.insert(slabs)
+        for (n, home) in [trades.id, trades.id, slabs.id, nil].enumerated() {
+            let h = Holding(cardID: "english/base-set/\(n + 1)", variantID: nil); h.portfolioID = home; h.createdAt = day.addingTimeInterval(Double(n) + 0.7); h.updatedAt = h.createdAt; c.insert(h)
+        }
+        try c.save()
+        let file = try BackupService.export(context: c, spreads: old)
+        func homes(_ c: ModelContext) throws -> [String] {
+            let names = Dictionary(uniqueKeysWithValues: try c.fetch(FetchDescriptor<Portfolio>()).map { ($0.id, $0.name) })
+            return try c.fetch(FetchDescriptor<Holding>()).map { "\($0.cardID.suffix(1)) \($0.portfolioID.map { names[$0] ?? "?" } ?? "none")" }.sorted()
+        }
+        let all = ["1 Trades", "2 Trades", "3 Slabs", "4 none"]
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 6, kept: 0)); XCTAssertEqual(try homes(b.mainContext), all)
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 0, kept: 6))
+
+        // Deleted with the cards kept, and one of them moved since.
+        let copies = try c.fetch(FetchDescriptor<Holding>())
+        for h in copies where h.portfolioID == trades.id { h.portfolioID = h.cardID.hasSuffix("2") ? slabs.id : nil }
+        c.delete(trades); try c.save()
+        XCTAssertEqual(try homes(c), ["1 none", "2 Slabs", "3 Slabs", "4 none"])
+        XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: old), .init(added: 1, kept: 5)); XCTAssertEqual(try homes(c), ["1 Trades", "2 Slabs", "3 Slabs", "4 none"])
+
+        // All cards removed, and a portfolio of the same name made anew.
+        for h in try c.fetch(FetchDescriptor<Holding>()) { c.delete(h) }
+        for p in try c.fetch(FetchDescriptor<Portfolio>()) { c.delete(p) }
+        let anew = Portfolio(name: "Trades"); c.insert(anew); try c.save()
+        XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: old), .init(added: 5, kept: 1)); XCTAssertEqual(try homes(c), all)
+        XCTAssertEqual(try c.fetchCount(FetchDescriptor<Portfolio>()), 2)
+        XCTAssertEqual(Set(BackupService.saved().map(\.file.lastPathComponent)).intersection([file.lastPathComponent]).count, 1, "the app lists the files it has")
     }
 
     /// Restoring adds and never takes away, and an artwork has one decision: the one made since.

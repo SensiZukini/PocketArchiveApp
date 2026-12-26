@@ -327,6 +327,8 @@ struct ScanBinderReview: View {
     @State private var editing: ScanItem?
     @State private var pocketing: ScanPlan.Copy?
     @State private var recording = false
+    @AppStorage(PortfolioChoice.key) private var addTo = ""
+    @Environment(\.portfolios) private var portfolios
     @State private var asking = false
     @State private var clearing = false
     @State private var done: Done?
@@ -414,6 +416,7 @@ struct ScanBinderReview: View {
                 }
             }
             .surface().accessibilityIdentifier("scan-record")
+            if recording { PortfolioChoice() }
         } else { Note("Your collection has all of these already. It stays as it is.") }
     }
 
@@ -458,6 +461,7 @@ struct ScanBinderReview: View {
             guard let card = model.catalog?.card(item.cardID) else { continue }
             let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: n)
             h.storageLocation = d.binder.name
+            h.portfolioID = portfolios.chosen(addTo)?.id
             if let l = item.otherLanguage, let name = CardLanguage.names[l] { h.notes = "Printed in \(name)" }
             context.insert(h)
             let version = model.catalog?.variants(card: item.cardID).first { $0.variantID == item.variantID }?.name

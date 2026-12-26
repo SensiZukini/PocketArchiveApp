@@ -5,16 +5,19 @@ import SwiftData
 /// prices only for copies whose exact variant has a price; the rest are counted as unpriced.
 struct StatsView: View {
     @Environment(AppModel.self) private var model
-    @Query private var holdings: [Holding]
+    @Environment(\.portfolios) private var portfolios
+    @Query private var all: [Holding]
     @State private var value: CollectionValue?
 
     struct Slice: Identifiable, Equatable { let id: String; let count: Int }
 
     var body: some View {
-        let catalog = model.catalog
+        let catalog = model.catalog, shown = portfolios[model.portfolio]
+        let holdings = shown == nil ? all : all.filter { $0.portfolioID == shown?.id }
         let cards = catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
         let byID = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         PageColumn(light: catalog.flatMap { c in cards.first(where: \.imageExact).map { PageLight.card($0, c, height: 360) } }) {
+            PortfolioBar()
             if model.gates.isOpen(.prices) { ValuePanel(value: value) }
             VStack(alignment: .leading, spacing: 18) {
                 StatRow([("\(holdings.reduce(0) { $0 + $1.quantity })", "copies"), ("\(Set(holdings.map(\.cardID)).count)", "different cards")])
@@ -22,7 +25,7 @@ struct StatsView: View {
             }
             .surface()
             if holdings.isEmpty {
-                EmptyStateView(symbol: "chart.bar.fill", title: "Nothing to count yet", message: "Add cards to your collection to see what it's made of.")
+                EmptyStateView(symbol: "chart.bar.fill", title: "Nothing to count yet", message: shown == nil ? "Add cards to your collection to see what it's made of." : "Add cards to “\(shown?.name ?? "")” to see what it's made of.")
             } else {
                 BarList(title: "Rarity", slices: slices(holdings, byID) { rarityName($0.rarity) })
                 BarList(title: "Illustrator", slices: slices(holdings, byID) { $0.credit ?? "Not recorded" })
@@ -46,7 +49,7 @@ struct StatsView: View {
             }
         }
         .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(holdings.count) \(holdings.map(\.updatedAt).max()?.timeIntervalSince1970 ?? 0) \(model.pricesRenewed)") { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
+        .task(id: "\(holdings.count) \(holdings.map(\.updatedAt).max()?.timeIntervalSince1970 ?? 0) \(model.pricesRenewed) \(shown?.id.uuidString ?? "")") { if model.gates.isOpen(.prices) { value = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) }) } }
     }
 
     /// Japanese sets write the code after the name ("Common (C)"); both languages count as one rarity here.

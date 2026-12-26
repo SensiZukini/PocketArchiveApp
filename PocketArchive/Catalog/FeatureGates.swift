@@ -98,18 +98,18 @@ enum Page: String, CaseIterable, Hashable {
 
 /// Binder starting points; catalog-dependent ones follow their gate.
 enum BinderTemplate: String, CaseIterable, Identifiable {
-    case blank, pokemonArtwork, masterSet, artist, cameo, connecting, wishlist
+    case blank, portfolio, pokemonArtwork, masterSet, artist, cameo, connecting, wishlist
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .blank: "Blank"; case .pokemonArtwork: "Pokémon artwork"; case .masterSet: "Master set"
+        case .blank: "Blank"; case .portfolio: "Cards I own"; case .pokemonArtwork: "Pokémon artwork"; case .masterSet: "Master set"
         case .artist: "Illustrator"; case .cameo: "Cameo"; case .connecting: "Connecting art"; case .wishlist: "Wishlist"
         }
     }
     static func visible(_ g: FeatureGates) -> [BinderTemplate] {
         allCases.filter { t in
             switch t {
-            case .blank, .wishlist: true
+            case .blank, .portfolio, .wishlist: true
             case .pokemonArtwork, .masterSet: g.isOpen(.pokedex)
             case .artist: g.isOpen(.artists)
             case .cameo: g.isOpen(.cameos)

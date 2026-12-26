@@ -150,6 +150,21 @@ extension ButtonStyle where Self == PillStyle {
     static var softPill: PillStyle { PillStyle(kind: .soft) }
 }
 
+/// A pill that opens a menu.
+struct PillLabel: View {
+    let title: String
+    var soft = false
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+        HStack(spacing: 5) { Text(title); Image(systemName: "chevron.up").imageScale(.small).accessibilityHidden(true) }
+            .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(soft ? Color.primary : theme.onInk).background(soft ? theme.well : theme.ink, in: Capsule())
+            .opacity(enabled ? 1 : 0.4).contentShape(Capsule())
+    }
+}
+
 /// Round icon over a short label: the secondary actions under a card or a Pokémon.
 struct QuickActionLabel: View {
     let title: String
@@ -327,11 +342,24 @@ struct CardZoomTarget: ViewModifier {
     }
 }
 
+/// Whether something is among the chosen ones, where several can be.
+struct PickMark: View {
+    let on: Bool
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Image(systemName: on ? "checkmark" : "circle").font(.system(size: 13, weight: .heavy)).foregroundStyle(on ? theme.onInk : .clear)
+            .frame(width: 26, height: 26).background(on ? AnyShapeStyle(theme.ink) : AnyShapeStyle(.black.opacity(0.28)), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5)).accessibilityHidden(true)
+    }
+}
+
 /// Every grid of catalog cards. Knows what you own; ghosts the rest when asked to.
 struct CardGrid: View {
     let cards: [Card]
     /// Ghost the cards you don't have, once you have at least one of these.
     var album = false
+    /// While cards are chosen instead of opened: whether one is, and what a tap on it does.
+    var picks: (on: (Card) -> Bool, tap: (Card) -> Void)?
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("ghostMissing") private var ghostMissing = true
@@ -341,7 +369,7 @@ struct CardGrid: View {
 
     private struct Question: Equatable { let cards: [Card], columns: Int, density: Density, sizes: [CGFloat] }
 
-    init(cards: [Card], album: Bool = false) { self.cards = cards; self.album = album }
+    init(cards: [Card], album: Bool = false, picks: (on: (Card) -> Bool, tap: (Card) -> Void)? = nil) { self.cards = cards; self.album = album; self.picks = picks }
 
     var body: some View {
         let ghosting = album && ghostMissing && cards.contains { owned[$0.id] != nil }
@@ -350,7 +378,16 @@ struct CardGrid: View {
         Wall(items: cards, plan: plan.to(asked) {
             .grid(cards.map { CardTile.caption($0, named: density.showsNames, lines) }, columns: columns, shape: 63.0 / 88, gap: density.spacing, between: density.spacing + 6)
         }) { c in
-            CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
+            if let picks {
+                let on = picks.on(c)
+                Button { picks.tap(c) } label: {
+                    CardTile(card: c, owned: owned[c.id] ?? 0, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
+                        .opacity(on ? 1 : 0.62).overlay(alignment: .topLeading) { PickMark(on: on).padding(6) }
+                }
+                .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : [])
+            } else {
+                CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
+            }
         }
         .animation(.snappy, value: density)
     }
@@ -819,6 +856,12 @@ struct ScopePicker: View {
     }
 }
 
+/// How large cards are, everywhere in the app.
+struct CardSizeChoice: View {
+    @AppStorage("density") private var density = Density.regular.rawValue
+    var body: some View { Picker("Card size", selection: $density) { ForEach(Density.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) } } }
+}
+
 /// Card size and ghosting, in the navigation bar of every page with a card grid.
 struct GridMenu: View {
     var album = false
@@ -826,7 +869,7 @@ struct GridMenu: View {
     @AppStorage("ghostMissing") private var ghostMissing = true
     var body: some View {
         Menu {
-            Picker("Card size", selection: $density) { ForEach(Density.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) } }
+            CardSizeChoice()
             if album { Toggle("Ghost missing cards", isOn: $ghostMissing) }
         } label: { Image(systemName: (Density(rawValue: density) ?? .regular).symbol) }
         .accessibilityLabel("Card size").accessibilityIdentifier("grid-menu")
@@ -906,12 +949,17 @@ struct EmptyStateView: View {
     }
 }
 
-/// Something that was just made out of cards: what it is, and the way to it.
+/// Something that was just done with cards: what it is, and the way to it or back.
 struct Made: Equatable {
     let id = UUID()
     let text: String
     var binder: Binder? = nil
     var list: UserList? = nil
+    /// Takes it back.
+    var undo: (() -> Void)? = nil
+    /// Whether a tap does more than put it away.
+    var leads: Bool { undo != nil || binder != nil || list != nil }
+    static func == (a: Made, b: Made) -> Bool { a.id == b.id }
 }
 
 /// Tells what was made, above the bottom bar, so it is seen wherever on the page you are. It leaves by itself after a while, but
@@ -925,8 +973,8 @@ struct MadeBar: View {
                 HStack(spacing: 11) {
                     Image(systemName: "checkmark.circle.fill").font(.title3).accessibilityHidden(true)
                     Text(made.text).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    if made.binder != nil || made.list != nil {
-                        Text("Open").font(.subheadline.weight(.bold)).padding(.horizontal, 15).frame(minHeight: 36).background(theme.onInk.opacity(0.2), in: Capsule())
+                    if made.leads {
+                        Text(made.undo == nil ? "Open" : "Undo").font(.subheadline.weight(.bold)).padding(.horizontal, 15).frame(minHeight: 36).background(theme.onInk.opacity(0.2), in: Capsule())
                     }
                 }
                 .foregroundStyle(theme.onInk)
@@ -937,7 +985,7 @@ struct MadeBar: View {
             .buttonStyle(.pressable)
             .highPriorityGesture(DragGesture(minimumDistance: 14).onEnded { if $0.translation.height > 0 { app.made = nil } })
             .accessibilityAction(named: "Dismiss") { app.made = nil }
-            .accessibilityIdentifier(made.binder != nil ? "open-made-binder" : "open-made-list")
+            .accessibilityIdentifier(made.undo != nil ? "undo-made" : made.binder != nil ? "open-made-binder" : made.list != nil ? "open-made-list" : "made")
             .padding(.horizontal, Metrics.margin)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: made.id) {
@@ -949,7 +997,7 @@ struct MadeBar: View {
     }
     private func open(_ m: Made) {
         app.made = nil
-        if let b = m.binder { app.open(b) } else if let l = m.list { app.open(l) }
+        if let undo = m.undo { withAnimation(.snappy) { undo() } } else if let b = m.binder { app.open(b) } else if let l = m.list { app.open(l) }
     }
 }
 

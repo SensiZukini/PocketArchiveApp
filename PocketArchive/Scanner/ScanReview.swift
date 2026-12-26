@@ -20,6 +20,8 @@ struct ScanReview: View {
     @State private var clearing = false
     @State private var added: Int?
     @State private var value: CollectionValue?
+    @AppStorage(PortfolioChoice.key) private var addTo = ""
+    @Environment(\.portfolios) private var portfolios
 
     var body: some View {
         let basket = session.basket, items = basket.current
@@ -37,6 +39,7 @@ struct ScanReview: View {
                         }
                         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-worth")
                     }
+                    PortfolioChoice()
                     let doubtful = basket.unchecked
                     if !doubtful.isEmpty {
                         list("Have a look", "The scanner wasn't certain about \(doubtful.count == 1 ? "this one" : "these").", doubtful)
@@ -105,11 +108,12 @@ struct ScanReview: View {
             Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color(hex: "14121F"))
                 .frame(width: 84, height: 84).background(theme.gold, in: Circle())
             Lettering("\(cardCount(n)) added", .title)
-            Text("They're in your collection now.").font(.subheadline).foregroundStyle(.quiet)
+            Text("They're in \(portfolios.chosen(addTo).map { "“\($0.name)”" } ?? "your collection") now.").font(.subheadline).foregroundStyle(.quiet)
             CameTrue()
             VStack(spacing: 10) {
                 Button("See my collection") {
                     onClose()
+                    model.portfolio = portfolios.chosen(addTo)?.id
                     model.selectedTab = .profile; model.profilePath = NavigationPath([Route.collection])
                 }
                 .buttonStyle(.pill).accessibilityIdentifier("scan-see-collection")
@@ -126,6 +130,7 @@ struct ScanReview: View {
             guard let card = model.catalog?.card(item.cardID) else { continue }
             let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: item.quantity)
             if let l = item.otherLanguage, let name = CardLanguage.names[l] { h.notes = "Printed in \(name)" }
+            h.portfolioID = portfolios.chosen(addTo)?.id
             context.insert(h)
             let version = model.catalog?.variants(card: item.cardID).first { $0.variantID == item.variantID }?.name
             context.insert(ActivityEvent(kind: "add", summary: "Added \(item.quantity)× \(card.title)\(version.map { " (\($0))" } ?? "")", cardID: card.id))

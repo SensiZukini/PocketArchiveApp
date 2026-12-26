@@ -10,7 +10,7 @@ final class GateTests: XCTestCase {
         for f in Feature.allCases { XCTAssertFalse(g.isOpen(f), "\(f) must default closed") }
         XCTAssertEqual(AppTab.visible(g), [.explore, .binders, .profile])
         XCTAssertEqual(ExploreEntry.visible(g), [.finishGuide, .about])
-        XCTAssertEqual(BinderTemplate.visible(g), [.blank, .wishlist])
+        XCTAssertEqual(BinderTemplate.visible(g), [.blank, .portfolio, .wishlist])
         XCTAssertFalse(Route.card("x").allowed(g))
         XCTAssertFalse(Route.species(6).allowed(g))
         XCTAssertFalse(Route.era("english/xy").allowed(g))

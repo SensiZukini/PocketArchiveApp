@@ -75,6 +75,7 @@ final class AppModel {
     var made: Made?                // told above the bottom bar for a while
     var gone: Set<PersistentIdentifier> = []   // records taken out: pages that still show one close (`RecordPage`)
     var profilePath = NavigationPath()
+    var portfolio: UUID?           // the one the collection shows; nil is all of it
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
     }

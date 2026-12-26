@@ -239,6 +239,9 @@ struct SettingsView: View {
     @AppStorage("printPaper") private var paper = Paper.a4.rawValue
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
+    @Environment(\.owned) private var owned
+    @Environment(\.modelContext) private var context
+    @State private var emptying = false
 
     var body: some View {
         @Bindable var app = app
@@ -289,10 +292,19 @@ struct SettingsView: View {
                     choice("Paper for binder inserts", $paper, Paper.allCases.map { ($0.title, $0.rawValue) })
                 }
             }
+            if owned.count > 0 {
+                RowPanel {
+                    Button { emptying = true } label: { RowLabel(title: "Remove all cards", detail: "Empties your collection. A backup is saved first.", symbol: "trash.fill", energy: .fire, chevron: false) }
+                        .buttonStyle(.plain).accessibilityIdentifier("remove-all")
+                }
+            }
             RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info", energy: .normal) }.buttonStyle(.plain) }
             Note("Everything you record stays on this iPhone. There are no accounts and no cloud sync.")
         }
         .sensoryFeedback(.selection, trigger: palette)
+        .confirmationDialog("Remove all \(cardCount(owned.count))?", isPresented: $emptying, titleVisibility: .visible) {
+            Button("Remove \(cardCount(owned.count))", role: .destructive) { app.remove((try? context.fetch(FetchDescriptor<Holding>())) ?? [], in: context) }
+        } message: { Text("They leave your collection and its portfolios. Your binders, lists and wishlist stay as they are. A backup is saved first.") }
         .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
     }
 
@@ -389,10 +401,12 @@ struct BackupView: View {
     @State private var exportURL: URL?
     @State private var importing = false
     @State private var message: String?
+    @State private var saved: [(file: URL, at: Date)] = []
+    @State private var every = false
     var body: some View {
         PageColumn {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Save a backup", subtitle: "One file with your collection, binders, unfinished pages, lists, wishlist, art picks and profile.")
+                SectionHeader(title: "Save a backup", subtitle: "One file with your collection, portfolios, binders, unfinished pages, lists, wishlist, art picks and profile.")
                 if let exportURL {
                     ShareLink(item: exportURL) { Label("Save or share backup", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
                 } else {
@@ -408,14 +422,38 @@ struct BackupView: View {
                 FilesHere(kind: "json") { restore($0) }
                 Note("A binder or list you've changed since comes back beside the one you have, marked “(backup)”.")
             }
-            if let message { Text(message).font(.callout.weight(.medium)) }
+            if let message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("backup-message") }
+            if !saved.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "On this iPhone", subtitle: "Yours, and the ones Pocket Archive saved by itself. Tap one to restore it.")
+                    RowPanel {
+                        let shown = every ? saved : Array(saved.prefix(5))
+                        ForEach(shown, id: \.file) { s in
+                            Button { restore(s.file) } label: {
+                                RowLabel(title: name(s.file), detail: s.at.formatted(date: .abbreviated, time: .shortened), symbol: "clock.arrow.circlepath", energy: .grass, chevron: false)
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("saved-backup")
+                            if s.file != shown.last?.file { RowDivider() }
+                        }
+                    }
+                    if saved.count > 5 && !every { Button("Show all \(saved.count)") { withAnimation { every = true } }.buttonStyle(.softPill) }
+                }
+            }
         }
+        .onAppear { saved = BackupService.saved() }
+        .onChange(of: exportURL) { saved = BackupService.saved() }
         .navigationTitle("Backup and restore").navigationBarTitleDisplayMode(.inline)
         .onChange(of: app.selectedTab) { exportURL = nil }   // on another tab things may change, and this file wouldn't have them
         .filePicker(isPresented: $importing) { restore($0) } missed: { message = "No file came over from the Files app." }
     }
 
+    private func name(_ file: URL) -> String {
+        let n = file.lastPathComponent
+        return n.hasPrefix(BackupService.beforeRemoving) ? "Before cards were removed" : n.hasPrefix(BackupService.beforeRestoring) ? "Before a restore" : "Backup"
+    }
+
     private func restore(_ url: URL) {
+        defer { saved = BackupService.saved() }
         do {
             let r = try BackupService.restore(from: url, context: context)
             message = r.added == 0 ? "Everything in this backup is here already. Nothing was changed."

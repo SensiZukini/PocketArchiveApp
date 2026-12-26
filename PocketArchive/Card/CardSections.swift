@@ -138,6 +138,7 @@ struct PriceChart: View {
 struct CopiesPanel: View {
     let variants: [CardVariant]
     let holdings: [Holding]
+    @Environment(\.portfolios) private var portfolios
     var body: some View {
         if !holdings.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -149,7 +150,7 @@ struct CopiesPanel: View {
                                 OwnedSeal(count: h.quantity, size: 26).frame(width: 34)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(variants.first { $0.variantID == h.variantID }?.name ?? h.variantID ?? "Version not chosen").font(.body.weight(.medium))
-                                    Text([h.gradingCompany.isEmpty ? h.condition.title : "\(h.gradingCompany) \(h.grade)", h.storageLocation].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    Text([h.gradingCompany.isEmpty ? h.condition.title : "\(h.gradingCompany) \(h.grade)", portfolios[h.portfolioID]?.name ?? "", h.storageLocation].filter { !$0.isEmpty }.joined(separator: " · "))
                                         .font(.footnote).foregroundStyle(.quiet)
                                 }
                                 Spacer(minLength: 6)

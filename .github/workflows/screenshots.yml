@@ -157,7 +157,7 @@ jobs:
           case "${{ matrix.part }}" in
             photos) TESTS="DemoTour" ;;
             binders) TESTS="BinderFlowTests ListFlowTests" ;;
-            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
+            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests PortfolioFlowTests" ;;
             walk) TESTS="AuditTests" ;;
           esac
           scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ matrix.log }} \

@@ -29,7 +29,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 <tr>
 <td align="center" valign="top"><img src="docs/images/versions.webp" alt="All versions of one card, from Unlimited to 1st Edition and Shadowless" width="230"><br><b>Know every version</b><br>1st Edition, Shadowless, stamps, foils: counted one by one.</td>
 <td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="The Pokédex with collected Pokémon marked" width="230"><br><b>Fill your Pokédex</b><br>And spot the Pokémon hiding on other cards.</td>
-<td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection sorted by the latest cards" width="230"><br><b>Keep it all in order</b><br>Condition, grades, what you paid, lists. Imports from Collectr.</td>
+<td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection sorted by the latest cards" width="230"><br><b>Keep it all in order</b><br>Portfolios of your own, condition, grades, what you paid. Imports from Collectr.</td>
 </tr>
 </table>
 
@@ -51,7 +51,7 @@ Pocket Archive isn't on the App Store. You need an iPhone with iOS 17 or later a
 2. **Cards.** The app comes without any. You build a catalog pack on your own computer and copy it to the phone:
    [how to build and install one](docs/CATALOG_PACK.md).
 3. **Your collection.** Start scanning, or bring it over from Collectr: export it there as a CSV file, then **Profile → Settings → Import from
-   Collectr**. You see what was recognized and where it goes before anything is added.
+   Collectr**. Your portfolios there become portfolios here. You see what was recognized and where it goes before anything is added.
 
 Just curious? On a Mac you can [run it in the simulator](CONTRIBUTING.md#run-it) with drawn demo cards, without a pack.
 

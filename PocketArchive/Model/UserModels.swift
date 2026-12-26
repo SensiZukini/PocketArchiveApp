@@ -81,6 +81,7 @@ struct Spending {
     var notes: String = ""
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
+    var portfolioID: UUID? = nil          // nil = in none (since build 76)
 
     init(cardID: String, variantID: String?, condition: CardCondition = .nm, quantity: Int = 1) {
         self.cardID = cardID; self.variantID = variantID; self.conditionRaw = condition.rawValue; self.quantity = quantity
@@ -89,6 +90,14 @@ struct Spending {
     var condition: CardCondition { get { CardCondition(rawValue: conditionRaw) ?? .nm } set { conditionRaw = newValue.rawValue } }
     var targetKey: String { Self.key(cardID, variantID) }
     static func key(_ card: String, _ variant: String?) -> String { card + "#" + (variant ?? "?") }
+}
+
+/// Copies kept together under a name of your own. A copy is in one portfolio or in none, and belongs to the collection either way.
+@Model final class Portfolio {
+    var id: UUID = UUID()
+    var name: String = "Portfolio"
+    var createdAt: Date = Date()
+    init(name: String) { self.name = name }
 }
 
 enum WishTargetKind: String, Codable, CaseIterable { case printing, artwork }
@@ -254,5 +263,5 @@ enum ArtPickState: String, Codable, CaseIterable { case saved, skipped }
 }
 
 enum UserSchema {
-    static let models: [any PersistentModel.Type] = [Holding.self, WishlistEntry.self, Binder.self, UserList.self, ActivityEvent.self, UserProfile.self, ImageReport.self, ArtPick.self]
+    static let models: [any PersistentModel.Type] = [Holding.self, WishlistEntry.self, Binder.self, UserList.self, ActivityEvent.self, UserProfile.self, ImageReport.self, ArtPick.self, Portfolio.self]
 }

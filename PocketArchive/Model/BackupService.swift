@@ -9,6 +9,28 @@ enum BackupService {
         var gradingCompany: String; var grade: String; var certNumber: String
         var purchasePrice: Double?; var currency: String; var purchaseDate: Date?; var seller: String
         var storageLocation: String; var notes: String; var createdAt: Date
+        var updatedAt: Date?              // since build 76
+        var portfolio: UUID?              // since build 76
+
+        init(_ h: Holding) {
+            cardID = h.cardID; variantID = h.variantID; condition = h.conditionRaw; quantity = h.quantity
+            gradingCompany = h.gradingCompany; grade = h.grade; certNumber = h.certNumber
+            purchasePrice = h.purchasePrice; currency = h.currency; purchaseDate = h.purchaseDate; seller = h.seller
+            storageLocation = h.storageLocation; notes = h.notes; createdAt = h.createdAt; updatedAt = h.updatedAt; portfolio = h.portfolioID
+        }
+        /// A new record that says the same.
+        var record: Holding {
+            let x = Holding(cardID: cardID, variantID: variantID, condition: CardCondition(rawValue: condition) ?? .nm, quantity: quantity)
+            x.gradingCompany = gradingCompany; x.grade = grade; x.certNumber = certNumber
+            x.purchasePrice = purchasePrice; x.currency = currency; x.purchaseDate = purchaseDate; x.seller = seller
+            x.storageLocation = storageLocation; x.notes = notes; x.createdAt = createdAt; x.updatedAt = updatedAt ?? createdAt; x.portfolioID = portfolio
+            return x
+        }
+    }
+    struct PortfolioDTO: Codable, Equatable {
+        var id: UUID; var name: String; var createdAt: Date
+        init(_ p: Portfolio) { id = p.id; name = p.name; createdAt = p.createdAt }
+        var record: Portfolio { let x = Portfolio(name: name); x.id = id; x.createdAt = createdAt; return x }
     }
     struct WishDTO: Codable {
         var kind: String; var cardID: String?; var variantID: String?; var paintingID: String?; var languageLimit: String?
@@ -33,9 +55,13 @@ enum BackupService {
         var picks: [PickDTO]?
         var profile: ProfileDTO?; var activity: [EventDTO]?; var reports: [ReportDTO]?
         var spreads: [Data]?              // unfinished designs, each by itself: one that can't be read doesn't hold up the rest
+        var portfolios: [PortfolioDTO]?   // since build 76
     }
     /// How much of a backup was missing here and came back, and how much was here already.
     struct Restored: Equatable { var added = 0, kept = 0 }
+
+    /// Names of the files the app saves by itself.
+    static let beforeRemoving = "PocketArchive-before-removing", beforeRestoring = "PocketArchive-pre-restore"
 
     static var backupDir: URL {
         let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Backups", isDirectory: true)
@@ -45,11 +71,7 @@ enum BackupService {
 
     static func snapshot(_ ctx: ModelContext, spreads: SpreadDrafts = .standard) throws -> Backup {
         Backup(
-            holdings: try ctx.fetch(FetchDescriptor<Holding>()).map {
-                HoldingDTO(cardID: $0.cardID, variantID: $0.variantID, condition: $0.conditionRaw, quantity: $0.quantity, gradingCompany: $0.gradingCompany,
-                           grade: $0.grade, certNumber: $0.certNumber, purchasePrice: $0.purchasePrice, currency: $0.currency, purchaseDate: $0.purchaseDate,
-                           seller: $0.seller, storageLocation: $0.storageLocation, notes: $0.notes, createdAt: $0.createdAt)
-            },
+            holdings: try ctx.fetch(FetchDescriptor<Holding>()).map(HoldingDTO.init),
             wishes: try ctx.fetch(FetchDescriptor<WishlistEntry>()).map {
                 WishDTO(kind: $0.kindRaw, cardID: $0.cardID, variantID: $0.variantID, paintingID: $0.paintingID, languageLimit: $0.languageLimit,
                         minCondition: $0.minConditionRaw, quantity: $0.quantity, priority: $0.priority, targetPrice: $0.targetPrice, currency: $0.currency,
@@ -68,7 +90,8 @@ enum BackupService {
             profile: try ctx.fetch(FetchDescriptor<UserProfile>()).first.map { ProfileDTO(name: $0.name, bio: $0.bio, avatar: $0.avatarData, banner: $0.bannerData) },
             activity: try ctx.fetch(FetchDescriptor<ActivityEvent>()).map { EventDTO(date: $0.date, kind: $0.kind, summary: $0.summary, cardID: $0.cardID) },
             reports: try ctx.fetch(FetchDescriptor<ImageReport>()).map { ReportDTO(cardID: $0.cardID, variantID: $0.variantID, imageID: $0.imageID, reason: $0.reason, date: $0.date) },
-            spreads: spreads.all().compactMap { try? JSONEncoder().encode($0) })
+            spreads: spreads.all().compactMap { try? JSONEncoder().encode($0) },
+            portfolios: try ctx.fetch(FetchDescriptor<Portfolio>()).map(PortfolioDTO.init))
     }
 
     static func write(_ b: Backup, prefix: String) throws -> URL {
@@ -77,6 +100,13 @@ enum BackupService {
         let url = backupDir.appendingPathComponent("\(prefix)-\(stamp).json")
         try enc.encode(b).write(to: url, options: [.atomic, .completeFileProtection])
         return url
+    }
+
+    /// Copies the app saved by itself before a restore or before many cards were removed, and the ones you made, the latest first.
+    static func saved(in folder: URL = backupDir) -> [(file: URL, at: Date)] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []).filter { $0.pathExtension.lowercased() == "json" }
+            .map { ($0, (try? $0.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? .distantPast) }.sorted { $0.1 > $1.1 }
     }
 
     static func export(context: ModelContext, spreads: SpreadDrafts = .standard) throws -> URL { try write(snapshot(context, spreads: spreads), prefix: "PocketArchive-backup") }
@@ -95,7 +125,7 @@ enum BackupService {
     /// you changed it. A binder or list that looks different now comes back beside the one you have.
     static func restore(from url: URL, context: ModelContext, spreads: SpreadDrafts = .standard) throws -> Restored {
         try context.save()
-        let saved = try write(snapshot(context, spreads: spreads), prefix: "PocketArchive-pre-restore")
+        let saved = try write(snapshot(context, spreads: spreads), prefix: beforeRestoring)
         let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
         let b = try dec.decode(Backup.self, from: Data(contentsOf: url))
@@ -108,12 +138,31 @@ enum BackupService {
         }
         struct Key: Hashable { var at: Date, what = "", pages: BinderLayout? = nil, cards: [String] = [] }
 
-        for h in lost(b.holdings, now.holdings, by: { Key(at: $0.createdAt, what: $0.cardID) }) {
-            let x = Holding(cardID: h.cardID, variantID: h.variantID, condition: CardCondition(rawValue: h.condition) ?? .nm, quantity: h.quantity)
-            x.gradingCompany = h.gradingCompany; x.grade = h.grade; x.certNumber = h.certNumber; x.purchasePrice = h.purchasePrice
-            x.currency = h.currency; x.purchaseDate = h.purchaseDate; x.seller = h.seller; x.storageLocation = h.storageLocation
-            x.notes = h.notes; x.createdAt = h.createdAt
+        // A portfolio of the same name is the same one, even if it was made anew since.
+        var shelves: [UUID: UUID] = [:], back = Set<UUID>()
+        for p in now.portfolios ?? [] { shelves[p.id] = p.id }
+        for p in b.portfolios ?? [] where shelves[p.id] == nil {
+            if let same = now.portfolios?.first(where: { $0.name == p.name }) { shelves[p.id] = same.id; continue }
+            context.insert(p.record); shelves[p.id] = p.id; back.insert(p.id)
+        }
+        out.added += back.count; out.kept += (b.portfolios?.count ?? 0) - back.count
+        let copy: (HoldingDTO) -> Key = { Key(at: $0.createdAt, what: $0.cardID) }
+        let new = lost(b.holdings, now.holdings, by: copy)
+        for h in new {
+            let x = h.record
+            x.portfolioID = h.portfolio.flatMap { shelves[$0] }
             context.insert(x)
+        }
+        // Copies that stayed when their portfolio was deleted go back into it, unless they are in another one by now.
+        let lone = back.isEmpty ? [] : try context.fetch(FetchDescriptor<Holding>()).filter { $0.portfolioID == nil }
+        if !lone.isEmpty {
+            var places = Dictionary(grouping: b.holdings.filter { $0.portfolio.map(back.contains) ?? false }, by: copy)
+            for h in new where h.portfolio.map(back.contains) ?? false { _ = places[copy(h)]?.popLast() }
+            let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+            let moments = try dec.decode([Date].self, from: enc.encode(lone.map(\.createdAt)))   // as exact as in the backup
+            for (h, at) in zip(lone, moments) {
+                if let p = places[Key(at: at, what: h.cardID)]?.popLast()?.portfolio { h.portfolioID = p }
+            }
         }
         for w in lost(b.wishes, now.wishes, by: { Key(at: $0.createdAt, what: "\($0.kind) \($0.cardID ?? "") \($0.paintingID ?? "")") }) {
             let x = WishlistEntry(printing: w.cardID ?? "", variantID: w.variantID, name: w.displayName)

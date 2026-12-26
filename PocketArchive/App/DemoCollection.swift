@@ -16,12 +16,17 @@ import SwiftData
     static func fill(_ context: ModelContext, from c: CatalogStore, pile: Bool = false) {
         guard ((try? context.fetchCount(FetchDescriptor<Holding>())) ?? 0) == 0 else { return }
         let day: TimeInterval = 86_400
+        // Two portfolios. The other cards are in none.
+        let vintage = Portfolio(name: "Vintage"), japanese = Portfolio(name: "From Japan")
+        vintage.createdAt = Date(timeIntervalSinceNow: -200 * day); japanese.createdAt = Date(timeIntervalSinceNow: -30 * day)
+        context.insert(vintage); context.insert(japanese)
         func hold(_ card: Card, _ n: Int, _ when: Int) {
             let h = Holding(cardID: card.id, variantID: card.defaultVariant ?? c.variants(card: card.id).first?.variantID, condition: n % 7 == 0 ? .lp : .nm, quantity: n % 9 == 0 ? 3 : 1)
             h.createdAt = Date(timeIntervalSinceNow: -Double(when) * day); h.updatedAt = h.createdAt
             if n % 3 == 0 { h.purchasePrice = Double(4 + n * 7 % 90); h.purchaseDate = h.createdAt }
             if n % 5 == 0 { h.storageLocation = "Blue binder" }
             if n % 11 == 0 { h.gradingCompany = "PSA"; h.grade = "9" }
+            h.portfolioID = card.setID == "english/base-set" ? vintage.id : card.setID == "japanese/pokemon-card-151" ? japanese.id : nil
             context.insert(h)
         }
         let base = c.cards(inSet: "english/base-set"), modern = c.cards(inSet: "english/scarlet-violet-151"), ja = c.cards(inSet: "japanese/pokemon-card-151")

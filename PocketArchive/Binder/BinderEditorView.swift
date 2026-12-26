@@ -84,6 +84,7 @@ struct BinderEditorContent: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @Environment(\.pocketStatus) private var status
+    @Environment(\.portfolios) private var portfolios
     @State private var renaming = false
     @State private var newName = ""
     @State private var modeSheet = false
@@ -207,6 +208,15 @@ struct BinderEditorContent: View {
         .font(.body.weight(.semibold))
     }
 
+    /// Puts the cards of a portfolio, or all you have, into the free pockets and onto new pages. It is one step to undo.
+    private func take(_ p: PortfolioName?) {
+        let copies = ((try? m.binder.modelContext?.fetch(FetchDescriptor<Holding>())) ?? []).filter { p == nil || $0.portfolioID == p?.id }
+        let new = app.missing(copies, in: m.layout), from = p.map { "“\($0.name)”" } ?? "your collection"
+        guard !new.isEmpty else { app.made = Made(text: copies.isEmpty ? "There are no cards in \(from) yet" : "All cards of \(from) are in this binder already"); return }
+        m.edit { BinderEngine.fill(&$0, refs: new) }
+        app.made = Made(text: "Added \(cardCount(new.count)) from \(from)")
+    }
+
     /// Two pages that lie side by side are designed together.
     private func design(_ and: String) -> String {
         let open = m.spread.pages.map { $0 + 1 }
@@ -217,6 +227,12 @@ struct BinderEditorContent: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Add card…", systemImage: "plus.rectangle.on.rectangle") { picking = PickTarget(slot: nil) }
+                if status.owned.count > 0 {
+                    Menu("Add cards I own", systemImage: "folder") {
+                        Button("All my cards") { take(nil) }
+                        if !portfolios.isEmpty { Section("Portfolios") { ForEach(portfolios) { p in Button(p.name) { take(p) } } } }
+                    }
+                }
                 Button(design("–") + "…", systemImage: "book.pages") { compose() }
                 if app.gates.isOpen(.scanner) { Button("Scan cards into it…", systemImage: "viewfinder") { app.scan(into: m.binder, page: m.pageIndex) } }
                 Button("Print / PDF…", systemImage: "printer") { printSheet = true }
