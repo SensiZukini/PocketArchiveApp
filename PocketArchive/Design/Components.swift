@@ -384,7 +384,7 @@ struct CardGrid: View {
                     CardTile(card: c, owned: owned[c.id] ?? 0, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
                         .opacity(on ? 1 : 0.62).overlay(alignment: .topLeading) { PickMark(on: on).padding(6) }
                 }
-                .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : [])
+                .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("card-\(c.id)")
             } else {
                 CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
             }
