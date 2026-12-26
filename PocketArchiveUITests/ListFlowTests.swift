@@ -49,12 +49,18 @@ final class ListFlowTests: DemoCase {
         func at(_ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: edge, dy: y)) }
         if r.count == 4 {
             // Lets go once the card is there, as a finger does. Without the pause a slow Mac drops it while the other rows still move.
-            // Now and then such a Mac hands the app the whole touch only when it is over. Then one drags again, as one would by hand.
+            // Now and then such a Mac hands the app the whole touch only when it is over. Then nothing moves, or Apple's list goes on
+            // showing a card as held. One cancels and drags again, as one would by hand.
             var tries = 0
-            while tries < 3, order() == first {
+            while tries < 3, order().first != first[1] {
+                if tries > 0 {
+                    app.buttons["Cancel"].firstMatch.tap(); XCTAssertTrue(app.buttons["list-save"].waitForNonExistence(timeout: 8))
+                    press(app.buttons["list-menu"]); press(app.buttons["Edit list"]); XCTAssertTrue(app.buttons["list-save"].waitForExistence(timeout: 8)); settle()
+                    XCTAssertEqual(order(), first, "Cancel leaves the list as it was")
+                }
                 tries += 1
                 at(r[0].frame.midY).press(forDuration: 1.2, thenDragTo: at(r[2].frame.maxY - 6), withVelocity: .slow, thenHoldForDuration: 1); settle()
-                _ = wait { order() != first }
+                _ = wait { order().first == first[1] }
             }
             print("TOP the card moved at try \(tries)")
             XCTAssertEqual(order().first, first[1], "the first card was dragged down: \(order())")
