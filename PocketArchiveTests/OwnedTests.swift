@@ -18,6 +18,28 @@ final class OwnedTests: XCTestCase {
         XCTAssertEqual(Owned([], catalog: try store()), Owned())
     }
 
+    /// Pages are drawn again only when this says that something is different, so it may not miss anything.
+    func testAnyDifferenceIsNoticed() {
+        let base = Owned([copy("b", "holo", 2), copy("a", "normal")], catalog: nil), last = LastOwned()
+        XCTAssertEqual(base, base)
+        XCTAssertEqual(base, Owned([copy("b", "holo", 2), copy("a", "normal")], catalog: nil), "worked out twice from the same copies")
+        XCTAssertEqual(last.or(base), base)
+        for (what, other) in [
+            ("one more copy", [copy("b", "holo", 3), copy("a", "normal")]),
+            ("another card", [copy("b", "holo", 2), copy("c", "normal")]),
+            ("another version", [copy("b", "holo", 2), copy("a", "holo")]),
+            ("the version not chosen", [copy("b", "holo", 2), copy("a", nil)]),
+            ("the other one changed last", [copy("a", "normal"), copy("b", "holo", 2)]),
+            ("as many copies in all, shared out differently", [copy("b", "holo"), copy("a", "normal", 2)]),
+            ("nothing left", []),
+        ] {
+            let now = Owned(other, catalog: nil)
+            XCTAssertNotEqual(base, now, what)
+            XCTAssertEqual(last.or(now), now, what)
+            XCTAssertEqual(last.or(base), base, what)
+        }
+    }
+
     /// Worked out in one go, and still the same as asking every copy.
     func testALargeCollectionSaysTheSameAsItsCopies() throws {
         let store = try store(), cards = (store.sets(language: .en) + store.sets(language: .ja)).flatMap { store.cards(inSet: $0.id) }

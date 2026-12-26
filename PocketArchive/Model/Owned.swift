@@ -17,6 +17,9 @@ struct Owned: Equatable {
     private(set) var printings = 0
     /// Copies whose version isn't chosen yet.
     private(set) var unsorted = 0
+    /// The one time it was worked out, which all copies of it share.
+    private final class Origin {}
+    private var origin: Origin?
 
     init() {}
     /// `holdings`: the one changed last first.
@@ -29,7 +32,20 @@ struct Owned: Equatable {
             versions[key, default: 0] += n
         }
         artworks = catalog?.paintingIDs(cardIDs: Set(cards)) ?? []
+        origin = Origin()
     }
+    /// SwiftUI asks this for every page that is open, whenever anything has changed. So what settles it quickly comes first, before
+    /// thousands of cards are compared.
+    static func == (a: Owned, b: Owned) -> Bool {
+        if let origin = a.origin, origin === b.origin { return true }
+        return a.count == b.count && a.printings == b.printings && a.unsorted == b.unsorted
+            && a.cards == b.cards && a.versions == b.versions && a.copies == b.copies && a.artworks == b.artworks
+    }
+}
+/// Hands out the same one again as long as nothing in it has changed.
+final class LastOwned {
+    private var last = Owned()
+    func or(_ new: Owned) -> Owned { if new != last { last = new }; return last }
 }
 
 enum PocketStatus: String, CaseIterable {

@@ -6,9 +6,10 @@ import SwiftUI
 struct CountsCollection: ViewModifier {
     @Environment(AppModel.self) private var app
     @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
+    @State private var last = LastOwned()
     func body(content: Content) -> some View {
         let all = holdings
-        content.environment(\.owned, Owned(all, catalog: app.catalog)).environment(\.collection, Records(all: all)).modifier(CountsWishes()).modifier(CountsPortfolios())
+        content.environment(\.owned, last.or(Owned(all, catalog: app.catalog))).environment(\.collection, Records(all: all)).modifier(CountsWishes()).modifier(CountsPortfolios())
     }
 }
 private struct CountsWishes: ViewModifier {
