@@ -169,9 +169,12 @@ final class ListFlowTests: DemoCase {
         press(here); XCTAssertTrue(found.waitForExistence(timeout: 30)); XCTAssertTrue(found.label.contains("5 of 7"), found.label)
 
         back(app); seek(app, app.buttons["open-collectr"]).tap(); XCTAssertTrue(choose.waitForExistence(timeout: 8)); choose.tap()
-        // Closed without a file, the page says so.
-        Thread.sleep(forTimeInterval: 3)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+        // Closed without a file, the page says so. The picker is Apple's, and so is the name of its button with the cross.
+        let cross = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"]))
+        if wait(20, until: { cross.allElementsBoundByIndex.contains { $0.isHittable } }) { cross.allElementsBoundByIndex.last { $0.isHittable }?.tap() } else {
+            print("PICKER has \(app.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame.integral)" })")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.77, dy: 0.126)).tap()
+        }
         let told = any(app, "collectr-problem")
         XCTAssertTrue(told.waitForExistence(timeout: 10), "the page says that no file came"); shot(app, "t18b-no-file", wait: 0.8); choose.tap()
         let file = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'collectr-export'")).firstMatch

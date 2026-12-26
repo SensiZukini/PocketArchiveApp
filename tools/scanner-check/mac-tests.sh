@@ -23,7 +23,7 @@ else
   swift test --package-path "$package" -c release --skip-build -Xswiftc -enable-testing && exit
   # After a crash the Mac writes down where, a little later.
   for _ in 1 2 3 4 5 6; do
-    report=$(find ~/Library/Logs/DiagnosticReports -name '*xctest*.ips' -newer "$package/started" 2>/dev/null | head -1)
+    report=$(find ~/Library/Logs/DiagnosticReports -name '[!.]*xctest*.ips' -newer "$package/started" 2>/dev/null | head -1)
     [ -n "$report" ] && break
     sleep 5
   done
