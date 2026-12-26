@@ -113,7 +113,22 @@ import UIKit
             note("Backup of everything | \(Int(Date().timeIntervalSince(began) * 1000)) ms, \(((try? Data(contentsOf: backup).count) ?? 0) / 1000) KB")
             try? FileManager.default.removeItem(at: backup)
         }
+        // Once more what takes longest, with a record of what the app is doing meanwhile. That slows it down, so these are not measured.
+        await page("Collection, to be watched", .profile) { self.model.open(.collection) }
+        await watched("one-more-copy")
+        await step("One more copy, watched") { self.context.insert(Holding(cardID: card, variantID: nil)); try? self.context.save() }
+        let some = Array(((try? context.fetch(FetchDescriptor<Holding>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []).filter { $0.portfolioID == nil }.prefix(500))
+        await watched("many-moved")
+        await step("\(some.count) copies moved, watched") { self.model.move(some, to: PortfolioName(id: UUID(), name: "Many cards")) }
         watch.cancel()
+    }
+
+    /// Asks the script to write down what the app does from now on (macOS's `sample`), and waits until it has begun.
+    private func watched(_ name: String) async {
+        guard let path = model.launch.speedTour else { return }
+        note("watch \(name)")
+        let end = Date(timeIntervalSinceNow: 60)
+        while !FileManager.default.fileExists(atPath: "\(path).\(name)"), Date() < end { try? await Task.sleep(for: .seconds(0.1)) }
     }
 
     /// What one does with many cards at once, on the collection's page while every tab has a page open.

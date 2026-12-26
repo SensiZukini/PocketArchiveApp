@@ -21,14 +21,21 @@ xcrun simctl install "$UDID" "$APP" || exit 1
 
 # go <name> <catalog> <seconds at most> <option...>: starts the app and waits for the word "done" in what it writes down.
 go() {
-  local name=$1 catalog=$2 most=$3 log="/tmp/speed-$1.txt" seen=0 n pid end last=0 since=$SECONDS gone=""; shift 3
-  rm -f "$log"
+  local name=$1 catalog=$2 most=$3 log="/tmp/speed-$1.txt" seen=0 n pid end last=0 since=$SECONDS gone="" ask; shift 3
+  rm -f "$log" "$log".*
   pid=$(xcrun simctl launch "$UDID" $ID -demoCatalog "$catalog" -keepData -speedTour "$log" "$@" | awk '{print $2}')
   end=$((SECONDS + most))
   while [ "$SECONDS" -lt "$end" ]; do
     n=$(cat "$log" 2>/dev/null | wc -l | tr -d ' ')
     if [ "$n" != "$last" ]; then last=$n; since=$SECONDS; fi
     if [ $((SECONDS - since)) -ge 25 ] && [ "$name" != fill ]; then still "$name" "$pid"; since=$SECONDS; fi
+    ask=$(tail -1 "$log" 2>/dev/null | sed -n 's/^watch //p')
+    if [ -n "$ask" ] && [ ! -e "$log.$ask" ]; then   # the app waits for this file before it goes on
+      ( sleep 2; touch "$log.$ask" ) &
+      sudo sample "$pid" 12 -mayDie -file "$SHOTS/$name-busy-$ask.txt" > /dev/null 2>&1
+      sudo chmod a+r "$SHOTS/$name-busy-$ask.txt"; touch "$log.$ask"; since=$SECONDS
+      continue
+    fi
     if [ "$n" -gt "$seen" ] && [ "$name" != fill ]; then
       seen=$n
       limit 20 xcrun simctl io "$UDID" screenshot "$SHOTS/$name-$(printf %03d "$n").png" > /dev/null 2>&1
