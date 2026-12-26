@@ -141,7 +141,6 @@ struct CollectionHome: View {
         }
         .onChange(of: tab) { picking = nil }
         .onChange(of: model.portfolio) { if picking?.portfolio != model.portfolio { picking = nil } }
-        .accessibilityIdentifier("collection-list")
     }
 
     private func sum(_ copies: [Holding]) -> Int { copies.reduce(0) { $0 + $1.quantity } }

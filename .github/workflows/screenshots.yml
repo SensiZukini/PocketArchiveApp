@@ -22,12 +22,13 @@ jobs:
     # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
     name: test (${{ matrix.part }})
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 150   # photographing every page takes up to two hours on a slow Mac
     strategy:
       fail-fast: false
       matrix:
         include:
           - {part: checks, shots: screenshots, log: test.log}
+          - {part: lists, shots: list-shots, log: lists.log}
           - {part: photos, shots: demo-shots, log: demo.log}
           - {part: binders, shots: binder-shots, log: binders.log}
           - {part: artwork, shots: artwork-shots, log: artwork.log}
@@ -156,8 +157,9 @@ jobs:
         run: |
           case "${{ matrix.part }}" in
             photos) TESTS="DemoTour" ;;
-            binders) TESTS="BinderFlowTests ListFlowTests" ;;
-            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests PortfolioFlowTests" ;;
+            lists) TESTS="ListFlowTests PortfolioFlowTests" ;;
+            binders) TESTS="BinderFlowTests" ;;
+            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
             walk) TESTS="AuditTests" ;;
           esac
           scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ matrix.log }} \
@@ -216,7 +218,7 @@ jobs:
               echo "With a full catalog: ${{ steps.speed.outcome }}"
               echo "Accessibility audit: ${{ steps.demo.outcome }}"
               [ "${{ steps.speed.outcome }} ${{ steps.demo.outcome }}" = "success success" ] ;;
-            photos|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
+            photos|lists|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
             *)
               echo "Install and launch: ${{ steps.install.outcome }}"
               echo "Pack through the app: ${{ steps.pack.outcome }}"

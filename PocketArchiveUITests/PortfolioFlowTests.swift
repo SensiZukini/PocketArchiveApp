@@ -21,6 +21,7 @@ final class PortfolioFlowTests: DemoCase {
     private func open() -> XCUIApplication {
         let app = launch(["-openRoute", "collection"])
         XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 20)); XCTAssertTrue(figure(app, "your collection").waitForExistence(timeout: 10)); settle()
+        if app.buttons["Show as pictures"].exists { app.buttons["Show as pictures"].tap(); settle() }   // as another test may have left it
         return app
     }
     private func make(_ app: XCUIApplication, _ name: String) {
