@@ -32,6 +32,7 @@ struct PocketArchiveApp: App {
                     if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c, pile: model.launch.demoPile) }
                     SpeedTour.start(model, container.mainContext)
                     BarTour.start(model, list: (try? container.mainContext.fetch(FetchDescriptor<UserList>()))?.max { $0.cardIDs.count < $1.cardIDs.count })
+                    if let file = model.launch.demoFile.map({ URL(fileURLWithPath: $0) }), let data = try? Data(contentsOf: file) { try? data.write(to: FilesHere.folder.appendingPathComponent(file.lastPathComponent)) }
                     if let file = model.launch.demoImport { model.takeCollection(URL(fileURLWithPath: file)) }
                     #endif
                     model.applyLaunchRoutes()

@@ -16,6 +16,7 @@ struct LaunchOptions {
     var keepData = false          // a demo run that writes to the simulator's real store, to see that it's all there next time
     var demoPile = false          // as much as someone may have after many years, on top of the demo collection
     var demoImport: String?       // a file with a made-up Collectr export, taken in like one shared to the app
+    var demoFile: String?         // a file that is put into the app's own folder, as someone does in the Files app
     var speedTour: String?        // the file `SpeedTour` writes to
     let began = Date()            // about when the app's own code began
     #endif
@@ -47,6 +48,7 @@ struct LaunchOptions {
         o.keepData = args.contains("-keepData")
         o.demoPile = args.contains("-demoPile")
         o.demoImport = value(after: "-demoImport")
+        o.demoFile = value(after: "-demoFile")
         o.speedTour = value(after: "-speedTour")
         #endif
         return o

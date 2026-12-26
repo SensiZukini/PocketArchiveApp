@@ -14,6 +14,7 @@ func partList(_ parts: [Int]) -> String {
 struct DataStatusView: View {
     @Environment(AppModel.self) private var app
     @State private var importing = false
+    @State private var notChosen: String?   // why the picker handed nothing over
     @State private var discarding = false
     @State private var deleting: LocalPack?
     @Environment(\.theme) private var theme
@@ -49,7 +50,10 @@ struct DataStatusView: View {
         // Any file: providers like OneDrive don't always tag .papack with our type, which grays it out.
         // The importer checks the PAPACK01 header itself and rejects anything else.
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { installer.start(urls) }
+            switch result {
+            case .success(let urls): notChosen = nil; installer.start(urls)
+            case .failure(let error): notChosen = error.localizedDescription
+            }
         }
         .confirmationDialog("Discard the unfinished pack?", isPresented: $discarding, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { installer.discard() }
@@ -103,8 +107,9 @@ struct DataStatusView: View {
             } else {
                 Button(installer.unfinished == nil ? "Choose pack files" : "Choose more parts") { importing = true }.buttonStyle(.pill).accessibilityIdentifier("choose-pack")
             }
+            if let notChosen { Text(notChosen).font(.callout.weight(.medium)) }
             if let message = installer.message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("import-message") }
-            Note("The import checks free space and every file's checksum. It can resume if interrupted, and only switches catalogs once everything is verified.")
+            Note("The import checks free space and every file's checksum. It can resume if interrupted, and only switches catalogs once everything is verified. If a file can't be picked, move it to On My iPhone → Pocket Archive in the Files app. It then shows up here.")
         }
     }
 

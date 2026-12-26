@@ -27,8 +27,7 @@ struct CollectrView: View {
         }
         .safeAreaInset(edge: .bottom) { if let plan, saved == nil, !reading { addBar(plan) } }
         .navigationTitle("Import from Collectr").navigationBarTitleDisplayMode(.inline)
-        // Any file, as for packs: not every app tags a .csv as one. What isn't Collectr's is turned away when it is read.
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { if case .success(let url) = $0 { read(url) } }
+        .filePicker(isPresented: $choosing) { read($0) } missed: { problem = "No file came over from the Files app." }
         .sheet(item: $editing) { e in CollectrSheet(plan: Binding(get: { plan }, set: { plan = $0 }), id: e.id) }
         .confirmationDialog(stillOpen, isPresented: $asking, titleVisibility: .visible) {
             Button("Look first") { editing = open.first.map { Entry(id: $0.id) } }
@@ -54,8 +53,9 @@ struct CollectrView: View {
             }
         } else {
             Button("Choose the file") { choosing = true }.buttonStyle(.pill).accessibilityIdentifier("collectr-choose")
+            if let problem { Text(problem).font(.callout.weight(.medium)).accessibilityIdentifier("collectr-problem") }
+            FilesHere(kind: "csv") { read($0) }
         }
-        if let problem { Text(problem).font(.callout.weight(.medium)).accessibilityIdentifier("collectr-problem") }
         Note("You see everything before it is added. What you have here stays as it is, and the file stays on this iPhone.")
     }
 
@@ -209,8 +209,8 @@ struct CollectrView: View {
                     let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     guard (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 < 50_000_000 else { throw CollectrFile.Problem.notCollectr }
                     let data = try Data(contentsOf: url)
-                    // What another app shares is copied into the app's Inbox. That copy has done its work.
-                    if url.deletingLastPathComponent().lastPathComponent == "Inbox" { try? FileManager.default.removeItem(at: url) }
+                    // What another app shares, or the picker copies, comes in a folder "Inbox" or "…-Inbox". That copy has done its work.
+                    if url.deletingLastPathComponent().lastPathComponent.hasSuffix("Inbox") { try? FileManager.default.removeItem(at: url) }
                     return CollectrPlan(try CollectrFile.rows(data), catalog: catalog)
                 }
             }.value

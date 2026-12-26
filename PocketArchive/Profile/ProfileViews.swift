@@ -405,21 +405,24 @@ struct BackupView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Restore", subtitle: "Brings back what is missing. Everything you have now stays, and is saved to a file first.")
                 Button("Choose a backup file") { importing = true }.buttonStyle(.softPill)
+                FilesHere(kind: "json") { restore($0) }
                 Note("A binder or list you've changed since comes back beside the one you have, marked “(backup)”.")
             }
             if let message { Text(message).font(.callout.weight(.medium)) }
         }
         .navigationTitle("Backup and restore").navigationBarTitleDisplayMode(.inline)
         .onChange(of: app.selectedTab) { exportURL = nil }   // on another tab things may change, and this file wouldn't have them
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
-            guard case .success(let url) = r else { return }
-            do {
-                let r = try BackupService.restore(from: url, context: context)
-                message = r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
-                    : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are.")
-                exportURL = nil
-            }
-            catch { message = error.localizedDescription }
+        .filePicker(isPresented: $importing) { restore($0) } missed: { message = "No file came over from the Files app." }
+    }
+
+    private func restore(_ url: URL) {
+        do {
+            let r = try BackupService.restore(from: url, context: context)
+            message = r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
+                : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are.")
+            exportURL = nil
         }
+        catch is DecodingError { message = "This isn't a backup made by Pocket Archive." }
+        catch { message = error.localizedDescription }
     }
 }

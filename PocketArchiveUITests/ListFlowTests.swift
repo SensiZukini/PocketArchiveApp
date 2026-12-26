@@ -155,6 +155,26 @@ final class ListFlowTests: DemoCase {
         openLists(app); XCTAssertTrue(seek(app, contains(app, "Trades")).exists)
     }
 
+    /// The two ways to hand over a file inside the app: the app's own folder, which needs no picker, and the Files app's picker.
+    func testChoosingTheExport() {
+        let app = launch(["-demoFile", Self.export])
+        let found = any(app, "collectr-found"), choose = app.buttons["collectr-choose"]
+        tab(app, "profile"); tap(app, "open-settings"); seek(app, app.buttons["open-collectr"]).tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 8)); let here = app.buttons["file-here"]
+        XCTAssertTrue(here.waitForExistence(timeout: 5)); XCTAssertTrue(here.label.contains("collectr-export.csv"), here.label); shot(app, "t18-file-here", wait: 0.6)
+        press(here); XCTAssertTrue(found.waitForExistence(timeout: 30)); XCTAssertTrue(found.label.contains("5 of 7"), found.label)
+
+        back(app); seek(app, app.buttons["open-collectr"]).tap(); XCTAssertTrue(choose.waitForExistence(timeout: 8)); choose.tap()
+        // Closed without a file, the page says so.
+        Thread.sleep(forTimeInterval: 3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+        let told = any(app, "collectr-problem")
+        XCTAssertTrue(told.waitForExistence(timeout: 10), "the page says that no file came"); shot(app, "t18b-no-file", wait: 0.8); choose.tap()
+        let file = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'collectr-export'")).firstMatch
+        let listed = file.waitForExistence(timeout: 30); shot(app, "t19-picker", wait: 1); XCTAssertTrue(listed, "the picker shows the file")
+        press(file); XCTAssertTrue(found.waitForExistence(timeout: 30), "the picked file is read"); XCTAssertTrue(found.label.contains("5 of 7"), found.label); shot(app, "t20-picked", wait: 0.8)
+    }
+
     // MARK: Taken out behind its own page
 
     /// From a wish or a copy one can go to its card, and take it out there. The page left behind must not outlive its record.

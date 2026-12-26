@@ -146,4 +146,14 @@ final class CollectrTests: XCTestCase {
         XCTAssertEqual(try all(Holding.self, c).map(\.quantity), [1]); XCTAssertEqual(try all(WishlistEntry.self, c).count, 0); XCTAssertEqual(try all(ActivityEvent.self, c).count, 0)
         XCTAssertEqual(try all(UserList.self, c).map(\.cardIDs), [["english/base-set/1"]])
     }
+
+    /// Files in the app's own folder: only the kind asked for, whatever the case of its ending.
+    @MainActor func testFilesHere() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
+        for n in ["export 10.csv", "export 2.CSV", "backup.json", "pack.papack"] { try Data().write(to: folder.appendingPathComponent(n)) }
+        XCTAssertEqual(FilesHere.find("csv", in: folder).map(\.lastPathComponent), ["export 2.CSV", "export 10.csv"])
+        XCTAssertEqual(FilesHere.find("json", in: folder).map(\.lastPathComponent), ["backup.json"])
+        XCTAssertEqual(FilesHere.find("csv", in: folder.appendingPathComponent("none")), [])
+    }
 }
