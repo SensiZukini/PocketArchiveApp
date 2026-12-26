@@ -6,13 +6,32 @@ final class CatalogStore: @unchecked Sendable {
     let rootURL: URL          // folder holding catalog.sqlite and images/
     let isFixture: Bool
     let meta: [String: String]
+    let energyCache = NSCache<NSString, NSString>()   // card id -> type that colors it (Energy.swift)
+    /// What is known about the illustrations (ArtStore.swift): from the catalog itself, or else from the file that comes with the app.
+    private(set) var knowsArtwork = false
 
-    init(root: URL) throws {
+    init(root: URL, artwork: URL? = Bundle.main.url(forResource: "artwork", withExtension: "sqlite")) throws {
         rootURL = root
         db = try SQLiteDB(readOnly: root.appendingPathComponent("catalog.sqlite"))
         let pairs = try db.query("SELECT key, value FROM meta") { ($0.text(0), $0.text(1)) }
         meta = Dictionary(pairs, uniquingKeysWith: { a, _ in a })
         isFixture = meta["fixture"] == "1"
+        knowsArtwork = hasTable("arts")
+        if !knowsArtwork, let artwork { knowsArtwork = (try? db.attach(artwork, as: "artwork")) != nil }
+    }
+
+    // MARK: Kept answers
+    let progressLock = NSLock()
+    var lastProgress: (owned: Set<String>, sets: [SetProgress])?   // ShelfQueries.swift
+    private let keptLock = NSLock()
+    private var kept: [String: Any] = [:]
+    /// An open catalog never changes, so the answer to a query over all of its cards is worked out once.
+    func once<T>(_ key: String, _ make: () -> T) -> T {
+        keptLock.lock(); let hit = kept[key] as? T; keptLock.unlock()
+        if let hit { return hit }
+        let made = make()
+        keptLock.lock(); kept[key] = made; keptLock.unlock()
+        return made
     }
 
     // MARK: Gates
@@ -22,21 +41,12 @@ final class CatalogStore: @unchecked Sendable {
         }) ?? []
     }
 
-    // MARK: Sets and eras
-    private static let setCols = "id, language, name, english_name, era_id, era_name, type, printed_total, card_count, released, code"
-    private func mapSet(_ r: SQLiteDB.Row) -> CardSet {
+    // MARK: Sets (eras: EraQueries.swift)
+    static let setCols = "id, language, name, english_name, era_id, era_name, type, printed_total, card_count, released, code"
+    func mapSet(_ r: SQLiteDB.Row) -> CardSet {
         CardSet(id: r.text(0), language: CatalogLanguage(rawValue: r.text(1)) ?? .en, name: r.text(2), englishName: r.text(3),
                 eraID: r.string(4), eraName: r.string(5), type: r.string(6), printedTotal: r.int(7), cardCount: r.int(8),
                 released: r.text(9), code: r.string(10))
-    }
-
-    func eras(_ lang: CatalogLanguage) -> [Era] {
-        (try? db.query("SELECT era_id, era_name, COUNT(*), MIN(sort) s FROM sets WHERE language=? AND era_id IS NOT NULL GROUP BY era_id ORDER BY s",
-                       [.text(lang.rawValue)]) { Era(id: $0.text(0), name: $0.text(1), language: lang, setCount: $0.int(2) ?? 0) }) ?? []
-    }
-
-    func sets(era: String) -> [CardSet] {
-        (try? db.query("SELECT \(Self.setCols) FROM sets WHERE era_id=? ORDER BY sort", [.text(era)], map: mapSet)) ?? []
     }
 
     func sets(language: CatalogLanguage) -> [CardSet] {
@@ -60,19 +70,37 @@ final class CatalogStore: @unchecked Sendable {
                        [.text(id), .int(limit), .int(offset)], map: mapCard)) ?? []
     }
 
-    func card(_ id: String) -> Card? {
-        try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id=?", [.text(id)], map: mapCard).first
-    }
+    func card(_ id: String) -> Card? { cards(ids: [id]).first }
 
+    private let shelfLock = NSLock()
+    private var shelf: [String: Card] = [:]
+    static let shelfRoom = 20_000
+
+    /// Cards by their id, in the order asked for, each once. They are remembered: a page with a whole collection on it asks for
+    /// the same thousands every time it is drawn.
     func cards(ids: [String]) -> [Card] {
         guard !ids.isEmpty else { return [] }
-        var out: [Card] = []
-        for chunk in stride(from: 0, to: ids.count, by: 500).map({ Array(ids[$0..<min($0 + 500, ids.count)]) }) {
-            let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
-            out += (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id IN (\(marks))", chunk.map { .text($0) }, map: mapCard)) ?? []
+        var found: [String: Card] = [:], missing: [String] = [], order: [String] = [], seen = Set<String>()
+        shelfLock.lock()
+        for id in ids where seen.insert(id).inserted {
+            order.append(id)
+            if let c = shelf[id] { found[id] = c } else { missing.append(id) }
         }
-        let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-        return out.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
+        shelfLock.unlock()
+        if !missing.isEmpty {
+            var fresh: [Card] = []
+            for i in stride(from: 0, to: missing.count, by: 500) {
+                let chunk = missing[i..<min(i + 500, missing.count)]
+                let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                fresh += (try? db.query("SELECT \(Self.cardCols) FROM cards c WHERE c.id IN (\(marks))", chunk.map { .text($0) }, map: mapCard)) ?? []
+            }
+            for c in fresh { found[c.id] = c }
+            shelfLock.lock()
+            if shelf.count + fresh.count > Self.shelfRoom { shelf = [:] }
+            for c in fresh { shelf[c.id] = c }
+            shelfLock.unlock()
+        }
+        return order.compactMap { found[$0] }
     }
 
     func cards(species dex: Int, scope: LanguageScope) -> [Card] {
@@ -110,24 +138,9 @@ final class CatalogStore: @unchecked Sendable {
         return out
     }
 
-    /// Search by English name, Japanese name, or card number. Trigram FTS for 3+ chars, LIKE otherwise.
-    func search(_ raw: String, scope: LanguageScope, limit: Int = 200) -> [Card] {
-        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return [] }
-        let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
-        if q.count >= 3 {
-            let phrase = "\"" + q.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-            return (try? db.query("""
-                SELECT \(Self.cardCols) FROM card_search f JOIN cards c ON c.id=f.card_id JOIN sets s ON s.id=c.set_id
-                WHERE card_search MATCH ? AND s.language IN (\(langs)) ORDER BY c.released_sort LIMIT ?
-                """, [.text(phrase), .int(limit)], map: mapCard)) ?? []
-        }
-        let like = "%" + q + "%"
-        return (try? db.query("""
-            SELECT \(Self.cardCols) FROM cards c JOIN sets s ON s.id=c.set_id
-            WHERE (c.name LIKE ? OR c.english_name LIKE ? OR c.number_short = ?) AND s.language IN (\(langs))
-            ORDER BY c.released_sort LIMIT ?
-            """, [.text(like), .text(like), .text(q), .int(limit)], map: mapCard)) ?? []
+    /// Cards of a query that names its tables: "cards c JOIN …".
+    func read(_ from: String, _ values: [SQLiteDB.Value]) -> [Card] {
+        (try? db.query("SELECT \(Self.cardCols) FROM \(from)", values, map: mapCard)) ?? []
     }
 
     // MARK: Variants
@@ -149,7 +162,7 @@ final class CatalogStore: @unchecked Sendable {
     private static let speciesCols = "dex, name_en, name_ja, generation, category, types, family_id, evolves_from, height_dm, weight_hg, artwork"
 
     func allSpecies() -> [Species] {
-        (try? db.query("SELECT \(Self.speciesCols) FROM species ORDER BY dex", map: mapSpecies)) ?? []
+        once("species") { (try? db.query("SELECT \(Self.speciesCols) FROM species ORDER BY dex", map: mapSpecies)) ?? [] }
     }
     func species(_ dex: Int) -> Species? {
         try? db.query("SELECT \(Self.speciesCols) FROM species WHERE dex=?", [.int(dex)], map: mapSpecies).first

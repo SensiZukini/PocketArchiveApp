@@ -1,149 +1,298 @@
 import SwiftUI
 import SwiftData
 
-struct PokedexView: View {
+// MARK: Pokédex
+
+struct PokedexTab: View {
     @Environment(AppModel.self) private var model
-    @State private var query = ""
     var body: some View {
-        let all = model.catalog?.allSpecies() ?? []
-        let shown = query.isEmpty ? all : all.filter {
-            $0.nameEN.localizedCaseInsensitiveContains(query) || $0.nameJA.contains(query) || String($0.dex) == query
-        }
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
-                ForEach(shown) { s in
-                    NavigationLink(value: Route.species(s.dex)) {
-                        VStack(spacing: 6) {
-                            SpeciesThumb(dex: s.dex).frame(width: 64, height: 64)
-                            Text(s.nameEN).font(.caption.weight(.semibold)).lineLimit(1)
-                            Text(String(format: "#%04d", s.dex)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity).surface(padding: 10)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("species-\(s.dex)")
-                }
-            }
-            .padding(16)
-        }
-        .searchable(text: $query, prompt: "Name, 名前 or number")
-        .navigationTitle("Pokédex")
+        @Bindable var model = model
+        NavigationStack(path: $model.pokedexPath) { PokedexView().routeDestinations() }
     }
 }
+
+struct PokedexView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.ownedCopies) private var copies
+    @State private var query = ""
+    @State private var region = 0            // 0 = every region, else the generation
+    @State private var type: Energy?
+    @State private var collectedOnly = false
+
+    static let regions = [(1, "Kanto"), (2, "Johto"), (3, "Hoenn"), (4, "Sinnoh"), (5, "Unova"), (6, "Kalos"), (7, "Alola"), (8, "Galar"), (9, "Paldea")]
+
+    var body: some View {
+        let all = model.catalog?.allSpecies() ?? []
+        let have = model.catalog?.species(ownedCards: Set(copies.keys)) ?? []
+        let typed = Typed(query)
+        let shown = all.filter { s in
+            (typed.fits(s.nameEN, s.nameJA) || String(s.dex) == typed.text)
+                && (region == 0 || s.generation == region) && (type == nil || s.energies.contains(type!)) && (!collectedOnly || have.contains(s.dex))
+        }
+        let inRegion = region == 0 ? all : all.filter { $0.generation == region }
+        PageColumn(spacing: 20, about: query) {
+            VStack(alignment: .leading, spacing: 18) {
+                if typed.isEmpty {   // while searching, the matches come first
+                    ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
+                                have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
+                }
+                Carousel(spacing: 8) {
+                    Button { region = 0 } label: { Chip(title: "All regions", selected: region == 0) }.buttonStyle(.pressable)
+                    ForEach(Self.regions, id: \.0) { r in
+                        Button { region = r.0 } label: { Chip(title: r.1, selected: region == r.0) }.buttonStyle(.pressable)
+                    }
+                }
+            }
+            LongGrid(items: shown, columns: typeSize.isAccessibilitySize ? 2 : 3, spacing: 10, about: 120) { s in
+                NavigationLink(value: Route.species(s.dex)) { SpeciesTile(species: s, collected: have.contains(s.dex)) }
+                    .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
+            }
+            if shown.isEmpty {
+                EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
+                    query = ""; region = 0; type = nil; collectedOnly = false
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Name, 名前 or number")
+        .navigationTitle("Pokédex").navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            Menu {
+                Toggle("Only collected", systemImage: "checkmark.seal", isOn: $collectedOnly)
+                Picker("Type", selection: $type) {
+                    Text("Every type").tag(Energy?.none)
+                    ForEach(Energy.types) { t in Label(t.title, systemImage: t.symbol).tag(Optional(t)) }
+                }
+            } label: { Image(systemName: type == nil && !collectedOnly ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+            .accessibilityLabel("Filter")
+        }
+        .sensoryFeedback(.selection, trigger: region)
+    }
+}
+
+/// A Pokémon on its type's color.
+struct SpeciesTile: View {
+    let species: Species
+    var collected = false
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let url = model.catalog?.speciesArtURL(species)
+        VStack(spacing: 4) {
+            HStack {
+                Text(String(format: "%04d", species.dex)).font(.system(.caption2, design: .rounded).weight(.bold)).opacity(0.8)
+                Spacer(minLength: 0)
+                if collected { OwnedMark() }
+            }
+            .frame(height: 18)
+            ZStack {
+                if url != nil { FreeImage(url: url, maxPixel: 260).shadow(color: .black.opacity(0.25), radius: 5, y: 3) }
+                else { Image(systemName: species.energy.symbol).font(.system(size: 34, weight: .bold)).opacity(0.9) }
+            }
+            .frame(height: 66)
+            Lettering(species.nameEN, .card).fits(downTo: 0.7)
+        }
+        .foregroundStyle(.white)
+        .padding(10).frame(maxWidth: .infinity)
+        .background(species.energy.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(species.nameEN), number \(species.dex)\(collected ? ", collected" : "")")
+    }
+}
+
+private struct OwnedMark: View {
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Image(systemName: "checkmark").font(.system(size: 9, weight: .black)).foregroundStyle(Color(hex: "2A1C00"))
+            .frame(width: 18, height: 18).background(theme.gold, in: Circle())
+    }
+}
+
+/// Round portrait of a Pokémon: its art on its type's color, or the type's orb when the pack has no art.
+struct SpeciesThumb: View {
+    let species: Species
+    var size: CGFloat = 44
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Group {
+            if let url = model.catalog?.speciesArtURL(species) {
+                Circle().fill(species.energy.field).overlay { FreeImage(url: url, maxPixel: 180).padding(size * 0.08) }
+            } else {
+                EnergyOrb(energy: species.energy, size: size)
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(Circle().strokeBorder(theme.surface, lineWidth: 2).padding(-1))
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: One Pokémon
 
 struct SpeciesView: View {
     let dex: Int
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
-    @Environment(\.theme) private var theme
-    @Query private var holdings: [Holding]
-    @State private var filter = SpeciesFilter.all
-    @State private var createdBinder: String?
-
-    enum SpeciesFilter: String, CaseIterable, Identifiable { case all = "All", have = "Have", need = "Need", dupes = "Dupes"; var id: String { rawValue } }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Other cards it can be spotted on.
+    @State private var hidden = 0
 
     var body: some View {
         if let catalog = model.catalog, let s = catalog.species(dex) {
             let cards = catalog.cards(species: dex, scope: model.scope)
-            let counts = Dictionary(grouping: holdings, by: \.cardID).mapValues { $0.reduce(0) { $0 + $1.quantity } }
-            let shown = cards.filter {
-                switch filter {
-                case .all: true
-                case .have: (counts[$0.id] ?? 0) > 0
-                case .need: (counts[$0.id] ?? 0) == 0
-                case .dupes: (counts[$0.id] ?? 0) > 1
-                }
-            }
-            ScrollView {
+            PageColumn(light: PageLight(colors: s.energy.glow, height: 420)) {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .top, spacing: 16) {
-                        CatalogImage(url: catalog.speciesArtURL(s), absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 400)
-                            .aspectRatio(1, contentMode: .fit).frame(width: 130)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(String(format: "#%04d", s.dex)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            Text(s.nameEN).font(.displayTitle)
-                            Text(s.nameJA).font(.title3).foregroundStyle(.secondary)
-                            Text(s.types.map(\.capitalized).joined(separator: " / ")).font(.callout)
-                            if let h = s.heightDM, let w = s.weightHG {
-                                Text("\(Double(h) / 10, specifier: "%.1f") m · \(Double(w) / 10, specifier: "%.1f") kg").font(.caption)
-                            }
-                        }
-                    }
-                    let fam = catalog.evolutions(of: s).filter { $0.dex != s.dex }
-                    if !fam.isEmpty {
-                        ScrollView(.horizontal) {
-                            HStack { ForEach(fam) { f in NavigationLink(value: Route.species(f.dex)) { Text(f.nameEN).frame(minHeight: 44) }.buttonStyle(.bordered) } }
-                        }
-                        .accessibilityLabel("Evolution family")
-                    }
-                    HStack(spacing: 10) {
-                        StatTile(value: "\(cards.count)", label: "cards", symbol: "rectangle.portrait.on.rectangle.portrait")
-                        StatTile(value: "\(cards.filter { (counts[$0.id] ?? 0) > 0 }.count)", label: "owned", symbol: "checkmark.circle")
-                        StatTile(value: "\(Set(cards.compactMap(\.paintingID)).count)", label: "artworks", symbol: "photo.on.rectangle")
-                    }
-                    HStack {
-                        Button { makeMasterList(s, cards) } label: { Label("Master Set list", systemImage: "list.bullet").frame(maxWidth: .infinity, minHeight: 44) }
-                        Menu {
-                            Button("Unique Artwork") { createdBinder = makeBinder(s, cards, mode: .artwork) }
-                            Button("Every Printing") { createdBinder = makeBinder(s, cards, mode: .printing) }
-                        } label: { Label("Create binder", systemImage: "book.closed").frame(maxWidth: .infinity, minHeight: 44) }
-                    }
-                    .buttonStyle(.bordered)
-                    if model.gates.isOpen(.cameos) {
-                        NavigationLink(value: Route.cameos(dex)) { Label("Cameo cards", systemImage: "eye") }
-                    }
-                    if let b = createdBinder { Label("Created binder “\(b)” in Binders", systemImage: "checkmark").font(.caption) }
-                    ScopePicker()
-                    Picker("Filter", selection: $filter) { ForEach(SpeciesFilter.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: theme.density.gridMin), spacing: theme.density.spacing)], spacing: theme.density.spacing) {
-                        ForEach(shown) { c in
-                            NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog, owned: (counts[c.id] ?? 0) > 0) }.buttonStyle(.plain)
-                        }
+                    portrait(s, catalog)
+                    if let h = s.heightDM, let w = s.weightHG {
+                        StatRow([(String(format: "%.1f m", Double(h) / 10), "height"), (String(format: "%.1f kg", Double(w) / 10), "weight"),
+                                 ("\(Set(cards.compactMap(\.paintingID)).count)", "artworks")])
                     }
                 }
-                .padding(16)
+                let family = catalog.evolutions(of: s)
+                if family.count > 1 { EvolutionLine(family: family, current: dex) }
+                VStack(alignment: .leading, spacing: 14) {
+                    CollectedPanel(name: s.nameEN, cards: cards, source: BinderSource(kind: .species, parameter: String(dex), languages: model.scope.languages.map(\.rawValue)), species: dex)
+                    if hidden > 0 {
+                        NavigationLink(value: Route.cameos(dex)) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "eye").foregroundStyle(.quiet)
+                                Text("Hidden on \(hidden == 1 ? "another Pokémon's card" : "\(hidden) other cards")")
+                                ChevronMark()
+                            }
+                            .font(.subheadline.weight(.medium)).padding(.horizontal, 2).frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable).accessibilityIdentifier("open-cameos")
+                    }
+                }
+                FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
             }
-            .navigationTitle(s.nameEN).navigationBarTitleDisplayMode(.inline)
+            .pageTitle(s.nameEN)
+            .toolbar { GridMenu(album: true) }
+            .task(id: model.scope) { hidden = model.gates.isOpen(.cameos) ? catalog.cameoCards(dex: dex, scope: model.scope).count : 0 }
         } else {
             EmptyStateView(symbol: "questionmark", title: "Species not found", message: "#\(dex)")
         }
     }
 
-    func makeMasterList(_ s: Species, _ cards: [Card]) {
-        let l = UserList(name: "\(s.nameEN) master set", kind: .masterSet, parameter: String(s.dex))
-        l.cardIDs = cards.map(\.id)
-        context.insert(l)
-        createdBinder = nil
-    }
-
-    func makeBinder(_ s: Species, _ cards: [Card], mode: BinderMode) -> String {
-        guard let catalog = model.catalog else { return "" }
-        let name = "\(s.nameEN) – \(mode.title)"
-        let b = Binder(name: name, mode: mode)
-        b.source = BinderSource(kind: .species, parameter: String(s.dex), languages: model.scope.languages.map(\.rawValue))
-        let owned = Set(holdings.map(\.targetKey))
-        b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, ownedKeys: owned))
-        context.insert(b)
-        return name
+    /// The Pokémon beside its name, so its cards begin on the first screen.
+    private func portrait(_ s: Species, _ catalog: CatalogStore) -> some View {
+        let url = catalog.speciesArtURL(s)
+        let beside = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+        return beside {
+            ZStack {
+                if url != nil { FreeImage(url: url, maxPixel: 900).shadow(color: .black.opacity(0.22), radius: 14, y: 10) }
+                else { EnergyOrb(energy: s.energy, size: 112).shadow(color: .black.opacity(0.18), radius: 14, y: 8) }
+            }
+            .frame(width: 148, height: 148)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(String(format: "#%04d", s.dex)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(.quiet)
+                Lettering(s.nameEN, .hero).fits(downTo: 0.5).accessibilityAddTraits(.isHeader).pageHeading()
+                Text(s.nameJA).font(.title3.weight(.medium)).foregroundStyle(.quiet).fits(downTo: 0.7)
+                if let c = s.category { Text(c).font(.subheadline).foregroundStyle(.quiet).fits(downTo: 0.7) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
+                    VStack(alignment: .leading, spacing: 6) { ForEach(s.energies) { EnergyLabel(energy: $0) } }
+                }
+                .padding(.top, 5)
+            }
+        }
     }
 }
+
+private struct EvolutionLine: View {
+    let family: [Species]
+    let current: Int
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Evolution family").font(.eyebrow).foregroundStyle(.quiet).accessibilityAddTraits(.isHeader)
+            Carousel(spacing: 18) {
+                ForEach(family) { f in
+                    let here = f.dex == current
+                    NavigationLink(value: Route.species(f.dex)) {
+                        VStack(spacing: 7) {
+                            SpeciesThumb(species: f, size: 56)
+                                .overlay(Circle().strokeBorder(theme.ink, lineWidth: here ? 2.5 : 0).padding(-5))
+                            Text(f.nameEN).font(.footnote.weight(here ? .bold : .medium)).foregroundStyle(.primary)
+                        }
+                        .padding(.top, 5)
+                    }
+                    .buttonStyle(.pressable).disabled(here)
+                    .accessibilityAddTraits(here ? .isSelected : [])
+                }
+            }
+        }
+    }
+}
+
+// MARK: Printings of one artwork
 
 struct PrintingExplorerView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    /// What fits the text, until the next answer is there. None before the first.
+    @State private var results: [Card]?
     var body: some View {
-        let results = model.catalog?.search(query, scope: model.scope, limit: 60) ?? []
-        List {
-            Section { Text("Find a card, then see every documented printing, edition and finish of the same artwork across English and Japanese.").font(.caption) }
-            ForEach(results) { c in
-                NavigationLink { PrintingFamilyView(card: c) } label: {
-                    VStack(alignment: .leading) { CardTitle(card: c); Text(c.id).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+        let often = query.isEmpty ? model.catalog?.mostPrinted(model.scope) ?? [] : []
+        PageColumn(spacing: 18, about: query) {
+            if !often.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "One artwork, many cards", subtitle: "These Pokémon artworks came back most often. Search for any other card to see its printings.")
+                    ArtWall(arts: often) { a in NavigationLink(value: Screen.printings(a.card)) { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityIdentifier("printings-\(a.card.id)") }
                 }
+            } else if query.isEmpty {
+                EmptyStateView(symbol: "square.on.square.fill", title: "One artwork, many cards", message: "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese.")
+            } else if let results, results.isEmpty {
+                EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try the English or Japanese name, the set, or the number printed on the card.")
+            } else if let results {
+                LongPanel(items: results) { c in NavigationLink(value: Screen.printings(c)) { CardRow(card: c) }.buttonStyle(.plain) }
+                if results.count >= CatalogStore.mostFound { Note("These are the first \(results.count.formatted()). Add the set or the number to find the others.") }
             }
         }
-        .searchable(text: $query, prompt: "Card name or number")
-        .navigationTitle("Printing explorer")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")
+        .task(id: query + model.scope.rawValue) {
+            guard !query.isEmpty else { results = nil; return }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let catalog = model.catalog else { return }
+            let q = query, scope = model.scope, found = await Task.detached(priority: .userInitiated) { catalog.search(q, scope: scope) }.value
+            if !Task.isCancelled { results = found }
+        }
+        .navigationTitle("Printings").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ScopeButton() }
     }
+}
+
+/// A card as a row: picture, names, where it is from.
+struct CardRow<Trailing: View>: View {
+    let card: Card
+    var detail: String?
+    let trailing: Trailing
+    @Environment(AppModel.self) private var model
+    init(card: Card, detail: String? = nil, @ViewBuilder trailing: () -> Trailing) { self.card = card; self.detail = detail; self.trailing = trailing() }
+    var body: some View {
+        HStack(spacing: 13) {
+            CardPicture(card: card, maxPixel: 160).frame(width: 45)
+            VStack(alignment: .leading, spacing: 2) {
+                Lettering(card.title, .row).lineLimit(2).multilineTextAlignment(.leading)
+                if let ja = card.subtitle { Text(ja).font(.caption).foregroundStyle(.quiet) }
+                HStack(spacing: 5) {
+                    if detail == nil, let r = card.rarity { RarityMark(rarity: r) }
+                    Text(detail ?? [model.catalog?.set(card.setID)?.englishName, card.number].compactMap { $0 }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading)
+                }
+            }
+            Spacer(minLength: 6)
+            trailing
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+}
+extension CardRow where Trailing == ChevronMark {
+    init(card: Card, detail: String? = nil) { self.init(card: card, detail: detail) { ChevronMark() } }
+}
+struct ChevronMark: View {
+    var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
 }
 
 struct PrintingFamilyView: View {
@@ -151,31 +300,47 @@ struct PrintingFamilyView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let family = card.paintingID.flatMap { model.catalog?.cards(painting: $0) } ?? [card]
-        List(family) { c in
-            Section {
-                ForEach(model.catalog?.variants(card: c.id) ?? []) { v in
-                    HStack { Text(v.name); Spacer(); Text(v.finishLabel).font(.caption).foregroundStyle(.secondary) }
+        PageColumn(light: model.catalog.map { PageLight.card(card, $0, height: 380) }, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Lettering(card.title, .hero).fits(2, downTo: 0.7)
+                Text("\(plural(family.count, "card")) with this artwork").font(.subheadline).foregroundStyle(.quiet)
+            }
+            .pageHeading()
+            LongGrid(items: family, spacing: 16, about: 160) { c in
+                RowPanel {
+                    NavigationLink(value: Route.card(c.id)) { CardRow(card: c) }.buttonStyle(.plain)
+                    ForEach(model.catalog?.variants(card: c.id) ?? []) { v in
+                        RowDivider(inset: 74)
+                        HStack(spacing: 13) {
+                            FoilSwatch(foil: Foil(finish: v.finish), width: 22).frame(width: 45)
+                            Text(v.name).font(.subheadline)
+                            Spacer()
+                            Text(v.finishLabel).font(.footnote).foregroundStyle(.quiet)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
-            } header: {
-                NavigationLink(value: Route.card(c.id)) { HStack { LanguageBadge(language: c.language); Text("\(c.title) · \(model.catalog?.set(c.setID)?.englishName ?? "") \(c.number ?? "")") } }
             }
         }
-        .navigationTitle("Printings")
+        .pageTitle(card.title)
     }
 }
 
+// MARK: Finishes
+
 struct FinishGuideView: View {
-    struct Item: Identifiable { let title: String; let symbol: String; let text: String; var id: String { title } }
+    struct Item: Identifiable { let title: String; let finish: String?; let symbol: String; let text: String; var id: String { title } }
     let items: [Item] = [
-        Item(title: "Non-holo", symbol: "square", text: "No foil. The standard finish for commons and uncommons."),
-        Item(title: "Holo", symbol: "sparkles", text: "Foil in the artwork box only. A different variant from reverse holo."),
-        Item(title: "Reverse holo", symbol: "sparkles.rectangle.stack", text: "Foil everywhere except the artwork. Never interchangeable with holo."),
-        Item(title: "Cosmos / cracked ice / other patterns", symbol: "circle.hexagongrid", text: "Named foil patterns, each documented as its own variant where the catalog lists it."),
-        Item(title: "1st Edition", symbol: "1.circle", text: "Early print run marked with the 1st Edition stamp (English vintage)."),
-        Item(title: "Shadowless", symbol: "square.dashed", text: "Early Base Set print without the drop shadow on the art box."),
-        Item(title: "Stamps", symbol: "seal", text: "Promo, prerelease, event and staff stamps. Each documented stamp is a separate variant."),
-        Item(title: "Jumbo", symbol: "rectangle.expand.vertical", text: "Oversized cards. Shown only where the catalog documents them."),
-        Item(title: "Errors", symbol: "exclamationmark.triangle", text: "Documented misprints and corrected versions; never inferred."),
+        Item(title: "Non-holo", finish: "non_holo", symbol: "square", text: "No foil. The standard finish for commons and uncommons."),
+        Item(title: "Holo", finish: "holo", symbol: "sparkles", text: "Foil in the artwork box only. A different variant from reverse holo."),
+        Item(title: "Reverse holo", finish: "reverse_holo", symbol: "sparkles.rectangle.stack", text: "Foil everywhere except the artwork. Never interchangeable with holo."),
+        Item(title: "Cosmos, cracked ice and other patterns", finish: "cosmos_holo", symbol: "circle.hexagongrid", text: "Named foil patterns, each documented as its own variant where the catalog lists it."),
+        Item(title: "1st Edition", finish: nil, symbol: "1.circle.fill", text: "Early print run marked with the 1st Edition stamp (English vintage)."),
+        Item(title: "Shadowless", finish: nil, symbol: "square.dashed", text: "Early Base Set print without the drop shadow on the art box."),
+        Item(title: "Stamps", finish: nil, symbol: "seal.fill", text: "Promo, prerelease, event and staff stamps. Each documented stamp is a separate variant."),
+        Item(title: "Jumbo", finish: nil, symbol: "rectangle.expand.vertical", text: "Oversized cards. Shown only where the catalog documents them."),
+        Item(title: "Errors", finish: nil, symbol: "exclamationmark.triangle.fill", text: "Documented misprints and corrected versions; never inferred."),
     ]
     @Environment(AppModel.self) private var model
     @State private var a: String?
@@ -183,131 +348,197 @@ struct FinishGuideView: View {
 
     var body: some View {
         let finishes = model.catalog?.vocabulary("finish") ?? []
-        if finishes.isEmpty {
-            List(items) { i in
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(i.title, systemImage: i.symbol).font(.headline)
-                    Text(i.text).font(.callout).foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
-            }
-            .navigationTitle("Finish guide")
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Every foil and finish the catalog documents, with how to tell it apart. Holo and reverse holo are always separate variants.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    SectionHeader(title: "Compare two finishes")
-                    HStack(alignment: .top, spacing: 12) {
-                        column(finishes, $a)
-                        column(finishes, $b)
-                    }
-                    SectionHeader(title: "All finishes")
-                    ForEach(finishes) { f in
-                        NavigationLink { FinishCardsView(id: f.id, label: f.entry.label, tell: f.entry.tell) } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(f.entry.label).font(.subheadline.weight(.semibold))
-                                if let t = f.entry.tell { Text(t).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
+        PageColumn {
+            if finishes.isEmpty {
+                RowPanel {
+                    ForEach(items) { i in
+                        row(i.title, i.text) {
+                            if let f = i.finish { FoilSwatch(foil: Foil(finish: f), width: 34) } else { Image(systemName: i.symbol).font(.title3.weight(.semibold)).frame(width: 34) }
                         }
-                        .buttonStyle(.plain)
-                        Divider()
+                        if i.id != items.last?.id { RowDivider(inset: 66) }
                     }
                 }
-                .padding(16)
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Side by side", subtitle: "The colored part is where the card shines.")
+                    HStack(alignment: .top, spacing: 12) { FinishColumn(finishes: finishes, selection: $a); FinishColumn(finishes: finishes, selection: $b) }
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Every finish", subtitle: "All the foils the catalog documents. Holo and reverse holo are always separate variants.")
+                    RowPanel {
+                        ForEach(finishes) { f in
+                            NavigationLink(value: Screen.finish(f)) {
+                                row(f.entry.label, f.entry.tell) { FoilSwatch(foil: Foil(finish: f.id), width: 34) }
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("finish-\(f.id)")
+                            if f != finishes.last { RowDivider(inset: 66) }
+                        }
+                    }
+                }
             }
-            .navigationTitle("Finishes")
-            .task { a = a ?? finishes.first { $0.id == "holo" }?.id; b = b ?? finishes.first { $0.id == "reverse_holo" }?.id }
         }
+        .navigationTitle(finishes.isEmpty ? "Finish guide" : "Finishes").navigationBarTitleDisplayMode(.inline)
+        .task { a = a ?? finishes.first { $0.id == "holo" }?.id; b = b ?? finishes.first { $0.id == "reverse_holo" }?.id }
     }
 
-    func column(_ finishes: [VocabItem], _ sel: Binding<String?>) -> some View {
-        let f = finishes.first { $0.id == sel.wrappedValue }
-        let examples = sel.wrappedValue.map { model.catalog?.cards(variantField: "finish", value: $0, scope: model.scope, limit: 2) ?? [] } ?? []
-        return VStack(alignment: .leading, spacing: 8) {
-            Menu {
-                ForEach(finishes) { x in Button(x.entry.label) { sel.wrappedValue = x.id } }
-            } label: {
-                HStack { Text(f?.entry.label ?? "Choose").font(.subheadline.weight(.semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.caption) }
-                    .frame(maxWidth: .infinity, minHeight: 40).background(Color.primary.opacity(0.06), in: Capsule())
+    func row<S: View>(_ title: String, _ text: String?, @ViewBuilder swatch: () -> S) -> some View {
+        HStack(spacing: 14) {
+            swatch()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                if let text { Text(text).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.leading) }
             }
-            if let t = f?.entry.tell { Text(t).font(.caption).foregroundStyle(.secondary) }
-            if let catalog = model.catalog {
-                ForEach(examples) { c in
-                    NavigationLink(value: Route.card(c.id)) { CardTile(card: c, catalog: catalog) }.buttonStyle(.plain)
-                }
-            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(.horizontal, 16).padding(.vertical, 11).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
+private struct FinishColumn: View {
+    let finishes: [VocabItem]
+    @Binding var selection: String?
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let f = finishes.first { $0.id == selection }
+        let examples = selection.map { model.catalog?.examples(finish: $0, scope: model.scope) ?? [] } ?? []
+        VStack(alignment: .leading, spacing: 12) {
+            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { t in
+                FoilSwatch(foil: Foil(finish: selection), width: 104, phase: reduceMotion ? 0.35 : 0.5 + 0.5 * sin(t.date.timeIntervalSinceReferenceDate * 0.9))
+            }
+            .frame(maxWidth: .infinity)
+            Menu {
+                Picker("Finish", selection: $selection) { ForEach(finishes) { x in Text(x.entry.label).tag(Optional(x.id)) } }
+            } label: {
+                HStack { Text(f?.entry.label ?? "Choose").fits(downTo: 0.8); Spacer(minLength: 2); Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.quiet) }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    .padding(.horizontal, 14).frame(minHeight: 44).background(Color.primary.opacity(0.07), in: Capsule())
+            }
+            if let t = f?.entry.tell { Text(t).font(.footnote).foregroundStyle(.quiet) }
+            ForEach(examples) { c in CardButton(card: c) }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .surface(padding: 14)
+    }
+}
+
+/// Every card that has a version with this finish. There can be more than thirty thousand, so they are looked up beside the page.
 struct FinishCardsView: View {
     let id: String
     let label: String
     let tell: String?
     @Environment(AppModel.self) private var model
+    @State private var found: Found?
+    private struct Found { let scope: LanguageScope, cards: [Card] }
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let tell { Text(tell).font(.callout).foregroundStyle(.secondary) }
-                ScopePicker()
-                CardGrid(cards: model.catalog?.cards(variantField: "finish", value: id, scope: model.scope, limit: 120) ?? [])
+        PageColumn {
+            HStack(alignment: .center, spacing: 16) {
+                FoilSwatch(foil: Foil(finish: id), width: 74)
+                VStack(alignment: .leading, spacing: 5) {
+                    Lettering(label, .title).accessibilityAddTraits(.isHeader).pageHeading()
+                    if let tell { Text(tell).font(.callout).foregroundStyle(.quiet) }
+                    if let found { Text("\(cardCount(found.cards.count)), newest first").font(.footnote.weight(.semibold)).contentTransition(.numericText()) }
+                }
             }
-            .padding(16)
+            if let found { FilteredCards(cards: found.cards) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 220) }
         }
-        .navigationTitle(label)
+        .pageTitle(label)
+        .toolbar { GridMenu(album: true) }
+        .task(id: model.scope) {
+            guard found?.scope != model.scope, let catalog = model.catalog else { return }
+            let scope = model.scope, id = id
+            let cards = await Task.detached(priority: .userInitiated) { catalog.cards(finish: id, scope: scope) }.value
+            if !Task.isCancelled { found = Found(scope: scope, cards: cards) }
+        }
     }
 }
 
+// MARK: Card-show mode
+
+/// The wishlist, sized to be read at arm's length across a dealer's table.
 struct CardShowView: View {
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: \WishlistEntry.priority) private var wants: [WishlistEntry]
+    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wants: [WishlistEntry]
     @Environment(AppModel.self) private var model
-    var body: some View {
-        List(wants) { w in
-            HStack(spacing: 12) {
-                if let id = w.cardID, let catalog = model.catalog, let c = catalog.card(id) {
-                    CatalogImage(url: c.imageExact ? catalog.imageURL(c.imageID) : nil, absence: catalog.isFixture ? .fixture : .notPublished, maxPixel: 240).frame(width: 64)
-                }
-                Text(String(repeating: "★", count: max(1, 4 - w.priority))).accessibilityLabel("Priority \(w.priority)")
-                VStack(alignment: .leading) {
-                    Text(w.displayName).font(.title3.weight(.semibold))
-                    Text([w.variantID, w.languageLimit?.uppercased(), "min \(w.minCondition.rawValue)", w.targetPrice.map { "≤ \($0.formatted()) \(w.currency)" }]
-                        .compactMap { $0 }.joined(separator: " · ")).font(.callout)
-                }
-            }
-            .frame(minHeight: 56)
+
+    /// "Shadowless · EN · LP or better": the version by its name, not its catalog code.
+    private func terms(_ w: WishlistEntry) -> String {
+        var parts: [String] = []
+        if let id = w.variantID {
+            let known = w.cardID.flatMap { model.catalog?.variants(card: $0).first { $0.variantID == id } }
+            parts.append(known?.name ?? id.asLabel)
         }
-        .overlay { if wants.isEmpty { EmptyStateView(symbol: "star", title: "No wants yet", message: "Wishlist cards to see them here at a show.") } }
-        .navigationTitle("Card-show mode")
+        if let l = w.languageLimit { parts.append(l.uppercased()) }
+        parts.append("\(w.minCondition.rawValue) or better")
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        PageColumn(spacing: 14) {
+            if wants.isEmpty {
+                EmptyStateView(symbol: "star.fill", title: "No wants yet", message: "Cards on your wishlist appear here in large type, with your minimum condition and top price.")
+            }
+            LongGrid(items: wants, spacing: 14, about: 160) { w in
+                HStack(alignment: .top, spacing: 16) {
+                    if let id = w.cardID, let c = model.catalog?.card(id) { CardPicture(card: c, maxPixel: 320).frame(width: 92) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        PriorityStars(priority: w.priority)
+                        Lettering(w.displayName, .section)
+                        Text(terms(w)).font(.body)
+                        if let p = w.targetPrice { Text("Up to \(p.formatted(.currency(code: w.currency)))").font(.number) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .surface(padding: 14)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .navigationTitle("Card-show mode").navigationBarTitleDisplayMode(.inline)
     }
 }
+
+/// Three stars for high, one for low.
+struct PriorityStars: View {
+    let priority: Int
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(1...3, id: \.self) { i in Image(systemName: i <= 4 - priority ? "star.fill" : "star").foregroundStyle(i <= 4 - priority ? theme.gold : Color.primary.opacity(0.25)) }
+        }
+        .font(.footnote.weight(.semibold))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Priority \(priority == 1 ? "high" : priority == 2 ? "medium" : "low")")
+    }
+}
+
+// MARK: About
 
 struct AboutView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        List {
-            Section("What this is") {
-                Text("Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast.")
-            }
-            Section("Sources & credits") {
-                Text("Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").")
-                Text("Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No licence to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.")
-                Text("Species height, weight and evolution: PokéAPI (BSD 3-Clause data).")
-                Text("Official Japanese card database (pokemon-card.com): reference search links only.")
-                Text("Cameos: TCGdex cards-database (MIT), community-documented.")
-                Text("Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), fetched live with only the public set id; nothing about you is sent.")
-                Text("Artwork tags, palettes and similarity: computed on your PC with the SigLIP ViT-B/16 image model (Apache 2.0) from the card pictures.")
-            }
-            Section("Why Pokémon TCG Pocket is excluded") {
-                Text("Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム.")
-            }
-            Section("Scope") {
-                Text("The catalog reflects a pinned CardCorpus snapshot. That is a verified inventory of that snapshot, not proof that every card ever printed is included. Sections whose complete scope could not be verified are left out of this build entirely.")
-            }
+        PageColumn(spacing: 26) {
+            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast."])
+            block("Sources and credits", [
+                "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
+                "Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
+                "Species height, weight and evolution: PokéAPI (BSD 3-Clause data).",
+                "Official Japanese card database (pokemon-card.com): reference search links only.",
+                "Cameos: TCGdex cards-database (MIT), community-documented.",
+                "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day with only the public ids of the sets; nothing about you is sent.",
+                "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. Colors are measured on the illustrations.",
+            ])
+            block("Why Pokémon TCG Pocket is excluded", ["Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム."])
+            block("Scope", ["The catalog reflects a pinned CardCorpus snapshot. That is a verified inventory of that snapshot, not proof that every card ever printed is included. Sections whose complete scope could not be verified are left out of this build entirely."])
         }
-        .navigationTitle("About")
+        .navigationTitle("About").navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("about")
+    }
+
+    func block(_ title: String, _ paragraphs: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: title)
+            ForEach(paragraphs, id: \.self) { Text($0).font(.callout).foregroundStyle(.primary.opacity(0.82)).fixedSize(horizontal: false, vertical: true) }
+        }
     }
 }

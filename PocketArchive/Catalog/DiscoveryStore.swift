@@ -10,11 +10,14 @@ struct ArtistInfo: Identifiable, Hashable {
     let firstYear: String?
     let lastYear: String?
     let coverCardID: String?
-    var years: String? {
-        guard let f = firstYear else { return lastYear }
-        if let l = lastYear, l != f { return "\(f)–\(l)" }
-        return f
-    }
+    var years: String? { span(firstYear, lastYear) }
+}
+
+/// "2019", or "2003–2005": the years of two dates as the catalog writes them.
+private func span(_ first: String?, _ last: String?) -> String? {
+    let f = first.map { String($0.prefix(4)) }, l = last.map { String($0.prefix(4)) }
+    guard let f, let l, f != l else { return f ?? l }
+    return "\(f)–\(l)"
 }
 
 struct CameoSpecies: Identifiable, Hashable { var id: Int { dex }; let dex: Int; let name: String; let cardCount: Int }
@@ -23,9 +26,36 @@ struct PieceGroup: Identifiable, Hashable {
     let id: String          // group key
     let format: String
     let cardIDs: [String]   // in position order
+    /// The format as it is printed on the cards.
+    var label: String { switch format { case "legend": "LEGEND"; case "v_union": "V-UNION"; default: format.asLabel } }
 }
 
 struct CardLink: Hashable { let kind: String; let otherID: String; let differs: [String] }
+
+/// Another card with the same illustration, and what the source documents about how the two belong together.
+struct Printing: Identifiable, Hashable {
+    enum Kind: Int {
+        case original, reprint, parallel, counterpart, same
+        init(_ link: String) {
+            switch link { case "reprint_of": self = .original; case "reprint": self = .reprint; case "parallel": self = .parallel; case "counterpart": self = .counterpart; default: self = .same }
+        }
+    }
+    let card: Card
+    let kind: Kind
+    let differs: [String]
+    let sameArtwork: Bool
+    var id: String { card.id }
+    var label: String {
+        switch kind {
+        case .original: "Original printing"; case .reprint: "Reprint"; case .parallel: "Parallel version"
+        case .counterpart: "\(card.language.label) print"; case .same: "Same artwork"
+        }
+    }
+    /// "Differs in rarity mark and number", as documented; nil where nothing is.
+    var differsText: String? {
+        differs.isEmpty ? nil : "Differs in " + differs.map { $0.replacingOccurrences(of: "_", with: " ") }.formatted(.list(type: .and))
+    }
+}
 
 struct Distribution: Identifiable, Hashable {
     let id: String
@@ -33,9 +63,10 @@ struct Distribution: Identifiable, Hashable {
     let category: String
     let seriesID: String?
     let description: String?
-    let firstSort: String?
+    /// When its oldest and its newest card came out. The records don't say when the release itself was, and a box or a prize can be a card from years before.
+    let firstCard: String?, lastCard: String?
     let cardCount: Int
-    var year: String? { firstSort.map { String($0.prefix(4)) } }
+    var years: String? { span(firstCard, lastCard) }
 }
 
 struct CuratedCollection: Identifiable, Hashable { let id: String; let title: String; let description: String; let coverage: String; let count: Int }
@@ -69,10 +100,10 @@ extension CatalogStore {
     // MARK: Featured / home
     /// A stable daily selection of showcase cards with exact pictures (rare illustration-type rarities first).
     func featured(scope: LanguageScope, day: Int, count: Int = 8) -> [Card] {
-        cardsWhere("""
+        once("featured \(scope.rawValue) \(day) \(count)") { cardsWhere("""
             WHERE c.image_exact=1 AND s.language IN (\(langsSQL(scope))) AND (c.rarity LIKE '%Illustration%' OR c.rarity LIKE '%Secret%' OR c.rarity LIKE '%Special Art%' OR c.rarity LIKE '%Hyper%')
             ORDER BY ((c.rowid + ?) * 1103515245) % 2147483647 LIMIT ?
-            """, [.int(day), .int(count)])
+            """, [.int(day), .int(count)]) }
     }
 
     func latestSets(scope: LanguageScope, limit: Int = 12) -> [CardSet] {
@@ -81,7 +112,11 @@ extension CatalogStore {
     }
 
     // MARK: Set marks and info
-    func setLogoURL(_ setID: String) -> URL? { markURL(setID, column: "logo_file") }
+    func setLogoURL(_ setID: String) -> URL? {
+        guard let url = markURL(setID, column: "logo_file") else { return nil }
+        let holder = EraBook.logoHolder(of: setID, file: url.deletingPathExtension().lastPathComponent)
+        return holder == setID ? url : markURL(holder, column: "logo_file")
+    }
     func setSymbolURL(_ setID: String) -> URL? { markURL(setID, column: "symbol_file") }
     private func markURL(_ setID: String, column: String) -> URL? {
         guard !isFixture, let rel = (try? db.query("SELECT \(column) FROM set_info WHERE set_id=?", [.text(setID)]) { $0.string(0) })?.first ?? nil else { return nil }
@@ -93,14 +128,14 @@ extension CatalogStore {
 
     // MARK: Artists
     func artistDirectory(scope: LanguageScope) -> [ArtistInfo] {
-        (try? db.query("""
+        once("artists \(scope.rawValue)") { (try? db.query("""
             SELECT a.id, a.name, COUNT(*), MIN(c.released_sort), MAX(c.released_sort),
                    (SELECT c2.id FROM card_artists x JOIN cards c2 ON c2.id=x.card_id JOIN sets s2 ON s2.id=c2.set_id
                     WHERE x.artist_id=a.id AND c2.image_exact=1 AND s2.language IN (\(langsSQL(scope))) ORDER BY c2.released_sort DESC LIMIT 1)
             FROM artists a JOIN card_artists ca ON ca.artist_id=a.id JOIN cards c ON c.id=ca.card_id JOIN sets s ON s.id=c.set_id
             WHERE s.language IN (\(langsSQL(scope))) GROUP BY a.id ORDER BY COUNT(*) DESC
             """) { ArtistInfo(id: $0.text(0), name: $0.text(1), cardCount: $0.int(2) ?? 0, firstYear: $0.string(3).map { String($0.prefix(4)) },
-                              lastYear: $0.string(4).map { String($0.prefix(4)) }, coverCardID: $0.string(5)) }) ?? []
+                              lastYear: $0.string(4).map { String($0.prefix(4)) }, coverCardID: $0.string(5)) }) ?? [] }
     }
     func artist(_ id: String) -> ArtistInfo? {
         (try? db.query("SELECT a.id, a.name, i.card_count, i.first_sort, i.last_sort, i.cover_card FROM artists a LEFT JOIN artist_info i ON i.id=a.id WHERE a.id=?", [.text(id)]) {
@@ -156,20 +191,39 @@ extension CatalogStore {
         }) ?? []
     }
 
-    // MARK: History museum
-    func distributions(category: String? = nil, series: String? = nil) -> [Distribution] {
-        var conds: [String] = []; var p: [SQLiteDB.Value] = []
-        if let category { conds.append("d.category=?"); p.append(.text(category)) }
-        if let series { conds.append("d.series_id=?"); p.append(.text(series)) }
-        let w = conds.isEmpty ? "" : "WHERE " + conds.joined(separator: " AND ")
-        return (try? db.query("""
-            SELECT d.id, d.name, d.category, d.series_id, d.description, d.first_sort,
-                   (SELECT COUNT(DISTINCT card_id) FROM variant_distributions v WHERE v.distribution_id=d.id)
-            FROM distributions d \(w) ORDER BY d.first_sort DESC
-            """, p) { Distribution(id: $0.text(0), name: $0.text(1), category: $0.text(2), seriesID: $0.string(3), description: $0.string(4),
-                                  firstSort: $0.string(5), cardCount: $0.int(6) ?? 0) }) ?? []
+    /// Every other card with exactly this illustration, and how each relates to this one: the original first, then by date.
+    func printings(like card: Card, documented: Bool = true) -> [Printing] {
+        var kinds: [String: CardLink] = [:]
+        for l in documented ? links(card: card.id) : [] where kinds[l.otherID].map({ Printing.Kind($0.kind).rawValue > Printing.Kind(l.kind).rawValue }) ?? true { kinds[l.otherID] = l }
+        var others = card.paintingID.map { cardsWhere("WHERE c.painting_id=? ORDER BY c.released_sort, s.language, c.sort", [.text($0)]) } ?? []
+        let known = Set(others.map(\.id))
+        others += cards(ids: kinds.keys.filter { !known.contains($0) }.sorted())
+        return others.filter { $0.id != card.id }.map { c in
+            Printing(card: c, kind: kinds[c.id].map { Printing.Kind($0.kind) } ?? .same, differs: kinds[c.id]?.differs ?? [], sameArtwork: c.paintingID != nil && c.paintingID == card.paintingID)
+        }
+        .enumerated().sorted { ($0.element.kind.rawValue, $0.offset) < ($1.element.kind.rawValue, $1.offset) }.map(\.element)
     }
-    func distribution(_ id: String) -> Distribution? { distributions().first { $0.id == id } }
+
+    // MARK: History museum
+    /// The ones with the newest cards first. Every word has to be in the name, in any order.
+    func distributions(category: String? = nil, words: String = "") -> [Distribution] {
+        let all = once("distributions") { distributions("", [], order: "MAX(c.released_sort) DESC, d.name") }
+        let typed = Typed(words)
+        return category == nil && typed.isEmpty ? all : all.filter { (category == nil || $0.category == category) && typed.fits($0.name) }
+    }
+    func distribution(_ id: String) -> Distribution? { distributions("WHERE d.id=?", [.text(id)], order: "d.id").first }
+    /// Every way this card reached people, the ones with the oldest cards first.
+    func distributions(ofCard id: String) -> [Distribution] {
+        distributions("WHERE d.id IN (SELECT distribution_id FROM variant_distributions WHERE card_id=?)", [.text(id)], order: "MAX(c.released_sort), d.name")
+    }
+    private func distributions(_ which: String, _ p: [SQLiteDB.Value], order: String) -> [Distribution] {
+        (try? db.query("""
+            SELECT d.id, d.name, d.category, d.series_id, d.description, MIN(c.released_sort), MAX(c.released_sort), COUNT(DISTINCT v.card_id)
+            FROM distributions d LEFT JOIN variant_distributions v ON v.distribution_id=d.id LEFT JOIN cards c ON c.id=v.card_id
+            \(which) GROUP BY d.id ORDER BY \(order)
+            """, p) { Distribution(id: $0.text(0), name: $0.text(1), category: $0.text(2), seriesID: $0.string(3), description: $0.string(4),
+                                  firstCard: $0.string(5), lastCard: $0.string(6), cardCount: $0.int(7) ?? 0) }) ?? []
+    }
     func distributionCategories() -> [CategoryCount] {
         (try? db.query("SELECT d.category, COALESCE(v.label, d.category), COUNT(*) FROM distributions d LEFT JOIN vocab v ON v.kind='distribution' AND v.id=d.category GROUP BY d.category ORDER BY COUNT(*) DESC") {
             CategoryCount(id: $0.text(0), label: $0.text(1), count: $0.int(2) ?? 0)
@@ -177,11 +231,6 @@ extension CatalogStore {
     }
     func distributionCards(_ id: String) -> [Card] {
         cardsWhere("WHERE c.id IN (SELECT card_id FROM variant_distributions WHERE distribution_id=?) ORDER BY c.released_sort", [.text(id)])
-    }
-    func distributions(ofCard id: String) -> [Distribution] {
-        let ids = (try? db.query("SELECT DISTINCT distribution_id FROM variant_distributions WHERE card_id=?", [.text(id)]) { $0.text(0) }) ?? []
-        let all = distributions()
-        return ids.compactMap { i in all.first { $0.id == i } }
     }
     func curatedCollections() -> [CuratedCollection] {
         (try? db.query("SELECT c.id, c.title, c.description, c.coverage, (SELECT COUNT(*) FROM collection_items i WHERE i.collection_id=c.id) FROM collections c ORDER BY c.sort") {
@@ -220,10 +269,15 @@ extension CatalogStore {
     func vocabulary(_ kind: String) -> [VocabItem] {
         (try? db.query("SELECT id, label, tell FROM vocab WHERE kind=? ORDER BY label", [.text(kind)]) { VocabItem(id: $0.text(0), entry: VocabEntry(label: $0.text(1), tell: $0.string(2))) }) ?? []
     }
-    /// Cards that have a variant with this finish/stamp value, for the finish comparison.
-    func cards(variantField field: String, value: String, scope: LanguageScope, limit: Int = 60) -> [Card] {
-        guard ["finish", "stamp", "edition"].contains(field) else { return [] }
-        return cardsWhere("WHERE c.image_exact=1 AND s.language IN (\(langsSQL(scope))) AND c.id IN (SELECT card_id FROM variants WHERE \(field)=?) ORDER BY c.released_sort DESC LIMIT ?", [.text(value), .int(limit)])
+    /// Every card that has a version with this finish, newest first.
+    func cards(finish: String, scope: LanguageScope) -> [Card] {
+        cardsWhere("WHERE s.language IN (\(langsSQL(scope))) AND c.id IN (SELECT card_id FROM variants WHERE finish=?) ORDER BY c.released_sort DESC", [.text(finish)])
+    }
+    /// A few of them, with their pictures.
+    func examples(finish: String, scope: LanguageScope, _ count: Int = 2) -> [Card] {
+        once("examples \(finish) \(scope.rawValue) \(count)") {
+            cardsWhere("WHERE c.image_exact=1 AND s.language IN (\(langsSQL(scope))) AND c.id IN (SELECT card_id FROM variants WHERE finish=?) ORDER BY c.released_sort DESC LIMIT ?", [.text(finish), .int(count)])
+        }
     }
 
     // MARK: Markets
@@ -239,17 +293,6 @@ extension CatalogStore {
     func palette(card id: String) -> [PaletteSwatch] {
         (try? db.query("SELECT rgb, weight FROM palettes WHERE card_id=? ORDER BY rank", [.text(id)]) { PaletteSwatch(hex: $0.text(0), weight: $0.double(1) ?? 0) }) ?? []
     }
-    func cards(color: String, scope: LanguageScope, limit: Int = 120) -> [Card] {
-        cardsWhere("JOIN card_colors k ON k.card_id=c.id WHERE k.color=? AND s.language IN (\(langsSQL(scope))) ORDER BY k.weight DESC LIMIT ?", [.text(color), .int(limit)])
-    }
-    func tags() -> [Tag] {
-        (try? db.query("SELECT t.tag, t.grp, t.label, t.precision, (SELECT COUNT(*) FROM card_tags x WHERE x.tag=t.tag) FROM tag_info t WHERE t.reviewed=1 ORDER BY t.grp, t.label") {
-            Tag(id: $0.text(0), group: $0.text(1), label: $0.text(2), precision: $0.double(3), cardCount: $0.int(4) ?? 0)
-        }) ?? []
-    }
-    func cards(tag: String, scope: LanguageScope, limit: Int = 150) -> [Card] {
-        cardsWhere("JOIN card_tags t ON t.card_id=c.id WHERE t.tag=? AND s.language IN (\(langsSQL(scope))) ORDER BY t.score DESC LIMIT ?", [.text(tag), .int(limit)])
-    }
     func tags(card id: String) -> [Tag] {
         (try? db.query("SELECT t.tag, i.grp, i.label, i.precision FROM card_tags t JOIN tag_info i ON i.tag=t.tag WHERE t.card_id=? AND i.reviewed=1 ORDER BY t.score DESC", [.text(id)]) {
             Tag(id: $0.text(0), group: $0.text(1), label: $0.text(2), precision: $0.double(3), cardCount: 0)
@@ -259,8 +302,5 @@ extension CatalogStore {
     // MARK: Master sets and statistics
     func cardCount(set id: String) -> Int {
         (try? db.query("SELECT COUNT(*) FROM cards WHERE set_id=?", [.text(id)]) { $0.int(0) ?? 0 })?.first ?? 0
-    }
-    func setIDs(ofCards ids: [String]) -> [String: String] {
-        Dictionary(cards(ids: ids).map { ($0.id, $0.setID) }, uniquingKeysWith: { a, _ in a })
     }
 }

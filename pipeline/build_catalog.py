@@ -4,7 +4,7 @@
 Stdlib only. Streams set files one at a time; one transaction.
 
     # production catalog (stays on your PC; goes into the asset pack)
-    python -I pipeline/build_catalog.py --root "C:/.../Pocket Archiveq" --out ../PocketArchiveWork/pack/catalog.sqlite
+    python -I pipeline/build_catalog.py --root "<your data>" --out ../PocketArchiveWork/pack/catalog.sqlite
     # small synthetic-scope fixture for CI (metadata only, no images, flagged fixture=1)
     python -I pipeline/build_catalog.py --root ... --fixture --out PocketArchive/Resources/Fixture/catalog.sqlite
 
@@ -216,11 +216,10 @@ def main():
                      'variants_borrowed_picture': stats['variants_borrowed']})),
         ('pokedex', catalog_ok and species_ok and art_ok and hw_ok, 'Requires catalog gate, 1025 species, 1025 official artworks, height/weight for all.', ''),
         ('set_logos', False, 'Source lacks logos for 296 EN/JA sets; textual headings are used instead.', ''),
-        ('era_logos', False, 'No verified complete official era branding.', ''),
         ('artists', False, 'Artist thumbnails (fixed crops) not yet produced and verified for the full directory.', ''),
         ('cameos', False, 'No independently verified complete cameo inventory.', ''),
         ('connecting_art', False, 'Source pieces data not independently verified for geometry and completeness.', ''),
-        ('scanner', False, 'CardCorpus model integration not validated on iOS.', ''),
+        ('scanner', False, 'This catalog was built without the scanner files.', ''),
         ('prices', False, 'No price source connected in this build; prices are never fabricated.', ''),
         ('artwork_explorer', False, 'Research only.', ''), ('palette_search', False, 'Research only.', ''),
         ('visual_similarity', False, 'Research only.', ''), ('family_tree', False, 'Relationship audit not complete.', ''),
@@ -231,7 +230,7 @@ def main():
         ('schema_version', '1'), ('fixture', '1' if a.fixture else '0'),
         ('source', 'CardCorpus'), ('source_version', index.get('version', '')), ('source_snapshot_sha256', snap.hexdigest()),
         ('built_at', datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')),
-        ('image_sources', 'img.cardcorpus.com s1/480 (pre-existing local download); HF cardcorpus/pokemon-card-pictures@c07ff03'),
+        ('image_sources', '960 px: HF cardcorpus/pokemon-card-pictures@c07ff03; pictures added since from img.cardcorpus.com'),
         ('counts', json.dumps({k: v if isinstance(v, int) else len(v) for k, v in stats.items() if k != 'digital_sets'})),
     ])
     db.executescript(INDEXES)

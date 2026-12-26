@@ -1,0 +1,34 @@
+import SwiftUI
+
+/// Pushed screens that belong to the user's own data or to one section. They are values, like Route, so a tab knows its
+/// whole path and tapping the tab again can go back to its first page. They have no deep links.
+enum Screen: Hashable {
+    case holding(Holding), binder(Binder), list(UserList), wish(WishlistEntry), editProfile(UserProfile)
+    case quality, recordedValue, planner, activity, settings, backup, collectr, imageReview, cardShow
+    case year(String), printings(Card), finish(VocabItem)
+}
+
+struct ScreenView: View {
+    let screen: Screen
+    var body: some View {
+        switch screen {
+        case .holding(let h): RecordPage(record: h) { HoldingEditor(holding: h) }
+        case .binder(let b): RecordPage(record: b) { BinderEditorView(binder: b) }
+        case .list(let l): RecordPage(record: l) { ListDetailView(list: l) }
+        case .wish(let w): RecordPage(record: w) { WishEditor(entry: w) }
+        case .editProfile(let p): ProfileEditor(profile: p)
+        case .quality: QualityCenterView()
+        case .recordedValue: ValueChartView()
+        case .planner: MissingPlannerView()
+        case .activity: ActivityLogView()
+        case .settings: SettingsView()
+        case .backup: BackupView()
+        case .collectr: CollectrView()
+        case .imageReview: ImageReviewView()
+        case .cardShow: CardShowView()
+        case .year(let y): YearView(year: y)
+        case .printings(let c): PrintingFamilyView(card: c)
+        case .finish(let f): FinishCardsView(id: f.id, label: f.entry.label, tell: f.entry.tell)
+        }
+    }
+}

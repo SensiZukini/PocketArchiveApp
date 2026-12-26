@@ -4,9 +4,9 @@
 Never modifies source assets. Writes results to --out (default: ../PocketArchiveWork/audit),
 which is outside the git repository.
 
-    python -I pipeline/audit.py --root "C:/.../Pocket Archiveq"
+    python -I pipeline/audit.py --root "<your data>"
 """
-import argparse, collections, csv, hashlib, json, pathlib, re, sys
+import argparse, collections, csv, hashlib, json, pathlib, sys
 
 AVIF_BRANDS = (b'avif', b'avis')
 CATALOGS = {'english': 'en', 'japanese': 'ja'}

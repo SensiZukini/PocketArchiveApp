@@ -1,166 +1,464 @@
 import SwiftUI
 import Charts
 
-/// Live prices for each documented variant, with source, currency and date; history chart for one variant.
+/// What the chosen version sells for. Both marketplaces stand side by side, each in its own currency; tap one to see its history.
 struct MarketPanel: View {
-    let card: Card
-    let variants: [CardVariant]
+    let version: CardVariant?
+    /// The card has no other version, so there is no need to say which one this is about.
+    let single: Bool
     let pricesOpen: Bool
+    let prices: [String: [MarketPrice]]?
+    let history: PriceHistory?
     @Environment(\.theme) private var theme
-    @State private var prices: [String: [MarketPrice]]?
-    @State private var history: PriceHistory?
-    @State private var selected: String?
     @State private var market = "tcgplayer"
+    @State private var picked: Date?
 
     var body: some View {
+        let id = version?.variantID ?? ""
+        let quotes = (prices?[id] ?? []).filter { $0.price != nil }.sorted { $0.market > $1.market }   // TCGplayer first
+        let shown = quotes.contains { $0.market == market } ? market : quotes.first?.market ?? market
+        let points = (history?.points[id] ?? []).filter { $0.market == shown }
         VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Market price", subtitle: single ? nil : version?.name)
             if !pricesOpen {
-                Text("Market prices are not connected in this build. Prices and history are never estimated or invented.").font(.caption).foregroundStyle(.secondary)
+                Note("Market prices are not connected in this build. Prices and history are never estimated or invented.")
             } else if let prices {
-                ForEach(variants) { v in
-                    let ps = prices[v.variantID] ?? []
-                    Button { selected = v.variantID } label: {
-                        HStack(alignment: .firstTextBaseline) {
-                            Image(systemName: selected == v.variantID ? "largecircle.fill.circle" : "circle").font(.caption).foregroundStyle(theme.accent)
-                            Text(v.name).font(.callout).foregroundStyle(.primary)
-                            Spacer()
-                            if ps.isEmpty { Text("No price").font(.caption).foregroundStyle(.secondary) }
-                            VStack(alignment: .trailing, spacing: 1) {
-                                ForEach(ps, id: \.market) { p in
-                                    Text("\(p.formatted(p.price)) \(p.source)").font(.callout.monospacedDigit().weight(.semibold))
+                if quotes.isEmpty && points.isEmpty {
+                    Note(prices.values.allSatisfy(\.isEmpty) ? "No marketplace lists a price for this card today. Nothing is estimated." : "No marketplace lists a price for this version today. Nothing is estimated.")
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if !quotes.isEmpty {
+                            SideBySide(spacing: 10) {
+                                ForEach(quotes, id: \.market) { q in
+                                    Button { withAnimation(.snappy) { market = q.market; picked = nil } } label: { quote(q, change: history?.change30d[id]?[q.market], on: q.market == shown && quotes.count > 1) }
+                                        .buttonStyle(.pressable).accessibilityIdentifier("quote-\(q.market)").accessibilityAddTraits(q.market == shown ? .isSelected : [])
                                 }
                             }
                         }
-                        .frame(minHeight: 36)
+                        if points.count > 1 {
+                            VStack(alignment: .leading, spacing: 8) {
+                                reading(points, currency: quotes.first { $0.market == shown }?.currency ?? history?.currency[shown] ?? "USD", source: shown == "tcgplayer" ? "TCGplayer" : "Cardmarket")
+                                PriceChart(points: points, currency: quotes.first { $0.market == shown }?.currency ?? history?.currency[shown] ?? "USD", picked: $picked)
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("price-\(v.variantID)")
-                }
-                if let day = prices.values.flatMap({ $0 }).first?.day {
-                    Text("Market prices from TCGplayer (USD) and Cardmarket (EUR) via prices.cardcorpus.com, as of \(day). Prices are for ungraded copies.").font(.caption2).foregroundStyle(.secondary)
-                } else {
-                    Text("No marketplace currently lists a price for this card. Nothing is estimated.").font(.caption).foregroundStyle(.secondary)
-                }
-                if let selected, let pts = history?.points[selected], !pts.isEmpty {
-                    let markets = Array(Set(pts.map(\.market))).sorted()
-                    Picker("Market", selection: $market) { ForEach(markets, id: \.self) { Text($0 == "tcgplayer" ? "TCGplayer" : "Cardmarket").tag($0) } }
-                        .pickerStyle(.segmented)
-                    let shown = pts.filter { $0.market == market }
-                    Chart(shown) { p in
-                        LineMark(x: .value("Day", p.day), y: .value("Price", p.price)).foregroundStyle(theme.accent).interpolationMethod(.monotone)
-                        AreaMark(x: .value("Day", p.day), y: .value("Price", p.price)).foregroundStyle(theme.accent.opacity(0.12).gradient)
+                    .surface(padding: 14)
+                    if let day = prices.values.flatMap({ $0 }).first?.day {
+                        Note("From recent sales of ungraded copies, as of \(longDate(day)). TCGplayer is in US dollars, Cardmarket in euros. Renewed every day through prices.cardcorpus.com, never estimated.")
                     }
-                    .frame(height: 180)
-                    .accessibilityLabel("Price history")
-                    let cur = history?.currency[market] ?? ""
-                    let change = history?.change30d[selected]?[market]
-                    Text("Daily \(cur) price history\(change.map { " · 30-day change \(($0 * 100).formatted(.number.precision(.fractionLength(1))))%" } ?? "")")
-                        .font(.caption2).foregroundStyle(.secondary)
                 }
             } else {
-                ProgressView("Loading prices").frame(maxWidth: .infinity)
+                HStack(spacing: 10) { ProgressView(); Text("Loading prices").foregroundStyle(.quiet) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 84).surface()
             }
         }
-        .task(id: card.id) {
-            guard pricesOpen else { return }
-            let p = await PriceService.shared.prices(card: card.id)
-            prices = p
-            selected = selected ?? variants.first { !(p[$0.variantID] ?? []).isEmpty }?.variantID ?? variants.first?.variantID
-            history = await PriceService.shared.history(card: card.id)
-            if let s = selected, let m = history?.points[s]?.first?.market, history?.points[s]?.contains(where: { $0.market == market }) != true { market = m }
+        .onChange(of: id) { picked = nil }
+    }
+
+    private func quote(_ q: MarketPrice, change: Double?, on: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(q.source).font(.caption.weight(.semibold)).foregroundStyle(.quiet)
+            Text(q.formatted(q.price)).font(.system(.title2, design: .rounded).weight(.bold)).fits(downTo: 0.6)
+            if let change { ChangeLabel(change: change).font(.caption) }
+            if let lo = q.low {
+                Text(q.high.map { "Listed \(q.formatted(lo)) to \(q.formatted($0))" } ?? "Listed from \(q.formatted(lo))").font(.caption2).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.ink, lineWidth: on ? 1.5 : 0))
+        .contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+
+    /// What the finger is on, else what the line shows.
+    private func reading(_ points: [PriceHistory.Point], currency: String, source: String) -> some View {
+        let day = picked.flatMap { p in points.min { abs($0.day.timeIntervalSince(p)) < abs($1.day.timeIntervalSince(p)) } }
+        return HStack {
+            Text(day.map { $0.day.formatted(date: .abbreviated, time: .omitted) } ?? "\(source), day by day").foregroundStyle(.quiet)
+            Spacer(minLength: 8)
+            if let day { Text(day.price.formatted(.currency(code: currency))).fontWeight(.bold).monospacedDigit() }
+        }
+        .font(.caption)
+    }
+}
+
+/// "▲ 4.2% in 30 days". Rising is not good or bad to a collector, so it carries no color.
+struct ChangeLabel: View {
+    let change: Double
+    var body: some View {
+        let flat = abs(change) < 0.0005
+        HStack(spacing: 3) {
+            Image(systemName: flat ? "equal" : change > 0 ? "arrow.up.right" : "arrow.down.right").imageScale(.small).fontWeight(.bold)
+            Text("\((abs(change) * 100).formatted(.number.precision(.fractionLength(1))))% in 30 days")
+        }
+        .foregroundStyle(.primary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(flat ? "Unchanged" : change > 0 ? "Up" : "Down") \((abs(change) * 100).formatted(.number.precision(.fractionLength(1)))) percent in 30 days")
+    }
+}
+
+/// Daily prices of one version on one marketplace. Drag along it to read a day.
+struct PriceChart: View {
+    let points: [PriceHistory.Point]
+    let currency: String
+    @Binding var picked: Date?
+    @Environment(\.theme) private var theme
+    var body: some View {
+        let days = points.sorted { $0.day < $1.day }
+        let marked = picked.flatMap { p in days.min { abs($0.day.timeIntervalSince(p)) < abs($1.day.timeIntervalSince(p)) } }
+        Chart {
+            ForEach(days) { p in
+                LineMark(x: .value("Day", p.day), y: .value("Price", p.price))
+                    .foregroundStyle(theme.chart).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).interpolationMethod(.monotone)
+            }
+            if let m = marked { RuleMark(x: .value("Day", m.day)).foregroundStyle(Color.primary.opacity(0.25)).lineStyle(StrokeStyle(lineWidth: 1)) }
+            if let e = marked ?? days.last {
+                PointMark(x: .value("Day", e.day), y: .value("Price", e.price)).foregroundStyle(theme.surface).symbolSize(170)
+                PointMark(x: .value("Day", e.day), y: .value("Price", e.price)).foregroundStyle(theme.chart).symbolSize(72)
+            }
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXSelection(value: $picked)
+        .chartXScale(range: .plotDimension(startPadding: 0, endPadding: 9))   // keeps the last dot off the axis labels
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(theme.hairline)
+                AxisValueLabel { if let d = v.as(Double.self) { Text(d.formatted(.currency(code: currency).precision(.fractionLength(d < 10 ? 2 : 0)))) } }
+            }
+        }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)) } }
+        .frame(height: 148)
+        .sensoryFeedback(.selection, trigger: marked?.id)
+        .accessibilityLabel("Price history")
+    }
+}
+
+// MARK: Your copies, all versions, and where to buy
+
+struct CopiesPanel: View {
+    let variants: [CardVariant]
+    let holdings: [Holding]
+    @Environment(\.portfolios) private var portfolios
+    var body: some View {
+        if !holdings.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Your copies")
+                RowPanel {
+                    ForEach(holdings) { h in
+                        NavigationLink(value: Screen.holding(h)) {
+                            HStack(spacing: 13) {
+                                OwnedSeal(count: h.quantity, size: 26).frame(width: 34)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(variants.first { $0.variantID == h.variantID }?.name ?? h.variantID ?? "Version not chosen").font(.body.weight(.medium))
+                                    Text([h.gradingCompany.isEmpty ? h.condition.title : "\(h.gradingCompany) \(h.grade)", portfolios[h.portfolioID]?.name ?? "", h.storageLocation].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.footnote).foregroundStyle(.quiet)
+                                }
+                                Spacer(minLength: 6)
+                                ChevronMark()
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("copy-row")
+                        if h != holdings.last { RowDivider() }
+                    }
+                }
+            }
         }
     }
 }
 
-/// Connections from the card to the rest of the archive. Each block appears only when its section is open and has data.
-struct CardDiscovery: View {
+/// Every documented version with today's price, so they can be told apart and compared. Tap one to choose it for the whole page.
+struct VersionTable: View {
+    let variants: [CardVariant]
+    let holdings: [Holding]
+    let prices: [String: [MarketPrice]]
+    let chosen: String?
+    let choose: (String) -> Void
+    let onAdd: (CardVariant) -> Void
+    @Environment(\.theme) private var theme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "All versions", subtitle: "The colored part is where each one shines")
+            LongPanel(items: variants, inset: 59) { v in
+                let q = holdings.filter { $0.variantID == v.variantID }.reduce(0) { $0 + $1.quantity }
+                let price = MarketPrice.main(prices[v.variantID] ?? [])
+                HStack(spacing: 8) {
+                    Button { choose(v.variantID) } label: {
+                        HStack(spacing: 13) {
+                            FoilSwatch(foil: Foil(finish: v.finish), width: 30).overlay(alignment: .bottomTrailing) { if q > 0 { OwnedSeal(count: q, size: 17).offset(x: 6, y: 4) } }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(v.name).font(.body.weight(v.variantID == chosen ? .bold : .medium)).fixedSize(horizontal: false, vertical: true)
+                                Text([v.editionLabel, v.finishLabel, v.stamp, v.distribution].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.footnote).foregroundStyle(.quiet)
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 4)
+                            if let price { Text(price.formatted(price.price)).font(.subheadline.weight(.semibold).monospacedDigit()) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(v.variantID == chosen ? .isSelected : [])
+                    Button { onAdd(v) } label: {
+                        Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(theme.well, in: Circle())
+                    }
+                    .buttonStyle(.pressable).hitTarget()
+                    .accessibilityLabel("Add \(v.name) to collection").accessibilityIdentifier("add-\(v.variantID)")
+                }
+                .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 8)
+                .background(v.variantID == chosen ? theme.well : .clear)
+            }
+        }
+    }
+}
+
+struct MarketLinks: View {
     let card: Card
+    let version: CardVariant?
+    let setName: String
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private struct Site: Identifiable { let name: String; let detail: String; let url: String; var id: String { url } }
+
+    var body: some View {
+        let sites = sites(PriceService.queryValue("\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)"))
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Find one", subtitle: "Product pages are for the chosen version. Searches may include other printings.")
+            LongGrid(items: sites.filter { URL(string: $0.url) != nil }, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 10, about: 58) { s in
+                if let url = URL(string: s.url) {
+                    Link(destination: url) {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).fits(downTo: 0.8)
+                                Text(s.detail).font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                        }
+                        .surface(padding: 12).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+        }
+    }
+
+    private func sites(_ enc: String) -> [Site] {
+        var out: [Site] = []
+        // Nearly every version has product pages of its own. Where one doesn't, the card's main version is offered by name.
+        let own = version.flatMap { model.catalog?.marketIDs(card: card.id, variant: $0.variantID) }
+        let ids = own ?? model.catalog?.marketIDs(card: card.id, variant: card.defaultVariant)
+        let page = own != nil || version?.variantID == card.defaultVariant ? "Product page" : "Page of the main version"
+        if let t = ids?.tcgplayer { out.append(Site(name: "TCGplayer", detail: page, url: "https://www.tcgplayer.com/product/\(t)")) }
+        if let m = ids?.cardmarket { out.append(Site(name: "Cardmarket", detail: page, url: "https://www.cardmarket.com/en/Pokemon/Products?idProduct=\(m)")) }
+        out.append(Site(name: "eBay", detail: "Recently sold", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)&LH_Sold=1&LH_Complete=1&_sop=13"))
+        out.append(Site(name: "eBay", detail: "For sale", url: "https://www.ebay.com/sch/i.html?_nkw=\(enc)"))
+        out.append(Site(name: "TCGplayer", detail: "Search", url: "https://www.tcgplayer.com/search/pokemon/product?q=\(enc)"))
+        if card.language == .ja {
+            out.append(Site(name: "Mercari", detail: "Search", url: "https://jp.mercari.com/search?keyword=\(enc)"))
+            out.append(Site(name: "Yahoo Auctions", detail: "Search", url: "https://auctions.yahoo.co.jp/search/search?p=\(enc)"))
+            out.append(Site(name: "pokemon-card.com", detail: "Official database",
+                            url: "https://www.pokemon-card.com/card-search/index.php?keyword=\(card.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"))
+        }
+        return out
+    }
+}
+
+// MARK: Where the artwork leads
+
+/// Three different kinds of relatives, told apart by how they look and what they are called: the same illustration printed
+/// again (whole cards), one picture spread over several cards, and other illustrations that merely look alike (artwork only).
+struct CardArtwork: View {
+    let card: Card
+    let onCompare: () -> Void
+    @Environment(AppModel.self) private var model
+    @ScaledMetric(relativeTo: .caption) private var labelSize: CGFloat = 12
+
     var body: some View {
         if let catalog = model.catalog {
             let g = model.gates
-            VStack(alignment: .leading, spacing: 20) {
-                if let d = catalog.cardDescription(card.id), !d.isEmpty {
-                    Text(d).font(.callout).italic().foregroundStyle(.secondary)
+            banner(catalog)
+            if card.paintingID != nil { same(catalog.printings(like: card, documented: g.isOpen(.familyTree))) }
+            if g.isOpen(.connectingArt), let group = catalog.pieceGroup(containing: card.id) {
+                block("One picture, \(group.cardIDs.count) cards", "Printed to be laid side by side") {
+                    NavigationLink(value: Route.connecting(group.id)) { PieceGroupRow(group: group) }.buttonStyle(.pressable)
                 }
-                if g.isOpen(.artists) {
-                    let artists = catalog.artists(ofCard: card.id)
-                    if !artists.isEmpty {
-                        block("Illustrated by") {
-                            FlowChips(items: artists.map { ($0.name, Route.artist($0.id)) }, symbol: "paintbrush.pointed")
-                        }
-                    }
+            }
+            inThePicture(catalog, g)
+            if g.isOpen(.visualSimilarity) { alike(catalog) }
+        }
+    }
+
+    @ViewBuilder private func banner(_ catalog: CatalogStore) -> some View {
+        let artists = model.gates.isOpen(.artists) ? catalog.artists(ofCard: card.id) : []
+        VStack(alignment: .leading, spacing: 12) {
+            if catalog.crop(card) != nil { ArtFrame(card: card, maxPixel: 1100, radius: 18).frame(maxWidth: .infinity).frame(maxHeight: 300) }
+            // Nearly every card has one illustrator. Two get a row of their own, so that both names fit; a few cards have six or seven.
+            if artists.count == 2 { SideBySide(spacing: 10, alignment: .center) { ForEach(artists) { by($0) } } }
+            SideBySide(spacing: 10, alignment: .center) {
+                if artists.count == 1 { ForEach(artists) { by($0) } }
+                if artists.count > 2 {
+                    Menu {
+                        ForEach(artists) { a in Button(a.name) { model.open(.artist(a.id)) } }
+                    } label: { Label("\(artists.count) illustrators", systemImage: "paintbrush.pointed.fill").fits(downTo: 0.75).frame(maxWidth: .infinity) }
+                    .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityIdentifier("open-illustrators")
                 }
-                if g.isOpen(.cameos) {
-                    let cameos = catalog.cameos(onCard: card.id)
-                    if !cameos.isEmpty {
-                        block("Cameos in this artwork", "Pokémon in the background, documented by TCGdex") {
-                            FlowChips(items: cameos.map { ($0.nameEN, Route.cameos($0.dex)) }, symbol: "eye")
-                        }
-                    }
+                PickButton(card: card)
+            }
+        }
+    }
+    private func by(_ a: ArtistInfo) -> some View {
+        NavigationLink(value: Route.artist(a.id)) {
+            Label(a.name, systemImage: "paintbrush.pointed.fill").fits(downTo: 0.75).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(PillStyle(kind: .soft, fills: true)).accessibilityLabel("All cards by \(a.name)")
+    }
+
+    @ViewBuilder private func same(_ all: [Printing]) -> some View {
+        if !all.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Same artwork", subtitle: "The very same illustration on \(all.count == 1 ? "another card" : "\(all.count) other cards")") {
+                    Button("Compare", action: onCompare).font(.subheadline.weight(.semibold)).hitTarget().accessibilityLabel("Compare printings")
                 }
-                if g.isOpen(.connectingArt), let group = catalog.pieceGroup(containing: card.id) {
-                    block("Connecting card", "One of \(group.cardIDs.count) pieces of a larger picture") {
-                        NavigationLink(value: Route.connecting(group.id)) { PieceGroupRow(group: group) }.buttonStyle(.plain)
-                    }
-                }
-                if g.isOpen(.familyTree) {
-                    let links = catalog.links(card: card.id)
-                    if !links.isEmpty {
+                Carousel(spacing: 12, uneven: true) {
+                    ForEach(all.prefix(10)) { PrintingTile(printing: $0).frame(width: 112) }
+                    if all.count > 10 {
                         NavigationLink(value: Route.familyTree(card.id)) {
-                            Label("Family tree · \(links.count) related printings", systemImage: "point.3.connected.trianglepath.dotted")
-                                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .surface(padding: 12)
+                            CardShape().fill(.quaternary).aspectRatio(63.0 / 88.0, contentMode: .fit).overlay { Text("All \(all.count)").font(.headline) }.frame(width: 112)
                         }
-                        .buttonStyle(.plain).accessibilityIdentifier("open-family-tree")
+                        .buttonStyle(.pressable)
                     }
                 }
-                if g.isOpen(.historyMuseum) {
-                    let ds = catalog.distributions(ofCard: card.id)
-                    if !ds.isEmpty {
-                        block("How it was released") {
-                            FlowChips(items: ds.prefix(12).map { ($0.name, Route.distribution($0.id)) }, symbol: "shippingbox")
+                NavigationLink(value: Route.familyTree(card.id)) {
+                    HStack(spacing: 4) { Text("How they relate"); ChevronMark() }.font(.subheadline.weight(.semibold)).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable).hitTarget().accessibilityIdentifier("open-family-tree")
+            }
+        }
+    }
+
+    @ViewBuilder private func inThePicture(_ catalog: CatalogStore, _ g: FeatureGates) -> some View {
+        let cameos = g.isOpen(.cameos) ? catalog.cameos(onCard: card.id) : []
+        let scenes = g.isOpen(.artworkExplorer) ? (catalog.knowsArtwork ? catalog.artScenes(of: card).map { ($0.id, $0.label) } : catalog.tags(card: card.id).map { ($0.id, $0.label) }) : []
+        let colors = g.isOpen(.paletteSearch) ? catalog.colors(of: card) : []
+        let named = g.isOpen(.paletteSearch) ? catalog.mainColors(of: card) : []
+        if !cameos.isEmpty || !scenes.isEmpty || !colors.isEmpty {
+            block("In the picture", "Tap anything to see more artwork with it") {
+                VStack(alignment: .leading, spacing: 16) {
+                    if !cameos.isEmpty {
+                        kind("Also in it, documented by TCGdex") {
+                            ForEach(cameos) { s in NavigationLink(value: Route.cameos(s.dex)) { Chip(title: s.nameEN, energy: s.energy, onPanel: true) }.buttonStyle(.pressable) }
+                        }
+                    }
+                    if !scenes.isEmpty {
+                        kind("Scene, recognized by an image model") {
+                            ForEach(scenes, id: \.0) { s in NavigationLink(value: Route.gallery(ArtQuery(scenes: [s.0]))) { Chip(title: s.1, onPanel: true) }.buttonStyle(.pressable) }
+                        }
+                    }
+                    if !colors.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Colors, measured on the illustration").font(.caption).foregroundStyle(.quiet)
+                            PaletteStrip(swatches: colors)
+                            if !named.isEmpty {
+                                FlowLayout(spacing: 8) {
+                                    ForEach(named) { c in
+                                        NavigationLink(value: Route.gallery(ArtQuery(colors: [c.rawValue]))) { ColorChip(color: c) }.buttonStyle(.pressable)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                if g.isOpen(.paletteSearch) {
-                    let pal = catalog.palette(card: card.id)
-                    if !pal.isEmpty { block("Colour palette") { PaletteStrip(swatches: pal) } }
+                .frame(maxWidth: .infinity, alignment: .leading).surface()
+            }
+        }
+    }
+
+    @ViewBuilder private func alike(_ catalog: CatalogStore) -> some View {
+        let cards = catalog.knowsArtwork ? catalog.lookalikes(of: card).map(\.card) : catalog.similar(to: card.id)
+        if !cards.isEmpty {
+            let lines = min(2, LetterWidths.labels(labelSize).lines(cards.map(\.title), at: 150))   // the same for all, so that the shelf keeps its height
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Looks similar", subtitle: "Other illustrations, matched by an image model. Not an official connection.") {
+                    NavigationLink("Follow", value: Route.lookalikes(card.id)).font(.subheadline.weight(.semibold)).hitTarget().accessibilityLabel("Follow look-alikes from here")
                 }
-                if g.isOpen(.artworkExplorer) {
-                    let tags = catalog.tags(card: card.id)
-                    if !tags.isEmpty {
-                        block("In the artwork", "Image-model tags, hand-checked at 80% precision or better") {
-                            FlowChips(items: tags.map { ($0.label, Route.page(.artwork)) }, symbol: "tag")
+                Carousel(spacing: 12) {
+                    ForEach(cards) { c in
+                        NavigationLink(value: Route.card(c.id)) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                ArtFill(card: c, energy: catalog.energy(of: c)).frame(width: 150, height: 108).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                Text(c.title).font(.caption.weight(.semibold)).lineLimit(lines, reservesSpace: true)
+                            }
+                            .frame(width: 150).contentShape(Rectangle())
                         }
+                        .buttonStyle(.pressable).accessibilityLabel(c.title)
                     }
-                }
-                if g.isOpen(.visualSimilarity) {
-                    let sim = catalog.similar(to: card.id)
-                    if !sim.isEmpty { block("Looks like this", "Similar illustrations, never the same artwork") { CardStrip(cards: sim, width: 100) } }
                 }
             }
         }
     }
 
-    @ViewBuilder func block<C: View>(_ title: String, _ subtitle: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
+    private func kind<C: View>(_ title: String, @ViewBuilder _ chips: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: title, subtitle: subtitle)
-            content()
+            Text(title).font(.caption).foregroundStyle(.quiet)
+            FlowLayout(spacing: 8) { chips() }
         }
+    }
+    private func block<C: View>(_ title: String, _ subtitle: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 12) { SectionHeader(title: title, subtitle: subtitle); content() }
     }
 }
 
-/// Wrapping row of navigation chips.
-struct FlowChips: View {
-    let items: [(String, Route)]
-    var symbol: String? = nil
+/// Another card with the same illustration: what it is to this one, where it's from, and what is documented to differ.
+struct PrintingTile: View {
+    let printing: Printing
+    @Environment(AppModel.self) private var model
     var body: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, it in
-                NavigationLink(value: it.1) { Chip(title: it.0, symbol: symbol) }.buttonStyle(.plain)
+        NavigationLink(value: Route.card(printing.card.id)) {
+            VStack(alignment: .leading, spacing: 5) {
+                CardPicture(card: printing.card, maxPixel: 360)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(printing.label).font(.caption.weight(.bold)).lineLimit(2)
+                    Text([model.catalog?.set(printing.card.setID)?.englishName, printing.card.number].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.quiet).lineLimit(3)
+                    if let d = printing.differsText { Text(d).font(.caption2).foregroundStyle(.quiet).lineLimit(3) }
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("printing-\(printing.card.id)")
+    }
+}
+
+struct ColorChip: View {
+    let color: NamedColor
+    var selected = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: 7) {
+            Circle().fill(color.color).frame(width: 16, height: 16).overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+            Text(color.title).lineLimit(1)
+        }
+        .font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 36)
+        .background(selected ? theme.ink : theme.well, in: Capsule()).foregroundStyle(selected ? theme.onInk : Color.primary).contentShape(Capsule())
+        .accessibilityElement(children: .combine).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The illustration's colors, each as wide as its share.
+struct PaletteStrip: View {
+    let swatches: [PaletteSwatch]
+    var body: some View {
+        GeometryReader { g in
+            HStack(spacing: 0) {
+                ForEach(swatches, id: \.self) { s in
+                    Rectangle().fill(Color(hex: s.hex)).frame(width: g.size.width * s.weight / max(swatches.reduce(0) { $0 + $1.weight }, 0.001))
+                }
             }
         }
+        .frame(height: 28).clipShape(Capsule())
+        .accessibilityElement(children: .ignore).accessibilityLabel("Color palette of the artwork")
     }
 }
 

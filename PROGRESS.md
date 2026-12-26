@@ -4,7 +4,7 @@
 
 Done:
 - Local audit, missing-image fill (HF range reads + 38 single fetches), identity cross-check, production catalog
-  and 3.03 GB pack built at `<Pocket Archiveq>/PocketArchiveWork/` (outside git).
+  and 3.03 GB pack built at `<your data>/PocketArchiveWork/` (outside git).
 - App: shell, Explore (search, EN/JA catalogs, set grid, Pokédex, species page, printing explorer, finish guide,
   card-show, about), card detail (variant table, tabs, market searches, compare, report), collection, wishlist,
   lists, Binder Studio (engine + editor + print/PDF), profile/settings/data status/image health/backup, pack importer.
@@ -25,3 +25,91 @@ Next:
 1. Install the new pack on a real iPhone and check live prices on the device.
 2. Scanner: port to iOS (ONNX Runtime/CoreML), ship its index in the pack, validate, then open the gate.
 3. Re-review the artwork tags with a stronger model or per-tag prompts to publish more than 3.
+
+## 2026-12-23 checkpoint 3
+
+Done: complete visual redesign of every screen ("the room takes its light from the card", see ARCHITECTURE.md), a demo
+catalog with drawn pictures (`scripts/make_demo_pack.py`) and a screenshot tour of about 100 screens on it in CI, builds
+and tests on pull requests, preview builds through the `preview` label. The catalog format, the saved-data models and
+the backup format did not change.
+
+Then, on the same day: a new bottom bar (Home, Pokédex, Artists, Binders, Profile) with Collection and Lists inside Profile,
+and browsing by language → era → set → cards. Eras come from the catalog, per language; eras and sets show official logos
+from the installed pack (`EraQueries.swift`, `EraBook.swift`, `EraViews.swift`). No pack rebuild is needed.
+
+Next:
+1. Use the redesign on a real iPhone with the full catalog: scrolling speed, haptics, card tilt (no motion sensor in the simulator).
+2. The open items of checkpoint 2.
+
+## 2026-12-23 checkpoint 4
+
+Done: a new production pack from CardCorpus `2026-12-22.2`. All 64,514 exact pictures are 960 px (about 50,000 were 480 px),
+similar cards and artwork tags were redone with SigLIP 2 (17 tags instead of 3), and 47,073 cards have their printed text
+("On the card" on the card page). It comes in 12 numbered parts of at most 419 MB (pack format 2), so it can be sent as
+normal files. The app installs the parts in any order, keeps pictures it already has, and swaps catalogs only when all
+the parts it needs are in (`PackImporter.swift`, `PackInstaller.swift`). App builds up to preview 31 can't read these parts.
+
+The pack, its pictures and the text stay outside git. To rebuild it: `pipeline/` in the order of ARCHITECTURE.md.
+
+Next:
+1. Install the parts on a real iPhone: time per part, free space, memory while scrolling 960 px pictures.
+2. The 10 artwork tags that missed 80% need better prompts or a stronger model.
+3. The open items of checkpoints 2 and 3 (scanner; trying the redesign on a real iPhone).
+
+## 2026-12-24 checkpoint 5
+
+Done:
+- Card scanner: all of CardCorpus Scanner v1.2.5 in Swift and Core ML (`PocketArchive/Scanner/`, `docs/SCANNER_RESEARCH.md`), a
+  full-screen camera that takes card after card or a whole binder page, and a review before anything joins the collection. It opens
+  from the camera button on Home and from the collection; there is no Scan tab.
+- Prices of the user's cards renew by themselves once a day when the app is opened, and are kept for offline use.
+- A new production pack from CardCorpus `2026-12-23` with the scanner's files: 256 more cards have a picture, 132 still have none.
+  Pack format 3: every part lists all files, so an app that has the pack before needs only the first parts
+  (`build_pack.py --since`). App builds up to preview 37 can't read it.
+
+Next:
+1. The scanner works on the owner's iPhone (single cards, 3 to 5 seconds each). Still to try there: binder pages, glare, long piles, and
+   the daily prices.
+2. Prices of eBay sales would need a paid service or eBay's closed Marketplace Insights feed; the app only links to the sold listings.
+3. The open items of checkpoint 4, without the scanner.
+
+## 2026-12-24 checkpoint 6
+
+The owner found the scanner right about cards but wrong about reverse holos, which it always took for the usual version.
+
+Done:
+- A finish model of the app's own (`pipeline/train_finish.py`): normal, holo, reverse holo, Poké Ball, Master Ball or symbol pattern,
+  weighed only among the versions the card has, over several looks. When it can't tell, the app asks, one tap apart.
+- The number reader's slow half moved from Core ML to Accelerate, and a card's checks run in parallel.
+- Pack updates hold only what is new (`build_pack.py --only-new`): this one is a single file.
+
+Next:
+1. The owner tries both on their iPhone: reverse holos in different light, and how long a scan takes now.
+2. Ball and symbol patterns have no real test photos yet; their accuracy is not known.
+3. The open items of checkpoint 5.
+
+## 2026-12-24 checkpoint 7
+
+The owner likes the look but found the pages jumbled and long, the close-up viewer unstable, and wanted better ways to find artwork
+and to design binder pages.
+
+Done:
+- One job per page, and what one came for on the first screen: Home, Profile, card page, Collection, Lists, artwork explorer, set, illustrator
+  and Pokémon pages, binder page, print. Nothing was taken away; what is needed less often is one tap further, under its own name.
+- A new close-up viewer that draws one finished picture instead of several layers at six times the size (`docs/VIEWER.md`).
+- What the app knows about illustrations is measured on the picture alone and ships inside the app (`Resources/artwork.sqlite`, ids and numbers
+  only): crops, 16 colors, 48 scenes, look-alikes, which cards share a drawing. No new pack is needed. The pipeline: `find_artwork.py`,
+  `compute_artwork.py`, `scenes.py`, `build_artwork.py`.
+- Blind gallery, two-page composer, scanning into a binder, and a print page that shows the real sheet before anything is made.
+- Lists and the wishlist take many cards at once, can be put in order, and become a spread or a binder. The app says which wishes came true.
+- Search takes words in any order and spelling, set codes and numbers as printed: “pikachu 151”, “farfetchd”, “OBF 125”, “charizard 6”.
+- Lists that ended early without a word are whole: the cards of a finish, releases, the cards a spread is designed from.
+- Backups hold everything and restoring doubles nothing. An unfinished spread is only lost when it is discarded.
+- Long names are written out: under cards, on set tiles, in lists and in the scanner's version menus. Prices count from the first digit typed.
+- Long pages stay where they are: galleries used to slide when their view changed, and lists stood elsewhere after a visit to another tab.
+- Tests for old saved data, backups, the finished PDF, and every new flow; the CI runs the parts side by side (`scripts/ui_tests.sh`).
+
+Next:
+1. The owner tries it on their iPhone. First the viewer: closest zoom, also while the screen is recorded.
+2. Print one calibration page and one binder page and measure them.
+3. The open items of checkpoint 6 (reverse holos in different light, ball patterns).

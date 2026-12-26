@@ -1,0 +1,185 @@
+import SwiftUI
+
+/// "1, 3 to 5 and 9"
+func partList(_ parts: [Int]) -> String {
+    var runs: [ClosedRange<Int>] = []
+    for p in parts.sorted() {
+        if let last = runs.last, last.upperBound + 1 == p { runs[runs.count - 1] = last.lowerBound...p } else { runs.append(p...p) }
+    }
+    let names = runs.flatMap { r in r.count > 2 ? ["\(r.lowerBound) to \(r.upperBound)"] : r.map { "\($0)" } }
+    guard let last = names.last, names.count > 1 else { return names.first ?? "" }
+    return names.dropLast().joined(separator: ", ") + " and " + last
+}
+
+struct DataStatusView: View {
+    @Environment(AppModel.self) private var app
+    @State private var importing = false
+    @State private var notChosen: String?   // why the picker handed nothing over
+    @State private var discarding = false
+    @State private var deleting: LocalPack?
+    @Environment(\.theme) private var theme
+    private var installer: PackInstaller { app.installer }
+
+    /// "2.0.0 (57)": the build number is the CI run that made the IPA, so it matches the release name.
+    static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+    }
+
+    var body: some View {
+        PageColumn {
+            if let c = app.catalog {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Installed catalog")
+                    VStack(alignment: .leading, spacing: 10) {
+                        fact("Source", "\(c.meta["source"] ?? "") \(c.meta["source_release"] ?? c.meta["source_version"] ?? "")")
+                        fact("Built", c.meta["built_at"].map { longDate(String($0.prefix(10))) } ?? "–")
+                        fact("Snapshot", String((c.meta["source_snapshot_sha256"] ?? "").prefix(12)))
+                        fact("Prices", app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
+                        fact("App version", Self.appVersion)
+                    }
+                    .surface()
+                    if c.isFixture { Note("Test fixture: not a production catalog.") }
+                }
+            }
+            if let u = installer.unfinished { unfinishedPack(u) }
+            install
+            if let c = app.catalog { included(c) } else { fact("App version", Self.appVersion).padding(.horizontal, 4) }
+        }
+        .navigationTitle("Data status").navigationBarTitleDisplayMode(.inline)
+        // Any file: providers like OneDrive don't always tag .papack with our type, which grays it out.
+        // The importer checks the PAPACK01 header itself and rejects anything else.
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls): notChosen = nil; installer.start(urls)
+            case .failure(let error): notChosen = error.localizedDescription
+            }
+        }
+        .confirmationDialog("Discard the unfinished pack?", isPresented: $discarding, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { installer.discard() }
+        } message: { Text("The parts already copied into the app are removed. Your installed catalog and your collection stay as they are.") }
+        .confirmationDialog("Delete these pack files?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { p in
+            Button("Delete \(plural(p.files.count, "file"))", role: .destructive) { installer.delete(p) }
+        } message: { p in Text("\(isOlder(p) ? "Your installed catalog is newer and needs nothing from them." : "The app has already copied everything it needs from them.") This frees \(size(p.bytes)). Keep a copy elsewhere if you may want to install it again.") }
+        .task { await installer.look() }
+        .task(id: app.pendingPacks) {
+            guard !app.pendingPacks.isEmpty else { return }
+            installer.start(app.pendingPacks)
+            app.pendingPacks = []
+        }
+        .accessibilityIdentifier("data-status")
+    }
+
+    // MARK: Installing
+
+    private var install: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: installer.unfinished != nil ? "Add the missing parts" : app.catalog == nil ? "Install your catalog pack" : "Install a newer pack",
+                          subtitle: "Copy the .papack file, or its numbered parts, to this iPhone with Files, OneDrive, iCloud Drive, Finder or Apple Devices, then choose them here.")
+            // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
+            if !installer.localPacks.isEmpty {
+                let packs = installer.localPacks.filter { !isOlder($0) } + installer.localPacks.filter(isOlder)
+                RowPanel {
+                    ForEach(packs) { p in
+                        if isOlder(p) {
+                            Button { deleting = p } label: {
+                                RowLabel(title: "Delete older pack files", detail: "Pack \(p.version) · \(plural(p.files.count, "file")) · \(size(p.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
+                            }
+                            .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("delete-older-pack")
+                        } else { localRow(p) }
+                        if p != packs.last { RowDivider() }
+                    }
+                }
+            }
+            if installer.busy {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let p = installer.progress {
+                        if let part = p.part, let parts = p.parts { Text("Part \(part) of \(parts)").font(.headline) }
+                        Text("Checking and copying \(p.done.formatted()) of \(p.total.formatted()) files").font(.subheadline.weight(.medium))
+                        ProgressTrack(value: Double(p.bytes) / Double(max(p.totalBytes, 1)))
+                    } else {
+                        HStack(spacing: 10) { ProgressView(); Text("Opening the pack").font(.subheadline.weight(.medium)) }
+                    }
+                    Note("You can leave this page. Keep Pocket Archive open until it's done.")
+                    Button("Cancel import", role: .destructive) { installer.cancel() }.font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).surface()
+            } else {
+                Button(installer.unfinished == nil ? "Choose pack files" : "Choose more parts") { importing = true }.buttonStyle(.pill).accessibilityIdentifier("choose-pack")
+            }
+            if let notChosen { Text(notChosen).font(.callout.weight(.medium)) }
+            if let message = installer.message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("import-message") }
+            Note("The import checks free space and every file's checksum. It can resume if interrupted, and only switches catalogs once everything is verified. If a file can't be picked, move it to On My iPhone → Pocket Archive in the Files app. It then shows up here.")
+        }
+    }
+
+    private func isOlder(_ p: LocalPack) -> Bool { app.catalog.map { installer.isOlder(p, than: $0.meta["built_at"]) } ?? false }
+
+    @ViewBuilder private func localRow(_ p: LocalPack) -> some View {
+        let installed = p.sha == installer.installed?.catalogSHA
+        let needed = installer.unfinished?.catalogSHA == p.sha ? installer.unfinished?.needed : nil   // nil: not known yet, so all of them
+        let wanted = p.files.filter { f in needed?.contains(f.part ?? 0) ?? true }
+        let spare = LocalPack(sha: p.sha, version: p.version, created: p.created, parts: p.parts, files: installed ? p.files : p.files.filter { f in !wanted.contains(f) })
+        if let parts = p.parts, !installed {
+            Button { installer.start(wanted.map(\.url)) } label: {
+                RowLabel(title: wanted.isEmpty ? "No new parts here" : "Install \(plural(wanted.count, "part"))",
+                         detail: "Pack \(p.version) · parts \(partList(p.files.compactMap(\.part))) of \(parts) are on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false)
+            }
+            .buttonStyle(.plain).disabled(installer.busy || wanted.isEmpty).accessibilityIdentifier("install-local-parts")
+        }
+        if p.parts != nil, !spare.files.isEmpty {
+            if !installed { RowDivider() }
+            Button { deleting = spare } label: {
+                RowLabel(title: "Delete installed pack files", detail: "\(plural(spare.files.count, "file")) you no longer need · \(size(spare.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
+            }
+            .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("delete-local-pack")
+        }
+        if p.parts == nil {
+            Button { installer.start(p.files.map(\.url)) } label: { RowLabel(title: "Install \(p.files[0].url.lastPathComponent)", detail: "Found on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false) }
+                .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("install-local-pack")
+        }
+    }
+
+    private func unfinishedPack(_ u: StagedPack) -> some View {
+        let needed = u.needed ?? [], parts = u.parts ?? 0
+        return VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "New pack, not complete yet", subtitle: app.catalog == nil ? "The catalog opens once the last part is in." : "Your installed catalog stays in use until the last part is in.")
+            VStack(alignment: .leading, spacing: 12) {
+                ProgressRow(title: "Parts in", have: parts - (u.needed?.count ?? parts), total: parts)
+                Text(u.needed == nil ? "No part is complete yet." : "Still needed: \(needed.count == 1 ? "part" : "parts") \(partList(needed)).").font(.callout.weight(.medium)).accessibilityIdentifier("parts-needed")
+                if u.done?.contains(1) == false { Note("Add part 1 early. It tells the app which pictures you already have, so you may need fewer parts.") }
+                Button("Discard this pack", role: .destructive) { discarding = true }.font(.subheadline.weight(.semibold)).disabled(installer.busy)
+            }
+            .surface()
+        }
+    }
+
+    private func included(_ c: CatalogStore) -> some View {
+        let gates = c.gates().filter { $0.section != "era_logos" }   // packs built before eras took their logos from the set logos
+        return VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "What this catalog includes", subtitle: "Sections open only when their data passed its checks.")
+            RowPanel {
+                ForEach(gates) { g in
+                    let open = app.gates.isOpen(Feature(rawValue: g.section) ?? .historyMuseum)
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: open ? "checkmark.circle.fill" : "minus.circle").foregroundStyle(open ? theme.gold : Color.primary.opacity(0.3))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(g.section.replacingOccurrences(of: "_", with: " ").capitalized.replacingOccurrences(of: "Pokedex", with: "Pokédex")).font(.body.weight(.medium))
+                            Text(g.reason).font(.footnote).foregroundStyle(.quiet)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .accessibilityElement(children: .combine).accessibilityValue(open ? "Open" : "Closed")
+                    if g != gates.last { RowDivider(inset: 46) }
+                }
+            }
+        }
+    }
+
+    private func fact(_ k: String, _ v: String) -> some View {
+        HStack(alignment: .firstTextBaseline) { Text(k).foregroundStyle(.quiet); Spacer(minLength: 12); Text(v).fontWeight(.medium).multilineTextAlignment(.trailing).textSelection(.enabled) }
+            .font(.subheadline).accessibilityElement(children: .combine)
+    }
+    private func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+}

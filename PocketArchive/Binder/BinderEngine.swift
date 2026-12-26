@@ -44,6 +44,10 @@ struct BinderPage: Codable, Hashable, Identifiable {
         slots = (0..<(self.columns * self.rows)).map { _ in PocketSlot() }
     }
     var capacity: Int { columns * rows }
+    /// The app named it, after its place at the time.
+    var isNumbered: Bool { name.hasPrefix("Page ") && name.count > 5 && name.dropFirst(5).allSatisfy(\.isNumber) }
+    /// What it is called: the name you gave it, or else the number of its place.
+    func title(at place: Int) -> String { isNumbered ? "Page \(place + 1)" : name }
 }
 
 struct BinderLayout: Codable, Hashable {
@@ -51,7 +55,8 @@ struct BinderLayout: Codable, Hashable {
     var tray: [PocketRef] = []      // Unplaced: nothing is ever silently deleted
 
     var placedRefs: [PocketRef] { pages.flatMap { $0.slots.compactMap(\.ref) } }
-    var pocketCount: Int { pages.reduce(0) { $0 + $1.capacity } }
+
+    func title(_ page: Int) -> String { pages[safe: page]?.title(at: page) ?? "Page \(page + 1)" }
 }
 
 struct BinderSource: Codable, Hashable {
@@ -78,14 +83,16 @@ enum BinderEngine {
     static let layouts: [(Int, Int)] = (1...4).flatMap { c in (1...4).map { r in (c, r) } }   // 16 layouts
 
     // MARK: Pages
-    static func addPage(_ l: inout BinderLayout, columns: Int = 3, rows: Int = 3, at index: Int? = nil) {
-        let p = BinderPage(name: "Page \(l.pages.count + 1)", columns: columns, rows: rows)
-        if let i = index, i <= l.pages.count { l.pages.insert(p, at: i) } else { l.pages.append(p) }
+    /// A new page has as many pockets as the one before it, unless they are given.
+    static func addPage(_ l: inout BinderLayout, columns: Int? = nil, rows: Int? = nil, at index: Int? = nil) {
+        let i = min(index ?? l.pages.count, l.pages.count), like = l.pages[safe: max(i - 1, 0)]
+        l.pages.insert(BinderPage(name: "Page \(l.pages.count + 1)", columns: columns ?? like?.columns ?? 3, rows: rows ?? like?.rows ?? 3), at: i)
     }
 
     static func duplicatePage(_ l: inout BinderLayout, _ i: Int) {
         guard l.pages.indices.contains(i) else { return }
-        var copy = l.pages[i]; copy.id = UUID(); copy.name += " copy"
+        var copy = l.pages[i]; copy.id = UUID()
+        if !copy.isNumbered { copy.name += " copy" }
         copy.slots = copy.slots.map { PocketSlot(ref: $0.ref, locked: $0.locked) }
         l.pages.insert(copy, at: i + 1)
     }
@@ -104,7 +111,8 @@ enum BinderEngine {
 
     static func renamePage(_ l: inout BinderLayout, _ i: Int, _ name: String) {
         guard l.pages.indices.contains(i) else { return }
-        l.pages[i].name = name
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        l.pages[i].name = name.isEmpty ? "Page \(i + 1)" : name
     }
 
     /// Changing a page's grid keeps pockets in reading order; overflow goes to the tray.
@@ -189,14 +197,22 @@ enum BinderEngine {
     }
 
     // MARK: Filling and mode changes
-    static func build(refs: [PocketRef], columns: Int = 3, rows: Int = 3) -> BinderLayout {
+    static func build(refs: [PocketRef], columns: Int? = nil, rows: Int? = nil) -> BinderLayout {
         var l = BinderLayout()
         fill(&l, refs: refs, columns: columns, rows: rows)
         return l
     }
 
+    /// Puts one card into the first free pocket, on a new page if there is none, and tells where that is.
+    static func add(_ ref: PocketRef, to l: inout BinderLayout) -> SlotAddress {
+        func free() -> SlotAddress? { addresses(l).first { a in slot(l, a).map { $0.ref == nil && !$0.locked } == true } }
+        let a = free() ?? { addPage(&l); return SlotAddress(page: l.pages.count - 1, slot: 0) }()
+        l.pages[a.page].slots[a.slot].ref = ref
+        return a
+    }
+
     /// Puts refs into empty unlocked pockets in order, adding pages as needed.
-    static func fill(_ l: inout BinderLayout, refs: [PocketRef], columns: Int = 3, rows: Int = 3) {
+    static func fill(_ l: inout BinderLayout, refs: [PocketRef], columns: Int? = nil, rows: Int? = nil) {
         var queue = refs[...]
         for a in addresses(l) where !queue.isEmpty {
             let s = l.pages[a.page].slots[a.slot]
@@ -211,7 +227,7 @@ enum BinderEngine {
 
     /// Re-targets the binder to `targets`: refs no longer wanted go to the tray (locked pockets stay),
     /// kept refs stay where they are, new refs fill free pockets. Returns the new layout and a preview.
-    static func retarget(_ l: BinderLayout, to targets: [PocketRef], columns: Int = 3, rows: Int = 3) -> (BinderLayout, ModeChangePreview) {
+    static func retarget(_ l: BinderLayout, to targets: [PocketRef], columns: Int? = nil, rows: Int? = nil) -> (BinderLayout, ModeChangePreview) {
         var out = l
         let wanted = Set(targets.map(\.key))
         var present = Set<String>()
@@ -229,25 +245,52 @@ enum BinderEngine {
                                        toTray: toTray, added: new.count, lockedKept: lockedKept))
     }
 
-    /// Sort unlocked pockets by a key; locked pockets keep their place.
+    /// Sorts unlocked pockets by a key; locked pockets keep their place. Cards with the same key stay in the order they are in.
     static func sort(_ l: inout BinderLayout, by key: (PocketRef) -> String) {
         let all = addresses(l).filter { !l.pages[$0.page].slots[$0.slot].locked }
-        let refs = all.compactMap { l.pages[$0.page].slots[$0.slot].ref }.sorted { key($0) < key($1) }
+        let refs = all.compactMap { l.pages[$0.page].slots[$0.slot].ref }.enumerated().map { (key: key($0.element), n: $0.offset, ref: $0.element) }
+            .sorted { ($0.key, $0.n) < ($1.key, $1.n) }.map(\.ref)
         for (i, a) in all.enumerated() { l.pages[a.page].slots[a.slot].ref = i < refs.count ? refs[i] : nil }
     }
 }
 
-/// Undo/redo over layout snapshots.
-struct UndoHistory {
-    private(set) var past: [BinderLayout] = []
-    private(set) var future: [BinderLayout] = []
-    mutating func record(_ l: BinderLayout) { past.append(l); if past.count > 100 { past.removeFirst() }; future.removeAll() }
-    mutating func undo(_ current: BinderLayout) -> BinderLayout? {
+/// Undo/redo over snapshots.
+struct History<State> {
+    private(set) var past: [State] = []
+    private(set) var future: [State] = []
+    mutating func record(_ l: State) { past.append(l); if past.count > 100 { past.removeFirst() }; future.removeAll() }
+    mutating func undo(_ current: State) -> State? {
         guard let prev = past.popLast() else { return nil }; future.append(current); return prev
     }
-    mutating func redo(_ current: BinderLayout) -> BinderLayout? {
+    mutating func redo(_ current: State) -> State? {
         guard let next = future.popLast() else { return nil }; past.append(current); return next
     }
     var canUndo: Bool { !past.isEmpty }
     var canRedo: Bool { !future.isEmpty }
+}
+typealias UndoHistory = History<BinderLayout>
+
+extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
+
+/// Reading a binder of 100 pages takes several milliseconds, and screens ask for the pages each time they redraw.
+/// This remembers what was last read of each binder. It counts only as long as the stored data is the same.
+enum LayoutMemory {
+    private static let lock = NSLock()
+    private static var last: [UUID: (data: Data, layout: BinderLayout)] = [:]
+
+    static func layout(_ data: Data, of id: UUID) -> BinderLayout {
+        lock.lock(); defer { lock.unlock() }
+        if let l = last[id], l.data == data { return l.layout }
+        guard let read = try? JSONDecoder().decode(BinderLayout.self, from: data) else { return BinderLayout() }
+        put(read, data, id)
+        return read
+    }
+    static func keep(_ layout: BinderLayout, _ data: Data, of id: UUID) {
+        lock.lock(); defer { lock.unlock() }
+        put(layout, data, id)
+    }
+    private static func put(_ layout: BinderLayout, _ data: Data, _ id: UUID) {
+        if last.count >= 40 && last[id] == nil { last.removeAll() }
+        last[id] = (data, layout)
+    }
 }

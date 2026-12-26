@@ -8,19 +8,30 @@ final class GateTests: XCTestCase {
     func testDefaultGatesAreClosedAndRemoveEveryCatalogEntryPoint() {
         let g = FeatureGates.closed
         for f in Feature.allCases { XCTAssertFalse(g.isOpen(f), "\(f) must default closed") }
-        XCTAssertEqual(AppTab.visible(g), [.explore, .collection, .binders, .lists, .profile])
+        XCTAssertEqual(AppTab.visible(g), [.explore, .binders, .profile])
         XCTAssertEqual(ExploreEntry.visible(g), [.finishGuide, .about])
-        XCTAssertEqual(BinderTemplate.visible(g), [.blank, .wishlist])
+        XCTAssertEqual(BinderTemplate.visible(g), [.blank, .portfolio, .wishlist])
         XCTAssertFalse(Route.card("x").allowed(g))
         XCTAssertFalse(Route.species(6).allowed(g))
+        XCTAssertFalse(Route.era("english/xy").allowed(g))
         XCTAssertTrue(Route.binders.allowed(g))
+        XCTAssertTrue(Route.collection.allowed(g), "your own records open without a catalog")
+        XCTAssertTrue(Route.lists.allowed(g))
+    }
+
+    func testBottomBarWithAFullCatalog() {
+        let g = FeatureGates(catalogGates: ["catalog", "pokedex", "artists"].map { gate($0, true) })
+        XCTAssertEqual(AppTab.visible(g), [.explore, .pokedex, .artists, .binders, .profile])
+        XCTAssertEqual(AppTab.visible(g).map(\.title), ["Home", "Pokédex", "Artists", "Binders", "Profile"])
     }
 
     func testClosedScannerAndArtistsRemoveEntryPoints() {
         let g = FeatureGates(catalogGates: [gate("catalog", true)])
-        XCTAssertFalse(AppTab.visible(g).contains(.scan))
+        XCTAssertFalse(g.isOpen(.scanner), "no camera button on Home or in the collection")
         XCTAssertTrue(AppTab.visible(g).contains(.binders), "Binder Studio always keeps its tab")
-        XCTAssertFalse(ExploreEntry.visible(g).contains(.artists))
+        XCTAssertFalse(AppTab.visible(g).contains(.artists))
+        XCTAssertFalse(AppTab.visible(g).contains(.pokedex))
+        XCTAssertTrue(ExploreEntry.visible(g).contains(.eras))
         XCTAssertFalse(Route.artist("ken-sugimori").allowed(g))
         XCTAssertFalse(Route.page(.artists).allowed(g))
         for e in [ExploreEntry.museum, .palette, .artwork, .discover] { XCTAssertFalse(ExploreEntry.visible(g).contains(e)) }
@@ -31,7 +42,7 @@ final class GateTests: XCTestCase {
 
     func testOpenGatesShowTheirSections() {
         let g = FeatureGates(catalogGates: ["catalog", "artists", "cameos", "history_museum", "palette_search", "visual_similarity", "family_tree"].map { gate($0, true) })
-        for e in [ExploreEntry.artists, .cameos, .museum, .palette, .discover] { XCTAssertTrue(ExploreEntry.visible(g).contains(e), "\(e)") }
+        for e in [ExploreEntry.cameos, .museum, .palette, .discover] { XCTAssertTrue(ExploreEntry.visible(g).contains(e), "\(e)") }
         XCTAssertFalse(ExploreEntry.visible(g).contains(.artwork))
         XCTAssertTrue(Route.familyTree("x").allowed(g))
         XCTAssertTrue(BinderTemplate.visible(g).contains(.artist))
@@ -67,6 +78,10 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(Route.parse("binders"), .binders)
         XCTAssertEqual(Route.parse("page:museum"), .page(.museum))
         XCTAssertEqual(Route.parse("familyTree:english/base-set/4"), .familyTree("english/base-set/4"))
+        XCTAssertEqual(Route.parse("era:japanese/xy"), .era("japanese/xy"))
+        XCTAssertEqual(Route.parse("collection"), .collection)
+        XCTAssertEqual(Route.parse("lists"), .lists)
+        XCTAssertNil(Route.parse("era"))
         XCTAssertNil(Route.parse("page:nope"))
         XCTAssertNil(Route.parse("nonsense"))
     }
@@ -111,6 +126,79 @@ final class FixtureCatalogTests: XCTestCase {
     func testSpeciesAndArtwork() {
         XCTAssertEqual(store.allSpecies().count, 1025)
         XCTAssertFalse(store.cards(species: 6, scope: .both).isEmpty)
+    }
+
+    func testSetProgressFollowsTheCollection() throws {
+        let base = store.cards(inSet: "english/base-set").map(\.id)
+        let one = try XCTUnwrap(store.progress(owned: [base[0]]).first)
+        XCTAssertEqual(one.have, 1)
+        XCTAssertEqual(one.total, store.cardCount(set: "english/base-set"))
+        XCTAssertEqual(store.progress(owned: [base[0], base[1]]).first?.have, 2, "a kept answer must not outlive the collection it was for")
+        XCTAssertEqual(store.progress(owned: [base[0]]).first?.have, 1)
+        XCTAssertTrue(store.progress(owned: []).isEmpty)
+    }
+
+    func testKeptAnswersStaySeparatePerScope() {
+        XCTAssertTrue(store.featured(scope: .en, day: 1).allSatisfy { $0.language == .en })
+        XCTAssertTrue(store.featured(scope: .ja, day: 1).allSatisfy { $0.language == .ja })
+        XCTAssertNotEqual(store.artistDirectory(scope: .en).map(\.cardCount), store.artistDirectory(scope: .both).map(\.cardCount))
+        XCTAssertEqual(store.allSpecies().map(\.dex), Array(1...1025))
+    }
+
+    /// Language → era → set: nothing may fall out on the way.
+    func testErasHoldEverySetOfTheirLanguageOnce() throws {
+        for lang in CatalogLanguage.allCases {
+            let eras = store.eras(lang)
+            XCTAssertFalse(eras.isEmpty)
+            let listed = eras.flatMap { store.sets(era: $0.id) }
+            XCTAssertEqual(listed.map(\.id).sorted(), store.sets(language: lang).map(\.id).sorted())
+            XCTAssertTrue(listed.allSatisfy { $0.language == lang })
+            for e in eras {
+                XCTAssertEqual(store.sets(era: e.id).count, e.setCount)
+                XCTAssertEqual(store.era(e.id), e)
+                let grouped = SetGroup.allCases.flatMap { g in store.sets(era: e.id).filter { SetGroup(type: $0.type) == g } }
+                XCTAssertEqual(grouped.count, e.setCount, "every set has a group on the era's page")
+            }
+        }
+        XCTAssertNil(store.era("english/no-such-era"))
+        XCTAssertEqual(SetGroup(type: nil), .more)
+        XCTAssertEqual(SetGroup(type: "something new"), .more)
+    }
+
+    func testErasFollowTheirOwnLanguage() throws {
+        XCTAssertEqual(store.eras(.en).map(\.title), ["Original Series", "Black & White", "Scarlet & Violet"])
+        let sv = try XCTUnwrap(store.eras(.ja).last)
+        XCTAssertEqual(sv.title, "Scarlet & Violet")
+        XCTAssertEqual(sv.subtitle, "スカーレット＆バイオレット")
+        XCTAssertEqual(sv.years, "2023")
+        XCTAssertNil(store.eraLogoURLs(sv.id).first, "fixture never points at image files")
+        XCTAssertNotNil(store.eraCard(sv.id))
+        // A logo is only ever borrowed from a set of the same language.
+        for (era, sets) in EraBook.logoSets {
+            XCTAssertTrue((1...2).contains(sets.count), era)
+            for s in sets { XCTAssertEqual(era.split(separator: "/").first, s.split(separator: "/").first, era) }
+        }
+        XCTAssertEqual(EraBook.logoSets.count, 31, "15 English and 16 Japanese eras")
+        for lang in CatalogLanguage.allCases { for e in store.eras(lang) { XCTAssertNotNil(EraBook.logoSets[e.id], e.id) } }
+    }
+
+    /// The source has these two pictures the wrong way round; a corrected source must not be swapped again.
+    func testMisfiledLogosGoToTheRightSet() {
+        let brave = "japanese/mega-brave", symphonia = "japanese/mega-symphonia"
+        XCTAssertEqual(EraBook.logoHolder(of: brave, file: "2a60f1bfdc8eee93b42109f3c700bb52"), symphonia)
+        XCTAssertEqual(EraBook.logoHolder(of: symphonia, file: "c1daa5c9a8f0d211a8cc78d2546042b4"), brave)
+        XCTAssertEqual(EraBook.logoHolder(of: brave, file: "another"), brave)
+        XCTAssertEqual(EraBook.logoHolder(of: "english/base-set", file: "2a60f1bfdc8eee93b42109f3c700bb52"), "english/base-set")
+    }
+
+    @MainActor func testEraRowsShowEveryEra() {
+        let all = (1...16).map { Era(id: "e\($0)", name: "", language: .en, setCount: 1, cardCount: 1, firstRelease: nil, lastRelease: nil) }
+        for n in 0...16 {
+            let rows = ErasView.rows(Array(all.prefix(n)), single: false)
+            XCTAssertEqual(rows.flatMap { $0 }, Array(all.prefix(n)))
+            XCTAssertTrue(rows.allSatisfy { (1...2).contains($0.count) })
+            XCTAssertEqual(ErasView.rows(Array(all.prefix(n)), single: true).count, n)
+        }
     }
 
     func testDiscoveryQueries() throws {
@@ -161,20 +249,36 @@ final class PackFormatTests: XCTestCase {
 final class CollectorLevelTests: XCTestCase {
     func testLevelCannotBeFarmedByReAdding() {
         let a = Holding(cardID: "c1", variantID: "holo"), b = Holding(cardID: "c1", variantID: "holo")
-        XCTAssertEqual(CollectorLevel.uniqueTargets([a, b]), 1)
-        XCTAssertEqual(CollectorLevel.uniqueTargets([Holding(cardID: "c1", variantID: nil)]), 0, "unchosen variant doesn't count")
+        XCTAssertEqual(Owned([a, b], catalog: nil).printings, 1)
+        XCTAssertEqual(Owned([Holding(cardID: "c1", variantID: nil)], catalog: nil).printings, 0, "unchosen variant doesn't count")
     }
 }
 
 final class ArtworkOwnershipTests: XCTestCase {
+    func testAnAnswerIsKeptUntilTheQuestionChanges() {
+        let last = LastAnswer<String, Int>(); var worked = 0
+        for q in ["a", "a", "bb", "bb", "a"] { XCTAssertEqual(last.to(q) { worked += 1; return q.count }, q.count) }
+        XCTAssertEqual(worked, 3)
+    }
+
     func testAnyPrintingOfThePaintingOwnsTheArtworkPocket() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite"))
         let store = try CatalogStore(root: url.deletingLastPathComponent())
         let cards = store.cards(painting: "abra-bvpl")
         XCTAssertGreaterThanOrEqual(cards.count, 2)
-        let r = PocketStatusResolver(holdings: [Holding(cardID: cards[1].id, variantID: nil)], wishes: [], catalog: store)
+        let r = PocketStatusResolver(owned: Owned([Holding(cardID: cards[1].id, variantID: nil)], catalog: store))
         XCTAssertTrue(r.isOwned(PocketRef(kind: .artwork, cardID: cards[0].id, paintingID: "abra-bvpl")), "sibling printing counts")
         XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: "normal")), "printing mode stays exact")
+        XCTAssertTrue(r.isOwned(PocketRef(kind: .printing, cardID: cards[1].id, variantID: nil)), "a pocket for any version takes any copy")
+        XCTAssertFalse(r.isOwned(PocketRef(kind: .printing, cardID: cards[0].id, variantID: nil)), "but only of that card")
+    }
+
+    @MainActor func testAListOfALanguageHasYourCardsOfItTheLatestFirst() throws {
+        let store = try CatalogStore(root: XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite")).deletingLastPathComponent())
+        let ja = store.cards(inSet: "japanese/pokemon-card-151").prefix(3).map(\.id), en = store.cards(inSet: "english/base-set").prefix(2).map(\.id)
+        let owned = Owned([ja[2], en[1], ja[0], ja[2], en[0], ja[1]].map { Holding(cardID: $0, variantID: nil) }, catalog: store)
+        let list = UserList(name: "Japanese", kind: .language, parameter: "ja")
+        XCTAssertEqual(list.cards(in: store, scope: .both, owned: owned).map(\.id), [ja[2], ja[0], ja[1]])
     }
 }
 
@@ -242,5 +346,17 @@ final class PriceParsingTests: XCTestCase {
         XCTAssertEqual(h.change30d["holo"]?["tcgplayer"], -0.25)
         XCTAssertEqual(PriceService.split("japanese/sv2a/no-006")?.set, "japanese/sv2a")
         XCTAssertEqual(PriceService.split("japanese/sv2a/no-006")?.local, "no-006")
+    }
+
+    func testPriceURLsEncodeOddIDs() throws {
+        XCTAssertEqual(PriceService.url("english/base-set.json")?.absoluteString, "https://prices.cardcorpus.com/english/base-set.json")
+        let odd = try XCTUnwrap(PriceService.url("history/english/promo/unown ?.json"), "spaces and ? must not drop the request")
+        XCTAssertEqual(odd.absoluteString, "https://prices.cardcorpus.com/history/english/promo/unown%20%3F.json")
+    }
+
+    func testFailedPriceRequestsBackOff() {
+        XCTAssertEqual(PriceService.retryDelay(status: 404), 3600, "no prices published: don't ask again for an hour")
+        XCTAssertEqual(PriceService.retryDelay(status: nil), 60, "offline or timed out: retry soon")
+        XCTAssertEqual(PriceService.retryDelay(status: 503), 60)
     }
 }

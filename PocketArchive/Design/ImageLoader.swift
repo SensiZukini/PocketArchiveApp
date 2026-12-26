@@ -1,15 +1,27 @@
 import SwiftUI
 import ImageIO
+import Accelerate
 
 /// Lazy, downsampled, bounded-cache image loading. AVIF decodes natively via ImageIO (iOS 16+).
 actor ImageLoader {
     static let shared = ImageLoader()
-    private let cache: NSCache<NSString, UIImage> = {
+    private nonisolated(unsafe) let cache: NSCache<NSString, UIImage> = {   // may be asked from any thread
         let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 96 * 1024 * 1024; return c
     }()
 
-    func image(at url: URL, maxPixel: CGFloat) async -> UIImage? {
-        let key = "\(url.path)@\(Int(maxPixel))" as NSString
+    func picture(_ p: PictureRequest) async -> UIImage? {
+        switch p.form {
+        case .whole: await image(at: p.url, maxPixel: p.maxPixel)
+        case .card: await image(at: p.url, maxPixel: p.maxPixel, card: true)
+        case .artwork(let crop): await artwork(at: p.url, crop: crop, maxPixel: p.maxPixel)
+        }
+    }
+    /// A picture that is in memory, without waiting.
+    nonisolated func ready(_ p: PictureRequest) -> UIImage? { cache.object(forKey: p.key) }
+
+    /// `card` gives the picture a card's round corners. They are part of the bitmap, so nothing has to mask it on screen.
+    func image(at url: URL, maxPixel: CGFloat, card: Bool = false) async -> UIImage? {
+        let key = PictureRequest(url: url, maxPixel: maxPixel, form: card ? .card : .whole).key
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
         let opts: [CFString: Any] = [kCGImageSourceShouldCache: false]
@@ -20,11 +32,128 @@ actor ImageLoader {
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
         ]
-        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) else { return nil }
+        guard let raw = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) else { return nil }
+        let cg = card ? Self.cut(raw) ?? raw : raw
         let img = UIImage(cgImage: cg)
         cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
     }
+
+    /// Only the illustration of a card's picture, as its own small bitmap.
+    func artwork(at url: URL, crop: Crop, maxPixel: CGFloat) async -> UIImage? {
+        let key = PictureRequest(url: url, maxPixel: maxPixel, form: .artwork(crop)).key
+        if let hit = cache.object(forKey: key) { return hit }
+        if Task.isCancelled { return nil }
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let share = max(crop.w * 63 / 88, crop.h)   // the illustration's longer side as a part of the card's height
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel / max(share, 0.1),
+                                     kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
+        guard let whole = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let w = CGFloat(whole.width), h = CGFloat(whole.height)
+        let r = CGRect(x: crop.x * w, y: crop.y * h, width: crop.w * w, height: crop.h * h).integral.intersection(CGRect(x: 0, y: 0, width: w, height: h))
+        guard let part = whole.cropping(to: r), let c = CGContext(data: nil, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: Self.bitmap) else { return nil }
+        c.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))   // copied, so the rest of the card isn't kept in memory
+        guard let cg = c.makeImage() else { return nil }
+        let img = UIImage(cgImage: cg)
+        cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
+        return img
+    }
+
+    /// A card's picture as the light at the top of a page that is `height` points tall: a tiny bitmap, stretched when shown.
+    func light(at url: URL, tone: LightTone, height: CGFloat) async -> UIImage? {
+        let key = "\(url.path)@\(Int(height))\(tone)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let across = 400.0, w = 56, h = Int((Double(w) * height / across).rounded())   // points, then pixels
+        guard let cg = await image(at: url, maxPixel: 64)?.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        let scale = max(CGFloat(w) / CGFloat(cg.width), CGFloat(h) / CGFloat(cg.height)), size = CGSize(width: CGFloat(cg.width) * scale, height: CGFloat(cg.height) * scale)
+        c.interpolationQuality = .high
+        c.draw(cg, in: CGRect(x: (CGFloat(w) - size.width) / 2, y: (CGFloat(h) - size.height) / 2, width: size.width, height: size.height))
+        guard let data = c.data else { return nil }
+        let sharp = Array(UnsafeRawBufferPointer(start: data, count: w * h * 4))
+        let pixels = await Task.detached(priority: .userInitiated) { tone.spread(sharp, width: w, height: h, blur: 46 * Double(w) / across) }.value
+        pixels.withUnsafeBytes { data.copyMemory(from: $0.baseAddress!, byteCount: w * h * 4) }
+        guard let lit = c.makeImage() else { return nil }
+        let img = UIImage(cgImage: lit)
+        cache.setObject(img, forKey: key, cost: w * h * 4)
+        return img
+    }
+
+    private static let bitmap = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+
+    private static func cut(_ cg: CGImage) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: bitmap) else { return nil }
+        let r = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+        c.addPath(CardShape().path(in: r).cgPath); c.clip()
+        c.draw(cg, in: r)
+        return c.makeImage()
+    }
+
+    /// The same picture with twice the pixels, worked out with a Lanczos filter.
+    func enlarged(_ image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let format = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32, colorSpace: space, bitmapInfo: CGBitmapInfo(rawValue: Self.bitmap)),
+              var from = try? vImage_Buffer(cgImage: cg, format: format) else { return nil }
+        defer { from.free() }
+        guard var to = try? vImage_Buffer(width: cg.width * 2, height: cg.height * 2, bitsPerPixel: 32) else { return nil }
+        defer { to.free() }
+        guard vImageScale_ARGB8888(&from, &to, nil, vImage_Flags(kvImageHighQualityResampling)) == kvImageNoError, let big = try? to.createCGImage(format: format) else { return nil }
+        return UIImage(cgImage: big)
+    }
+}
+
+/// A picture as a view needs it.
+struct PictureRequest: Hashable {
+    enum Form: Hashable { case whole, card, artwork(Crop) }   // as it is, with a card's round corners, or a card's illustration alone
+    let url: URL
+    let maxPixel: CGFloat
+    var form = Form.whole
+    /// What it is kept under in memory.
+    var key: NSString {
+        let mark = switch form { case .whole: ""; case .card: "c"; case .artwork: "a" }
+        let name = "\(url.path)@\(Int(maxPixel))\(mark)"
+        return name as NSString
+    }
+    /// The same picture, in another size perhaps.
+    func shows(_ p: PictureRequest) -> Bool { url == p.url && form == p.form }
+}
+
+/// What a view shows, and which picture that is.
+struct LoadedPicture {
+    var image: UIImage?
+    var of: PictureRequest?
+    var failed = false
+}
+
+/// Loads a view's picture. One that is in memory is there from the first frame on. A page that comes back into view keeps the
+/// pictures it had: SwiftUI starts a view's tasks again then, and everything used to go blank and fade in once more.
+private struct Loads: ViewModifier {
+    let wanted: PictureRequest?
+    @Binding var shown: LoadedPicture
+    /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
+    let keeps: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if shown.of != wanted { atOnce() } }
+            .task(id: wanted) {
+                if shown.of == wanted && (shown.image != nil || wanted == nil) || atOnce() { return }
+                guard let wanted else { shown = LoadedPicture(); return }
+                if !keeps && shown.of?.shows(wanted) != true { shown = LoadedPicture() }
+                let loaded = await ImageLoader.shared.picture(wanted)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.18)) { shown = LoadedPicture(image: loaded, of: wanted, failed: loaded == nil) }
+            }
+    }
+    @discardableResult private func atOnce() -> Bool {
+        guard let wanted, let there = ImageLoader.shared.ready(wanted) else { return false }
+        shown = LoadedPicture(image: there, of: wanted)
+        return true
+    }
+}
+extension View {
+    func loads(_ wanted: PictureRequest?, into shown: Binding<LoadedPicture>, keeps: Bool = false) -> some View { modifier(Loads(wanted: wanted, shown: shown, keeps: keeps)) }
 }
 
 /// Why a card image is not shown; "missing from collection" is a different, separate state.
@@ -34,39 +163,103 @@ enum ImageAbsence: String {
     case notInstalled = "Image not in installed pack"
 }
 
+/// A real card's outline: its corner radius is 3 mm on a 63 mm wide card.
+struct CardShape: InsettableShape {
+    var inset: CGFloat = 0
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        return Path(roundedRect: r, cornerRadius: max(0, rect.width * 0.048 - inset), style: .continuous)
+    }
+    func inset(by amount: CGFloat) -> CardShape { CardShape(inset: inset + amount) }
+}
+
+/// A catalog card's picture. When the source publishes none, a colored slip with the card's number stands in and says so:
+/// it can't be mistaken for the card, and no other printing's picture is ever substituted.
+struct CardPicture: View {
+    let card: Card
+    var maxPixel: CGFloat = 360
+    /// Spells out why there is no picture; for sizes where a sentence fits.
+    var explains = false
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let c = model.catalog
+        CatalogImage(url: card.imageExact ? c?.imageURL(card.imageID) : nil, absence: c?.isFixture == true ? .fixture : .notPublished,
+                     maxPixel: maxPixel, energy: c?.energy(of: card) ?? .normal, number: card.number, explains: explains)
+    }
+}
+
 struct CatalogImage: View {
     let url: URL?
     var absence: ImageAbsence = .notPublished
     var maxPixel: CGFloat = 480
-    var cornerRadius: CGFloat = 6
-    @State private var image: UIImage?
-    @State private var failed = false
+    var energy: Energy = .normal
+    var number: String? = nil
+    var explains = false
+    /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
+    var keeps = false
+    @State private var shown = LoadedPicture()
     @Environment(\.theme) private var theme
 
     var body: some View {
         ZStack {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFit()
+            if let image = shown.image {
+                Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
+            } else if url != nil && !shown.failed {
+                CardShape().fill(theme.surface).overlay(CardShape().fill(theme.well))   // solid: in a fan, the cards behind it must not show through
             } else {
-                RoundedRectangle(cornerRadius: cornerRadius).fill(theme.tint)
-                    .overlay {
-                        VStack(spacing: 6) {
-                            Image(systemName: "photo.badge.exclamationmark").font(.title3)
-                            Text(failed ? ImageAbsence.notInstalled.rawValue : (url == nil ? absence.rawValue : "Loading"))
-                                .font(.caption2).multilineTextAlignment(.center)
-                        }
-                        .foregroundStyle(.secondary).padding(6)
-                    }
+                CardSlip(energy: energy, number: number, reason: shown.failed ? .notInstalled : absence, explains: explains).clipShape(CardShape())
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-        .task(id: url) {
-            image = nil; failed = false
-            guard let url else { return }
-            image = await ImageLoader.shared.image(at: url, maxPixel: maxPixel)
-            failed = image == nil
+        .overlay(CardShape().strokeBorder(theme.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5))
+        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel, form: .card) }, into: $shown, keeps: keeps)
+        .accessibilityHidden(shown.image == nil)
+    }
+}
+
+/// Stand-in for a card without a picture: the type's color, its sign and the collector number.
+struct CardSlip: View {
+    let energy: Energy
+    let number: String?
+    let reason: ImageAbsence
+    var explains = false
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack(alignment: .topLeading) {
+                energy.field
+                Image(systemName: energy.symbol).font(.system(size: w * 0.78, weight: .bold)).foregroundStyle(.white.opacity(0.13))
+                    .frame(width: w, height: g.size.height).offset(x: w * 0.2, y: g.size.height * 0.10)
+                CardShape(inset: w * 0.045).strokeBorder(.white.opacity(0.22), lineWidth: max(0.5, w * 0.007))
+                VStack(alignment: .leading, spacing: w * 0.02) {
+                    Text(number?.split(separator: "/").first.map(String.init) ?? "–")
+                        .font(.system(size: w * 0.23, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Spacer(minLength: 0)
+                    if w > 70 {
+                        Text(explains ? reason.rawValue : "No picture").font(.system(size: explains ? 13 : max(8, w * 0.078), weight: .semibold))
+                            .opacity(0.85).lineLimit(2).minimumScaleFactor(0.8)
+                    }
+                }
+                .foregroundStyle(.white).padding(w * 0.105)
+            }
         }
-        .accessibilityHidden(image == nil)
+        .background(energy.base)
+    }
+}
+
+/// Artwork without a card frame (Pokémon art, set logos), or nothing until it is there.
+struct FreeImage: View {
+    let url: URL?
+    var maxPixel: CGFloat = 400
+    @State private var shown = LoadedPicture()
+    var body: some View {
+        ZStack {
+            Color.clear
+            if let image = shown.image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
+        }
+        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel) }, into: $shown, keeps: true)
+        .accessibilityHidden(true)
     }
 }

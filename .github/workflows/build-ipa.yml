@@ -2,30 +2,38 @@ name: Build unsigned IPA
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]   # adding the "preview" label publishes the current commit
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: build-ipa
-  cancel-in-progress: false
+  # main builds queue (each publishes a release); a newer push to a pull request cancels its older build.
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 jobs:
   build:
-    runs-on: macos-15
+    if: github.event.action != 'labeled' || github.event.label.name == 'preview'
+    runs-on: macos-15-intel   # any Mac can build for iPhone, and these are easier to get than the arm64 ones
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Repository hygiene (secrets, oversized files)
         run: python3 scripts/check_repo.py
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - name: Python lint (pyflakes)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install -q pyflakes==4.1.0
+          "$RUNNER_TEMP/lint/bin/pyflakes" pipeline scripts
+      - uses: ./.github/actions/setup-toolchain
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -project PocketArchive.xcodeproj -scheme PocketArchive -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log
       - name: Package IPA
         run: |
           mkdir -p Payload
@@ -34,23 +42,41 @@ jobs:
           codesign --force --sign - --timestamp=none Payload/PocketArchive.app
           codesign --verify --verbose Payload/PocketArchive.app
           plutil -lint Payload/PocketArchive.app/Info.plist
+          echo "Build number: $(plutil -extract CFBundleVersion raw Payload/PocketArchive.app/Info.plist)"
           lipo -info Payload/PocketArchive.app/PocketArchive
           zip -qry PocketArchive-unsigned.ipa Payload
           unzip -l PocketArchive-unsigned.ipa | head -20
           ls -lh PocketArchive-unsigned.ipa
       - name: Upload log on failure
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-log
           path: build.log
           if-no-files-found: ignore
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="pocket-archive-build-${{ github.run_number }}"
           gh release create "$TAG" PocketArchive-unsigned.ipa build.log \
             --title "Pocket Archive build ${{ github.run_number }}" \
-            --notes "IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
+            --notes "Build ${{ github.run_number }} (Profile → Settings → Data status → App version shows ${{ github.run_number }}). IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
             --prerelease
+      - name: Publish preview release
+        # A pull request with the "preview" label also gets an installable build. A PR from a fork can't: its token is read-only.
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preview')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Unfinished work is built to see that it builds, but nobody is offered it.
+          if gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD" --jq .commit.message | grep -qF '[no preview]'; then
+            echo "Work in progress: not published"; exit 0
+          fi
+          TAG="pocket-archive-preview-${{ github.run_number }}"
+          gh release create "$TAG" PocketArchive-unsigned.ipa build.log --target "$HEAD" --prerelease \
+            --title "Pocket Archive preview ${{ github.run_number }} (PR #$PR)" \
+            --notes "Preview of pull request #$PR, not merged yet. Build ${{ github.run_number }} (Profile → Settings → Data status → App version shows ${{ github.run_number }}). IPA from $HEAD, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README). It installs over the current app, so make a backup first (Profile → Settings → Backup)."

@@ -2,14 +2,22 @@
 
 ## Two stores
 
-- **Reference catalog** (read-only SQLite, ~89 MB): `sets`, `cards`, `variants`, `species`, `artists`,
+- **Reference catalog** (read-only SQLite, ~230 MB with card text): `sets`, `cards`, `variants`, `species`, `artists`,
   `card_artists`, `card_species`, `pieces`, `images`, `gates`, `meta`, and an FTS5 `card_search` table
   with the `trigram` tokenizer, so Japanese substring search works. Queries shorter than 3 characters
   fall back to `LIKE`. It is accessed through a small `SQLite3` wrapper (`Catalog/SQLiteDB.swift`), and
   every list query is paged or bounded.
+- **Illustrations** (`Catalog/ArtStore.swift`): one row per artwork, however often it was printed: where it sits on its cards, its
+  colours, its scenes, what looks like it, which ones are the same drawing. The tables are in the catalog, or, for older catalogs, in the
+  app's own `Resources/artwork.sqlite`, attached beside it. Numbers and ids only.
 - **Private user data** (SwiftData): `Holding`, `WishlistEntry`, `Binder` (layout encoded as JSON),
-  `UserList`, `ActivityEvent`, `UserProfile`, `ImageReport`. Every field has a default so new versions migrate.
-  If a store fails to open, it is moved aside, never deleted.
+  `UserList`, `ActivityEvent`, `UserProfile`, `ImageReport`, `ArtPick` (a decision about an artwork: saved, skipped, still secret).
+  Every field has a default so new versions migrate; `PersistenceTests` open a store that build 47 wrote.
+  If a store fails to open, it is moved aside, never deleted. Two things live in files beside the store: scans that wait
+  (`Scans/`) and spreads being designed (`Spreads/`, one file each).
+  A backup (`Model/BackupService.swift`) is one JSON file with all of it except waiting scans. Restoring adds what is missing here and
+  changes nothing that is: a record is known by its card and the moment it was made, and a binder or list that looks different
+  comes back beside the present one as “… (backup)”.
 
 Identity: species, cards (printings), variants, paintings (shared artwork), images, artists and owned copies are
 separate records linked by canonical ids. Nothing is derived from filenames or translated names.
@@ -20,10 +28,19 @@ separate records linked by canonical ids. Nothing is derived from filenames or t
 audit.py             read-only audit -> PocketArchiveWork/audit
 fetch_hf_missing.py  range-read only missing pictures from the pinned HF revision
 build_catalog.py     snapshot -> catalog.sqlite (+ evidence-based gates); --fixture for CI
-build_pack.py        catalog.sqlite + images + species art -> .papack
+fetch_set_marks.py   set logos (960 px) and symbols (480 px)
+build_scanner.py     the scanner's models as Core ML, its index and settings (Linux or macOS)
+train_finish.py      the scanner's finish model (normal, holo, reverse holo), from the pack's own pictures
+enrich_catalog.py    card text, links, distributions, cameos -> catalog.sqlite
+find_artwork.py      where the illustration sits on every card, and whether it can be cut out without a word on it
+compute_artwork.py   colours and SigLIP 2 embedding of every artwork, from the illustration alone
+scenes.py            one small classifier per scene, taught by the artworks in scene_labels.json; sheets for looking at more
+build_artwork.py     scenes, colours, look-alikes, same drawings -> artwork.sqlite, and with --into the catalog
+build_pack.py        catalog.sqlite + images + species art + scanner -> .papack, or numbered parts with --part-size;
+                     --since <previous parts> puts what that pack lacks first
 ```
 
-## Asset pack (`.papack` v1)
+## Asset pack (`.papack`)
 
 `PAPACK01 | u64 manifest length | manifest JSON | entries back to back`. The manifest lists every entry
 (path, size, sha256). On the iPhone, `PackImporter`:
@@ -34,23 +51,72 @@ build_pack.py        catalog.sqlite + images + species art -> .papack
 4. opens and checks the staged catalog (schema, not a fixture),
 5. atomically swaps staging in for `active` (`replaceItemAt`). The old catalog is removed only after the swap.
 
+**Format 2** is the same file cut into numbered parts (`part`, `parts` in the manifest; the same `catalog_sha256` in all).
+Part 1 holds the catalog, whose `images.part` column says which part every picture is in. Staging keeps the parts that are
+in, `StagedPack` records them, and step 5 runs when nothing is missing. Pictures the installed catalog already has with the
+same sha256 are hard-linked into staging, so a part holding only those is never asked for. A different pack can't replace a
+half-installed one until the user discards it.
+
+**Format 3** adds the table `pack_files`: file, sha256, size and part of everything that isn't a card picture (artwork, logos, the
+scanner), so those too are reused when unchanged and found missing when not. Formats 1 and 2 still install.
+
 The catalog folder is excluded from iCloud backup. The app works without a pack: Collection, Binders, Lists and
 Profile need no catalog. Catalog sections stay hidden until a pack is installed.
 
 ## App structure
 
 - `App/` AppModel (catalog, gates, scope, navigation paths, launch arguments).
-- `Shell/` RootView: content and the bottom bar sit in one `VStack`, so content never scrolls under the bar.
-- `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter.
-- `Explore/`, `Card/`, `Collection/`, `Binder/` (BinderEngine is pure and unit-tested; PrintPlanner is pure), `Lists/`, `Profile/`.
-- `Design/` Theme (3 palettes, light/dark, subtle/colorful, density), components, ImageLoader (ImageIO downsampling, 96 MB NSCache).
+- `Shell/` RootView: a floating tab bar over the pages. Every tab stays alive, and `barInset` tells each page how much room
+  the bar needs. `Screen` lists the pages reached with one of the user's own records; `Route` lists the ones that can be deep-linked.
+  Such records are taken out with `AppModel.remove`, and their pages stand in a `RecordPage`: it closes when its record is gone, so no page
+  that waits behind another one or on another tab reads a record that no longer exists. `AppModel.made` tells what was just made of some cards.
+  `CountsCollection` works out what you own and want once, when it changes, and every page reads that (`\.owned`, `\.wanted`, `\.pocketStatus`;
+  `Model/Owned.swift`). Only pages that show the copies themselves ask the store for them.
+- `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter. `Typed`: what is typed into a search
+  field. Every word must fit a card's name, set, set code or number, in any order and in the spelling people use; the other lists one can filter
+  by name follow the same rules.
+- `Scanner/` the card scanner and its screens; which file does what is in `docs/SCANNER_RESEARCH.md`. It covers the whole screen
+  (`AppModel.isScanning`) and is opened from Home and the collection, not from a tab. Scanned cards wait in `ScanBasket`
+  (Application Support/Scans) until they are added.
+- `Market/` prices. `PriceService` keeps the newest prices in Application Support/Prices. Once a day, when the app is opened or come
+  back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
+- `Import/` a collection exported from Collectr: `CollectrFile` reads the file, `CollectrMatcher` finds each row's card and `CollectrVersion` its version
+  (both say so when they can't be certain), `CollectrPlan` works out what isn't here yet and saves it, `CollectrView` shows it all first.
+- `Explore/` (Home and the Pokédex), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
+- `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
+- `Discover/` artwork by scene and color (`Gallery`), the blind gallery (`BlindRound` is pure) and saved picks.
+- `Binder/` pure and unit-tested: `BinderEngine` (pages, pockets, tray), `Spread` (facing pages, color distance, arrangement ideas), `SpreadDraft`
+  (a spread being designed; the binder isn't touched until it is saved), `PrintPlanner` (pages onto paper, in millimetres). On top of
+  them the editor, `SpreadComposer`, `PrintSetupView` and `InsertPrinter`, which writes the PDF.
+- Scanning into a binder: `Scanner/ScanPlan` (pure) says which pocket each scanned copy gets; `ScanIntoBinder` shows it and carries it out.
+  Placing a card and recording a copy are separate steps.
+- `Design/` the look, in one place:
+  - `Theme`: neutral paper and ink with one accent (a starter: Fire, Water or Grass), light/dark, card size. Gold means *collected*, everywhere.
+  - `Energy`: the 18 Pokémon types with their colours and symbols; a page takes its light from the card or type on it.
+  - `Foil`: finish diagrams and the tilt-driven sheen on a held card.
+  - `Lettering`: Gill Sans for names and headings (it ships with iOS), Avenir Next for its figures.
+  - `Components`: the shared kit (card tiles and grids, panels, progress, chips, filters, empty states).
+  - `Wall`: long pages. SwiftUI's lazy stacks guess the height of rows they haven't drawn, and a page whose guesses are wrong moves under
+    your finger or isn't where you left it. A wall of cards or artworks has the place of every tile worked out before anything is drawn
+    (`WallPlan`); `LongGrid` and `LongPanel` remember the real height of every row they have shown. Only what is near the screen exists.
+    Pages and grids use these instead of `LazyVGrid` and `LazyVStack`.
+  - Names in full: a name that is too long for its picture takes another line. The wall adds up the widths of its letters beforehand
+    (`LetterWidths`, `WallPlan.Caption`), so its rows still stand where they will stay. `fits(_:downTo:)` makes a text smaller only when it is
+    too wide; by itself SwiftUI also shrinks one that is a fraction of a point too high. `Lettering.reserving` keeps room for lines with figures.
+  - `Page`: the frame of a page: its light, its heading, and the bar that repeats the heading once it has scrolled away. `LightTone` keeps a
+    card's colours but limits how strong they get behind text.
+  - `ImageLoader`: ImageIO downsampling, 96 MB NSCache, and the slip shown when a card has no picture of its own.
 
 ## Launch arguments (UI tests)
 
 `-uiTesting` (in-memory user store + bundled fixture + fixture banner), `-openCard <card id>`, `-openSet <set id>`,
-`-openRoute binders|wishlist|about|dataStatus|imageHealth|species:N|cameos:N|connecting:ID|artist:ID`.
+`-openRoute <route>`, for example `binders`, `wishlist`, `dataStatus`, `species:25`, `gallery:beach,blue`, `blind:`, `picks` (all in `Route`, `Catalog/FeatureGates.swift`).
 Routes into closed sections are ignored.
+
+Debug builds only: `-demoCatalog <folder>` opens a folder made by `scripts/make_demo_pack.py` (fixture data with generated
+pictures, in-memory user store), and `-demoCollection` fills it with made-up copies, binders and lists. For screenshots.
+`-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
 
 ## Not built yet
 
-Scanner (gated), Supabase accounts/sync, artists gallery, cameo/connecting galleries, prices, discovery features.
+Supabase accounts and sync.

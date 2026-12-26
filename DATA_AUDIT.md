@@ -1,8 +1,8 @@
 # Data audit
 
-Audit of the local source folder (`Pocket Archiveq/`, never modified) performed 2026-12-16.
-Reproduce: `python -I pipeline/audit.py --root <Pocket Archiveq>`. The output is written to
-`<Pocket Archiveq>/PocketArchiveWork/audit/` (outside git). A copy of `summary.json` is in `docs/audit/`.
+Audit of the local source folder (the data folder, never modified) performed 2026-12-16.
+Reproduce: `python -I pipeline/audit.py --root <your data>`. The output is written to
+`<your data>/PocketArchiveWork/audit/` (outside git). A copy of `summary.json` is in `docs/audit/`.
 
 ## Inventory found
 
