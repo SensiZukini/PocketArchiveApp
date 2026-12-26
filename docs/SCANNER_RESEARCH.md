@@ -88,14 +88,20 @@ Those are flat scans, so the script makes phone photos of them: foil that shines
 sleeves, blur. No photo of a real card was trained on.
 
 Measured on the 514 phone photos above that carry a label for the finish, of cards that come in more than one (nearly all
-Italian or English, 1999 to 2026; no Japanese ones). One look each, through the app's own code:
+Italian or English, 1999 to 2026; no Japanese ones). One look each, through the app's own code, with the model of 2026-12-26:
 
 | Card is a | Photos | Right | Before (always the usual version) | App doesn't ask | Right when it doesn't ask |
 |---|---|---|---|---|---|
-| Normal | 397 | 98.2% | 99.0% | 98.0% | 99.2% |
-| Reverse holo | 83 | 88.0% | 0% | 78.3% | 92.3% |
-| Holo | 34 | 88.2% | 91.2% | 73.5% | 100% |
-| **All** | **514** | **95.9%** | **82.5%** | **93.2%** | **98.3%** |
+| Normal | 397 | 99.0% | 99.0% | 96.7% | 99.7% |
+| Reverse holo | 83 | 91.6% | 0% | 90.4% | 94.7% |
+| Holo | 34 | 85.3% | 91.2% | 73.5% | 100% |
+| **All** | **514** | **96.9%** | **82.5%** | **94.2%** | **99.0%** |
+
+The reverse holos of the newest sets (Mega Evolution to Pitch Black) are a plain, finely brushed mirror without a rainbow, which looks like
+an ordinary card when it reflects something bright. The owner found that the model of 2026-12-24 missed them. On the 25 photos of such cards
+it got 23 right but was certain of only 13. There are hardly any pictures of them to learn from, so the made-up ones now show such a mirror
+in all kinds of rooms, beside as many normal cards of the same sets. The present model gets all 25 right and is certain of 23. Of the 105
+normal cards of these sets it gets 104 right, and none wrong without asking. It reads the cards themselves exactly as before (515 of 515).
 
 - These photos are not an independent test of it: mistakes on them showed what the made-up photos lacked, and 8 labels of 2004 to 2006 cards
   were corrected because the photo shows the set logo only reverse holos carry.

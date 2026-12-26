@@ -10,9 +10,12 @@ No photo of a real card is used for training; labelled photos only measure it. S
         --out ../PocketArchiveWork/finish [--steps 1500] [--start round1.pt]
     python pipeline/build_scanner.py ... --finish resnet10t ../PocketArchiveWork/finish/finish.pt
 
-The weights in the pack took three rounds, about 50 minutes on a CPU: 1,500 steps, 1,300 more with --start and --rate
+The weights in the pack took five rounds, about 80 minutes on a CPU: 1,500 steps, 1,300 more with --start and --rate
 0.0007, 900 more with --rate 0.0005. After each, the mistakes on the test photos showed what the made-up photos lacked:
-mirror() came in with the second round, dull_logo() and slow rainbows with the third. A single run is a round of all of it.
+mirror() came in with the second round, dull_logo() and slow rainbows with the third. Two more rounds of 900 steps, both
+from the third with --rate 0.0007 but with --seed 11 and 12, learned the mirror of the newest sets as room() lights it.
+What is in the pack is the average of the last three: --blend 0.2 third.pt 0.4 fourth.pt 0.4 fifth.pt. It asks less
+often than any of them. A single run is a round of all of it.
 Needs numpy, opencv-python-headless, pillow with AVIF, torch and timm.
 """
 import argparse, collections, concurrent.futures, os, pathlib, pickle, random, sqlite3, time
@@ -104,22 +107,46 @@ def shine(r, image, where, strong=1.0, slow=0.25):
     return image + (out - image) * where[:, :, None]
 
 
+def room(r):
+    """What a mirror shows, in stops of light: slow changes, a few edges, now and then the dark phone above the card."""
+    f = field(r, r.uniform(0.05, 0.35), (4, 2)) + r.normal(0, 0.4) * (Y - 0.5) * 2 + r.normal(0, 0.3) * (X - 0.5) * 2
+    for _ in range(r.integers(0, 4)):
+        t = r.uniform(0, 2 * np.pi)
+        f = f + r.normal(0, 0.3) * np.tanh((X * np.cos(t) + Y * 1.4 * np.sin(t) - r.uniform(-1, 1.4)) / r.uniform(0.02, 0.25))
+    if r.random() < 0.3:
+        x, y, s = r.uniform(0.1, 0.9), r.uniform(0.4, 1), r.uniform(0.02, 0.1)
+        inside = lambda d, half: 1 / (1 + np.exp(np.clip((np.abs(d) - half) / s, -30, 30)))
+        f = f - r.uniform(0.2, 1) * inside(X - x, r.uniform(0.15, 0.4)) * inside(Y - y, r.uniform(0.1, 0.4))
+    return f.astype('f4')
+
+
 def mirror(r, image, where, p):
-    """The newest sets' reverse holo: ink on a plain mirror, as bright or dark as what it reflects."""
+    """The newest sets' reverse holo: ink on a plain, brushed mirror, as bright or dark as what it reflects. Symbols and
+    letters printed over white, and mostly the bar with the name, stay as they are."""
     m = where.copy()
     if r.random() < 0.75:   # not on the border
         b = r.uniform(0.03, 0.05)
         m[:int(b * H)] = m[H - int(b * H):] = 0
         m[:, :int(b * W)] = m[:, W - int(b * W):] = 0
-    if not p.pokemon and r.random() < 0.75:   # nor in the rule box of a Trainer
+    if r.random() < (0.3 if p.pokemon else 0.7):
+        m[:int(0.11 * H)] *= r.uniform(0, 0.6)
+    if not p.pokemon and r.random() < 0.6:   # nor in the rule box of a Trainer
         m[int(0.865 * H):int(0.955 * H), int(0.33 * W):int(0.97 * W)] *= r.uniform(0, 0.4)
-    level = r.uniform(0.16, 0.72) if r.random() < 0.8 else r.uniform(0.72, 1.1)
-    f = np.log(level) + field(r, r.uniform(0.05, 0.4), (4, 2)) + r.normal(0, 0.45) * (Y - 0.5) * 2 + r.normal(0, 0.2) * (X - 0.5) * 2
-    if r.random() < 0.5:   # its brushed lines
-        f = f + cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype('f4'), (0, 0), sigmaX=r.uniform(3, 12), sigmaY=0.6) * r.uniform(0.02, 0.12)
-    light = np.exp(f)[:, :, None] * (1 + r.normal(0, 0.05, 3).astype('f4'))
-    image = image + (np.minimum(image * light, 1.1) - image) * m[:, :, None]
-    return shine(r, image, m, 0.6 if level < 0.72 else 1.2) if level >= 0.72 or r.random() < 0.3 else image
+    if r.random() < 0.8:
+        light = image.min(2)
+        around = cv2.morphologyEx(light, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
+        m *= 1 - r.uniform(0.4, 1) * np.clip((light - around - 0.12) / 0.2, 0, 1) * np.clip((0.6 - around) / 0.1, 0, 1)
+    level, f = r.uniform(0.2, 0.7) if r.random() < 0.55 else r.uniform(0.6, 1.15), room(r)
+    body = f[where > 0.9]
+    if level > 0.6: f = (f - body.mean()) * max(1, r.uniform(0.14, 0.3) / (body.std() + 1e-4)) + body.mean()   # it is never as even as paper
+    f = np.log(level) + f - 0.5 * body.mean()
+    if r.random() < 0.8:   # its grain, or brushed lines
+        long = r.uniform(3, 12) if r.random() < 0.4 else r.uniform(0.6, 1)
+        g = cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype('f4'), (0, 0), sigmaX=long, sigmaY=0.6)
+        f = f + g / g.std() * r.uniform(0.01, 0.06)
+    light = np.exp(f)[:, :, None] * (1 + r.normal(0, 0.05, 3) + r.normal(0, 0.05, 3) * field(r, 1.0, (3, 2))[:, :, None]).astype('f4')
+    image = image + (np.minimum(image * light, 1.15) - image) * m[:, :, None]
+    return shine(r, image, m, 0.6) if r.random() < 0.15 else image
 
 
 def dull_logo(r, image, base, where):
@@ -135,6 +162,7 @@ def photograph(r, image):
     """What a phone makes of it: 320 x 224, 8 bits."""
     if r.random() < 0.6: image = image * np.exp(field(r, r.uniform(0.02, 0.22), (3, 2)))[:, :, None]
     if r.random() < 0.3: image = image * np.exp(r.normal(0, 0.35) * (Y - 0.5) * 2 + r.normal(0, 0.2) * (X - 0.5) * 2)[:, :, None]
+    if r.random() < 0.2: image = image * np.exp(room(r) * r.uniform(0.2, 0.7))[:, :, None]   # shadows
     if r.random() < 0.25:   # a lamp's glare
         image = image + r.uniform(0.1, 0.7) * np.exp(-(((X - r.random()) / r.uniform(0.05, 0.3)) ** 2 + ((Y - r.random()) / r.uniform(0.05, 0.3)) ** 2))[:, :, None]
     g = grey(image)
@@ -171,10 +199,11 @@ class Examples:
         plain, home = [p for p in self.by[PLAIN] if p.foil], lambda p: p.card.rsplit('/', 1)[0]
         have = collections.Counter(map(home, self.by[REVERSE]))
         self.plain = plain
-        self.newest = [p for p in plain if p.era in NEWEST] or plain
+        self.newest = [p for p in plain if p.era in NEWEST and 'basic-energy' not in p.card] or plain
         self.trainers = [p for p in self.newest if not p.pokemon]
         self.lacking = [p for p in plain if p.era not in NEWEST and have[home(p)] < 12] or plain
         self.new_reverse = [p for p in self.by[REVERSE] if p.era in NEWEST]
+        self.new_holos = [p for p in self.by[HOLO] if p.era in NEWEST and 'japanese' not in p.card]
         self.stamped = [p for p in self.by[REVERSE] if p.era == STAMPED]
         # Pairs of one card, plain and reverse, whose difference can be laid over another card. Ascended Heroes has patterns of its own.
         self.donors = [(self.base(p), p) for p in self.new_reverse if self.base(p) and 'ascended' not in p.card]
@@ -192,23 +221,23 @@ class Examples:
         rnd = random.Random(self.seed * 1000003 + i)
         new = lambda: rnd.choice(self.trainers if self.trainers and rnd.random() < 0.45 else self.newest)
         u, made = rnd.random(), None
-        if u < 0.30:
+        if u < 0.34:
             v = rnd.random()
-            kind, p = PLAIN, rnd.choice(self.plain if v < 0.64 else self.by[PLAIN]) if v < 0.75 else new() if v < 0.89 else rnd.choice(self.lacking)
-        elif u < 0.44: kind, p = HOLO, rnd.choice(self.by[HOLO])
-        elif u < 0.70:
+            kind, p = PLAIN, rnd.choice(self.plain if v < 0.46 else self.by[PLAIN]) if v < 0.54 else new() if v < 0.90 else rnd.choice(self.lacking)
+        elif u < 0.47: kind, p = HOLO, rnd.choice(self.new_holos if self.new_holos and rnd.random() < 0.3 else self.by[HOLO])
+        elif u < 0.67:
             v = rnd.random()
             kind, p = REVERSE, rnd.choice(self.new_reverse if v < 0.06 else self.stamped if v < 0.28 else self.by[REVERSE])
-        elif u < 0.80: kind, p, made = REVERSE, new(), 'new'
-        elif u < 0.89: kind, p, made = REVERSE, rnd.choice(self.lacking), 'old'
+        elif u < 0.82: kind, p, made = REVERSE, rnd.choice(self.new_holos) if self.new_holos and rnd.random() < 0.12 else new(), 'new'
+        elif u < 0.90: kind, p, made = REVERSE, rnd.choice(self.lacking), 'old'
         else:
-            kind = 3 if u < 0.925 else 4 if u < 0.965 else 5
+            kind = 3 if u < 0.93 else 4 if u < 0.965 else 5
             p = rnd.choice(self.by[kind])
         return self.make(np.random.default_rng(rnd.getrandbits(40)), p, kind, made), kind
 
     def make(self, r, p, kind, made):
         image, where = self.load(p), around_artwork(p)
-        if made == 'new' and (r.random() < 0.6 or not self.donors):
+        if made == 'new' and (r.random() < 0.8 or not self.donors):
             image = mirror(r, image, where, p)
         elif made == 'new':
             like = [d for d in self.donors if d[1].pokemon == p.pokemon] or self.donors
@@ -237,15 +266,25 @@ class Examples:
 def main():
     import timm, torch
     ap = argparse.ArgumentParser()
-    ap.add_argument('--catalog', required=True, type=pathlib.Path)
-    ap.add_argument('--images', required=True, type=pathlib.Path)
+    ap.add_argument('--catalog', type=pathlib.Path)
+    ap.add_argument('--images', type=pathlib.Path)
     ap.add_argument('--out', required=True, type=pathlib.Path)
     ap.add_argument('--steps', type=int, default=1500)
     ap.add_argument('--rate', type=float, default=0.0015)
     ap.add_argument('--start', type=pathlib.Path, help='weights of an earlier round')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--blend', nargs='+', metavar='SHARE WEIGHTS', help='no training: the average of earlier rounds that began alike')
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
+    if a.blend:
+        rounds = [(float(share), torch.load(f, map_location='cpu', weights_only=True)) for share, f in zip(a.blend[::2], a.blend[1::2], strict=True)]
+        if abs(sum(share for share, _ in rounds) - 1) > 0.01:
+            raise SystemExit('--blend: the shares must add up to 1')
+        last = rounds[-1][1]
+        torch.save({k: sum(share * w[k] for share, w in rounds) if v.is_floating_point() else v for k, v in last.items()}, a.out / 'finish.pt')
+        return
+    if not (a.catalog and a.images):
+        ap.error('--catalog and --images are needed to train')
     cv2.setNumThreads(1)
     torch.manual_seed(a.seed)
     batch, workers = 48, max(1, (os.cpu_count() or 2) - 1)
