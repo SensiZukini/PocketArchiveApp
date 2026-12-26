@@ -103,6 +103,7 @@ import UIKit
         // Every tab has a page open by now, and all of them follow what changes.
         await step("Another copy, every tab open") { self.context.insert(Holding(cardID: card, variantID: nil)); try? self.context.save() }
         for tab in AppTab.allCases { await step("Back to \(tab.title)", rest: 1.2) { self.model.selectedTab = tab } }
+        await portfolios()
         let language = model.scope
         await step("English only") { self.model.scope = .en }
         await step("Both languages") { self.model.scope = .both }
@@ -113,6 +114,19 @@ import UIKit
             try? FileManager.default.removeItem(at: backup)
         }
         watch.cancel()
+    }
+
+    /// What one does with many cards at once, on the collection's page while every tab has a page open.
+    private func portfolios() async {
+        let some = Array(((try? context.fetch(FetchDescriptor<Holding>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []).filter { $0.portfolioID == nil }.prefix(500))
+        await page("Collection, every tab open", .profile) { self.model.open(.collection) }
+        let made = model.makePortfolio("Many cards", among: [], in: context)
+        await step("\(some.count) copies moved into a portfolio") { self.model.move(some, to: made) }
+        await step("Only that portfolio") { self.model.portfolio = made.id }
+        await step("The portfolio deleted, its cards kept") { self.model.dissolve(made, in: self.context); self.model.portfolio = nil }
+        note("\(some.filter { $0.portfolioID != nil }.count) copies are still in it")
+        await step("The portfolio back") { self.model.made?.undo?() }
+        note("\(some.filter { $0.portfolioID == made.id }.count) copies are in it again")
     }
 
     /// Work behind the pages, timed by itself.

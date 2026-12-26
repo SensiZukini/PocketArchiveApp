@@ -77,9 +77,9 @@ extension AppModel {
     func dissolve(_ p: PortfolioName, in context: ModelContext) {
         guard let shelf = record(p, context) else { return }
         let copies = ((try? context.fetch(FetchDescriptor<Holding>())) ?? []).filter { $0.portfolioID == p.id }, old = BackupService.PortfolioDTO(shelf)
-        for h in copies { h.portfolioID = nil }
-        try? context.save()
+        // Saved once: every page that is open reads the collection again after each time.
         withAnimation { _ = gone.insert(shelf.persistentModelID) }
+        for h in copies { h.portfolioID = nil }
         context.delete(shelf); try? context.save()
         made = Made(text: "Deleted “\(p.name)”. Its cards are still in your collection.") {
             context.insert(old.record)

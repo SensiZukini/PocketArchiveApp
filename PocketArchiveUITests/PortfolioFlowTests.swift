@@ -76,7 +76,8 @@ final class PortfolioFlowTests: DemoCase {
         menu(app, "Rename portfolio"); let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8)); dismissKeyboardTip(app); field.typeText(" cards"); app.alerts.buttons["Save"].tap(); XCTAssertTrue(chip(app, "Vintage cards").waitForExistence(timeout: 8))
         menu(app, "Delete portfolio"); shot(app, "u14-delete", wait: 0.6); pick(app, "Delete it, keep the cards")
-        XCTAssertTrue(wait { !self.chip(app, "Vintage cards").exists }); XCTAssertTrue(wait { self.number(self.figure(app, "your collection")) == all }, "its cards are still in the collection"); shot(app, "u15-deleted", wait: 0.6)
+        let asked = Date()   // a slow Mac without a graphics chip once took nine seconds; how long an optimised app takes is in the walk's log
+        XCTAssertTrue(wait(30) { !self.chip(app, "Vintage cards").exists }, "it is gone from the bar"); print("PORTFOLIO gone after \(Int(Date().timeIntervalSince(asked))) s"); XCTAssertTrue(wait { self.number(self.figure(app, "your collection")) == all }, "its cards are still in the collection"); shot(app, "u15-deleted", wait: 0.6)
         undo.tap(); XCTAssertTrue(chip(app, "Vintage cards").waitForExistence(timeout: 8)); chip(app, "Vintage cards").tap(); XCTAssertTrue(wait { self.number(self.figure(app, "“Vintage cards”")) == vintage }, "with its cards")
 
         // What they are worth, one beside the other.
