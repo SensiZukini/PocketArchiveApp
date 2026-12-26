@@ -1,75 +1,96 @@
+<div align="center">
+
 # Pocket Archive
 
-A native SwiftUI (iOS 17+) archive for collectors of **physical** Pokémon cards in English and Japanese.
-Unofficial fan project. Built entirely by GitHub Actions; no Mac needed.
+**A home for your physical Pokémon cards, on your iPhone.**<br>
+Scan them, plan your binders, and find cards by what's painted on them. English and Japanese, 1996 to today.
 
-The app contains no card images or catalog. Those come in a catalog pack, built on your own computer from data you
-have the right to use and copied to your phone.
+[![Build](https://github.com/SensiZukini/PocketArchiveApp/actions/workflows/build-ipa.yml/badge.svg?branch=main)](https://github.com/SensiZukini/PocketArchiveApp/actions/workflows/build-ipa.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2f6fdb)](LICENSE)
+![iOS 17+](https://img.shields.io/badge/iOS-17%2B-1a1630)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-Swift%205.10-f05138)
 
-## Install the app
+[What it does](#what-it-does) · [Get the app](#get-the-app) · [How it works](#how-it-works) · [Contribute](#contribute)
 
-1. Download `PocketArchive-unsigned.ipa` from the latest `pocket-archive-build-N` release (it is ad-hoc signed; iOS 17 or later).
-2. Sign and install it with your Apple ID using a sideloading tool such as Sideloadly or AltStore (free Apple ID: re-sign every 7 days).
+<img src="docs/images/hero.webp" alt="Five screens of Pocket Archive: binders, a card, the home page, the scanner over a binder page, and the artists" width="100%">
 
-CI installs and launches every build on an iOS simulator and installs a test pack through the app (the `test (checks)` job). That does not cover installing on a real iPhone.
+<sub>Real screenshots. The cards in them are placeholders drawn by a script: this repository contains no card pictures.</sub>
 
-## Build and install the catalog pack (Windows)
+</div>
 
-```powershell
-cd "<Pocket Archiveq>"
-python -I PocketArchiveApp\pipeline\audit.py --root .
-python -I PocketArchiveApp\pipeline\build_catalog.py --root . --out PocketArchiveWork\pack\catalog.sqlite --image-hashes PocketArchiveWork\audit\image_hashes.csv
-python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchiveWork\pack\catalog.sqlite --out PocketArchiveWork\PocketArchive-catalog.papack
-```
+## What it does
 
-That is the plain catalog. For everything the app can show, do these between `build_catalog.py` and `build_pack.py`:
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><img src="docs/images/scan.webp" alt="The scanner with nine cards of a binder page recognized" width="230"><br><b>Scan a card, or a whole page</b><br>Names the exact printing, holo or not, and says when it isn't sure.</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/composer.webp" alt="Two binder pages being designed, with suggestions below" width="230"><br><b>Design binder pages</b><br>Suggestions by color, and inserts to print for what you still need.</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/artwork.webp" alt="Artworks at night in purple" width="230"><br><b>Search the artwork</b><br>Every night scene in purple? By scene, by color, or blind.</td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/images/versions.webp" alt="All versions of one card, from Unlimited to 1st Edition and Shadowless" width="230"><br><b>Know every version</b><br>1st Edition, Shadowless, stamps, foils: counted one by one.</td>
+<td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="The Pokédex with collected Pokémon marked" width="230"><br><b>Fill your Pokédex</b><br>And spot the Pokémon hiding on other cards.</td>
+<td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection sorted by the latest cards" width="230"><br><b>Keep it all in order</b><br>Condition, grades, what you paid, lists. Imports from Collectr.</td>
+</tr>
+</table>
 
-1. **Pictures at 960 px**: `fetch_hf_missing.py --missing <csv of image_id>` (needs `pip install pyarrow`), then `fetch_set_marks.py` for logos and symbols.
-2. **Card text, reprint links, distributions, cameos**: `enrich_catalog.py`. It opens a section only when its data passed its checks.
-3. **What the illustrations show**: `find_artwork.py` finds where the picture sits on every card (about half an hour on 4 cores),
-   `compute_artwork.py pal` measures its colours and `emb` runs the SigLIP 2 vision model on it (over an hour), `scenes.py learn` recognises
-   the scenes from artworks that were looked at one by one, and `build_artwork.py --into` puts scenes, colours and look-alikes into the
-   catalog. The app has a copy of that data for catalogs without it (`PocketArchive/Resources/artwork.sqlite`).
+### What it stands for
 
-Each script's first lines say how to call it. `--part-size 419400000` makes `build_pack.py` write numbered parts instead of one file of about 5 GB.
+- **Your collection stays yours.** There is no account and no tracking. Photos are read on the phone and never leave it. The app goes online
+  only for market prices, and a backup is one readable JSON file.
+- **It never makes things up.** A missing picture stays missing instead of being replaced by a similar one, a price without a source isn't
+  shown, and a scan that isn't certain asks you.
+- **It adapts to you.** Buttons and pictures have VoiceOver labels, pages follow your text size and dark mode, and tests check that words stay
+  readable on colored backgrounds.
 
-To include the card scanner (about 213 MB), first run `pipeline/build_scanner.py` on Linux or macOS (it downloads the pinned CardCorpus
-scanner release, checks every file and converts its models to Core ML), then add `--scanner <its folder>` to both the
-`enrich_catalog.py` and the `build_pack.py` line. Without it the app has no camera button. To have it tell normal, holo and reverse holo
-cards apart, train that model with `pipeline/train_finish.py` first and hand it to `build_scanner.py --finish`. See `docs/SCANNER_RESEARCH.md`.
+## Get the app
 
-For an update, `build_pack.py --since <every part of the pack before>` puts everything that pack lacks into the first parts and
-says how many of them an app with that pack needs; `--only-new` writes just those.
+Pocket Archive isn't on the App Store. You need an iPhone with iOS 17 or later and a computer.
 
-Copy the `.papack` file, or its parts, to the iPhone using any of:
+1. **App.** Download `PocketArchive-unsigned.ipa` from the newest [release](https://github.com/SensiZukini/PocketArchiveApp/releases) named
+   `pocket-archive-build-…` and install it with a sideloading tool such as AltStore or Sideloadly. With a free Apple ID it has to be signed again every 7 days.
+2. **Cards.** The app comes without any. You build a catalog pack on your own computer and copy it to the phone:
+   [how to build and install one](docs/CATALOG_PACK.md).
+3. **Your collection.** Start scanning, or bring it over from Collectr: export it there as a CSV file, then **Profile → Settings → Import from
+   Collectr**. You see what was recognized and where it goes before anything is added.
 
-- **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone tap the file once so it downloads.
-- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install** button, no file picker needed (for a pack older than the installed one it only offers to delete the files).
-- **USB drive** attached to the iPhone.
+Just curious? On a Mac you can [run it in the simulator](CONTRIBUTING.md#run-it) with drawn demo cards, without a pack.
 
-Then in the app: **Profile → Settings (the gear) → Data status → Choose pack files.** You can pick several at once. The import checks free
-space, verifies every file's checksum, resumes if interrupted (choose the same file again), and switches catalogs only
-after everything verifies. No server or account is needed.
+## How it works
 
-A pack in parts can go in one part at a time, in any order; the catalog you have stays in use until the last one is in.
-Start with part 1: it lets the app work out which pictures you already have and which parts you can skip. Once Data
-status says a part is in, its file can be deleted.
+| Part | How |
+|---|---|
+| **App** | SwiftUI and SwiftData, no third-party packages. |
+| **Scanner** | A Swift port of the open [CardCorpus Scanner](https://github.com/cardcorpus/pokemon-card-scanner): a card finder, a DINOv3 image matcher, a number reader, a language classifier and a picker for look-alike printings, all as Core ML on the phone. A sixth model, trained for this app, tells normal, holo and reverse holo apart. |
+| **Catalog** | Read-only SQLite with full-text search in English and Japanese: more than 53,000 cards in 775 sets. A pack is checked file by file and replaces the old one only when everything is right. |
+| **Artwork** | Scenes, colors and look-alikes are worked out ahead of time from the illustration alone, with SigLIP 2 and small classifiers. |
+| **Builds** | GitHub Actions builds, tests and photographs the app. You don't need a Mac to contribute. |
 
-## Bring a collection over from Collectr
+**Measured, not guessed.** On 1,290 public photos of real cards the scanner names the exact printing 97.2% of the time, and the right card is
+among its first five answers 99.5% of the time. [How that was measured, and where it still goes wrong.](docs/SCANNER_RESEARCH.md)
 
-Export your collection in Collectr as a CSV file, then **Profile → Settings → Import from Collectr**, or share the file to Pocket Archive.
-You see which cards were recognized and where each portfolio goes before anything is added. Cards the file doesn't describe well enough are
-asked about, never guessed. Copies you have already are skipped, so a later export can be imported again.
+**Tested.** More than 300 automated tests cover everything from card search to a printed page measured to the millimeter, and walk through whole
+tasks on a simulated iPhone. [What is tested, and what isn't.](TESTING.md)
 
-## Develop
+## Contribute
 
-`project.yml` (XcodeGen) generates the Xcode project in CI. Workflows: **Build unsigned IPA** and
-**Simulator screenshots** (unit + UI tests on a synthetic fixture). Both run on pushes to `main` and on pull requests
-to `main`. Only `main` publishes releases, except that a pull request with the `preview` label publishes a
-`pocket-archive-preview-N` build of its current commit; its screenshots are in the `pr-<number>-screens` release. The slow `scanner` job (the real models inside the app) runs on a pull
-request only when it has the `scanner` label. Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`; Dependabot
-proposes action updates monthly. The IPA's build number is the CI run number (Profile → Settings → Data status → App version).
-Run `sh scripts/install_hooks.sh` once for the pre-push hygiene check.
+Help is very welcome, with or without a Mac, and with or without code. Good places to start:
 
-Docs: [DATA_AUDIT](DATA_AUDIT.md) · [DATA_PROVENANCE](DATA_PROVENANCE.md) · [FEATURE_VERIFICATION](FEATURE_VERIFICATION.md) ·
-[ARCHITECTURE](ARCHITECTURE.md) · [TESTING](TESTING.md) · [LICENSES](LICENSES.md) · [PROGRESS](PROGRESS.md)
+- **Try it on your iPhone** and [report what looks wrong](https://github.com/SensiZukini/PocketArchiveApp/issues/new/choose). Older and smaller phones are tested least.
+- **Help it speak your language.** It knows Japanese cards, but its own words are only in English so far.
+- **Teach it scenes.** The artwork search learns from cards somebody has looked at; more examples make it better.
+- **Use it with VoiceOver** and tell us where it's awkward.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to run and test the app. Please also read the short [code of conduct](CODE_OF_CONDUCT.md).
+
+## More to read
+
+[Architecture](ARCHITECTURE.md) · [The scanner](docs/SCANNER_RESEARCH.md) · [Catalog packs](docs/CATALOG_PACK.md) · [Testing](TESTING.md) ·
+[What was checked, feature by feature](FEATURE_VERIFICATION.md) · [Where the data comes from](DATA_PROVENANCE.md) · [Data audit](DATA_AUDIT.md) · [Progress](PROGRESS.md)
+
+## License and credits
+
+The code is [MIT licensed](LICENSE). Card data comes from [CardCorpus](https://cardcorpus.com) (CC BY 4.0). All other sources and their terms are
+in [LICENSES.md](LICENSES.md).
+
+Pocket Archive is an unofficial fan project. Pokémon is a trademark of Nintendo, Creatures and GAME FREAK, who are not affiliated with it and
+don't endorse it. Card pictures belong to their owners and are not part of this repository or its releases.

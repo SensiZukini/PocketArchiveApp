@@ -4,7 +4,7 @@
 Stdlib only. Streams set files one at a time; one transaction.
 
     # production catalog (stays on your PC; goes into the asset pack)
-    python -I pipeline/build_catalog.py --root "C:/.../Pocket Archiveq" --out ../PocketArchiveWork/pack/catalog.sqlite
+    python -I pipeline/build_catalog.py --root "<your data>" --out ../PocketArchiveWork/pack/catalog.sqlite
     # small synthetic-scope fixture for CI (metadata only, no images, flagged fixture=1)
     python -I pipeline/build_catalog.py --root ... --fixture --out PocketArchive/Resources/Fixture/catalog.sqlite
 

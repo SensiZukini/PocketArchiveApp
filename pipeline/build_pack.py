@@ -9,7 +9,7 @@ The iPhone importer checks free space from total_bytes, verifies each entry's sh
 streaming into a staging folder, can resume from the last verified entry, and only then
 atomically swaps the staging folder in as the active catalog.
 
-    python -I pipeline/build_pack.py --root "C:/.../Pocket Archiveq" --catalog ../PocketArchiveWork/pack/catalog.sqlite \
+    python -I pipeline/build_pack.py --root "<your data>" --catalog ../PocketArchiveWork/pack/catalog.sqlite \
         --out ../PocketArchiveWork/PocketArchive-2026-12-16.papack [--scanner ../PocketArchiveWork/scanner-pack]
 Format v3 is the same file, split: every part is a .papack of its own with format:3, part, parts and pack_total_bytes in
 its manifest and the same catalog_sha256. --part-size writes <out>-NN-of-MM.papack files no larger than that many bytes.

@@ -4,7 +4,7 @@
 
 Done:
 - Local audit, missing-image fill (HF range reads + 38 single fetches), identity cross-check, production catalog
-  and 3.03 GB pack built at `<Pocket Archiveq>/PocketArchiveWork/` (outside git).
+  and 3.03 GB pack built at `<your data>/PocketArchiveWork/` (outside git).
 - App: shell, Explore (search, EN/JA catalogs, set grid, Pokédex, species page, printing explorer, finish guide,
   card-show, about), card detail (variant table, tabs, market searches, compare, report), collection, wishlist,
   lists, Binder Studio (engine + editor + print/PDF), profile/settings/data status/image health/backup, pack importer.

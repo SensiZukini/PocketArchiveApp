@@ -2,7 +2,7 @@
 """Fetch EN/JA set logos and set symbols (single pictures, as the CardCorpus guide asks) into
 pokemon_set_marks/{logo,symbol}/<picture id>.avif. Resumable; verifies each file is AVIF.
 
-    python -I pipeline/fetch_set_marks.py --root "<Pocket Archiveq>"
+    python -I pipeline/fetch_set_marks.py --root "<your data>"
 """
 import argparse, csv, json, pathlib, sys, time, urllib.request
 

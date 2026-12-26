@@ -1,0 +1,72 @@
+# Contributing
+
+Thank you for looking at this. Bug reports, ideas, pictures of a page that looks wrong on your phone, documentation and code are all welcome.
+
+## Before you start
+
+- **A bug or an idea?** [Open an issue](https://github.com/SensiZukini/PocketArchiveApp/issues/new/choose). A screenshot helps more than a long description.
+- **A small fix?** Just send a pull request.
+- **Something bigger?** Please open an issue first, so we can agree on it before you spend an evening on it.
+
+## Run it
+
+You need a Mac with Xcode 16.4 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and Python 3 with Pillow for the demo cards.
+
+```sh
+git clone https://github.com/SensiZukini/PocketArchiveApp.git
+cd PocketArchiveApp
+xcodegen generate                                   # makes PocketArchive.xcodeproj from project.yml
+python3 scripts/make_demo_pack.py --out /tmp/demo   # draws about 1,500 made-up cards, a few seconds
+open PocketArchive.xcodeproj
+```
+
+In Xcode, choose **Product → Scheme → Edit Scheme → Run → Arguments** and add these, then run it on an iPhone simulator:
+
+```
+-demoCatalog /tmp/demo
+-demoCollection
+```
+
+You get a whole app with drawn cards and a made-up collection that is gone when you quit. Add `-demoScan` to try the scanner's screens on
+drawn cards, and `-keepData` to keep what you change. These switches exist only in debug builds.
+
+### Without a Mac
+
+Open a pull request; a draft is fine. GitHub Actions builds the app, runs every test on a simulated iPhone and attaches the screenshots
+to the run, so you can see your change. (For your first pull request, the maintainer has to start it.) The Python parts (`pipeline/`, `scripts/`) run anywhere.
+
+## Test it
+
+```sh
+python3 scripts/check_repo.py                             # nothing private or oversized is tracked
+python3 -m unittest discover -s pipeline -p "test_*.py"   # the data build
+```
+
+The app's own tests run in Xcode with **Product → Test**. [TESTING.md](TESTING.md) says which test covers what, and what no test covers.
+Run `sh scripts/install_hooks.sh` once and the first check runs before every push.
+
+If you fix a bug, please add a test that fails without the fix. If you change a page, look at it in light and dark mode and with large text.
+
+## A few rules
+
+- **No card pictures, logos, card text, model weights or packs** in the repository, not even as test data. They
+  belong to others. Demo pictures are drawn by `scripts/make_demo_pack.py`.
+- **Nothing made up.** The app doesn't show a similar picture in place of a missing one, or a price without its source.
+- **Nobody's collection gets lost.** Saved data only gains fields, each with a default, and older backups must still open.
+- **Nothing leaves the phone** except the request for prices.
+- Words in the app are short and plain.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together.
+
+## How builds work
+
+`project.yml` generates the Xcode project; the project itself isn't in the repository. **Build unsigned IPA** and **Simulator screenshots** run on
+pushes to `main` and on pull requests to it.
+
+- Only `main` publishes builds (`pocket-archive-build-N`). A pull request with the `preview` label publishes `pocket-archive-preview-N` from its
+  current commit, and its screenshots are in the `pr-<number>-screens` release.
+- The slow `scanner` job, with the real models inside the app, runs on a pull request only with the `scanner` label.
+- Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`. Dependabot proposes updates of actions every month.
+- The build number is the run's number: **Profile → Settings → Data status → App version**.
+
+By contributing you agree that your work is published under the project's [MIT license](LICENSE).
