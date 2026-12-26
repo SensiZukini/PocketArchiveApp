@@ -96,6 +96,7 @@ struct ScreenBackground: ViewModifier {
             .scrollContentBackground(.hidden)
             .safeAreaInset(edge: .bottom, spacing: 0) { if barInset > 0 { Color.clear.frame(height: barInset) } }
             .background(theme.paper.ignoresSafeArea())
+            .background { BarKeeper.Finder().accessibilityHidden(true) }
     }
 }
 extension View { func screenBackground() -> some View { modifier(ScreenBackground()) } }

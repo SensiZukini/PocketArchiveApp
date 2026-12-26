@@ -1,0 +1,56 @@
+# For a few days only: finds out when the bar at the top of a page stands too high (PocketArchiveUITests/BarTests.swift). On its own, so
+# that it doesn't have to wait for the tests under way.
+name: Bars
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: bars-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bars:
+    runs-on: macos-15-intel
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-toolchain
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+      - name: Draw the demo catalog
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
+          mkdir -p "$RUNNER_TEMP/sets"
+          for f in eras.json sets/english.json sets/japanese.json; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/sets/$(basename "$f")" \
+              "https://raw.githubusercontent.com/cardcorpus/pokemon-card-dataset/2026-12-16/v1/$f"
+          done
+          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
+      - name: Build
+        run: |
+          set -o pipefail
+          for _ in $(seq 20); do
+            xcodebuild -showdestinations -project PocketArchive.xcodeproj -scheme PocketArchive 2>/dev/null | grep -q "${{ steps.sim.outputs.udid }}" && break
+            echo "Xcode doesn't see the simulator yet"; sleep 10
+          done
+          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule > build.log 2>&1 || { grep -E "error:|BUILD" build.log | sort -u | head -40; exit 1; }
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
+      - name: Bars
+        env:
+          TEST_RUNNER_DEMO_CATALOG: /tmp/demo
+        run: scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Bars.xcresult bars.log -only-testing:PocketArchiveUITests/BarTests
+      - name: Show the pictures on the pull request's screenshot release
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p shots; [ -d Bars.xcresult ] && xcrun xcresulttool export attachments --path Bars.xcresult --output-path shots || true
+          (cd shots && zip -qr ../bar-shots.zip .) || true
+          for f in bar-shots.zip bars.log; do [ -s "$f" ] && gh release upload "pr-${{ github.event.pull_request.number }}-screens" "$f" --clobber || true; done
