@@ -43,7 +43,8 @@ final class PackInstallTests: TourCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
         }
         let profile = app.buttons["tab-profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 30)); profile.tap()
+        // Just after a start the simulator can take a few seconds longer to pass presses on than the page takes to be there.
+        XCTAssertTrue(profile.waitForExistence(timeout: 30)); XCTAssertTrue(wait(30) { profile.isHittable }, "it can be pressed"); profile.tap()
         openDataStatus()
         let install = app.buttons["install-local-parts"]
         XCTAssertTrue(install.waitForExistence(timeout: 10), "the parts are listed as one pack")
