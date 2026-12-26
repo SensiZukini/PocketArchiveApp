@@ -6,14 +6,14 @@ import SwiftData
 struct StatsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.portfolios) private var portfolios
-    @Query private var all: [Holding]
+    @Environment(\.collection) private var records
     @State private var value: CollectionValue?
 
     struct Slice: Identifiable, Equatable { let id: String; let count: Int }
 
     var body: some View {
         let catalog = model.catalog, shown = portfolios[model.portfolio]
-        let holdings = shown == nil ? all : all.filter { $0.portfolioID == shown?.id }
+        let holdings = shown == nil ? records.all : records.all.filter { $0.portfolioID == shown?.id }
         let cards = catalog?.cards(ids: Array(Set(holdings.map(\.cardID)))) ?? []
         let byID = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         PageColumn(light: catalog.flatMap { c in cards.first(where: \.imageExact).map { PageLight.card($0, c, height: 360) } }) {

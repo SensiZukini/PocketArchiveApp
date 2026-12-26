@@ -34,7 +34,7 @@ struct CollectionHome: View {
     @Environment(\.owned) private var mine
     @Environment(\.portfolios) private var portfolios
     @Environment(\.modelContext) private var context
-    @Query(sort: \Holding.updatedAt, order: .reverse) private var all: [Holding]
+    @Environment(\.collection) private var records
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @AppStorage(PortfolioChoice.key) private var addTo = ""
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
@@ -72,7 +72,7 @@ struct CollectionHome: View {
 
     var body: some View {
         let shown = portfolios[model.portfolio], left = model.gone, outside = picking?.goal?.id
-        let holdings = all.filter { h in
+        let holdings = records.all.filter { h in
             (shown == nil || h.portfolioID == shown?.id) && (left.isEmpty || !left.contains(h.persistentModelID)) && (outside == nil || h.portfolioID != outside)
         }
         let key = Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init))
