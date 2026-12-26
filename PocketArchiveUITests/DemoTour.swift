@@ -166,6 +166,7 @@ final class DemoTour: DemoCase {
         seek(app, app.buttons["open-backup"], down: false).tap(); shot(app, "g16-backup", wait: 0.6)
         tap(app, "Create backup file"); XCTAssertTrue(app.buttons["Save or share backup"].waitForExistence(timeout: 20)); shot(app, "g17-backup-written", wait: 0.6)
         tab(app, "pokedex"); tab(app, "profile"); XCTAssertTrue(app.buttons["Create backup file"].waitForExistence(timeout: 8), "a file made earlier isn't offered as if it were new")
+        back(app); seek(app, app.buttons["open-collectr"]).tap(); XCTAssertTrue(app.buttons["collectr-choose"].waitForExistence(timeout: 8)); shot(app, "g18-collectr", wait: 0.6)
     }
 
     /// A year of the museum, its releases by name, the printings of one artwork and all cards of one finish.

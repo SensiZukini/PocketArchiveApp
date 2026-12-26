@@ -8,7 +8,7 @@ final class AuditTests: DemoCase {
         ("Home", []), ("Eras", ["-openRoute", "page:eras"]), ("Set", ["-openSet", "english/scarlet-violet-151"]), ("Card", ["-openCard", "english/scarlet-violet-151/199"]),
         ("Old card", ["-openCard", "english/base-set/4"]), ("Search", ["-openRoute", "search"]), ("Scenes and colors", ["-openRoute", "page:artwork"]), ("Blind gallery", ["-openRoute", "blind:"]),
         ("Pokédex", ["-openRoute", "species:25"]), ("Artists", ["-openRoute", "page:artists"]), ("Collection", ["-openRoute", "collection"]), ("Lists", ["-openRoute", "lists"]),
-        ("Wishlist", ["-openRoute", "wishlist"]), ("Binders", ["-openRoute", "binders"]), ("Museum", ["-openRoute", "page:museum"]), ("Data status", ["-openRoute", "dataStatus"])]
+        ("Wishlist", ["-openRoute", "wishlist"]), ("Binders", ["-openRoute", "binders"]), ("Museum", ["-openRoute", "page:museum"]), ("Data status", ["-openRoute", "dataStatus"]), ("Import", ["-demoImport", DemoCase.export])]
 
     func testUsualText() { audit([]) }
     func testVeryLargeText() { audit(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]) }

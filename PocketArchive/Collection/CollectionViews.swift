@@ -100,6 +100,7 @@ struct CollectionHome: View {
                 if scans { model.scanForCollection() } else { model.open(open ? .search : .dataStatus) }
             }
             if scans { Button("Find a card by name") { model.open(.search) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+            if open { Button("Import from Collectr") { model.open(.collectr) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
         }
     }
 

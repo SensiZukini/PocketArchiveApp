@@ -31,6 +31,10 @@ struct PocketArchiveApp: App {
                     #if DEBUG
                     if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c, pile: model.launch.demoPile) }
                     SpeedTour.start(model, container.mainContext)
+                    if let text = model.launch.demoImport {
+                        let url = FileManager.default.temporaryDirectory.appendingPathComponent("export.csv")
+                        if (try? Data(text.utf8).write(to: url)) != nil { model.takeCollection(url) }
+                    }
                     #endif
                     model.applyLaunchRoutes()
                     // iOS only lists the app under Files → On My iPhone once its Documents folder has something in it.
@@ -39,8 +43,9 @@ struct PocketArchiveApp: App {
                     let words = Data("Move your Pocket Archive .papack file, or all of its numbered parts, into this folder, then open Profile → Settings → Data status in the app and tap Install.\n".utf8)
                     if (try? Data(contentsOf: readme)) != words { try? words.write(to: readme) }
                 }
-                // Tapping a .papack in Files, or Share → Pocket Archive, opens it here.
+                // Tapping a .papack in Files, or Share → Pocket Archive, opens it here. So does a collection exported from Collectr.
                 .onOpenURL { url in
+                    if url.pathExtension.lowercased() == "csv" { model.takeCollection(url) }
                     guard url.pathExtension.lowercased() == "papack" else { return }
                     model.pendingPacks.append(url)
                     model.selectedTab = .profile

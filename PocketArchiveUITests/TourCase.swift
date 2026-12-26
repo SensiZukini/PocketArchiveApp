@@ -84,6 +84,18 @@ class TourCase: XCTestCase {
 class DemoCase: TourCase {
     private(set) var folder = ""
 
+    /// A made-up collection as the Collectr app writes it: two portfolios and a wishlist. The demo collection has the Mewtwo.
+    static let export: String = {
+        func line(_ portfolio: String, _ set: String, _ name: String, _ number: String, _ variance: String, _ count: Int = 1) -> String {
+            "\(portfolio),Pokemon,\(set),\(name),\(number),,\(variance),Ungraded,Near Mint,0,\(count),1,0,false,2026-01-05,"
+        }
+        return ["Portfolio Name,Category,Set,Product Name,Card Number,Rarity,Variance,Grade,Card Condition,Average Cost Paid,Quantity,Market Price (As of 2026-01-31),Price Override,Watchlist,Date Added,Notes",
+                line("My cards", "SV: 151", "Bulbasaur", "001/165", "Reverse Holofoil", 2), line("My cards", "Pokemon 151", "Bulbasaur (JP)", "001/165", "Normal"),
+                line("My cards", "Base Set", "Mewtwo", "010/102", "Holofoil"), line("My cards", "Some promos", "Charizard", "", "Holofoil"),
+                line("My cards", "Gem Pack", "Pikachu (CN)", "01/15", "Holofoil"), line("Trades", "Base Set", "Weedle", "069/102", "Normal"),
+                line("Wishlist", "Base Set", "Blastoise", "002/102", "Holofoil")].joined(separator: "\n")
+    }()
+
     override func setUpWithError() throws {
         continueAfterFailure = true
         guard let f = ProcessInfo.processInfo.environment["DEMO_CATALOG"], !f.isEmpty else { throw XCTSkip("DEMO_CATALOG is not set") }

@@ -55,6 +55,12 @@ A pack in parts can go in one part at a time, in any order; the catalog you have
 Start with part 1: it lets the app work out which pictures you already have and which parts you can skip. Once Data
 status says a part is in, its file can be deleted.
 
+## Bring a collection over from Collectr
+
+Export your collection in Collectr as a CSV file, then **Profile → Settings → Import from Collectr**, or share the file to Pocket Archive.
+You see which cards were recognized and where each portfolio goes before anything is added. Cards the file doesn't describe well enough are
+asked about, never guessed. Copies you have already are skipped, so a later export can be imported again.
+
 ## Develop
 
 `project.yml` (XcodeGen) generates the Xcode project in CI. Workflows: **Build unsigned IPA** and

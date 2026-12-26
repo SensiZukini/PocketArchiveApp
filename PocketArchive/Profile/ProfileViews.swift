@@ -250,6 +250,9 @@ struct SettingsView: View {
                     RowDivider()
                     NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }
                         .buttonStyle(.plain).accessibilityIdentifier("open-backup")
+                    RowDivider()
+                    NavigationLink(value: Screen.collectr) { RowLabel(title: "Import from Collectr", detail: "Bring your collection and wishlist over", symbol: "square.and.arrow.down.fill", energy: .psychic) }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-collectr")
                     if app.catalog != nil {
                         RowDivider()
                         NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill", energy: .grass) }.buttonStyle(.plain)

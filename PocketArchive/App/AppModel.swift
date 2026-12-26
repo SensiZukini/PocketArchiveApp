@@ -15,6 +15,7 @@ struct LaunchOptions {
     var demoScan = false          // the scanner on drawn cards, with a stand-in for the camera and the models
     var keepData = false          // a demo run that writes to the simulator's real store, to see that it's all there next time
     var demoPile = false          // as much as someone may have after many years, on top of the demo collection
+    var demoImport: String?       // the text of a made-up Collectr export, taken in like a file shared to the app
     var speedTour: String?        // the file `SpeedTour` writes to
     let began = Date()            // about when the app's own code began
     #endif
@@ -45,6 +46,7 @@ struct LaunchOptions {
         o.demoScan = args.contains("-demoScan")
         o.keepData = args.contains("-keepData")
         o.demoPile = args.contains("-demoPile")
+        o.demoImport = value(after: "-demoImport")
         o.speedTour = value(after: "-speedTour")
         #endif
         return o
@@ -57,6 +59,7 @@ final class AppModel {
     var gates: FeatureGates = .closed
     var catalogError: String?
     var pendingPacks: [URL] = []   // packs handed over by Files / Share; Data status imports them in turn
+    var waitingImport: URL?        // a collection from Collectr handed over the same way; its page reads it
     let installer = PackInstaller()
     var selectedTab: AppTab = .explore
     var isScanning = false         // the scanner covers the whole screen, whatever tab it was opened from
@@ -145,6 +148,13 @@ final class AppModel {
         bindersPath = NavigationPath([Screen.binder(binder)])
     }
     struct PageTurn: Equatable { let binder: UUID, page: Int }
+
+    /// A collection exported from Collectr that was opened with the app or shared to it.
+    func takeCollection(_ file: URL) {
+        waitingImport = file; isScanning = false
+        selectedTab = .profile
+        profilePath = NavigationPath([Screen.collectr])
+    }
 
     /// Opens a page on the tab the user is looking at.
     func open(_ route: Route) { push(route) }

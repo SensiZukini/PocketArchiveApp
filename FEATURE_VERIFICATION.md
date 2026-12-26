@@ -36,6 +36,7 @@ is closed, its tab, Home row, binder template, list type and deep-link route are
 | Binder editor UI (drag + tap-to-place, context menu, legend) | Yes | `BinderFlowTests` through the app; screenshots |
 | Print / PDF at actual size, split / larger paper / bannered scaled overview, packing, checklist, calibration page; nothing is shrunk unless asked, and then it says so | Yes | `PrintPlannerTests`; `PrintPDFTests` measure pockets, cut marks and the calibration page in the finished PDF (within 0.15 mm). **Not printed on paper** |
 | Lists (manual, species, illustrator, language, master set): add many cards at once, their order by hand or sorted, a spread or a binder made of them | Yes | `WishTests`; `ListFlowTests.testAList` |
+| Import of a Collectr export (review first, nothing doubled, can be taken back) | Yes | `CollectrTests`; from file to collection: `ListFlowTests.testAnImportFromCollectr` |
 | Backup export / restore (pre-restore backup first) | Yes | `BackupTests`: everything comes back, and files of older builds are still read |
 | Asset-pack import (free space, per-file sha256, resume, atomic swap) | Yes | `PackFormatTests`, `PackInstallTests` (through the app) and Python round trip. The owner updated their iPhone with parts of the 2026-12-24 pack through preview 42 |
 | Packs in parts (any order, reuse of pictures already installed, damaged part, discard, no second pack over a half-installed one) | Yes | `PackPartsTests`, and `PackInstallTests` through the app on a simulator |

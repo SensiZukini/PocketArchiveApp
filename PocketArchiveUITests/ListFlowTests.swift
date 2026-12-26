@@ -130,6 +130,31 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["wish-menu"].waitForExistence(timeout: 8), "back on the wishlist"); XCTAssertTrue(wait { row.count == 0 }, "and it's gone")
     }
 
+    // MARK: From Collectr
+
+    /// A made-up export: what is recognized, the one card that has to be chosen, adding it all, and taking it back.
+    func testAnImportFromCollectr() {
+        let app = launch(["-demoImport", Self.export])
+        let found = any(app, "collectr-found"), add = app.buttons["collectr-add"]
+        XCTAssertTrue(found.waitForExistence(timeout: 30)); XCTAssertTrue(found.label.contains("5 of 7"), found.label)
+        XCTAssertEqual(add.label, "Add 4 cards and 1 wish", "the Mewtwo is in the collection already"); shot(app, "t12-import", wait: 0.8)
+
+        // One of them has no number: it is asked about, not guessed.
+        press(add); press(app.buttons["Look first"].firstMatch)
+        let option = app.buttons["collectr-option"].firstMatch, confirm = app.buttons["collectr-confirm"]
+        XCTAssertTrue(option.waitForExistence(timeout: 8)); XCTAssertFalse(confirm.exists, "nothing is chosen for you"); shot(app, "t13-which-card", wait: 0.8)
+        option.tap(); XCTAssertTrue(confirm.waitForExistence(timeout: 5)); shot(app, "t14-chosen", wait: 0.8)
+        confirm.tap(); XCTAssertTrue(wait { !option.exists && found.label.contains("6 of 7") }, found.label); XCTAssertEqual(add.label, "Add 5 cards and 1 wish"); settle()
+        for i in 1...3 { app.swipeUp(velocity: 700); shot(app, "t15-import-\(i)", wait: 0.6) }
+
+        press(add); XCTAssertTrue(any(app, "collectr-done").waitForExistence(timeout: 10)); shot(app, "t16-import-done", wait: 0.8)
+        tap(app, "collectr-undo"); XCTAssertTrue(add.waitForExistence(timeout: 8)); XCTAssertTrue(wait { add.label == "Add 5 cards and 1 wish" }, "all of it was taken back: \(add.label)"); settle()
+        press(add); tap(app, "See my collection"); XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 8)); shot(app, "t17-imported", wait: 0.8)
+
+        // From the start: nothing is new any more, and the list has its card.
+        openLists(app); XCTAssertTrue(seek(app, contains(app, "Trades")).exists)
+    }
+
     // MARK: Taken out behind its own page
 
     /// From a wish or a copy one can go to its card, and take it out there. The page left behind must not outlive its record.
