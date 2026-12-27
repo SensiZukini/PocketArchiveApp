@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs tests in a simulator with xcodebuild.   usage: ui_tests.sh <simulator udid> <result bundle> <log> [xcodebuild option...]
 # Now and then a simulator hangs on a hosted Mac, and xcodebuild waits for it for ever without beginning a single test. When no
-# test has begun after ten minutes, the simulator is started afresh and the same tests run, once more. Tests that have begun are
+# test has begun after ten minutes, the simulator is started afresh and the same tests run, once more. They also run once more when
+# Xcode gives up before the first test, because a busy simulator didn't answer it in time. Tests that have begun are
 # never cut short and never repeated, so a failure stays a failure. KEEP_APP=1 leaves the installed app and its files as they are.
 # STANDSTILLS=<folder> keeps there what the app is doing whenever a test has had nothing to report for 45 seconds. When tests fail,
 # the app's crash reports are kept there too, and shown.
@@ -52,6 +53,10 @@ if ! begun && kill -0 "$TESTS" 2>/dev/null; then
   [ -n "$KEEP_APP" ] || limit 120 xcrun simctl erase "$UDID"
   limit 120 xcrun simctl boot "$UDID"
   limit 600 xcrun simctl bootstatus "$UDID" -b
+  run "$@"
+elif ! begun && tail -c "+$FROM" "$LOG" | grep -q "failed to initialize for UI testing"; then
+  echo "::warning::The simulator didn't answer Xcode in time, so no test has begun. Trying once more."
+  kill "$SHOW" 2>/dev/null; wait "$TESTS" "$SHOW" 2>/dev/null
   run "$@"
 fi
 wait "$TESTS"; STATUS=$?

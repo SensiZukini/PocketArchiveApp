@@ -40,7 +40,7 @@
 
 Tests fail the workflow. The app is built once and the demo catalog drawn once for all parts; which parts a push runs is in
 [CONTRIBUTING.md](CONTRIBUTING.md#how-builds-work). Logs and screenshots are uploaded even on failure. `scripts/ui_tests.sh` starts them; when a simulator
-hangs before the first test, it restarts it once; when a test has nothing to report for 45 seconds, it keeps what the app was doing (`standstill-….txt`, with the pictures). The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
+hangs or does not answer before the first test, it tries once more, and never after a test has begun; when a test has nothing to report for 45 seconds, it keeps what the app was doing (`standstill-….txt`, with the pictures). The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
 
 ## What is NOT tested
 
