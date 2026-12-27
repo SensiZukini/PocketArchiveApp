@@ -43,7 +43,7 @@ jobs:
             echo "Xcode doesn't see the simulator yet"; sleep 10
           done
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
-          scripts/settle.sh 600
+          scripts/settle.sh 240
 
       # 1. Installs the app like a fresh device, launches it, then installs a catalog pack through the app's own
       #    Data status screen. First, while the simulator is still untouched. Real-iPhone signing is not covered.
