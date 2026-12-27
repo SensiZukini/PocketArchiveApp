@@ -2,7 +2,7 @@
 
 | Layer | Where | Runs on |
 |---|---|---|
-| Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (macOS) |
+| Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (Linux) |
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
 | Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
 | Finding cards: words in any order and spelling, by name, set, set code and number, the best answers first; names in every other list | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
@@ -34,10 +34,12 @@
 | Pages open at their top, stay there while their rows change, and are where they were left after opening something or another tab (to one point, on nine pages; a search also keeps its words and no keyboard comes up) | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |
 | Whole tasks: the blind gallery, browsing by scene and color, the card page, coming back to a page, dark mode, large text | `PocketArchiveUITests/ArtworkFlowTests.swift` | iOS Simulator (CI part `artwork`) |
 | The zoom viewer: as close as it goes, again and again, other cards, closing and reopening, while the screen is recorded | `PocketArchiveUITests/ViewerTests.swift`, `docs/VIEWER.md` | iOS Simulator (CI part `artwork`) |
+| What a push runs, and which releases stay | `pipeline/test_ci.py` | CI (Linux) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
-Tests fail the workflow. Logs and screenshots are uploaded even on failure. `scripts/ui_tests.sh` starts them; when a simulator
+Tests fail the workflow. The app is built once and the demo catalog drawn once for all parts; which parts a push runs is in
+[CONTRIBUTING.md](CONTRIBUTING.md#how-builds-work). Logs and screenshots are uploaded even on failure. `scripts/ui_tests.sh` starts them; when a simulator
 hangs before the first test, it restarts it once; when a test has nothing to report for 45 seconds, it keeps what the app was doing (`standstill-….txt`, with the pictures). The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
 
 ## What is NOT tested

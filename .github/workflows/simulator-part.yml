@@ -1,0 +1,187 @@
+name: One part of the simulator tests
+# Called by screenshots.yml, with the app already built and the demo catalog already drawn.
+on:
+  workflow_call:
+    inputs:
+      part: {type: string, required: true}
+      app: {type: string, required: true}   # the artifact with the built app
+permissions:
+  contents: write
+jobs:
+  test:
+    # "checks" runs every test on the bundled fixture, "photos" photographs every page on the demo catalog, "lists", "binders" and
+    # "artwork" go through whole tasks there, and "walk" has the app go through its pages with a catalog of full size, and Apple's
+    # accessibility audit look at them. A failing step doesn't stop the next one, and the last one reports them all.
+    # Intel, because the arm64 Macs were short of capacity for hours at a time. Slower, but it runs.
+    name: test
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    env:
+      SHOTS: ${{ fromJSON('{"checks":"screenshots","lists":"list-shots","photos":"demo-shots","binders":"binder-shots","artwork":"artwork-shots","walk":"walk-shots"}')[inputs.part] }}
+      LOG: ${{ fromJSON('{"checks":"test","lists":"lists","photos":"demo","binders":"binders","artwork":"artwork","walk":"walk"}')[inputs.part] }}.log
+      STANDSTILLS: ${{ fromJSON('{"checks":"screenshots","lists":"list-shots","photos":"demo-shots","binders":"binder-shots","artwork":"artwork-shots","walk":"walk-shots"}')[inputs.part] }}   # where scripts/ui_tests.sh keeps what an app that stands still was doing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-toolchain
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+      - uses: actions/download-artifact@v8
+        with: {name: "${{ inputs.app }}", path: "${{ runner.temp }}/ready"}
+      - uses: actions/download-artifact@v8
+        with: {name: demo-catalog, path: "${{ runner.temp }}/ready"}
+      - name: Unpack them and wait for the simulator
+        run: |
+          tar xzf "$RUNNER_TEMP/ready/products.tgz"
+          tar xzf "$RUNNER_TEMP/ready/demo.tgz" -C /tmp
+          # On a busy machine it can take minutes before Xcode sees the simulator, and tests before that fail.
+          for _ in $(seq 20); do
+            xcodebuild -showdestinations -project PocketArchive.xcodeproj -scheme PocketArchive 2>/dev/null | grep -q "${{ steps.sim.outputs.udid }}" && break
+            echo "Xcode doesn't see the simulator yet"; sleep 10
+          done
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}"
+
+      # 1. Installs the app like a fresh device, launches it, then installs a catalog pack through the app's own
+      #    Data status screen. First, while the simulator is still untouched. Real-iPhone signing is not covered.
+      - name: Install and launch on a fresh simulator
+        id: install
+        if: inputs.part == 'checks'
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
+          xcrun simctl launch "$UDID" app.pocketarchive.ios
+          sleep 8
+          xcrun simctl spawn "$UDID" launchctl list | grep -q app.pocketarchive.ios || { echo "app not running after launch"; exit 1; }
+          mkdir -p screenshots && xcrun simctl io "$UDID" screenshot screenshots/00-fresh-launch.png
+          xcrun simctl terminate "$UDID" app.pocketarchive.ios
+          # A whole pack and a newer one in parts, made from the fixture. CI-only, never published.
+          python3 scripts/make_ci_packs.py --out /tmp/cipack
+          DATA=$(xcrun simctl get_app_container "$UDID" app.pocketarchive.ios data)
+          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-whole.papack /tmp/cipack/ci-parts-01-of-03.papack /tmp/cipack/ci-parts-03-of-03.papack "$DATA/Documents/"
+          ls -l "$DATA/Documents"
+      - name: Draw the home page once before the tests
+        # The first time a brand-new Intel simulator draws a full home page it can stand still for a minute, and a UI test
+        # gives up on an app that doesn't answer for 30 seconds. What the app was doing meanwhile is kept with the pictures,
+        # and so is what it said last if it stopped altogether.
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 6   # it only warms up; a simulator that hangs here must not hold up the tests
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          OUT=${{ env.SHOTS }}
+          mkdir -p "$OUT"
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
+          PID=$(xcrun simctl launch --stderr="$PWD/$OUT/first-draw-errors.txt" "$UDID" app.pocketarchive.ios -demoCatalog ${{ inputs.part == 'checks' && '/tmp/cipack/whole' || '/tmp/demo' }} | awk '{print $2}')
+          sudo sample "$PID" 60 20 -mayDie -file "$PWD/$OUT/first-draw.txt" > /dev/null || true
+          sudo chmod a+r "$OUT/first-draw.txt"
+          xcrun simctl io "$UDID" screenshot "$OUT/00-first-draw.png"
+          if kill -0 "$PID" 2>/dev/null; then
+            xcrun simctl terminate "$UDID" app.pocketarchive.ios
+          else
+            echo "::error::The app stopped while it drew its first page."
+            tail -20 "$OUT/first-draw-errors.txt" || true
+            python3 scripts/crash_reports.py "$OUT" 5
+          fi
+      - name: Walk through the app with a catalog and a collection of full size
+        # On the optimised build. What it prints is for a person to read; it only fails when the app doesn't get to the end.
+        id: speed
+        if: ${{ !cancelled() && inputs.part == 'walk' }}
+        timeout-minutes: 25
+        run: |
+          scripts/speed_tour.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/PocketArchive.app /tmp/demo /tmp/big \
+            ${{ env.SHOTS }} 2>&1 | tee speed.log
+          exit "${PIPESTATUS[0]}"
+      - name: Install a pack through the app (UI test, production mode)
+        id: pack
+        if: inputs.part == 'checks'
+        run: |
+          set -o pipefail
+          # The parts test asks for the missing part by writing this file. The app's folder is looked up then, not now:
+          # xcodebuild installs the app again, which can move it.
+          ( for _ in $(seq 1200); do
+              [ -e /tmp/cipack/want-part-2 ] && cp /tmp/cipack/ci-parts-02-of-03.papack \
+                "$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)/Documents/" && break
+              sleep 1
+            done ) > part-2.log 2>&1 &
+          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
+          TEST_RUNNER_PACK_INSTALL_TEST=1 KEEP_APP=1 scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Install.xcresult install-test.log \
+            -only-testing:PocketArchiveUITests/PackInstallTests
+          grep -q "Executed 2 tests, with 0 failures" install-test.log || { echo "pack install tests did not run and pass"; exit 1; }
+
+      # 2. Unit and UI tests on the bundled fixture catalog.
+      - name: Unit + UI tests
+        id: tests
+        if: ${{ !cancelled() && inputs.part == 'checks' }}
+        run: scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" TestResults.xcresult test.log
+
+      # 3. The same app on the demo catalog: every page photographed, or whole tasks from the first tap to the result.
+      - name: Tests on the demo catalog
+        id: demo
+        if: ${{ !cancelled() && inputs.part != 'checks' }}
+        env:
+          TEST_RUNNER_DEMO_CATALOG: /tmp/demo
+        run: |
+          case "${{ inputs.part }}" in
+            photos) TESTS="DemoTour" ;;
+            lists) TESTS="ListFlowTests PortfolioFlowTests" ;;
+            binders) TESTS="BinderFlowTests" ;;
+            artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
+            walk) TESTS="AuditTests" ;;
+          esac
+          scripts/ui_tests.sh "${{ steps.sim.outputs.udid }}" Demo.xcresult ${{ env.LOG }} \
+            $(for t in $TESTS; do echo "-only-testing:PocketArchiveUITests/$t"; done)
+
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p ${{ env.SHOTS }}
+          for r in Install:install TestResults: Demo:; do
+            [ -d "${r%%:*}.xcresult" ] && xcrun xcresulttool export attachments --path "${r%%:*}.xcresult" --output-path "${{ env.SHOTS }}/${r#*:}" || true
+          done
+          touch ${{ env.LOG }}
+          [ "${{ inputs.part }}" = checks ] && cat install-test.log part-2.log >> test.log || true
+          grep -E "Executed [0-9]+ tests?" ${{ env.LOG }} | tail -6 || true
+          (cd ${{ env.SHOTS }} && zip -qr ../${{ env.SHOTS }}.zip .) || true
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-and-logs-${{ inputs.part }}
+          path: |
+            ${{ env.SHOTS }}.zip
+            ${{ env.LOG }}
+          retention-days: 14
+      - name: Show the pictures on a release
+        # One release for each open pull request and one for main, replaced by every run. A PR from a fork has a read-only token, so it is skipped.
+        if: always() && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          TAG=${PR:+pr-$PR-screens}; TAG=${TAG:-main-screens}
+          FROM=${PR:+pull request #$PR}; FROM=${FROM:-main}
+          NOTES="Simulator only, from $FROM at $HEAD. Demo pictures are generated: not real cards. Replaced by every run; a run of some parts leaves the others' pictures."
+          gh release create "$TAG" --target "$HEAD" --prerelease --title "Screenshots of $FROM" --notes "$NOTES" 2>/dev/null \
+            || gh release edit "$TAG" --notes "$NOTES"
+          for f in ${{ env.SHOTS }}.zip ${{ env.LOG }}; do
+            if [ -s "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi
+          done
+      - name: Result of every part
+        if: always()
+        run: |
+          case "${{ inputs.part }}" in
+            walk)
+              echo "With a full catalog: ${{ steps.speed.outcome }}"
+              echo "Accessibility audit: ${{ steps.demo.outcome }}"
+              [ "${{ steps.speed.outcome }} ${{ steps.demo.outcome }}" = "success success" ] ;;
+            photos|lists|binders|artwork) echo "On the demo catalog: ${{ steps.demo.outcome }}"; [ "${{ steps.demo.outcome }}" = success ] ;;
+            *)
+              echo "Install and launch: ${{ steps.install.outcome }}"
+              echo "Pack through the app: ${{ steps.pack.outcome }}"
+              echo "Unit + UI tests: ${{ steps.tests.outcome }}"
+              [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ] ;;
+          esac
