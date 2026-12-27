@@ -1,7 +1,7 @@
 name: Build unsigned IPA
 on:
   push:
-    branches: [main, claude/dazzling-curie-1680mi]   # temporary: to try this out
+    branches: [main]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, labeled]   # adding the "preview" label publishes the current commit
