@@ -1,7 +1,7 @@
 name: Simulator screenshots
 on:
   push:
-    branches: [main]
+    branches: [main, claude/dazzling-curie-1680mi]   # temporary: to try this out
   pull_request:
     branches: [main]
   workflow_dispatch:
