@@ -1,7 +1,7 @@
 name: Simulator screenshots
 on:
   push:
-    branches: [main, claude/dazzling-curie-1680mi]   # temporary: to try this out
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -32,8 +32,8 @@ jobs:
         id: parts
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: workflow_dispatch   # temporary: only what has to be tried again
-          PARTS: lists
+          EVENT: ${{ github.event_name }}
+          PARTS: ${{ inputs.parts }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           MESSAGE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD" --jq .commit.message)
