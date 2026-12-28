@@ -75,8 +75,8 @@ pushes to `main` and on pull requests to it.
   | `[skip ci]` | Nothing. For documentation only. |
 
 - After a failure that has nothing to do with the change, run only the failed jobs again; the app isn't built again for that.
-- The slow `scanner` job, with the real models inside the app, runs on a pull request only with the `scanner` label. On macOS 26 it runs only by hand: Apple's
-  Core ML crashes there.
+- The slow `scanner` job, with the real models inside the app, runs on a pull request only with the `scanner` label, and there
+  on an Intel Mac alone. `main` adds an arm64 one. On macOS 26 it runs only by hand: Apple's Core ML crashes there.
 - Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`. Dependabot proposes updates of actions every month.
 - The build number is the run's number: **Profile → Settings → Data status → App version**.
 

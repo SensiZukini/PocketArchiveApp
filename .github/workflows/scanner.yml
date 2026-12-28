@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   due:
-    # The scanner check takes four Macs for most of an hour, so it runs only for scanner files that have neither passed yet nor
+    # The scanner check takes up to four Macs for most of an hour, so it runs only for scanner files that have neither passed yet nor
     # are being checked by an earlier run, and on a pull request only with the "scanner" label.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scanner')
     runs-on: ubuntu-latest
@@ -40,8 +40,9 @@ jobs:
                        for name in ask(f'runs/{run}/jobs', '.jobs[]|select(.status!="completed")|.name')]
           due = [{'mac': mac, **kind} for mac, kind in (('macos-15-intel', intel), ('macos-15', arm), ('macos-26-intel', intel), ('macos-26', arm))
                  # Apple's Core ML crashes on the processors of macOS 26 in the live test, whatever the app does (docs/SCANNER_RESEARCH.md),
-                 # so those two Macs only try it when somebody starts the check by hand.
-                 if (not mac.startswith('macos-26') or os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch')
+                 # so those two Macs only try it when somebody starts the check by hand. A pull request waits for the first Mac alone:
+                 # there is often no arm64 one free, and a job without a Mac counts as failed.
+                 if os.environ['GITHUB_EVENT_NAME'] in {'macos-15-intel': ('pull_request', 'push', 'workflow_dispatch'), 'macos-15': ('push', 'workflow_dispatch')}.get(mac, ('workflow_dispatch',))
                  and f'scanner-passed-{mac}-{files}' not in passed and f'scanner ({mac}, {files})' not in under_way]
           print('files=' + files)
           print('macs=' + json.dumps(due))
