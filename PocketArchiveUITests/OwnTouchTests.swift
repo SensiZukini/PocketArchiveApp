@@ -24,8 +24,7 @@ final class OwnTouchTests: DemoCase {
     func testACoverOfYourOwn() {
         let app = launch()
         tab(app, "binders")
-        let first = app.buttons.matching(identifier: "open-binder").firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 10)); first.press(forDuration: 1.2)
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Options for '")).firstMatch, timeout: 10)
         press(app.buttons["Cover and sticker…"]); XCTAssertTrue(app.buttons["cover-done"].waitForExistence(timeout: 8))
         tap(app, "Dragon"); let star = app.buttons["Star"].firstMatch; reach(app, star).tap()
         XCTAssertTrue(wait { star.isSelected }); shot(app, "o08-cover", wait: 0.6)
@@ -35,7 +34,7 @@ final class OwnTouchTests: DemoCase {
     func testAMemoryOfACopy() {
         let app = launch()
         any(app, "home-latest").tap(); settle()
-        let copy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'NM' OR label CONTAINS 'PSA'")).firstMatch
+        let copy = app.buttons.matching(identifier: "copy-row").firstMatch
         seek(app, copy).tap()
         let line = any(app, "copy-memory")
         seek(app, line).tap(); dismissKeyboardTip(app); line.typeText("Traded at the market"); shot(app, "o10-memory", wait: 0.6)
