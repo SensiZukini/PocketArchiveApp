@@ -5,9 +5,9 @@ import SQLite3
 ///
 /// The main thread has a connection of its own, so a page being drawn never waits for a long question asked in the background.
 final class SQLiteDB: @unchecked Sendable {
-    private let main: Connection, others: Connection
+    private let main: SQLiteConnection, others: SQLiteConnection
 
-    init(readOnly url: URL) throws { main = try Connection(url); others = try Connection(url) }
+    init(readOnly url: URL) throws { main = try SQLiteConnection(url); others = try SQLiteConnection(url) }
 
     /// Lets the tables of a second file answer in the same queries. A name that both files have means the first one's.
     func attach(_ url: URL, as name: String) throws {
@@ -37,7 +37,7 @@ final class SQLiteDB: @unchecked Sendable {
     }
 }
 
-private final class Connection {
+private final class SQLiteConnection {
     private var handle: OpaquePointer?
     private let lock = NSLock()
 
