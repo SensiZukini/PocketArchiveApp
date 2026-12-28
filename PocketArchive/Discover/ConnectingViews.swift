@@ -57,7 +57,7 @@ struct LaidCards: View {
 
     var body: some View {
         let group = connected.group, legend = group.section == .legend || group.section == .vunion
-        let rows = most == nil || group.laid ? connected.rows : Self.arranged(connected.cards, most: most ?? 6)
+        let rows = group.laid ? connected.rows : Self.arranged(connected.cards, most: most ?? connected.cards.count)
         let crops = whole || legend ? [:] : self.crops(rows.flatMap { $0 }, all: group.joined)
         let touch = group.joined && (legend || whole || !crops.isEmpty)
         let plan = LaidPlan(shapes: rows.map { row in row.map { crops[$0.id]?.aspect ?? 63.0 / 88 } }, gap: touch ? 0 : 0.014)
@@ -110,7 +110,7 @@ struct ConnectionTile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Lettering(connected.group.title, .row).lineLimit(2, reservesSpace: height != nil).multilineTextAlignment(.leading)
                 HStack(spacing: 6) {
-                    Text("\(connected.group.section.single) · \(cardCount(n))").foregroundStyle(.quiet)
+                    Text(have > 0 ? connected.group.section.single : "\(connected.group.section.single) · \(cardCount(n))").foregroundStyle(.quiet)
                     Spacer(minLength: 0)
                     if have > 0 { Label("\(have) of \(n)", systemImage: "checkmark.circle.fill").foregroundStyle(theme.goldText).labelStyle(.titleAndIcon).fixedSize() }
                 }

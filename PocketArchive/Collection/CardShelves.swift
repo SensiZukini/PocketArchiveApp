@@ -36,7 +36,7 @@ extension CatalogStore {
         return out
     }
 
-    /// Cards on shelves, the fullest first; years with the latest first. On each they stay in the order they come in.
+    /// Cards on shelves, the fullest first, cards without a Pokémon last; years with the latest first. On each they stay in the order they come in.
     func shelves(_ cards: [Card], by kind: ShelfKind) -> [CardShelf] {
         var order: [String] = [], names: [String: String] = [:], on: [String: [Card]] = [:]
         func put(_ c: Card, _ key: String, _ name: @autoclosure () -> String) {
@@ -63,6 +63,10 @@ extension CatalogStore {
         }
         let out = order.map { CardShelf(kind: kind, key: $0, title: names[$0] ?? $0, cards: on[$0] ?? [], total: kind == .set ? cardCount(set: $0) : nil) }
         if kind == .year { return out.sorted { $0.key > $1.key } }
-        return out.sorted { ($0.cards.count, $1.title) > ($1.cards.count, $0.title) }
+        let last: Set = ["trainer", "energy", "other", ""]
+        return out.sorted { a, b in
+            if last.contains(a.key) != last.contains(b.key) { return last.contains(b.key) }
+            return a.cards.count == b.cards.count ? a.title < b.title : a.cards.count > b.cards.count
+        }
     }
 }

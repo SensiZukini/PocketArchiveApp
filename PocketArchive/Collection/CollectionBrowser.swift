@@ -96,7 +96,7 @@ struct CardStage: View {
             caption(now)
             if owned.count > 3 { strip(now.id) }
         }
-        .background(alignment: .top) { Color.clear.frame(height: 0).padding(.horizontal, -Metrics.margin).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 } }
+        .background(alignment: .top) { Color.clear.frame(height: 0).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }.padding(.horizontal, -Metrics.margin) }
         .sensoryFeedback(.selection, trigger: now.id)
         .task(id: now.id) {
             try? await Task.sleep(for: .milliseconds(250))   // not for every card that flies past

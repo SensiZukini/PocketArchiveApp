@@ -31,6 +31,15 @@ final class ConnectionTests: XCTestCase {
         XCTAssertNil(s.connection("nothing"))
     }
 
+    /// The pictures of two buttons on Home stayed away: an answer that wasn't there yet was taken for "no card".
+    func testAnAnswerThatMayBeNothingIsLookedUp() throws {
+        let s = try store(); var asked = 0
+        for _ in 0..<2 { let card: Card? = s.once("test card") { asked += 1; return s.card("english/base-set/4") }; XCTAssertEqual(card?.id, "english/base-set/4") }
+        XCTAssertEqual(asked, 1, "and kept")
+        for _ in 0..<2 { let none: Card? = s.once("test none") { asked += 1; return nil }; XCTAssertNil(none) }
+        XCTAssertEqual(asked, 2)
+    }
+
     func testACardKnowsItsGroups() throws {
         let s = try store()
         XCTAssertEqual(s.connections(with: try XCTUnwrap(s.card("english/scarlet-violet-151/104"))).map(\.id), ["N142"])

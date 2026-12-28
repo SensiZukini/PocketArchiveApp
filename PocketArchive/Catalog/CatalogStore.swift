@@ -27,8 +27,9 @@ final class CatalogStore: @unchecked Sendable {
     private var kept: [String: Any] = [:]
     /// An open catalog never changes, so the answer to a query over all of its cards is worked out once.
     func once<T>(_ key: String, _ make: () -> T) -> T {
-        keptLock.lock(); let hit = kept[key] as? T; keptLock.unlock()
-        if let hit { return hit }
+        // First whether there is an answer at all: a missing one, read as an optional `T`, would count as the answer "nothing".
+        keptLock.lock(); let known = kept[key]; keptLock.unlock()
+        if let known, let hit = known as? T { return hit }
         let made = make()
         keptLock.lock(); kept[key] = made; keptLock.unlock()
         return made
