@@ -87,6 +87,8 @@ jobs:
     name: ${{ matrix.part }}
     strategy:
       fail-fast: false
+      # GitHub drops a job that no Mac takes within 15 minutes, which happens on busy days when six are asked for at once.
+      max-parallel: 2
       matrix:
         part: ${{ fromJSON(needs.prepare.outputs.usual) }}
     uses: ./.github/workflows/simulator-part.yml
@@ -96,6 +98,7 @@ jobs:
     name: ${{ matrix.part }}
     strategy:
       fail-fast: false
+      max-parallel: 1   # with the two above that is three Macs
       matrix:
         part: ${{ fromJSON(needs.prepare.outputs.optimised) }}
     uses: ./.github/workflows/simulator-part.yml
