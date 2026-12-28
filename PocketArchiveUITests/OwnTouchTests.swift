@@ -49,6 +49,10 @@ final class OwnTouchTests: DemoCase {
         let on = app.switches["weekly-backup"].firstMatch
         seek(app, on); on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["weekly-folder"].waitForExistence(timeout: 8)); XCTAssertTrue(contains(app, "Last one:").waitForExistence(timeout: 10)); shot(app, "o12-weekly", wait: 0.6)
+        // Closed without a folder, for which iOS also is a reason on a sideloaded app: the page says so.
+        tap(app, "weekly-folder"); let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 20)); shot(app, "o13-folder", wait: 1); cancel.tap()
+        XCTAssertTrue(contains(app, "No folder came back").waitForExistence(timeout: 10)); shot(app, "o14-no-folder", wait: 0.6)
         on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 }

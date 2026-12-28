@@ -8,7 +8,7 @@ doesn't know are never touched.
 """
 import json, os, re, subprocess, sys
 
-KEEP = {'pocket-archive-build-': 3, 'pocket-archive-preview-': 4}
+KEEP = {'pocket-archive-build-': 3, 'pocket-archive-preview-': 5}
 
 
 def outdated(tags, open_pulls):

@@ -11,12 +11,17 @@ extension View {
     /// `FilesHere` is offered beside it: that way needs no picker at all.
     /// `missed` is called when the picker closes and no file came, whether it was closed on purpose or failed: the page has to say so.
     func filePicker(isPresented: Binding<Bool>, take: @escaping (URL) -> Void, missed: @escaping () -> Void) -> some View {
-        modifier(FilePickerSheet(isPresented: isPresented, take: take, missed: missed))
+        modifier(FilePickerSheet(isPresented: isPresented, folder: false, take: take, missed: missed))
+    }
+    /// The same for a folder. There is no copy of a folder to ask for, so on a sideloaded app it may not come: `missed` matters all the more.
+    func folderPicker(isPresented: Binding<Bool>, take: @escaping (URL) -> Void, missed: @escaping () -> Void) -> some View {
+        modifier(FilePickerSheet(isPresented: isPresented, folder: true, take: take, missed: missed))
     }
 }
 
 private struct FilePickerSheet: ViewModifier {
     @Binding var isPresented: Bool
+    let folder: Bool
     let take: (URL) -> Void
     let missed: () -> Void
     @State private var came = false
@@ -24,18 +29,19 @@ private struct FilePickerSheet: ViewModifier {
         content
             .onChange(of: isPresented) { if isPresented { came = false } }
             .sheet(isPresented: $isPresented, onDismiss: { if !came { missed() } }) {
-                FilePicker(take: { came = true; take($0) }) { isPresented = false }.ignoresSafeArea()
+                FilePicker(folder: folder, take: { came = true; take($0) }) { isPresented = false }.ignoresSafeArea()
             }
     }
 }
 
 private struct FilePicker: UIViewControllerRepresentable {
+    let folder: Bool
     let take: (URL) -> Void
     let close: () -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         // Any file: not every app tags what it writes, and an untagged one would be gray. What it is shows when it is read.
-        let c = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
+        let c = UIDocumentPickerViewController(forOpeningContentTypes: [folder ? .folder : .item], asCopy: !folder)
         c.delegate = context.coordinator
         #if DEBUG
         if LaunchOptions.parse().demoFile != nil { c.directoryURL = FilesHere.folder }

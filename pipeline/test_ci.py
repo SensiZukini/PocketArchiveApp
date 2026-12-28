@@ -45,7 +45,7 @@ class Parts(unittest.TestCase):
 class Releases(unittest.TestCase):
     def test_newest_stay_by_number(self):
         tags = [f'pocket-archive-build-{n}' for n in (2, 9, 10, 17, 100)] + ['screens-3', 'main-screens', 'pr-1-screens', 'pr-2-screens', 'v1.0', 'pocket-archive-preview-5']
-        tags += [f'pocket-archive-preview-{n}' for n in (77, 81, 86, 90)]
+        tags += [f'pocket-archive-preview-{n}' for n in (77, 81, 86, 90, 91)]
         self.assertEqual(sorted(outdated(tags, {2})), ['pocket-archive-build-2', 'pocket-archive-build-9', 'pocket-archive-preview-5', 'pr-1-screens', 'screens-3'])
 
 

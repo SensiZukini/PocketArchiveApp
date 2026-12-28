@@ -46,7 +46,7 @@ hangs or does not answer before the first test, it tries once more, and never af
 
 ## What is NOT tested
 
-- The weekly backup into a folder in iCloud Drive: the simulator has none. Tested are the app's own folder and a chosen one that can't be opened.
+- The weekly backup into a folder in iCloud Drive: the simulator has none. Tested are the app's own folder and a chosen one that can't be opened. Whether iOS hands a folder to a sideloaded app shows only on a phone.
 - No real-iPhone testing. The camera, a print measured with a ruler, the zoom viewer during a screen recording on the phone
   (see `docs/VIEWER.md`), decoding speed and importing the real pack on a device can only be checked by the user.
 - The simulator runs the **synthetic fixture** (5 sets, metadata only, no card images). It is not the production catalog.

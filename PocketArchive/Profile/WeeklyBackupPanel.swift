@@ -11,6 +11,7 @@ struct WeeklyBackupPanel: View {
     @AppStorage(WeeklyBackup.lastKey) private var last = 0.0
     @AppStorage(WeeklyBackup.problemKey) private var problem = ""
     @State private var choosing = false
+    @State private var missed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -27,14 +28,18 @@ struct WeeklyBackupPanel: View {
                 }
             }
             if on {
+                if missed && folder.isEmpty {
+                    Note("No folder came back from the Files app. If you did pick one, iOS doesn't let this copy of the app keep it. Your backups are still saved on this iPhone: in the Files app they're under On My iPhone → Pocket Archive → Backups, and you can copy them anywhere.")
+                }
                 if !problem.isEmpty { Note(problem) }
                 else if last > 0 { Note("Last one: \(Date(timeIntervalSince1970: last).formatted(date: .abbreviated, time: .shortened)). The latest \(WeeklyBackup.kept) are kept.") }
             }
         }
         .onChange(of: on) { if on { run() } }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            do { try WeeklyBackup.choose(result.get()); run() } catch { problem = "That folder can't be used: \(error.localizedDescription)" }
-        }
+        .folderPicker(isPresented: $choosing) { url in
+            missed = false
+            do { try WeeklyBackup.choose(url); run() } catch { problem = "That folder can't be used: \(error.localizedDescription)" }
+        } missed: { missed = true }
     }
 
     private func run() { Task { await WeeklyBackup.run(context); saved() } }

@@ -64,7 +64,7 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
 pushes to `main` and on pull requests to it.
 
 - Only `main` publishes builds (`pocket-archive-build-N`). A pull request with the `preview` label publishes `pocket-archive-preview-N` from its
-  current commit. The newest three builds and four previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
+  current commit. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
 - A full test run takes eight Macs, so a push should be worth one. Put related fixes into **one pull request** and push them together:
 
   | Commit message says | What runs |
