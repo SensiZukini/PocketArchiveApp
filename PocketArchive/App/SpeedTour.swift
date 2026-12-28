@@ -47,6 +47,9 @@ import UIKit
         await page("Gallery, blue", .explore) { self.model.open(.gallery(ArtQuery(names: ["blue"]))) }
         await scroll("Gallery, blue")
         await page("Blind gallery", .explore) { self.model.open(.blind(ArtQuery(names: []))) }
+        await page("Connecting cards", .explore) { self.model.open(.page(.connecting)) }
+        await scroll("Connecting cards")
+        await page("Mosaic", .explore) { self.model.open(.connecting("C022")) }
         await page("Museum", .explore) { self.model.open(.page(.museum)) }
         await page("Finish guide", .explore) { self.model.explorePath.append(ExploreDest.finishGuide) }
         if let finish = c.vocabulary("finish").first(where: { $0.id == "non_holo" }) {
@@ -81,7 +84,8 @@ import UIKit
         await page("Card-show mode", .profile) { self.model.open(Screen.cardShow) }
         await page("Collection, again", .binders) { self.model.openCollection() }
 
-        await step("Binders") { self.model.selectedTab = .binders }
+        await page("Portfolios", .binders) {}
+        await scroll("Portfolios")
         if let binder = (try? context.fetch(FetchDescriptor<Binder>()))?.max(by: { $0.layout.pages.count < $1.layout.pages.count }) {
             let last = binder.layout.pages.count - 1
             await step("Binder of \(last + 1) pages") { self.model.open(binder) }
