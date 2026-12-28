@@ -115,3 +115,18 @@ Next:
 1. The owner tries it on their iPhone. First the viewer: closest zoom, also while the screen is recorded.
 2. Print one calibration page and one binder page and measure them.
 3. The open items of checkpoint 6 (reverse holos in different light, ball patterns).
+
+## 2026-12-28 checkpoint 8
+
+The owner likes the redesign and asked for nine changes.
+
+Done:
+- "Sets in progress", the latest card and the reminders below it are gone from Home. Progress bars stay where a set or a Pokémon is shown.
+- Cards you don't own are in full color everywhere. Only the Pokédex still greys out a Pokémon you have no card of.
+- Portfolios is one tab for all your cards, your portfolios and the binders. It replaces Binders below and Collection in Profile. Nothing that
+  is saved changed: portfolios, binders, backups and links open as before.
+- A new way through your cards: one large card after another, then all of them on shelves by set, Pokémon, illustrator, type or year.
+- A portfolio shows its three most expensive cards. Cards without a price come after those with one.
+- Connecting cards: 399 groups in eight kinds, from the owner's list of 429 records and nine found besides. Every record has a decision, and 35 wait
+  for proof (`docs/CONNECTING_CARDS.md`, `pipeline/connections/`).
+- Pictures of LEGEND cards that lie on their side are turned, so both halves are the same size and meet.

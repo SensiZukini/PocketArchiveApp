@@ -48,7 +48,7 @@ struct LaidCards: View {
     var body: some View {
         let group = connected.group, legend = group.section == .legend || group.section == .vunion
         let rows = most == nil || group.laid ? connected.rows : Self.arranged(connected.cards, most: most ?? 6)
-        let crops = whole || legend ? [:] : crops(rows.flatMap { $0 }, all: group.joined)
+        let crops = whole || legend ? [:] : self.crops(rows.flatMap { $0 }, all: group.joined)
         let plan = LaidPlan(shapes: rows.map { $0.map { crops[$0.id]?.aspect ?? 63.0 / 88 } }, gap: group.joined && (legend || !crops.isEmpty || whole) ? 0 : 0.014)
         Color.clear.aspectRatio(plan.shape, contentMode: .fit).overlay {
             GeometryReader { g in

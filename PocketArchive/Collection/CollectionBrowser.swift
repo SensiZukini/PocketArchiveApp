@@ -49,7 +49,7 @@ struct CollectionBrowser: View {
         }
         .task(id: Asked(kind: kindRaw, cards: owned.map(\.id))) {
             guard let c = model.catalog else { return }
-            let cards = owned.map(\.card), kind = kind
+            let cards = owned.map(\.card), kind = self.kind
             let all = await Task.detached(priority: .userInitiated) { c.shelves(cards, by: kind) }.value
             if !Task.isCancelled { shelves = all; loaded = true }
         }
@@ -246,7 +246,7 @@ struct ShelfPage: View {
         .pageTitle(place.title)
         .task(id: ids) {
             guard let c = model.catalog else { return }
-            let place = place
+            let place = self.place
             shelf = await Task.detached(priority: .userInitiated) { c.shelves(c.cards(ids: ids), by: place.kind).first { $0.key == place.key } }.value
             loaded = true
         }
