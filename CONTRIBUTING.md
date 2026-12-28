@@ -71,7 +71,7 @@ pushes to `main` and on pull requests to it.
   |---|---|
   | nothing special | Everything, and a preview with the `preview` label. For a finished batch, and always for the last commit before merging. |
   | `[no preview]` | Unfinished work: the unit tests, the UI tests on the fixture and the pack installs, and the parts that walk through the pages you changed. Nothing when the app and its tests are unchanged. |
-  | `[no preview] [test: lists walk]` | The checks and exactly the named parts (`lists`, `binders`, `artwork`, `photos`, `walk`). |
+  | `[no preview] [test: lists walk]` | Only the named parts (`checks`, `lists`, `binders`, `artwork`, `photos`, `walk`). |
   | `[skip ci]` | Nothing. For documentation only. |
 
 - After a failure that has nothing to do with the change, run only the failed jobs again; the app isn't built again for that.

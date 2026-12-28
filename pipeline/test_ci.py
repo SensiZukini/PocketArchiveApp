@@ -16,7 +16,7 @@ class Parts(unittest.TestCase):
 
     def test_unfinished_work_gets_the_checks_and_what_it_names(self):
         self.assertEqual(parts('pull_request', 'Try [no preview]'), (['checks'], []))
-        self.assertEqual(parts('pull_request', 'Try [no preview]\n\n[test: walk, lists]'), (['checks', 'lists'], ['walk']))
+        self.assertEqual(parts('pull_request', 'Try [no preview]\n\n[test: walk, lists]'), (['lists'], ['walk']))
         self.assertEqual(parts('pull_request', 'Try [no preview] [test: all]'), ALL)
 
     def test_unfinished_work_gets_the_parts_of_the_pages_it_changes(self):
@@ -26,7 +26,7 @@ class Parts(unittest.TestCase):
         self.assertEqual(of('PocketArchive/Design/Theme.swift'), (['checks'], []))
         self.assertEqual(of('README.md', 'pipeline/scenes.py', '.github/workflows/scanner.yml'), ([], []))
         self.assertEqual(of('.github/workflows/simulator-part.yml'), (['checks'], []))
-        self.assertEqual(parts('pull_request', '[no preview] [test: walk]', files=['PocketArchive/Lists/ListsViews.swift']), (['checks'], ['walk']))
+        self.assertEqual(parts('pull_request', '[no preview] [test: walk]', files=['PocketArchive/Lists/ListsViews.swift']), ([], ['walk']))
         self.assertEqual(parts('pull_request', 'Done', files=['README.md']), ALL)
 
     def test_every_flow_and_folder_exists(self):

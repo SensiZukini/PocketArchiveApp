@@ -5,7 +5,7 @@
 
 Everything runs on main, by hand, and for a commit that is offered as a preview. A commit marked [no preview] is unfinished: it gets
 "checks" (the unit tests, the UI tests on the fixture and the pack installs) and the parts that walk through the pages it changes, or
-instead of those the parts it names, as in [test: lists walk]. When nothing of the app or its tests has changed, it gets none.
+instead of all that just the parts it names, as in [test: lists walk]. When nothing of the app or its tests has changed, it gets none.
 """
 import json, os, re, sys
 
@@ -37,7 +37,7 @@ def parts(event, message='', asked='', files=()):
         want = re.split(r'[,\s]+', asked.strip())
     elif event == 'pull_request' and '[no preview]' in message:
         named = [p for names in re.findall(r'\[test:([^\]]*)\]', message) for p in re.split(r'[,\s]+', names.strip()) if p]
-        want = ['checks'] + named if named else needed(list(files))
+        want = named or needed(list(files))
         if 'all' in want: want = every
     else:
         want = every
