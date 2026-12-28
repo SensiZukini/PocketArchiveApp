@@ -187,6 +187,7 @@ struct ScanCardsButton: View {
 /// Today's cards, three in view. The page takes its light from whichever card is in the middle.
 private struct Showcase: View {
     let cards: [Card]
+    @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
