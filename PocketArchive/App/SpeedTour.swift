@@ -68,7 +68,7 @@ import UIKit
         await scroll("Collection")
         await page("Statistics", .profile) { self.model.open(.page(.stats)) }
         await page("What you paid", .profile) { self.model.open(Screen.recordedValue) }
-        await page("Missing-card planner", .profile) { self.model.open(Screen.planner) }
+        await page("Worth upgrading", .profile) { self.model.open(Screen.upgrades) }
         await page("Quality Center", .profile) { self.model.open(Screen.quality) }
         await page("Activity", .profile) { self.model.open(Screen.activity) }
         await page("Lists", .profile) { self.model.open(.lists) }
