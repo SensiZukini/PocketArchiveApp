@@ -76,6 +76,7 @@ final class AppModel {
     var gone: Set<PersistentIdentifier> = []   // records taken out: pages that still show one close (`RecordPage`)
     var profilePath = NavigationPath()
     var portfolio: UUID?           // the one the collection shows; nil is all of it
+    var appraisal: Appraisal?      // what the cards you own sell for, once looked up
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
     }
@@ -155,13 +156,18 @@ final class AppModel {
     /// A collection exported from Collectr that was opened with the app or shared to it.
     func takeCollection(_ file: URL) {
         waitingImport = file; isScanning = false
-        selectedTab = .profile
-        profilePath = NavigationPath([Screen.collectr])
+        selectedTab = .binders
+        bindersPath = NavigationPath([Screen.collectr])
     }
 
     /// Opens a page on the tab the user is looking at.
     func open(_ route: Route) { push(route) }
     func open(_ screen: Screen) { push(screen) }
+    /// Opens your cards where portfolios are: one portfolio, or all of them.
+    func openCollection(_ portfolio: UUID? = nil) {
+        self.portfolio = portfolio; selectedTab = .binders
+        bindersPath = NavigationPath([Route.collection])
+    }
     /// Opens a list where lists are, as a binder opens where binders are.
     func open(_ list: UserList) {
         try? list.modelContext?.save()
@@ -196,11 +202,12 @@ final class AppModel {
         if let r = launch.openRoute, let route = Route.parse(r), route.allowed(gates) {
             switch route {
             case .binders: selectedTab = .binders
+            case .collection: openCollection()
             case .species: selectedTab = .pokedex; pokedexPath.append(route)
             case .page(.artists): selectedTab = .artists
             case .artist: selectedTab = .artists; artistsPath.append(route)
             case .wishlist: selectedTab = .profile; profilePath = NavigationPath([Route.lists, route])
-            case .collection, .lists, .about, .imageHealth, .dataStatus: selectedTab = .profile; profilePath.append(route)
+            case .lists, .about, .imageHealth, .dataStatus: selectedTab = .profile; profilePath.append(route)
             default: selectedTab = .explore; explorePath.append(route)
             }
         }

@@ -213,7 +213,7 @@ struct ListDetailView: View {
                 Section { Button("Delete list…", systemImage: "trash", role: .destructive) { deleting = true } }
             } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("More").accessibilityIdentifier("list-menu")
-            GridMenu(album: true)
+            GridMenu()
         }
         .sheet(isPresented: $adding) { CardPickerSheet(.list(list)) }
         .sheet(isPresented: $editing) { EditListSheet(list: list) }

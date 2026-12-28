@@ -178,11 +178,6 @@ extension CatalogStore {
         }
         return order.compactMap { map[$0] }
     }
-    func pieceGroup(containing cardID: String) -> PieceGroup? {
-        guard let key = (try? db.query("SELECT group_key, format FROM pieces WHERE card_id=?", [.text(cardID)]) { ($0.text(0), $0.text(1)) })?.first else { return nil }
-        let ids = (try? db.query("SELECT card_id FROM pieces WHERE group_key=? ORDER BY position", [.text(key.0)]) { $0.text(0) }) ?? []
-        return PieceGroup(id: key.0, format: key.1, cardIDs: ids)
-    }
 
     // MARK: Family tree
     func links(card id: String) -> [CardLink] {

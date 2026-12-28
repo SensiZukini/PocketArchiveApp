@@ -84,9 +84,15 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
 - `Import/` a collection exported from Collectr: `CollectrFile` reads the file, `CollectrMatcher` finds each row's card and `CollectrVersion` its version
   (both say so when they can't be certain), `CollectrPlan` works out what isn't here yet and saves it, `CollectrView` shows it all first.
-- `Explore/` (Home, which begins with `MyShelf`: what you added last, the binder and the set in progress; the Pokédex; `MasterSetsView`, every
+- `Explore/` (Home; the Pokédex; `MasterSetsView`, every
   Pokémon's cards counted in SQL without a binder for each), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
 - `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
+- The Portfolios tab (`PortfoliosHome`; its tab is still called `binders` in the code) holds all your cards, your portfolios and the binders. `CollectionHome`
+  shows all cards or one portfolio: `CollectionBrowser` to look through them (`CardShelves` sorts them onto shelves), a grid or list, and figures.
+  `Appraisal` keeps what each version you own sells for, for values and for the three most expensive cards on a portfolio.
+- Connecting cards: `pipeline/connections/` has the researched list with a decision for every record, `pipeline/build_connections.py` checks it and writes
+  `Resources/connections.json` and `docs/CONNECTING_CARDS.md`. `Catalog/Connections.swift` shows only groups whose every card is in the installed catalog.
+  A `connections.json` inside a catalog folder is used instead; the demo pack has one.
 - `Collection/Memories`: a line, a day and a photo for a copy, shown on the card's page.
 - `Binder/BinderLook`: covers with a color and a sticker, corners that wear off in a year, the page turn, and the stamp on a page's first completion.
 - `Discover/` artwork by scene and color (`Gallery`), the blind gallery (`BlindRound` is pure) and saved picks.

@@ -35,11 +35,11 @@ final class PageTopTests: DemoCase {
     }
 
     func testCardsAndPokemon() {
-        let mine = launch(["-openRoute", "collection"])
+        let mine = launch(["-openRoute", "collection"]); showCards(mine)
         staysAtTop(mine, "Collection", mine.buttons["Insights"].firstMatch, [
             ("by name", { self.press(mine.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Order:'")).firstMatch); self.press(mine.buttons["Name"]) }),
             ("as a list", { self.tap(mine, "Show as a list") }), ("as pictures", { self.tap(mine, "Show as pictures") }),
-            ("sets", { mine.buttons["Sets"].firstMatch.tap() }), ("cards", { mine.buttons["Cards"].firstMatch.tap() })])
+            ("browse", { mine.buttons["Browse"].firstMatch.tap() }), ("cards", { mine.buttons["Cards"].firstMatch.tap() })])
 
         let one = launch(["-openRoute", "species:25"])
         staysAtTop(one, "Pikachu", one.buttons["Have"].firstMatch, [("have", { self.tap(one, "Have") }), ("need", { self.tap(one, "Need") }), ("all", { self.tap(one, "All") })])
@@ -90,10 +90,10 @@ final class PageTopTests: DemoCase {
         comesBack(launch(["-openRoute", "gallery:night"]), "Night", "card-", tab: "explore")
         comesBack(launch(["-openSet", "english/base-set"]), "Base Set", "card-", tab: "explore")
         comesBack(launch(["-openRoute", "species:25"]), "Pikachu", "card-", tab: "pokedex", swipes: 2)
-        let mine = launch(["-openRoute", "collection"])
-        comesBack(mine, "Collection", "card-", tab: "profile", swipes: 5)
+        let mine = launch(["-openRoute", "collection"]); showCards(mine)
+        comesBack(mine, "Collection", "card-", tab: "binders", swipes: 5)
         for _ in 0..<8 { mine.swipeDown(velocity: 2500) }
-        tap(mine, "Show as a list"); comesBack(mine, "Collection as a list", "open-copy", tab: "profile", swipes: 5)
+        tap(mine, "Show as a list"); comesBack(mine, "Collection as a list", "open-copy", tab: "binders", swipes: 5)
         startsOver(mine, "Collection", "pikachu", mine.buttons.matching(NSPredicate(format: "identifier == 'open-copy' AND label CONTAINS 'Pikachu'")).firstMatch); shot(mine, "t04-found-in-collection")
     }
 

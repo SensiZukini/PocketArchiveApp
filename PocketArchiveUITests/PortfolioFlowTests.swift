@@ -20,7 +20,7 @@ final class PortfolioFlowTests: DemoCase {
     private func words(_ e: XCUIElement) -> String { e.label.components(separatedBy: " in ").first ?? "" }
     private func open() -> XCUIApplication {
         let app = launch(["-openRoute", "collection"])
-        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 20)); XCTAssertTrue(figure(app, "your collection").waitForExistence(timeout: 10)); settle()
+        XCTAssertTrue(app.navigationBars["All cards"].waitForExistence(timeout: 20)); showCards(app); XCTAssertTrue(figure(app, "your collection").waitForExistence(timeout: 10)); settle()
         if app.buttons["Show as pictures"].exists { app.buttons["Show as pictures"].tap(); settle() }   // as another test may have left it
         return app
     }
@@ -59,7 +59,7 @@ final class PortfolioFlowTests: DemoCase {
         XCTAssertTrue(contains(app, "in this binder already").waitForExistence(timeout: 8), "none is added twice")
 
         // The sheet for a new binder knows them too.
-        back(app); tab(app, "binders"); tap(app, "new-binder"); tap(app, "template-portfolio"); XCTAssertTrue(contains(app, "pockets will be filled").waitForExistence(timeout: 8)); shot(app, "u10-new-binder", wait: 0.6)
+        back(app); let new = app.buttons["new-binder"]; seek(app, new); new.tap(); tap(app, "template-portfolio"); XCTAssertTrue(contains(app, "pockets will be filled").waitForExistence(timeout: 8)); shot(app, "u10-new-binder", wait: 0.6)
         press(any(app, "binder-portfolio")); shot(app, "u10b-which", wait: 0.6); pick(app, "Trades"); XCTAssertTrue(contains(app, "\(2) pockets will be filled").waitForExistence(timeout: 8)); app.buttons["Cancel"].firstMatch.tap()
     }
 
@@ -93,6 +93,28 @@ final class PortfolioFlowTests: DemoCase {
         cards(app, 1).first?.tap(); tap(app, "add-to-collection"); XCTAssertTrue(app.buttons["confirm-add"].waitForExistence(timeout: 8))
     }
 
+    /// The page with all portfolios, and looking through the cards of one.
+    func testLookingThroughYourCards() {
+        let app = launch()
+        tab(app, "binders"); XCTAssertTrue(app.navigationBars["Portfolios"].waitForExistence(timeout: 8)); shot(app, "u30-portfolios", wait: 1)
+        XCTAssertFalse(contains(app, "Sets in progress").exists)
+        let vintage = app.buttons.matching(NSPredicate(format: "identifier == 'open-portfolio' AND label CONTAINS 'Vintage'")).firstMatch
+        seek(app, vintage).tap(); XCTAssertTrue(app.navigationBars["Vintage"].waitForExistence(timeout: 8)); back(app)
+        seek(app, app.buttons["open-all-cards"], down: false).tap(); XCTAssertTrue(app.navigationBars["All cards"].waitForExistence(timeout: 8)); shot(app, "u31-stage", wait: 1.2)
+
+        let front = any(app, "stage-caption")
+        XCTAssertTrue(front.waitForExistence(timeout: 8)); let first = front.label
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.62)), card = app.buttons.matching(identifier: "stage-card").firstMatch
+        if card.exists { card.swipeLeft() } else { from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.62))) }
+        XCTAssertTrue(wait { front.label != first }, "the next card comes to the front"); shot(app, "u32-next", wait: 1)
+        let second = front.label; tap(app, "stage-surprise"); XCTAssertTrue(wait { front.label != second }, "and any other"); shot(app, "u33-surprise", wait: 1.2)
+
+        let shelf = app.buttons.matching(identifier: "open-shelf").firstMatch
+        seek(app, shelf); shot(app, "u34-shelves", wait: 1)
+        for kind in ["pokemon", "artist", "type", "year"] { let chip = app.buttons["shelves-\(kind)"].firstMatch; seek(app, chip, down: false).tap(); XCTAssertTrue(shelf.waitForExistence(timeout: 8), kind); shot(app, "u35-by-\(kind)", wait: 1) }
+        seek(app, shelf).tap(); XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'")).firstMatch.waitForExistence(timeout: 8)); shot(app, "u36-one-shelf", wait: 1)
+    }
+
     /// Everything can be removed in one go, and comes back: at once, or later from the backup the app saved.
     func testRemovingAllCards() {
         let app = open(), all = number(figure(app, "your collection")), every = words(figure(app, "your collection")), undo = app.buttons["undo-made"]
@@ -102,7 +124,7 @@ final class PortfolioFlowTests: DemoCase {
         XCTAssertTrue(wait(20) { self.number(self.figure(app, "“From Japan”")) == some }, "all of them are back")
 
         app.buttons["portfolio-all"].tap(); XCTAssertTrue(wait { self.number(self.figure(app, "your collection")) == all })
-        back(app); tap(app, "open-settings"); let remove = app.buttons["remove-all"]
+        tab(app, "profile"); tap(app, "open-settings"); let remove = app.buttons["remove-all"]
         seek(app, remove); shot(app, "u22-settings", wait: 0.6); remove.tap(); shot(app, "u23-sure", wait: 0.6); pick(app, "Remove \(every)")
         XCTAssertTrue(undo.waitForExistence(timeout: 30)); XCTAssertTrue(wait { !remove.exists }, "nothing is left to remove"); shot(app, "u24-all-removed", wait: 0.4)
 
@@ -110,7 +132,7 @@ final class PortfolioFlowTests: DemoCase {
         seek(app, app.buttons["open-backup"], down: false).tap(); let file = app.buttons["saved-backup"].firstMatch
         seek(app, file); XCTAssertTrue(file.label.contains("Before cards were removed"), file.label); shot(app, "u25-backups", wait: 0.6); file.tap()
         XCTAssertTrue(contains(app, "came back").waitForExistence(timeout: 30)); shot(app, "u26-restored", wait: 0.6)
-        back(app); back(app); openCollection(app); XCTAssertTrue(wait { self.number(self.figure(app, "your collection")) == all }, "every card is back: \(figure(app, "your collection").label)")
+        back(app); back(app); openCollection(app); showCards(app); XCTAssertTrue(wait { self.number(self.figure(app, "your collection")) == all }, "every card is back: \(figure(app, "your collection").label)")
         chip(app, "From Japan").tap(); XCTAssertTrue(wait { self.number(self.figure(app, "“From Japan”")) == some }, "in its portfolio")
     }
 }

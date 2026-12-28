@@ -272,11 +272,10 @@ struct StatusLabel: View {
 
 // MARK: Card tiles and grids
 
-/// The card, then its name and number. Missing cards can be ghosted so the ones you have stand out, like a filling binder.
+/// The card, then its name and number. It looks the same whether you own it or not; the ones you have carry a seal.
 struct CardTile: View {
     let card: Card
     var owned = 0
-    var ghosted = false
     var showsName = true
     var maxPixel: CGFloat = 420
     var lines = CaptionLines()
@@ -291,8 +290,7 @@ struct CardTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: showsName ? 7 : 5) {
             CardPicture(card: card, maxPixel: maxPixel)
-                .saturation(ghosted ? 0 : 1).opacity(ghosted ? 0.34 : 1)
-                .shadow(color: ghosted ? .clear : theme.shadow, radius: 5, y: 3)
+                .shadow(color: theme.shadow, radius: 5, y: 3)
                 .overlay(alignment: .bottomTrailing) { if owned > 0 { OwnedSeal(count: owned).offset(x: 5, y: 5) } }
             VStack(alignment: .leading, spacing: 1) {
                 if showsName {
@@ -307,7 +305,6 @@ struct CardTile: View {
                 }
                 .frame(height: lines.number)
             }
-            .opacity(ghosted ? 0.7 : 1)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -320,12 +317,11 @@ struct CardTile: View {
 struct CardButton: View {
     let card: Card
     var owned = 0
-    var ghosted = false
     var showsName = true
     var maxPixel: CGFloat = 420
     var body: some View {
         NavigationLink(value: Route.card(card.id)) {
-            CardTile(card: card, owned: owned, ghosted: ghosted, showsName: showsName, maxPixel: maxPixel).modifier(CardZoomSource(id: card.id))
+            CardTile(card: card, owned: owned, showsName: showsName, maxPixel: maxPixel).modifier(CardZoomSource(id: card.id))
         }
         .buttonStyle(.pressable)
     }
@@ -357,26 +353,22 @@ struct PickMark: View {
     }
 }
 
-/// Every grid of catalog cards. Knows what you own; ghosts the rest when asked to.
+/// Every grid of catalog cards. Knows what you own.
 struct CardGrid: View {
     let cards: [Card]
-    /// Ghost the cards you don't have, once you have at least one of these.
-    var album = false
     /// While cards are chosen instead of opened: whether one is, and what a tap on it does.
     var picks: (on: (Card) -> Bool, tap: (Card) -> Void)?
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage("ghostMissing") private var ghostMissing = true
     @Environment(\.ownedCopies) private var owned
     private var lines = CaptionLines()
     @State private var plan = LastAnswer<Question, WallPlan>()
 
     private struct Question: Equatable { let cards: [Card], columns: Int, density: Density, sizes: [CGFloat] }
 
-    init(cards: [Card], album: Bool = false, picks: (on: (Card) -> Bool, tap: (Card) -> Void)? = nil) { self.cards = cards; self.album = album; self.picks = picks }
+    init(cards: [Card], picks: (on: (Card) -> Bool, tap: (Card) -> Void)? = nil) { self.cards = cards; self.picks = picks }
 
     var body: some View {
-        let ghosting = album && ghostMissing && cards.contains { owned[$0.id] != nil }
         let density = theme.density, columns = typeSize.isAccessibilitySize ? max(1, density.columns - 1) : density.columns
         let asked = Question(cards: cards, columns: columns, density: density, sizes: lines.sizes)
         Wall(items: cards, plan: plan.to(asked) {
@@ -390,7 +382,7 @@ struct CardGrid: View {
                 }
                 .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("card-\(c.id)")
             } else {
-                CardButton(card: c, owned: owned[c.id] ?? 0, ghosted: ghosting && owned[c.id] == nil, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
+                CardButton(card: c, owned: owned[c.id] ?? 0, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
             }
         }
         .animation(.snappy, value: density)
@@ -420,9 +412,12 @@ struct Carousel<Content: View>: View {
 struct CardFan: View {
     let cards: [Card]
     var width: CGFloat = 78
+    /// The cards are the ones to show, the most important one first: that one lies in the middle, on top.
+    var ranked = false
     @Environment(\.theme) private var theme
+    private var ordered: [Card] { cards.count > 2 ? [cards[1], cards[0], cards[2]] : cards }
     var body: some View {
-        let hand = cards.faces(), size: (wide: CGFloat, high: CGFloat, low: CGFloat) = hand.count > 2 ? (2.36, 1.57, 0.063) : hand.count == 2 ? (1.69, 1.49, 0.028) : (1, 1.4, 0)
+        let hand = ranked ? ordered : cards.faces(), size: (wide: CGFloat, high: CGFloat, low: CGFloat) = hand.count > 2 ? (2.36, 1.57, 0.063) : hand.count == 2 ? (1.69, 1.49, 0.028) : (1, 1.4, 0)
         ZStack {
             ForEach(Array(hand.enumerated()), id: \.element.id) { i, c in
                 let k = Double(i) - Double(hand.count - 1) / 2
@@ -863,15 +858,12 @@ struct CardSizeChoice: View {
     var body: some View { Picker("Card size", selection: $density) { ForEach(Density.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) } } }
 }
 
-/// Card size and ghosting, in the navigation bar of every page with a card grid.
+/// Card size, in the navigation bar of every page with a card grid.
 struct GridMenu: View {
-    var album = false
     @AppStorage("density") private var density = Density.regular.rawValue
-    @AppStorage("ghostMissing") private var ghostMissing = true
     var body: some View {
         Menu {
             CardSizeChoice()
-            if album { Toggle("Ghost missing cards", isOn: $ghostMissing) }
         } label: { Image(systemName: (Density(rawValue: density) ?? .regular).symbol) }
         .accessibilityLabel("Card size").accessibilityIdentifier("grid-menu")
     }
@@ -910,7 +902,7 @@ struct FilteredCards: View {
                 default: EmptyStateView(symbol: "square.stack.fill", title: "None of these yet", message: "Open a card and add the version you own. It shows up here.", action: "Show all cards") { filter = .all }
                 }
             } else {
-                CardGrid(cards: shown, album: true)
+                CardGrid(cards: shown)
             }
         }
     }

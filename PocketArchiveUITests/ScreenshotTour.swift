@@ -46,11 +46,10 @@ final class ScreenshotTour: TourCase {
         wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: bar)], timeout: 8)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Charizard'")).firstMatch.exists, "the results stay when the keyboard goes")
 
-        tab(app, "binders"); settle(); shot(app, "20-binders-empty")
-        tab(app, "profile"); settle(); shot(app, "40-profile")
-        app.buttons["open-collection"].tap()
-        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5), "Profile opens the collection"); settle(); shot(app, "10-collection-empty")
-        app.navigationBars.buttons.firstMatch.tap()
+        tab(app, "binders"); settle(); shot(app, "20-portfolios-empty")
+        app.buttons["open-all-cards"].tap()
+        XCTAssertTrue(app.navigationBars["All cards"].waitForExistence(timeout: 5), "Portfolios opens all your cards"); settle(); shot(app, "10-collection-empty")
+        tab(app, "profile"); settle(); shot(app, "40-profile"); XCTAssertFalse(app.buttons["open-collection"].exists, "the collection lives in Portfolios")
         XCTAssertTrue(app.buttons["open-lists"].waitForExistence(timeout: 5)); app.buttons["open-lists"].tap()
         XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 5), "Profile opens the lists"); settle(); shot(app, "30-lists")
         app.buttons["open-wishlist"].tap()
@@ -158,7 +157,7 @@ final class ScreenshotTour: TourCase {
         XCTAssertTrue(app.buttons["confirm-add"].waitForExistence(timeout: 5))
         shot(app, "52-add-holding")
         app.buttons["confirm-add"].tap()
-        openCollection(app)
+        openCollection(app); shot(app, "53a-looking-through"); showCards(app)
         // Other tabs stay alive behind this one, so look for the card marked as owned, not just its name.
         let owned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Charizard' AND label CONTAINS 'In collection'")).firstMatch
         XCTAssertTrue(owned.waitForExistence(timeout: 5), "added holding appears")
@@ -226,9 +225,9 @@ final class ScreenshotTour: TourCase {
         XCTAssertTrue(app.buttons["open-made-binder"].waitForExistence(timeout: 5)); shot(app, "60a-binder-made")
         app.buttons["open-made-binder"].tap()
         XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 8), "straight to the new binder"); settle()
-        app.navigationBars.buttons["Binders"].firstMatch.tap()
+        app.navigationBars.buttons["Portfolios"].firstMatch.tap()
         let made = app.buttons["open-binder"].firstMatch
-        XCTAssertTrue(made.waitForExistence(timeout: 5), "the new binder is on the shelf")
+        XCTAssertTrue(made.waitForExistence(timeout: 5), "the new binder is on the shelf"); seek(app, made)
         shot(app, "60b-binder-shelf")
         made.tap()
         XCTAssertTrue(app.otherElements["binder-editor"].waitForExistence(timeout: 5) || app.scrollViews.firstMatch.exists)

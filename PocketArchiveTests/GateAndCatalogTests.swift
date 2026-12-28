@@ -22,7 +22,7 @@ final class GateTests: XCTestCase {
     func testBottomBarWithAFullCatalog() {
         let g = FeatureGates(catalogGates: ["catalog", "pokedex", "artists"].map { gate($0, true) })
         XCTAssertEqual(AppTab.visible(g), [.explore, .pokedex, .artists, .binders, .profile])
-        XCTAssertEqual(AppTab.visible(g).map(\.title), ["Home", "Pokédex", "Artists", "Binders", "Profile"])
+        XCTAssertEqual(AppTab.visible(g).map(\.title), ["Home", "Pokédex", "Artists", "Portfolios", "Profile"])
     }
 
     func testClosedScannerAndArtistsRemoveEntryPoints() {

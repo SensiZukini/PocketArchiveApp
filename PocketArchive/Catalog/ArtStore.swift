@@ -170,12 +170,18 @@ extension CatalogStore {
         return Array(found.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }.prefix(limit))
     }
 
-    /// One card out of many, another each day: `ids` is a query for card ids. Only cards whose illustration can be cut out.
-    func sample(_ ids: String, day: Int, scope: LanguageScope) -> Card? {
-        once("sample \(ids) \(day) \(scope.rawValue)") {
-            cardsWhere("JOIN art_crops k ON k.card=c.id WHERE c.id IN (\(ids)) AND c.image_exact=1 AND s.language IN (\(scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ","))) ORDER BY ((c.rowid + ?) * 1103515245) % 2147483647 LIMIT 1", [.int(day)]).first
+    /// One card out of many, another each day. One whose illustration can be cut out if there is any, otherwise one with a picture.
+    func sample(of what: String, day: Int, scope: LanguageScope, _ ids: () -> [String]) -> Card? {
+        once("sample \(what) \(day) \(scope.rawValue)") {
+            let all = Array(Set(ids())).sorted()
+            guard !all.isEmpty else { return nil }
+            let start = day &* 7919 % all.count, some = (0..<min(all.count, 120)).map { all[(start + $0 * 37) % all.count] }
+            let shown = cards(ids: some).filter { $0.imageExact && scope.languages.contains($0.language) }
+            return shown.first { crop($0) != nil } ?? shown.first
         }
     }
+    /// The cards a table of the catalog is about.
+    func cardIDs(in table: String) -> [String] { (try? db.query("SELECT DISTINCT card_id FROM \(table)") { $0.text(0) }) ?? [] }
 
     // MARK: Scenes and colors
 

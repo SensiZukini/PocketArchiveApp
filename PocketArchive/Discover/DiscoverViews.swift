@@ -160,10 +160,11 @@ struct ArtistView: View {
                     .padding(.top, 6)
                     CollectedPanel(name: a.name, cards: cards, source: .init(kind: .artist, parameter: artistID, languages: model.scope.languages.map(\.rawValue)))
                 }
+                if model.gates.isOpen(.connectingArt) { ArtistConnections(name: a.name, artistID: artistID) }
                 FilteredCards(cards: cards)
             }
             .pageTitle(a.name)
-            .toolbar { GridMenu(album: true) }
+            .toolbar { GridMenu() }
         } else {
             EmptyStateView(symbol: "paintbrush.pointed.fill", title: "Illustrator not found", message: artistID)
         }
@@ -291,86 +292,7 @@ struct CameoCardsView: View {
             FilteredCards(cards: cards)
         }
         .pageTitle("\(name) cameos")
-        .toolbar { GridMenu(album: true) }
-    }
-}
-
-// MARK: Connecting cards (printed in pieces)
-
-struct ConnectingIndexView: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-    @State private var groups: [PieceGroup] = []
-    @State private var loaded = false
-    var body: some View {
-        PageColumn(spacing: 18) {
-            HStack(alignment: .top, spacing: 12) {
-                Text("Cards that make one big picture when you lay them side by side, like LEGEND and V-UNION.")
-                    .font(.callout).foregroundStyle(.quiet)
-                ScopePicker()
-            }
-            if loaded && groups.isEmpty { EmptyStateView(symbol: "puzzlepiece.fill", title: "No connecting cards", message: "None in this language in the installed catalog.") }
-            LongGrid(items: groups, spacing: 18, about: 150) { g in NavigationLink(value: Route.connecting(g.id)) { PieceGroupRow(group: g) }.buttonStyle(.pressable) }
-        }
-        .navigationTitle("Connecting cards").navigationBarTitleDisplayMode(.inline)
-        .task(id: model.scope) { groups = model.catalog?.pieceGroups(scope: model.scope) ?? []; loaded = true }
-    }
-}
-
-/// Pieces laid together the way their picture was printed: two halves side by side, four quarters two by two.
-struct PieceGrid: View {
-    let cards: [Card]
-    var maxPixel: CGFloat = 420
-    var opens = false
-    var body: some View {
-        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-            ForEach(Array(stride(from: 0, to: cards.count, by: 2)), id: \.self) { i in
-                GridRow {
-                    ForEach(cards[i..<min(i + 2, cards.count)]) { c in
-                        if opens { NavigationLink(value: Route.card(c.id)) { CardPicture(card: c, maxPixel: maxPixel) }.buttonStyle(.pressable).accessibilityLabel(c.title) }
-                        else { CardPicture(card: c, maxPixel: maxPixel) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct PieceGroupRow: View {
-    let group: PieceGroup
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        let cards = model.catalog?.cards(ids: group.cardIDs) ?? []
-        VStack(alignment: .leading, spacing: 10) {
-            PieceGrid(cards: cards, maxPixel: 420).frame(maxHeight: 230).frame(maxWidth: .infinity)
-            VStack(alignment: .leading, spacing: 2) {
-                Lettering(cards.first?.title ?? group.id, .row)
-                Text("\(group.label) · \(plural(cards.count, "piece"))").font(.footnote).foregroundStyle(.quiet)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(padding: 14)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct ConnectingGroupView: View {
-    let groupKey: String
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        let ids = (try? model.catalog?.db.query("SELECT card_id FROM pieces WHERE group_key=? ORDER BY position", [.text(groupKey)]) { $0.text(0) }) ?? []
-        let cards = model.catalog?.cards(ids: ids) ?? []
-        PageColumn(light: model.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 420) } }) {
-            VStack(alignment: .leading, spacing: 14) {
-                PieceGrid(cards: cards, maxPixel: 900, opens: true).frame(maxWidth: .infinity).shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8)
-                Lettering(cards.first?.title ?? "Connecting cards", .title).accessibilityAddTraits(.isHeader).pageHeading()
-                Note(cards.count > 2 ? "The \(cards.count) pieces as they lie on the table: two above, two below." : "The two halves side by side. Turn them a quarter to see the picture upright, the way it is played.")
-                CollectedPanel(name: cards.first?.title ?? "Connecting", cards: cards, source: .init(kind: .cards, parameter: "pieces:\(groupKey)", languages: []))
-            }
-            CardGrid(cards: cards, album: true)
-        }
-        .pageTitle(cards.first?.title ?? "Connecting cards")
+        .toolbar { GridMenu() }
     }
 }
 

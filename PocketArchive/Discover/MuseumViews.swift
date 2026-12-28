@@ -140,7 +140,7 @@ struct DistributionView: View {
                 FilteredCards(cards: cards, scoped: false)
             }
             .pageTitle(d.name)
-            .toolbar { GridMenu(album: true) }
+            .toolbar { GridMenu() }
         } else {
             EmptyStateView(symbol: "shippingbox.fill", title: "Not found", message: id)
         }
@@ -192,12 +192,12 @@ struct CuratedView: View {
             ForEach(sections, id: \.self) { s in
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: s)
-                    CardGrid(cards: model.catalog?.cards(ids: items.filter { $0.section == s }.map(\.cardID)) ?? [], album: true)
+                    CardGrid(cards: model.catalog?.cards(ids: items.filter { $0.section == s }.map(\.cardID)) ?? [])
                 }
             }
         }
         .pageTitle(col?.title ?? "Exhibit")
-        .toolbar { GridMenu(album: true) }
+        .toolbar { GridMenu() }
     }
 }
 

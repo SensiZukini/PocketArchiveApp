@@ -289,31 +289,3 @@ struct SetTile: View {
         .accessibilityIdentifier("set-\(set.id)")
     }
 }
-
-/// A set you have started: its logo and how far along you are.
-struct SetProgressTile: View {
-    let progress: SetProgress
-    /// As in `SetTile`: room for this many lines of a name, so that all tiles of a shelf are equally tall.
-    var nameLines = 1
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        NavigationLink(value: Route.set(progress.id)) {
-            HStack(spacing: 14) {
-                if model.hasLogo(progress.set) { SetLogo(set: progress.set, height: 52).frame(width: 88) }
-                else if model.gates.isOpen(.setLogos), let symbol = model.catalog?.setSymbolURL(progress.id) {
-                    LogoPicture(url: symbol, maxPixel: 160) { EmptyView() }.frame(width: 36, height: 36)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Lettering(progress.set.englishName, .card).reserving(nameLines, downTo: 0.75)
-                    ProgressTrack(value: progress.fraction, height: 6)
-                    Text("\(progress.have) of \(progress.total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).fits(downTo: 0.7)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .surface(padding: 13)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityElement(children: .combine)
-    }
-}

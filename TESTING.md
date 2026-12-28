@@ -8,6 +8,9 @@
 | Finding cards: words in any order and spelling, by name, set, set code and number, the best answers first; names in every other list | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Whole lists: every card of a finish, every release and what is known of it, everything paid, whatever its length | `PocketArchiveTests/WholeListTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Lists and wishes: which wishes came true, what a wishlist binder lacks, the order of a list, currencies | `PocketArchiveTests/WishTests.swift` | iOS Simulator (CI); also builds on Linux |
+| Connecting cards: every researched record has a decision, every card exists, building twice gives the same | `pipeline/test_connections.py` | anywhere |
+| Connecting cards in the app: languages, search, filters, how pictures meet, binder pages; a LEGEND half lying on its side | `PocketArchiveTests/ConnectionTests.swift` | iOS Simulator (CI) |
+| Your cards on shelves, and the most expensive ones | `PocketArchiveTests/ConnectionTests.swift` (`CollectionBrowserTests`) | iOS Simulator (CI) |
 | Printing: how pages are laid on paper, and what doesn't fit | `PocketArchiveTests/PrintPlannerTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Printing: the finished PDF, measured: paper size, cards of 63 × 88 mm, calibration sheet, the words on an overview | `PocketArchiveTests/PrintPDFTests.swift` | iOS Simulator (CI) |
 | Discovery: scenes, colors, order, one entry per artwork, blind rounds | `PocketArchiveTests/ArtworkTests.swift` | iOS Simulator (CI); also builds on Linux |
@@ -26,7 +29,7 @@
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`), with the app built optimised like the one for the phone |
 | Whole tasks: composing a spread and saving it, printing it, scanning into a binder | `PocketArchiveUITests/BinderFlowTests.swift` | iOS Simulator (CI part `binders`) |
-| Whole tasks: what is yours on Home, master sets of every Pokémon and binders for them, a cover, a memory, the weekly backup | `PocketArchiveUITests/OwnTouchTests.swift` | iOS Simulator (CI part `lists`) |
+| Whole tasks: master sets of every Pokémon and binders for them, a cover, a memory, the weekly backup | `PocketArchiveUITests/OwnTouchTests.swift` | iOS Simulator (CI part `lists`) |
 | Covers wear off, a finished page is celebrated once | `PocketArchiveTests/BinderLookTests.swift` | iOS Simulator (CI) |
 | Whole tasks: a list from its name to a binder, the wishlist and a wish that came true, pages of records that were taken out elsewhere | `PocketArchiveUITests/ListFlowTests.swift` | iOS Simulator (CI part `lists`) |
 | Speed: a walk through 60 pages with a catalog of full size (52,000 cards) and a collection of 3,000 copies, next to the same walk with a small one. Prints how long the app didn't answer on each page | `PocketArchive/App/SpeedTour.swift` (debug builds only), `scripts/speed_tour.sh`, `scripts/make_big_catalog.py` | iOS Simulator (CI part `walk`, optimised build) |

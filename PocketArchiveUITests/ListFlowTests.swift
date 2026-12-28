@@ -155,7 +155,7 @@ final class ListFlowTests: DemoCase {
 
         press(add); XCTAssertTrue(any(app, "collectr-done").waitForExistence(timeout: 10)); shot(app, "t16-import-done", wait: 0.8)
         tap(app, "collectr-undo"); XCTAssertTrue(add.waitForExistence(timeout: 8)); XCTAssertTrue(wait { add.label == "Add 5 cards and 1 wish" }, "all of it was taken back: \(add.label)"); settle()
-        press(add); tap(app, "See my collection"); XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 8)); shot(app, "t17-imported", wait: 0.8)
+        press(add); tap(app, "See my collection"); XCTAssertTrue(app.navigationBars["All cards"].waitForExistence(timeout: 8)); shot(app, "t17-imported", wait: 0.8)
 
         // Collectr's portfolios are portfolios here.
         for name in ["My cards", "Trades"] {

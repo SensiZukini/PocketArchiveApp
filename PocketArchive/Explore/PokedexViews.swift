@@ -170,7 +170,7 @@ struct SpeciesView: View {
                 FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
             }
             .pageTitle(s.nameEN)
-            .toolbar { GridMenu(album: true) }
+            .toolbar { GridMenu() }
             .task(id: model.scope) { hidden = model.gates.isOpen(.cameos) ? catalog.cameoCards(dex: dex, scope: model.scope).count : 0 }
         } else {
             EmptyStateView(symbol: "questionmark", title: "Species not found", message: "#\(dex)")
@@ -448,7 +448,7 @@ struct FinishCardsView: View {
             if let found { FilteredCards(cards: found.cards) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 220) }
         }
         .pageTitle(label)
-        .toolbar { GridMenu(album: true) }
+        .toolbar { GridMenu() }
         .task(id: model.scope) {
             guard found?.scope != model.scope, let catalog = model.catalog else { return }
             let scope = model.scope, id = id

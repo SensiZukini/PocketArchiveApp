@@ -1,32 +1,31 @@
 import SwiftUI
 import SwiftData
 
+/// The tab with everything you keep cards in.
 struct BindersTab: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: $model.bindersPath) {
-            BinderListView().routeDestinations()
+            PortfoliosHome().routeDestinations()
         }
     }
 }
 
-/// The shelf: every binder as its cover, with how much of it you have.
-struct BinderListView: View {
+/// Every binder as its cover, with how much of it you have.
+struct BinderShelf: View {
+    @Binding var creating: Bool
+    @Binding var drafts: [SpreadDraft]
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
     @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @Environment(\.pocketStatus) private var status
-    @State private var creating = false
     @State private var deleting: Binder?
     @State private var renaming: Binder?
     @State private var newName = ""
-    @State private var drafts: [SpreadDraft] = []
     @State private var covering: Binder?
 
     var body: some View {
-        PageColumn {
-            if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
+        Group {
             if binders.isEmpty {
                 EmptyStateView(symbol: "book.closed.fill", title: "Start a binder",
                                message: "Pick a set, a favorite Pokémon or an artist, and fill it pocket by pocket. Moving cards around here never changes your collection.",
@@ -34,10 +33,6 @@ struct BinderListView: View {
             } else {
                 LongGrid(items: binders, columns: 2, spacing: 18, between: 28, about: 230) { b in shelfItem(b) }.padding(.top, 6)
             }
-        }
-        .navigationTitle("Binders").navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            Button { creating = true } label: { Label("New binder", systemImage: "plus") }.accessibilityIdentifier("new-binder")
         }
         .sheet(isPresented: $creating) { NewBinderSheet { model.open($0) } }
         .sheet(item: $covering) { b in CoverSheet(binder: b, first: b.layout.placedRefs.first.flatMap { model.catalog?.card($0.cardID) }) }
@@ -49,9 +44,6 @@ struct BinderListView: View {
             Button("Save") { b.name = newName.typed(or: b.name) }
             Button("Cancel", role: .cancel) {}
         }
-        .onAppear { drafts = UnfinishedSpreads.load(binders) }
-        .onChange(of: model.selectedTab) { if $1 == .binders { drafts = UnfinishedSpreads.load(binders) } }   // begun on another tab
-        .accessibilityIdentifier("binder-list")
     }
 
     private func shelfItem(_ b: Binder) -> some View {
@@ -171,8 +163,8 @@ struct NewBinderSheet: View {
             .navigationTitle("New binder").navigationBarTitleDisplayMode(.inline)
             .onChange(of: template) {
                 param = ""
-                if template == .portfolio { mode = .custom }
-                if template == .pokemonArtwork { mode = .artwork } else if template == .masterSet || template == .artist || template == .cameo || template == .connecting { mode = .printing }
+                if template == .portfolio || template == .connecting { mode = .custom }
+                if template == .pokemonArtwork { mode = .artwork } else if template == .masterSet || template == .artist || template == .cameo { mode = .printing }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -184,9 +176,15 @@ struct NewBinderSheet: View {
     private var needsSubject: Bool {
         switch template {
         case .pokemonArtwork, .masterSet, .cameo: Int(dex) == nil
-        case .artist: param.isEmpty
-        case .blank, .portfolio, .wishlist, .connecting: false
+        case .artist, .connecting: param.isEmpty
+        case .blank, .portfolio, .wishlist: false
         }
+    }
+
+    private var chosenConnection: String? {
+        guard let c = model.catalog, !param.isEmpty else { return nil }
+        if let s = Connection.Section(rawValue: String(param.dropFirst(8))) { return "All: \(s.title)" }
+        return c.connection(param, model.scope)?.group.title
     }
 
     /// The copies of the chosen portfolio, or all of them.
@@ -202,8 +200,7 @@ struct NewBinderSheet: View {
         case .artist:
             NavigationLink { ArtistChooser(artistID: $param) } label: { RowLabel(title: "Illustrator", value: param.isEmpty ? "Choose" : model.catalog?.artist(param)?.name ?? param) }.buttonStyle(.plain)
         case .connecting:
-            let groups = model.catalog?.pieceGroups(scope: model.scope) ?? []
-            NavigationLink { PieceChooser(groups: groups, key: $param) } label: { RowLabel(title: "Picture", value: param.isEmpty ? "All \(groups.count)" : groups.first { $0.id == param }.flatMap { model.catalog?.card($0.cardIDs.first ?? "")?.title } ?? param) }.buttonStyle(.plain)
+            NavigationLink { ConnectionChooser(key: $param) } label: { RowLabel(title: "Cards", value: chosenConnection ?? "Choose") }.buttonStyle(.plain)
         case .blank, .wishlist: EmptyView()
         }
     }
@@ -217,8 +214,7 @@ struct NewBinderSheet: View {
         case .artist: return param.isEmpty ? [] : c.cards(artist: param, scope: model.scope)
         case .cameo: return Int(dex).map { c.cameoCards(dex: $0, scope: model.scope) } ?? []
         case .connecting:
-            let groups = c.pieceGroups(scope: model.scope).filter { param.isEmpty || $0.id == param }
-            return c.cards(ids: groups.flatMap(\.cardIDs))
+            return c.connections(chosen: param, model.scope).flatMap(\.cards).reduce(into: [Card]()) { if !$0.contains($1) { $0.append($1) } }
         case .blank: return []
         }
     }
@@ -234,7 +230,10 @@ struct NewBinderSheet: View {
         if template == .portfolio && mode == .custom && !mine.isEmpty {   // the versions you own
             b.layout = BinderEngine.build(refs: model.pockets(mine), columns: columns, rows: rows)
         } else if let c = model.catalog, !cards.isEmpty {
-            b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned), columns: columns, rows: rows)
+            // A picture made of several cards lies on its page as it is meant to.
+            let groups = template == .connecting ? c.connections(chosen: param, model.scope) : []
+            if groups.count == 1, groups[0].group.laid { b.layout = groups[0].binderLayout(columns: columns, rows: rows) }
+            else { b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned), columns: columns, rows: rows) }
             let langs = model.scope.languages.map(\.rawValue)
             switch template {
             case .pokemonArtwork, .masterSet: if let d = Int(dex) { b.source = BinderSource(kind: .species, parameter: String(d), languages: langs) }
@@ -257,7 +256,7 @@ extension BinderTemplate {
         switch self {
         case .blank: "Empty pockets to fill yourself"; case .portfolio: "All your cards, or one portfolio"; case .pokemonArtwork: "Every different picture of one Pokémon"
         case .masterSet: "Every printing of one Pokémon"; case .artist: "Everything by one illustrator"
-        case .cameo: "Where one Pokémon hides in the background"; case .connecting: "Cards that form one picture"; case .wishlist: "The cards you want"
+        case .cameo: "Where one Pokémon hides in the background"; case .connecting: "Cards whose pictures belong together"; case .wishlist: "The cards you want"
         }
     }
     var symbol: String {
@@ -355,34 +354,6 @@ struct ArtistChooser: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Illustrator name")
         .navigationTitle("Choose an illustrator").navigationBarTitleDisplayMode(.inline)
         .screenBackground()
-    }
-}
-
-/// One of the pictures that are printed in pieces, or all of them.
-struct PieceChooser: View {
-    let groups: [PieceGroup]
-    @Binding var key: String
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        List {
-            row("All connecting cards", plural(groups.count, "picture"), "")
-            ForEach(groups) { g in row(model.catalog?.card(g.cardIDs.first ?? "")?.title ?? g.id, "\(g.label), \(plural(g.cardIDs.count, "piece"))", g.id) }
-        }
-        .navigationTitle("Choose a picture").navigationBarTitleDisplayMode(.inline)
-        .screenBackground()
-    }
-    private func row(_ title: String, _ detail: String, _ id: String) -> some View {
-        Button { key = id; dismiss() } label: {
-            HStack {
-                Text(title).foregroundStyle(.primary)
-                Spacer()
-                if key == id { Image(systemName: "checkmark").fontWeight(.semibold) }
-                Text(detail).font(.footnote).foregroundStyle(.quiet)
-            }
-        }
-        .listRowBackground(theme.surface)
     }
 }
 

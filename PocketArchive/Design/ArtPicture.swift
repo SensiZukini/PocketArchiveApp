@@ -49,6 +49,9 @@ struct ArtFill: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let card, let crop = model.catalog?.crop(card) { ArtPicture(card: card, crop: crop, maxPixel: maxPixel) }
+        else if let card, card.imageExact {   // the upper half of the whole card, where its illustration is
+            energy.field.overlay { GeometryReader { g in CardPicture(card: card, maxPixel: maxPixel).frame(width: g.size.width * 1.1).offset(x: -g.size.width * 0.05, y: -g.size.width * 0.12) } }.clipped()
+        }
         else { energy.field }
     }
 }

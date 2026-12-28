@@ -43,20 +43,20 @@ enum AppTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .explore: "Home"; case .pokedex: "Pokédex"; case .artists: "Artists"
-        case .binders: "Binders"; case .profile: "Profile"
+        case .binders: "Portfolios"; case .profile: "Profile"
         }
     }
     var symbol: String {
         switch self {
         case .explore: "house"; case .pokedex: "circle.circle"; case .artists: "paintbrush.pointed"
-        case .binders: "book.closed"; case .profile: "person.crop.circle"
+        case .binders: "square.stack"; case .profile: "person.crop.circle"
         }
     }
 
     static func visible(_ g: FeatureGates) -> [AppTab] {
         allCases.filter { t in
             switch t {
-            case .explore, .binders, .profile: true   // the collection and the lists live in Profile
+            case .explore, .binders, .profile: true   // the collection lives with the binders, the lists in Profile
             case .pokedex: g.isOpen(.pokedex)
             case .artists: g.isOpen(.artists)
             }

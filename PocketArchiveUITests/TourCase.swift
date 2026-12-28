@@ -80,10 +80,16 @@ class TourCase: XCTestCase {
     func dismissKeyboardTip(_ app: XCUIApplication) { let tip = app.buttons["Continue"]; if tip.waitForExistence(timeout: 2) { tip.tap() } }
 
     func openCollection(_ app: XCUIApplication) {
-        tab(app, "profile")
-        if !app.navigationBars["Collection"].exists { tap(app, "open-collection") }   // a tab keeps the page it was left on
-        XCTAssertTrue(app.navigationBars["Collection"].waitForExistence(timeout: 5)); settle()
+        tab(app, "binders")
+        if !app.buttons["collection-menu"].exists {   // a tab keeps the page it was left on
+            let all = app.buttons["open-all-cards"]
+            if !all.waitForExistence(timeout: 3) { tab(app, "binders") }   // the tab you are on goes back to its first page
+            XCTAssertTrue(all.waitForExistence(timeout: 8)); seek(app, all, down: false).tap()
+        }
+        XCTAssertTrue(app.buttons["collection-menu"].waitForExistence(timeout: 8)); settle()
     }
+    /// All your cards as a grid or list, beside the pages to look through them.
+    func showCards(_ app: XCUIApplication) { tap(app, "Cards"); settle() }
 }
 
 /// The app on generated card pictures with a made-up collection (scripts/make_demo_pack.py). Runs only where DEMO_CATALOG

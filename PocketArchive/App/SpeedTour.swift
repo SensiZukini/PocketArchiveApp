@@ -64,7 +64,7 @@ import UIKit
         await scroll("Illustrator with the most cards")
 
         await step("Profile") { self.model.selectedTab = .profile }
-        await page("Collection", .profile) { self.model.open(.collection) }
+        await page("Collection", .binders) { self.model.openCollection() }
         await scroll("Collection")
         await page("Statistics", .profile) { self.model.open(.page(.stats)) }
         await page("What you paid", .profile) { self.model.open(Screen.recordedValue) }
@@ -79,7 +79,7 @@ import UIKit
         await page("Wishlist", .profile) { self.model.open(.wishlist) }
         await scroll("Wishlist")
         await page("Card-show mode", .profile) { self.model.open(Screen.cardShow) }
-        await page("Collection, again", .profile) { self.model.open(.collection) }
+        await page("Collection, again", .binders) { self.model.openCollection() }
 
         await step("Binders") { self.model.selectedTab = .binders }
         if let binder = (try? context.fetch(FetchDescriptor<Binder>()))?.max(by: { $0.layout.pages.count < $1.layout.pages.count }) {
@@ -114,7 +114,7 @@ import UIKit
             try? FileManager.default.removeItem(at: backup)
         }
         // Once more what takes longest, with a record of what the app is doing meanwhile. That slows it down, so these are not measured.
-        await page("Collection, to be watched", .profile) { self.model.open(.collection) }
+        await page("Collection, to be watched", .binders) { self.model.openCollection() }
         await watched("one-more-copy")
         await step("One more copy, watched") { self.context.insert(Holding(cardID: card, variantID: nil)); try? self.context.save() }
         let some = Array(((try? context.fetch(FetchDescriptor<Holding>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []).filter { $0.portfolioID == nil }.prefix(500))
@@ -134,7 +134,7 @@ import UIKit
     /// What one does with many cards at once, on the collection's page while every tab has a page open.
     private func portfolios() async {
         let some = Array(((try? context.fetch(FetchDescriptor<Holding>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []).filter { $0.portfolioID == nil }.prefix(500))
-        await page("Collection, every tab open", .profile) { self.model.open(.collection) }
+        await page("Collection, every tab open", .binders) { self.model.openCollection() }
         let made = model.makePortfolio("Many cards", among: [], in: context)
         await step("\(some.count) copies moved into a portfolio") { self.model.move(some, to: made) }
         await step("Only that portfolio") { self.model.portfolio = made.id }

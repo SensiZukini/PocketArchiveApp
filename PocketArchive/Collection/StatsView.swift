@@ -21,7 +21,7 @@ struct StatsView: View {
             if model.gates.isOpen(.prices) { ValuePanel(value: value) }
             VStack(alignment: .leading, spacing: 18) {
                 StatRow([("\(holdings.reduce(0) { $0 + $1.quantity })", "copies"), ("\(Set(holdings.map(\.cardID)).count)", "different cards")])
-                StatRow([("\(Set(cards.compactMap(\.paintingID)).count)", "artworks"), ("\(Set(cards.map(\.setID)).count)", "sets started")])
+                StatRow([("\(Set(cards.compactMap(\.paintingID)).count)", "artworks"), ("\(Set(cards.map(\.setID)).count)", "sets")])
             }
             .surface()
             if holdings.isEmpty {
@@ -31,21 +31,7 @@ struct StatsView: View {
                 BarList(title: "Illustrator", slices: slices(holdings, byID) { $0.credit ?? "Not recorded" })
                 BarList(title: "Condition", slices: CardCondition.allCases.map { c in Slice(id: c.title, count: holdings.filter { $0.condition == c }.reduce(0) { $0 + $1.quantity }) }.filter { $0.count > 0 })
                 BarList(title: "Language", slices: slices(holdings, byID) { $0.language.label })
-                let sets = catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
-                if !sets.isEmpty {
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: "Set completion", subtitle: "Different cards you own, out of each set's catalog cards")
-                        VStack(spacing: 18) {
-                            ForEach(sets.prefix(12)) { p in
-                                NavigationLink(value: Route.set(p.id)) { ProgressRow(title: p.set.englishName, have: p.have, total: p.total).contentShape(Rectangle()) }.buttonStyle(.plain)
-                            }
-                        }
-                        .surface()
-                        if sets.count > 12 {
-                            NavigationLink(value: Screen.planner) { RowLabel(title: "All \(sets.count) sets you've started").surface(padding: 0) }.buttonStyle(.pressable).accessibilityIdentifier("open-all-started")
-                        }
-                    }
-                }
+                BarList(title: "Set", slices: slices(holdings, byID) { c in (catalog?.set(c.setID)).map { $0.englishName + ($0.language == .ja ? " · JP" : "") } ?? "Not recorded" })
             }
         }
         .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)

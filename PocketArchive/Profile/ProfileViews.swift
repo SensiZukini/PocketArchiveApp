@@ -13,7 +13,7 @@ struct ProfileTab: View {
     }
 }
 
-/// You, and the two places that are yours. Everything about the app itself is behind the gear.
+/// You, your lists and what your collection is made of. Everything about the app itself is behind the gear.
 struct ProfileHome: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -28,11 +28,8 @@ struct ProfileHome: View {
         PageColumn(spacing: 16) {
             TrainerCard(profile: profiles.first, printings: owned.printings)
             if let notice { notice }
-            SideBySide(spacing: 12) {
-                door("Collection", owned.count == 0 ? "The cards you own" : "\(cardCount(owned.count)) you own", empty: "square.stack.fill", cards: newest(owned.cards), route: .collection)
-                door("Lists", lists.isEmpty && wanted.isEmpty ? "Your wishlist and your own lists" : "\(wanted.count) wanted, \(plural(lists.count, "list"))", empty: "star.fill",
+            door("Lists", lists.isEmpty && wanted.isEmpty ? "Your wishlist and your own lists" : "\(wanted.count) wanted, \(plural(lists.count, "list"))", empty: "star.fill",
                      cards: newest(wanted.compactMap(\.cardID) + lists.flatMap { $0.cardIDs.prefix(1) }), route: .lists)
-            }
             if app.gates.isOpen(.catalog) {
                 RowPanel {
                     NavigationLink(value: Route.picks) { picksRow }.buttonStyle(.plain).accessibilityIdentifier("open-picks")
@@ -100,7 +97,7 @@ struct ProfileHome: View {
         NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 12) {
                 if !typeSize.isAccessibilitySize {
-                    Group { if cards.isEmpty { PocketFan(symbol: symbol, width: 48) } else { CardFan(cards: cards, width: 60) } }.frame(maxWidth: .infinity).frame(height: 96)
+                    Group { if cards.isEmpty { PocketFan(symbol: symbol, width: 60) } else { CardFan(cards: cards, width: 78) } }.frame(maxWidth: .infinity).frame(height: 124)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Lettering(title, .section).fits(downTo: 0.7)
@@ -279,7 +276,7 @@ struct SettingsView: View {
             }
             group("Card size") {
                 SegmentBar(selection: $density, segments: Density.allCases.map { Segment(value: $0.rawValue, title: $0.title) })
-                RowPanel { toggle("Ghost missing cards", "On pages you've started, cards you don't have fade back.", $ghostMissing) }
+                RowPanel { toggle("Fade missing Pokémon", "In the Pokédex, until you own a card of them.", $ghostMissing) }
             }
             group("Defaults") {
                 RowPanel {

@@ -26,40 +26,27 @@ struct ExploreTab: View {
     }
 }
 
-/// Home begins with finding a card (search, scan) and with your own collection. Then come today's cards and the ways to browse.
+/// Home begins with finding a card (search, scan). Then come today's cards and the ways to browse.
 struct ExploreHome: View {
     @Environment(\.theme) private var theme
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var model
-    @Environment(\.ownedCopies) private var copies
     @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
     @AppStorage("browseLanguage") private var browse = ""
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
-    @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = LetteringStyle.card.size
 
     var body: some View {
-        let entries = ExploreEntry.visible(model.gates).filter { $0 != .blind || model.catalog?.knowsArtwork == true }, large = typeSize.isAccessibilitySize
+        let entries = ExploreEntry.visible(model.gates).filter { $0 != .blind || model.catalog?.knowsArtwork == true }
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 if model.gates.isOpen(.catalog), let catalog = model.catalog {
                     let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
-                    let started = catalog.progress(owned: Set(copies.keys))
                     VStack(alignment: .leading, spacing: 18) {
                         SearchPrompt()
-                        MyShelf(progress: started)
                         let featured = catalog.featured(scope: model.scope, day: day)
                         if !featured.isEmpty { Showcase(cards: featured).id(featured.first?.id).zIndex(-1) }   // its light reaches up behind the search field
                     }
                     ArtDoors(entries: entries, day: day, picks: picks.count)
-                    if !started.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeader(title: "Sets in progress")
-                            // Beside its logo a name has about 105 points on an iPhone this app is made for.
-                            let shown = started.prefix(12), lines = min(2, LetterWidths.names(nameSize).lines(shown.map(\.set.englishName), at: large ? 150 : 100))
-                            Carousel(spacing: 12) { ForEach(shown) { p in SetProgressTile(progress: p, nameLines: lines).containerRelativeFrame(.horizontal) { w, _ in w * (large ? 0.88 : 0.66) } } }
-                        }
-                    }
                     BrowseSets(language: Binding(get: { language }, set: { browse = $0.rawValue }))
                 } else {
                     CatalogMissingCard()
@@ -263,15 +250,16 @@ private struct ArtDoors: View {
     }
 
     private func cover(_ e: ExploreEntry) -> Card? {
-        guard let c = model.catalog, c.knowsArtwork else { return nil }
+        guard let c = model.catalog else { return nil }
         func pick(_ ids: [String]) -> Card? { ids.isEmpty ? nil : c.card(ids[day % ids.count]) }
         switch e {
         case .artwork: return pick(c.artCovers(model.scope).scenes.filter { $0.group != "look" }.map(\.card))
         case .palette: return pick(c.artCovers(model.scope).colors.filter { !["gray", "white", "black", "brown"].contains($0.name) }.map(\.card))
-        case .cameos: return c.sample("SELECT DISTINCT card_id FROM cameos", day: day, scope: model.scope)
-        case .connectingArt: return c.sample("SELECT DISTINCT card_id FROM pieces", day: day, scope: model.scope)
+        case .cameos: return c.sample(of: "cameos", day: day, scope: model.scope) { c.cardIDs(in: "cameos") }
+        case .connectingArt: return c.sample(of: "connections", day: day, scope: model.scope) { c.connectionList.filter { $0.section == .panorama }.flatMap(\.cardIDs) }
         case .discover: return c.featured(scope: model.scope, day: day, count: 8).last
-        default: return nil   // the blind gallery shows nothing beforehand
+        case .blind: return c.featured(scope: model.scope, day: day, count: 8).dropFirst(3).first ?? c.featured(scope: model.scope, day: day, count: 8).first
+        default: return nil
         }
     }
 }
@@ -318,7 +306,7 @@ extension ExploreEntry {
     var detail: String {
         switch self {
         case .search, .eras: ""
-        case .cameos: "Pokémon hiding in the background"; case .connectingArt: "Cards that form one picture"
+        case .cameos: "Pokémon hiding in the background"; case .connectingArt: "Cards whose pictures belong together"
         case .museum: "Timeline, releases and errors"; case .palette: "Art in the color you pick"; case .artwork: "Places, weather and mood"
         case .discover: "Follow art that looks similar"; case .blind: "Choose by the art alone"; case .printingExplorer: "Every edition of an artwork"
         case .finishGuide: "Tell holo from reverse holo"; case .cardShow: "Your wants, readable at a table"; case .about: "Where the data comes from"
@@ -457,7 +445,7 @@ struct SetGridView: View {
                 FilteredCards(cards: all, scoped: false)
             }
             .navigationTitle(set.englishName).navigationBarTitleDisplayMode(.inline)
-            .toolbar { GridMenu(album: true) }
+            .toolbar { GridMenu() }
             .accessibilityIdentifier("set-grid")
         } else {
             EmptyStateView(symbol: "questionmark", title: "Set not found", message: setID)

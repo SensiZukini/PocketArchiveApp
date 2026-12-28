@@ -280,9 +280,14 @@ struct CardArtwork: View {
             let g = model.gates
             banner(catalog)
             if card.paintingID != nil { same(catalog.printings(like: card, documented: g.isOpen(.familyTree))) }
-            if g.isOpen(.connectingArt), let group = catalog.pieceGroup(containing: card.id) {
-                block("One picture, \(group.cardIDs.count) cards", "Printed to be laid side by side") {
-                    NavigationLink(value: Route.connecting(group.id)) { PieceGroupRow(group: group) }.buttonStyle(.pressable)
+            if g.isOpen(.connectingArt) {
+                let groups = catalog.connections(with: card)
+                if !groups.isEmpty {
+                    block("Connecting cards", groups.count == 1 ? groups[0].group.section.detail : "This artwork belongs with others in \(groups.count) ways") {
+                        VStack(spacing: 12) {
+                            ForEach(groups) { c in NavigationLink(value: Route.connecting(c.id)) { ConnectionTile(connected: c) }.buttonStyle(.pressable).accessibilityIdentifier("connection-\(c.id)") }
+                        }
+                    }
                 }
             }
             inThePicture(catalog, g)

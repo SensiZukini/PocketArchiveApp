@@ -181,8 +181,7 @@ struct CollectrView: View {
             VStack(spacing: 10) {
                 let owned = s.copies + s.sorted > 0
                 Button("See my \(owned ? "collection" : "wishlist")") {
-                    app.portfolio = nil
-                    app.selectedTab = .profile; app.profilePath = NavigationPath(owned ? [Route.collection] : [Route.lists, .wishlist])
+                    if owned { app.openCollection() } else { app.selectedTab = .profile; app.profilePath = NavigationPath([Route.lists, .wishlist]) }
                 }
                 .buttonStyle(.pill)
                 if left > 0 { Button("Go on with \(plural(left, "entry", "entries")) left out") { withAnimation { saved = nil } }.buttonStyle(.softPill) }

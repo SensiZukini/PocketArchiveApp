@@ -13,6 +13,7 @@ actor ImageLoader {
         switch p.form {
         case .whole: await image(at: p.url, maxPixel: p.maxPixel)
         case .card: await image(at: p.url, maxPixel: p.maxPixel, card: true)
+        case .piece: await image(at: p.url, maxPixel: p.maxPixel, card: true, turned: true)
         case .artwork(let crop): await artwork(at: p.url, crop: crop, maxPixel: p.maxPixel)
         }
     }
@@ -20,8 +21,9 @@ actor ImageLoader {
     nonisolated func ready(_ p: PictureRequest) -> UIImage? { cache.object(forKey: p.key) }
 
     /// `card` gives the picture a card's round corners. They are part of the bitmap, so nothing has to mask it on screen.
-    func image(at url: URL, maxPixel: CGFloat, card: Bool = false) async -> UIImage? {
-        let key = PictureRequest(url: url, maxPixel: maxPixel, form: card ? .card : .whole).key
+    /// `turned` stands a picture upright that shows its card lying on its side.
+    func image(at url: URL, maxPixel: CGFloat, card: Bool = false, turned: Bool = false) async -> UIImage? {
+        let key = PictureRequest(url: url, maxPixel: maxPixel, form: turned ? .piece : card ? .card : .whole).key
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
         let opts: [CFString: Any] = [kCGImageSourceShouldCache: false]
@@ -33,7 +35,8 @@ actor ImageLoader {
             kCGImageSourceShouldCacheImmediately: true,
         ]
         guard let raw = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) else { return nil }
-        let cg = card ? Self.cut(raw) ?? raw : raw
+        let stood = turned ? Self.upright(raw) ?? raw : raw
+        let cg = card ? Self.cut(stood) ?? stood : stood
         let img = UIImage(cgImage: cg)
         cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
@@ -81,6 +84,17 @@ actor ImageLoader {
 
     private static let bitmap = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
 
+    /// A few pictures of LEGEND cards show the card lying on its side. They are turned a quarter to the left, as the others stand, so that
+    /// both halves are as large as those of any other LEGEND, and meet.
+    static func upright(_ cg: CGImage) -> CGImage? {
+        guard Double(cg.width) > Double(cg.height) * 1.1 else { return cg }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: nil, width: cg.height, height: cg.width, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: bitmap) else { return nil }
+        c.translateBy(x: CGFloat(cg.height), y: 0); c.rotate(by: .pi / 2)
+        c.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        return c.makeImage()
+    }
+
     private static func cut(_ cg: CGImage) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let c = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: bitmap) else { return nil }
@@ -105,13 +119,13 @@ actor ImageLoader {
 
 /// A picture as a view needs it.
 struct PictureRequest: Hashable {
-    enum Form: Hashable { case whole, card, artwork(Crop) }   // as it is, with a card's round corners, or a card's illustration alone
+    enum Form: Hashable { case whole, card, piece, artwork(Crop) }   // as it is, with a card's round corners, that and upright, or a card's illustration alone
     let url: URL
     let maxPixel: CGFloat
     var form = Form.whole
     /// What it is kept under in memory.
     var key: NSString {
-        let mark = switch form { case .whole: ""; case .card: "c"; case .artwork: "a" }
+        let mark = switch form { case .whole: ""; case .card: "c"; case .piece: "p"; case .artwork: "a" }
         let name = "\(url.path)@\(Int(maxPixel))\(mark)"
         return name as NSString
     }
@@ -180,12 +194,14 @@ struct CardPicture: View {
     var maxPixel: CGFloat = 360
     /// Spells out why there is no picture; for sizes where a sentence fits.
     var explains = false
+    /// Fills its frame to the edge, whatever the proportions of the picture: for cards laid against each other.
+    var fills = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let c = model.catalog
         CatalogImage(url: card.imageExact ? c?.imageURL(card.imageID) : nil, absence: c?.isFixture == true ? .fixture : .notPublished,
-                     maxPixel: maxPixel, energy: c?.energy(of: card) ?? .normal, number: card.number, explains: explains)
+                     maxPixel: maxPixel, energy: c?.energy(of: card) ?? .normal, number: card.number, explains: explains, fills: fills)
     }
 }
 
@@ -196,6 +212,7 @@ struct CatalogImage: View {
     var energy: Energy = .normal
     var number: String? = nil
     var explains = false
+    var fills = false
     /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
     var keeps = false
     @State private var shown = LoadedPicture()
@@ -204,7 +221,8 @@ struct CatalogImage: View {
     var body: some View {
         ZStack {
             if let image = shown.image {
-                Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
+                if fills { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().transition(.opacity) }
+                else { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
             } else if url != nil && !shown.failed {
                 CardShape().fill(theme.surface).overlay(CardShape().fill(theme.well))   // solid: in a fan, the cards behind it must not show through
             } else {
@@ -213,7 +231,7 @@ struct CatalogImage: View {
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
         .overlay(CardShape().strokeBorder(theme.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5))
-        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel, form: .card) }, into: $shown, keeps: keeps)
+        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel, form: fills ? .piece : .card) }, into: $shown, keeps: keeps)
         .accessibilityHidden(shown.image == nil)
     }
 }

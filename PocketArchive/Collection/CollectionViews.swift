@@ -27,7 +27,7 @@ struct OwnedCard: Identifiable {
     var id: String { card.id }
 }
 
-/// Your cards, straight away. The sets they belong to and what they add up to are each a tab beside them.
+/// Your cards, or those of one portfolio: to look through, as a plain grid or list, and what they add up to.
 struct CollectionHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -39,16 +39,15 @@ struct CollectionHome: View {
     @AppStorage(PortfolioChoice.key) private var addTo = ""
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
     @AppStorage("collectionAsList") private var asList = false
-    @State private var tab = Part.cards
+    @State private var tab = Part.browse
+    @State private var front: String?
     @State private var query = ""
-    @State private var worth: Worth?
     @State private var shelf = LastAnswer<Shelf, [OwnedCard]>()
     @State private var tally = LastAnswer<Shelf, Owned>()
     @State private var picking: Picking?
     @State private var naming: PortfolioNaming?
     @State private var asking: Question?
 
-    private struct Worth { let portfolio: UUID?, value: CollectionValue }
     /// Copies being chosen, to do something with all of them at once.
     private struct Picking {
         /// What the page showed when it began.
@@ -60,14 +59,14 @@ struct CollectionHome: View {
     private enum Question { case empty, delete, drop }
 
     /// What the list of owned cards depends on.
-    private struct Shelf: Equatable { let records: [ObjectIdentifier], changed: Date?, order: String, catalog: ObjectIdentifier? }
+    private struct Shelf: Equatable { let records: [ObjectIdentifier], changed: Date?, order: String, catalog: ObjectIdentifier?; var prices: Appraisal? = nil }
 
-    enum Part: String, CaseIterable { case cards, sets, insights }
+    enum Part: String, CaseIterable { case browse, cards, insights }
     enum Sorting: String, CaseIterable, Identifiable {
-        case recent, name, set, copies
+        case recent, value, name, set, copies
         var id: String { rawValue }
-        var title: String { switch self { case .recent: "Last added or changed"; case .name: "Name"; case .set: "Set and number"; case .copies: "Most copies" } }
-        var short: String { switch self { case .recent: "Latest"; case .name: "Name"; case .set: "Set"; case .copies: "Copies" } }
+        var title: String { switch self { case .recent: "Last added or changed"; case .value: "Most valuable"; case .name: "Name"; case .set: "Set and number"; case .copies: "Most copies" } }
+        var short: String { switch self { case .recent: "Latest"; case .value: "Value"; case .name: "Name"; case .set: "Set"; case .copies: "Copies" } }
     }
 
     var body: some View {
@@ -75,16 +74,17 @@ struct CollectionHome: View {
         let holdings = records.all.filter { h in
             (shown == nil || h.portfolioID == shown?.id) && (left.isEmpty || !left.contains(h.persistentModelID)) && (outside == nil || h.portfolioID != outside)
         }
-        let key = Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init))
+        let key = Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init),
+                        prices: sortRaw == Sorting.value.rawValue ? model.appraisal : nil)
         let owned = shelf.to(key) { ownedCards(holdings) }
         let counts = shown == nil && outside == nil ? mine : tally.to(key) { Owned(holdings, catalog: model.catalog) }
-        let value = worth.flatMap { $0.portfolio == shown?.id ? $0.value : nil }
+        let value = model.appraisal?.value(holdings)
         let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         Group {
             if holdings.isEmpty && portfolios.isEmpty {
                 PageColumn { empty }
             } else {
-                TabbedPage(light: model.catalog.flatMap { c in owned.first.map { PageLight.card($0.card, c, height: 380) } }, tab: $tab,
+                TabbedPage(light: model.catalog.flatMap { c in (owned.first { tab == .browse && $0.id == front } ?? owned.first).map { PageLight.card($0.card, c, height: tab == .browse ? 620 : 380) } }, tab: $tab,
                            segments: Part.allCases.map { Segment(value: $0, title: $0.rawValue.capitalized) }, showsTabs: !searching && !holdings.isEmpty, about: query) {
                     if !searching {
                         PortfolioBar { naming = PortfolioNaming() }
@@ -98,28 +98,29 @@ struct CollectionHome: View {
                     else if searching { cards(matches(owned), counts, shown) }
                     else {
                         switch tab {
+                        case .browse:
+                            CollectionBrowser(owned: owned, portfolio: shown?.id, order: $sortRaw, front: $front).id(shown?.id)
+                            strangers(owned, counts)
                         case .cards: cards(owned, counts, shown); if picking == nil { strangers(owned, counts) }
-                        case .sets: sets(counts)
                         case .insights: insights(holdings, counts, value, shown)
                         }
                     }
                 }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")   // a page opened from Profile would hide the field until pulled
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set or number")   // a page that was opened would hide the field until pulled
         .safeAreaInset(edge: .bottom) { if let picking { actions(picking, holdings.filter { picking.on.contains($0.id) }, shown) } }
-        .navigationTitle(picking == nil ? "Collection" : picking?.goal.map { "Add to “\($0.name)”" } ?? "Select cards").navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(holdings.count) \(holdings.first?.updatedAt.timeIntervalSince1970 ?? 0) \(model.pricesRenewed) \(shown?.id.uuidString ?? "")") {
-            guard model.gates.isOpen(.prices) else { return }
-            let v = await CollectionValue.compute(holdings.map { ($0.cardID, $0.variantID, $0.quantity) })
-            if !Task.isCancelled { worth = Worth(portfolio: shown?.id, value: v) }
-        }
+        .navigationTitle(picking == nil ? shown?.name ?? "All cards" : picking?.goal.map { "Add to “\($0.name)”" } ?? "Select cards").navigationBarTitleDisplayMode(.inline)
+        .task(id: model.pricesKey(records.all)) { await model.appraise(records.all) }
         .toolbar {
             if picking != nil {
                 Button("Cancel") { withAnimation(.snappy) { picking = nil } }.accessibilityIdentifier("select-cancel")
             } else {
                 if model.gates.isOpen(.scanner) {
                     Button { if let shown { addTo = shown.id.uuidString }; model.scanForCollection() } label: { Image(systemName: "camera.viewfinder") }.accessibilityLabel("Scan cards").accessibilityIdentifier("collection-scan")
+                }
+                if model.gates.isOpen(.catalog) {
+                    Button { find(shown) } label: { Image(systemName: "plus") }.accessibilityLabel("Find a card to add").accessibilityIdentifier("collection-find")
                 }
                 Menu { menu(holdings, shown) } label: { Image(systemName: "ellipsis.circle").hitTarget() }.accessibilityLabel("More").accessibilityIdentifier("collection-menu")
             }
@@ -139,9 +140,12 @@ struct CollectionHome: View {
         } message: { q in
             Text(q == .delete ? "Cards you keep stay in your collection." : "They leave your collection. Your binders, lists and wishlist stay as they are. A backup is saved first.")
         }
-        .onChange(of: tab) { picking = nil }
+        .onChange(of: tab) { if tab != .cards { picking = nil } }
         .onChange(of: model.portfolio) { if picking?.portfolio != model.portfolio { picking = nil } }
     }
+
+    /// To the search, for a card that then goes into this portfolio.
+    private func find(_ shown: PortfolioName?) { if let shown { addTo = shown.id.uuidString }; model.open(.search) }
 
     private func sum(_ copies: [Holding]) -> Int { copies.reduce(0) { $0 + $1.quantity } }
     private func question(_ holdings: [Holding], _ shown: PortfolioName?) -> String {
@@ -213,6 +217,8 @@ struct CollectionHome: View {
     private func bare(_ p: PortfolioName) -> some View {
         VStack(spacing: 10) {
             EmptyStateView(symbol: "folder.fill", title: "Nothing in here yet", message: "Choose from the cards you have. When you add or scan new ones, you can pick “\(p.name)” as well.", action: "Choose from my cards") { choose(for: p) }
+            if model.gates.isOpen(.scanner) { Button("Scan cards into it") { addTo = p.id.uuidString; model.scanForCollection() }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+            if model.gates.isOpen(.catalog) { Button("Find a card by name") { find(p) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44).accessibilityIdentifier("bare-find") }
         }
     }
 
@@ -241,7 +247,7 @@ struct CollectionHome: View {
             } else if model.gates.isOpen(.prices) && value == nil { figure("…", "market value").accessibilityLabel("Market value, loading") }
             else if model.gates.isOpen(.catalog) {
                 let sets = Set(owned.map(\.card.setID)).count
-                Button { withAnimation(.snappy) { tab = .sets } } label: { figure(sets.formatted(), sets == 1 ? "set" : "sets") }.buttonStyle(.pressable).accessibilityIdentifier("collection-sets")
+                figure(sets.formatted(), sets == 1 ? "set" : "sets")
             }
         }
         .padding(.top, 2)
@@ -284,10 +290,7 @@ struct CollectionHome: View {
                 }
                 else if !query.isEmpty { Text("Matches: \(plural(owned.count, "different card"))").font(.subheadline.weight(.semibold)) }
                 else {
-                    Menu {
-                        Picker("Order", selection: $sortRaw) { ForEach(Sorting.allCases) { Text($0.title).tag($0.rawValue) } }
-                    } label: { MenuPill(title: (Sorting(rawValue: sortRaw) ?? .recent).short) }
-                    .accessibilityLabel("Order: \((Sorting(rawValue: sortRaw) ?? .recent).title)")
+                    OrderMenu(order: $sortRaw)
                 }
                 if picking == nil { Spacer(minLength: 0) }
                 Button { withAnimation(.snappy) { asList.toggle() } } label: { Image(systemName: asList ? "square.grid.2x2" : "list.bullet").font(.body.weight(.semibold)).foregroundStyle(Color.primary).hitTarget() }
@@ -327,12 +330,6 @@ struct CollectionHome: View {
         }
     }
 
-    @ViewBuilder private func sets(_ mine: Owned) -> some View {
-        let started = model.catalog?.progress(owned: Set(mine.cards)) ?? []
-        if started.isEmpty { EmptyStateView(symbol: "books.vertical.fill", title: "No sets started", message: "The sets of the cards you own show up here.") }
-        else { StartedSets(sets: started) }
-    }
-
     @ViewBuilder private func insights(_ holdings: [Holding], _ mine: Owned, _ value: CollectionValue?, _ shown: PortfolioName?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if model.gates.isOpen(.prices) { ValuePanel(value: value, short: true) }
@@ -349,8 +346,8 @@ struct CollectionHome: View {
                 .buttonStyle(.plain).accessibilityIdentifier("open-paid")
             RowDivider()
             if model.gates.isOpen(.catalog) {
-                NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill") }
-                    .buttonStyle(.plain).accessibilityIdentifier("open-planner")
+                NavigationLink(value: Screen.upgrades) { RowLabel(title: "Worth upgrading", detail: "Copies in moderately played condition or worse", symbol: "arrow.up.circle.fill") }
+                    .buttonStyle(.plain).accessibilityIdentifier("open-upgrades")
                 RowDivider()
             }
             NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill") }
@@ -373,35 +370,14 @@ struct CollectionHome: View {
         let list = catalog.cards(ids: pairs.map(\.0)).map { c in OwnedCard(card: c, holdings: byCard[c.id] ?? [], copies: (byCard[c.id] ?? []).reduce(0) { $0 + $1.quantity }) }
         switch Sorting(rawValue: sortRaw) ?? .recent {
         case .recent: return list
+        case .value:
+            let worth = Dictionary(list.map { ($0.id, model.appraisal?.best($0.holdings)?.amount ?? -1) }, uniquingKeysWith: { a, _ in a })   // without a price last
+            return list.enumerated().sorted { (worth[$0.element.id] ?? -1, $1.offset) > (worth[$1.element.id] ?? -1, $0.offset) }.map(\.element)
         case .name: return list.sorted { $0.card.title.localizedStandardCompare($1.card.title) == .orderedAscending }
         case .copies: return list.sorted { ($0.copies, $1.card.title) > ($1.copies, $0.card.title) }
         case .set:
             let places = catalog.shelfPlaces(list.map(\.card.id))
             return list.sorted { (places[$0.card.id] ?? "", $0.card.id) < (places[$1.card.id] ?? "", $1.card.id) }
-        }
-    }
-}
-
-/// Every set you have a card of, closest to complete first.
-struct StartedSets: View {
-    let sets: [SetProgress]
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        LongPanel(items: sets, inset: 70) { p in
-            NavigationLink(value: Route.set(p.id)) {
-                HStack(spacing: 14) {
-                    ProgressRing(value: p.fraction, size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Lettering(p.set.englishName, .row).lineLimit(2).multilineTextAlignment(.leading)
-                        Text(p.have == p.total ? "Complete" : "\(p.total - p.have) to go, \(p.have) of \(p.total)").font(.footnote).foregroundStyle(.quiet)
-                    }
-                    Spacer(minLength: 6)
-                    if model.hasLogo(p.set) { SetLogo(set: p.set, height: 34, maxPixel: 240).frame(width: 64) }
-                    ChevronMark()
-                }
-                .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
     }
 }
@@ -836,28 +812,20 @@ struct ActivityLogView: View {
     }
 }
 
-/// Copies worth replacing with a better one, and the sets you've started.
-struct MissingPlannerView: View {
-    @Environment(AppModel.self) private var model
+/// Copies worth replacing with a better one.
+struct UpgradesView: View {
     @Query private var holdings: [Holding]
     var body: some View {
-        let started = model.catalog?.progress(owned: Set(holdings.map(\.cardID))) ?? []
         let upgrades = holdings.filter { $0.condition.rank >= CardCondition.mp.rank }
         PageColumn {
-            if !started.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Sets you've started", subtitle: "Closest to complete first")
-                    StartedSets(sets: started)
-                }
-            }
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Worth upgrading", subtitle: "Copies in moderately played condition or worse")
+                Text("Copies in moderately played condition or worse").font(.callout).foregroundStyle(.quiet)
                 if upgrades.isEmpty { Note("None. Every copy is in better shape than that.") }
                 else {
                     LongPanel(items: upgrades) { h in NavigationLink(value: Route.card(h.cardID)) { HoldingRow(holding: h) }.buttonStyle(.plain) }
                 }
             }
         }
-        .navigationTitle("Missing-card planner").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Worth upgrading").navigationBarTitleDisplayMode(.inline)
     }
 }

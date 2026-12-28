@@ -60,17 +60,19 @@ final class DemoTour: DemoCase {
         let app = launch()
         openCollection(app); pages(app, "b01-collection", 2)
         for _ in 0..<3 { app.swipeDown(velocity: 3000) }
-        tap(app, "Sets"); pages(app, "b01b-collection-sets", 1)
+        tap(app, "shelves-pokemon"); pages(app, "b01b-by-pokemon", 1)
+        for _ in 0..<2 { app.swipeDown(velocity: 3000) }
+        showCards(app); pages(app, "b01d-collection-cards", 1)
         for _ in 0..<2 { app.swipeDown(velocity: 3000) }
         tap(app, "Insights"); pages(app, "b01c-collection-insights", 1)
         for _ in 0..<2 { app.swipeDown(velocity: 3000) }
         seek(app, app.buttons["open-stats"].firstMatch).tap(); pages(app, "b02-stats", 4)
-        tab(app, "binders"); shot(app, "b03-binders", wait: 0.9)
-        app.buttons["open-binder"].firstMatch.tap(); shot(app, "b04-binder", wait: 0.9)
+        tab(app, "binders"); tab(app, "binders"); pages(app, "b03-portfolios", 2)
+        seek(app, app.buttons["open-binder"].firstMatch).tap(); shot(app, "b04-binder", wait: 0.9)
         let pocket = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Owned' OR label ENDSWITH ', Need'")).firstMatch
         if pocket.exists { pocket.tap(); shot(app, "b05-binder-picked", wait: 0.9) }
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["new-binder"].tap(); pages(app, "b06-new-binder", 1); app.buttons["Cancel"].firstMatch.tap()
+        seek(app, app.buttons["new-binder"], down: false).tap(); pages(app, "b06-new-binder", 1); app.buttons["Cancel"].firstMatch.tap()
         tab(app, "profile"); tab(app, "profile"); pages(app, "b09-profile", 1)   // twice: back to the tab's first page
         for _ in 0..<2 { app.swipeDown(velocity: 3000) }
         tap(app, "open-lists"); shot(app, "b07-lists", wait: 0.9)
@@ -99,7 +101,7 @@ final class DemoTour: DemoCase {
         var app = launch(["-appearance", "dark"])
         pages(app, "d01-dark-home", 3)
         openCollection(app); shot(app, "d02-dark-collection", wait: 0.9)
-        tab(app, "binders"); shot(app, "d03-dark-binders", wait: 0.9); app.buttons["open-binder"].firstMatch.tap(); shot(app, "d04-dark-binder", wait: 0.9)
+        tab(app, "binders"); shot(app, "d03-dark-portfolios", wait: 0.9); seek(app, app.buttons["open-binder"].firstMatch).tap(); shot(app, "d04-dark-binder", wait: 0.9)
         tab(app, "profile"); tab(app, "profile"); shot(app, "d05-dark-profile", wait: 0.9)
         tab(app, "artists"); shot(app, "d05b-dark-artists", wait: 0.9)
         app = launch(["-appearance", "dark", "-openCard", "english/scarlet-violet-151/199"]); pages(app, "d06-dark-card", 2)
@@ -134,7 +136,7 @@ final class DemoTour: DemoCase {
         seek(app, blastoise).tap(); XCTAssertTrue(copy.waitForExistence(timeout: 8), "a price without a day is listed")
         seek(app, app.buttons["Add purchase date"]).tap(); back(app)
         XCTAssertTrue(app.navigationBars["What you paid"].waitForExistence(timeout: 8)); XCTAssertTrue(wait { !blastoise.exists }, "and has one now"); shot(app, "g05-paid-dated", wait: 0.6); back(app)
-        open("open-planner", "Missing-card planner"); shot(app, "g06-planner", wait: 0.6); seek(app, blastoise); shot(app, "g06b-worth-upgrading", wait: 0.6); back(app)
+        open("open-upgrades", "Worth upgrading"); seek(app, blastoise); shot(app, "g06-worth-upgrading", wait: 0.6); back(app)
         open("open-activity", "Activity"); XCTAssertTrue(contains(app, "Added ").exists); shot(app, "g07-activity", wait: 0.6); back(app)
         open("open-quality", "Quality Center"); shot(app, "g08-quality", wait: 0.6)
         blastoise.tap(); XCTAssertTrue(copy.waitForExistence(timeout: 8)); choose("copy-version", "Unlimited"); back(app)
@@ -196,7 +198,7 @@ final class DemoTour: DemoCase {
         press(app.buttons["More"].firstMatch); press(app.buttons["Compare printings"].firstMatch); shot(app, "e02-compare", wait: 0.9)
 
         app = launch()
-        openCollection(app)
+        openCollection(app); showCards(app)
         let asList = app.buttons["Show as a list"]
         for _ in 0..<6 { if asList.isHittable { break }; app.swipeUp(velocity: 900) }
         if asList.isHittable {
@@ -220,7 +222,7 @@ final class DemoTour: DemoCase {
         let wish = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Scarlet & Violet 151'")).firstMatch
         if wish.waitForExistence(timeout: 5) { wish.tap(); shot(app, "e07-wish", wait: 0.9) }
         tab(app, "binders")
-        tap(app, "open-binder")
+        seek(app, app.buttons["open-binder"].firstMatch).tap()
         let menu = app.buttons["binder-menu"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 8)); Thread.sleep(forTimeInterval: 1)
         // By position: XCTest can't bring a toolbar menu "into view". The lists are open behind this tab, so this also proves nothing covers the button.
@@ -229,8 +231,8 @@ final class DemoTour: DemoCase {
         XCTAssertTrue(printing.waitForExistence(timeout: 5), "the binder's menu opens"); shot(app, "e08-binder-menu", wait: 0.9)
         printing.tap(); shot(app, "e09-print", wait: 0.9)
 
-        for (n, route) in ["artist:ken-sugimori", "cameos:16", "distribution:base-set-cosmos-holo-test-print", "connecting:demo-a", "imageHealth", "dataStatus"].enumerated() {
-            app = launch(["-openRoute", route]); shot(app, "e1\(n)-\(route.prefix { $0 != ":" })", wait: 1.2)
+        for (n, route) in ["artist:ken-sugimori", "cameos:16", "distribution:base-set-cosmos-holo-test-print", "connecting:demo-a", "imageHealth", "dataStatus", "connecting:D1", "connecting:D3", "connecting:D5", "connecting:demo-b"].enumerated() {
+            app = launch(["-openRoute", route]); shot(app, "e1\(n)-\(route.replacingOccurrences(of: ":", with: "-"))", wait: 1.2)
         }
     }
 }

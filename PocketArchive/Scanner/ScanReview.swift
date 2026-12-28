@@ -113,8 +113,7 @@ struct ScanReview: View {
             VStack(spacing: 10) {
                 Button("See my collection") {
                     onClose()
-                    model.portfolio = portfolios.chosen(addTo)?.id
-                    model.selectedTab = .profile; model.profilePath = NavigationPath([Route.collection])
+                    model.openCollection(portfolios.chosen(addTo)?.id)
                 }
                 .buttonStyle(.pill).accessibilityIdentifier("scan-see-collection")
                 Button("Scan more") { dismiss() }.buttonStyle(.softPill)

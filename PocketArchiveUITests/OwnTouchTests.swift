@@ -1,13 +1,7 @@
 import XCTest
 
-/// What makes the app one's own: the shelf on Home, a cover, a memory, master sets and the weekly backup.
+/// What makes the app one's own: a cover, a memory, master sets and the weekly backup.
 final class OwnTouchTests: DemoCase {
-    func testHomeBeginsWithWhatIsYours() {
-        let app = launch()
-        XCTAssertTrue(any(app, "home-latest").waitForExistence(timeout: 10)); shot(app, "o01-home", wait: 1)
-        any(app, "home-latest").tap(); XCTAssertTrue(app.navigationBars.buttons["BackButton"].waitForExistence(timeout: 8)); shot(app, "o02-latest", wait: 1)
-    }
-
     func testMasterSetsOfEveryPokemon() {
         let app = launch()
         tab(app, "pokedex"); tap(app, "open-master-sets")
@@ -32,8 +26,7 @@ final class OwnTouchTests: DemoCase {
     }
 
     func testAMemoryOfACopy() {
-        let app = launch()
-        any(app, "home-latest").tap(); settle()
+        let app = launch(["-openCard", "english/base-set/2"])
         let copy = app.buttons.matching(identifier: "copy-row").firstMatch
         seek(app, copy).tap()
         let line = any(app, "copy-memory")

@@ -211,6 +211,28 @@ def artwork(db, cards, made, byid, first):
     if bad := artwork_tables.check(db): raise SystemExit('demo artwork: ' + '; '.join(bad))
 
 
+def connections(db, out):
+    """Connecting cards of every kind, made up from the cards the demo pack has. The app takes a pack's own list before the one it brings along."""
+    def some(set_id, n, skip=0): return [c for c, in db.execute("SELECT id FROM cards WHERE set_id=? AND card_type='pokemon' ORDER BY sort LIMIT ? OFFSET ?", (set_id, n, skip))]
+    one, two, ja = 'english/base-set', 'english/scarlet-violet-151', 'japanese/pokemon-card-151'
+    def rows(ids, across): return [ids[i:i + across] for i in range(0, len(ids), across)]
+    def group(id, section, title, text, en=None, jp=None, marks=None):
+        g = {'id': id, 'section': section, 'title': title, 'text': text}
+        if marks: g['marks'] = marks
+        if en: g['en'] = en
+        if jp: g['ja'] = jp
+        return g
+    made = [group('D1', 'panorama', 'Demo panorama', 'Three drawn cards beside each other.', [some(two, 3, 20)], [some(ja, 3, 20)], ['joined']),
+            group('D2', 'panorama', 'Demo pair', 'Two drawn cards beside each other.', [some(two, 2, 30)], None, ['joined']),
+            group('D3', 'mosaic', 'Demo mosaic', 'Nine drawn cards in three rows.', rows(some(two, 9, 40), 3), None, ['joined']),
+            group('D4', 'scene', 'Demo scene', 'Two cards of the same place.', [some(one, 2, 4)]),
+            group('D5', 'story', 'Demo story', 'Four cards, one after the other.', [some(one, 4, 10)]),
+            group('D6', 'callback', 'Demo callback', 'A new card that looks back at an old one.', [[some(one, 1, 1)[0], some(two, 1, 60)[0]]]),
+            group('D7', 'theme', 'Demo theme', 'Eight cards that match.', rows(some(two, 8, 70), 4)),
+            group('D8', 'scene', 'Demo scene from Japan', 'Only known with Japanese cards.', None, [some(ja, 2, 80)])]
+    (out / 'connections.json').write_text(json.dumps(made, ensure_ascii=False))
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True, type=pathlib.Path); ap.add_argument('--sets', type=pathlib.Path)
     a = ap.parse_args(); out = a.out.resolve()
@@ -260,6 +282,7 @@ def main():
     artwork(db, cards, made, byid, first)
     quad = [c for c, in db.execute("SELECT id FROM cards WHERE set_id='english/scarlet-violet-151' ORDER BY sort LIMIT 6")]
     for n, cid in enumerate(quad): db.execute('INSERT INTO pieces VALUES (?,?,?,?)', (cid, 'v_union' if n < 4 else 'legend', n + 1 if n < 4 else n - 3, 'demo-a' if n < 4 else 'demo-b'))
+    connections(db, out)
     db.commit(); db.execute('VACUUM'); db.close()
     print(f'{len(jobs)} card pictures, {len(types)} species, {sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) // 1_000_000} MB in {out}')
 
