@@ -220,7 +220,7 @@ struct CollectionHome: View {
         let open = model.gates.isOpen(.catalog), scans = model.gates.isOpen(.scanner)
         return VStack(spacing: 10) {
             EmptyStateView(symbol: "square.stack.fill", title: "Your collection starts here",
-                           message: scans ? "Hold your cards in front of the camera and they take their place here." : open ? "Find a card you own, pick its version, and it takes its place here." : "Install the catalog pack to add cards.",
+                           message: scans ? "Hold your cards in front of the camera and they take their place here." : open ? "Find a card you own and pick its version. That's it." : "Install the catalog pack to add cards.",
                            action: scans ? "Scan cards" : open ? "Find a card" : "Install catalog pack") {
                 if scans { model.scanForCollection() } else { model.open(open ? .search : .dataStatus) }
             }
@@ -258,13 +258,13 @@ struct CollectionHome: View {
     @ViewBuilder private var attention: some View {
         if model.gates.isOpen(.scanner) && model.basket.count(for: nil) > 0 {
             Button { model.scanForCollection() } label: {
-                RowLabel(title: "\(cardCount(model.basket.count(for: nil))) scanned", detail: "Check them and add them to your collection", symbol: "camera.viewfinder", energy: .water).surface(padding: 0)
+                RowLabel(title: "\(cardCount(model.basket.count(for: nil))) scanned", detail: "Check them and add them to your collection", symbol: "camera.viewfinder").surface(padding: 0)
             }
             .buttonStyle(.pressable)
         }
         if mine.unsorted > 0 {
             NavigationLink(value: Screen.quality) {
-                RowLabel(title: "\(plural(mine.unsorted, "copy", "copies")) without a version", detail: "Choose which one you own, for its price and your level.", symbol: "questionmark", energy: .electric).surface(padding: 0)
+                RowLabel(title: "\(plural(mine.unsorted, "copy", "copies")) without a version", detail: "Choose which one you own, for its price and your level.", symbol: "questionmark").surface(padding: 0)
             }
             .buttonStyle(.pressable).accessibilityIdentifier("without-version")
         }
@@ -341,22 +341,22 @@ struct CollectionHome: View {
         if shown == nil && !portfolios.isEmpty { PortfolioList(holdings: holdings) }
         RowPanel {
             if model.gates.isOpen(.catalog) {
-                NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Rarities, illustrators, conditions and more", symbol: "chart.bar.fill", energy: .water) }
+                NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: "Rarities, illustrators, conditions and more", symbol: "chart.bar.fill") }
                     .buttonStyle(.plain).accessibilityIdentifier("open-stats")
                 RowDivider()
             }
-            NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis", energy: .grass) }
+            NavigationLink(value: Screen.recordedValue) { RowLabel(title: "What you paid", detail: "From the prices you recorded", symbol: "chart.line.uptrend.xyaxis") }
                 .buttonStyle(.plain).accessibilityIdentifier("open-paid")
             RowDivider()
             if model.gates.isOpen(.catalog) {
-                NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill", energy: .fighting) }
+                NavigationLink(value: Screen.planner) { RowLabel(title: "Missing-card planner", detail: "Copies to upgrade, sets to finish", symbol: "list.bullet.clipboard.fill") }
                     .buttonStyle(.plain).accessibilityIdentifier("open-planner")
                 RowDivider()
             }
-            NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill", energy: .psychic) }
+            NavigationLink(value: Screen.quality) { RowLabel(title: "Quality Center", detail: "Records that need a decision", symbol: "checkmark.seal.fill") }
                 .buttonStyle(.plain).accessibilityIdentifier("open-quality")
             RowDivider()
-            NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill", energy: .normal) }
+            NavigationLink(value: Screen.activity) { RowLabel(title: "Activity", detail: "What you added and removed", symbol: "clock.fill") }
                 .buttonStyle(.plain).accessibilityIdentifier("open-activity")
         }
     }
@@ -615,7 +615,7 @@ struct HoldingEditor: View {
     private var details: [String] {
         let grading = [holding.conditionRaw, holding.gradingCompany, holding.grade, holding.certNumber]
         let bought = [Money.written(holding.purchasePrice), holding.currency, holding.purchaseDate?.description ?? "", holding.seller]
-        return grading + bought + [holding.storageLocation, holding.notes]
+        return grading + bought + [holding.storageLocation, holding.notes, holding.memory, holding.memoryDate?.description ?? ""]
     }
 
     var body: some View {
@@ -646,6 +646,7 @@ struct HoldingEditor: View {
                 LabeledContent("Seller") { TextField("Not recorded", text: $holding.seller).focused($field, equals: .seller).multilineTextAlignment(.trailing) }
             }
             .listRowBackground(theme.surface)
+            MemorySection(holding: holding) { holding.updatedAt = Date() }
             Section("Storage and notes (private)") {
                 LabeledContent("Kept in") { TextField("Box, shelf, binder", text: $holding.storageLocation).focused($field, equals: .place).multilineTextAlignment(.trailing) }
                 TextField("Notes", text: $holding.notes, axis: .vertical).focused($field, equals: .notes)
@@ -720,7 +721,7 @@ struct ValueChartView: View {
                 EmptyStateView(symbol: "chart.line.uptrend.xyaxis", title: "No prices recorded", message: "Fill in what you paid for a copy to see your spending build up here.")
             } else {
                 ForEach(byCurrency.keys.sorted(), id: \.self) { cur in SpendingPanel(currency: cur, spent: Spending(byCurrency[cur] ?? [])) }
-                Note("Built only from purchase prices you recorded. Today's market value is under Statistics.")
+                Note("Only what you wrote down. What it's worth today is under Statistics.")
                 if !undated.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: "Without a purchase date", subtitle: "They count toward the total. Once you add the day they are on the chart too.")

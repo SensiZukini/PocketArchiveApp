@@ -100,7 +100,7 @@ struct TabbedPage<Tab: Hashable, Top: View, Content: View>: View {
                 .tint(theme.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
-                .background(alignment: .top) { if let light { Backdrop(light: light) } }
+                .background(alignment: .top) { if let light, theme.glow > 0 { Backdrop(light: light) } }
                 .id(pageStart).pageWide()
             }
             .scrollDismissesKeyboard(.immediately)

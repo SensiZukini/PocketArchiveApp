@@ -173,7 +173,7 @@ struct PortfolioList: View {
                 ForEach(portfolios) { p in
                     let mine = copies[p.id] ?? [], n = mine.reduce(0) { $0 + $1.quantity }
                     Button { withAnimation(.snappy) { app.portfolio = p.id } } label: {
-                        RowLabel(title: p.name, detail: cardCount(n), symbol: "folder.fill", energy: .electric, value: n == 0 ? nil : values[p.id]?.text)
+                        RowLabel(title: p.name, detail: cardCount(n), symbol: "folder.fill", value: n == 0 ? nil : values[p.id]?.text)
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("portfolio-row")
                     if p != portfolios.last { RowDivider() }

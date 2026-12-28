@@ -125,7 +125,7 @@ final class ListFlowTests: DemoCase {
 
         // The most one would pay counts as it is typed, even when one leaves straight from the keyboard.
         seek(app, row.firstMatch).tap()
-        let limit = any(app, "wish-price")
+        let limit = app.textFields["wish-price"]
         seek(app, limit).tap(); dismissKeyboardTip(app); limit.typeText("25"); shot(app, "t08-top-price", wait: 0.6); back(app)
         XCTAssertTrue(wait { row.firstMatch.label.contains("$25") }, "the top price is on its row: \(row.firstMatch.label)")
 

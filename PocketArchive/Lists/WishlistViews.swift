@@ -38,7 +38,7 @@ struct WishlistView: View {
                     }
                 }
             }
-            Note("Pocket Archive does not watch listings or send price alerts. Marketplace buttons on card pages open searches.")
+            Note("When a card's market price drops to your top price, its row says so. That's for ungraded cards, and it isn't a listing.")
         }
         .navigationTitle("Wishlist").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -103,13 +103,15 @@ struct CameTrue: View {
     @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
     @Query(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var landed = false
     var body: some View {
         let mine = app.catalog.map { WishMatcher.cameTrue(wanted, holdings, catalog: $0) } ?? []
         if !mine.isEmpty {
             let cards = (app.catalog?.cards(ids: mine.compactMap(\.cardID)) ?? []).faces()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    if !cards.isEmpty { CardFan(cards: cards, width: 38) }
+                    if !cards.isEmpty { CardFan(cards: cards, width: 38).scaleEffect(landed || reduceMotion ? 1 : 1.5).rotationEffect(.degrees(landed || reduceMotion ? 0 : -14)) }
                     VStack(alignment: .leading, spacing: 3) {
                         Lettering(mine.count == 1 ? "A wish came true" : "\(mine.count) wishes came true", .row)
                         Text("\(names(mine)) \(mine.count == 1 ? "is" : "are") in your collection now.").font(.footnote).foregroundStyle(.quiet)
@@ -123,6 +125,8 @@ struct CameTrue: View {
                 }
             }
             .surface(padding: 14)
+            .onAppear { withAnimation(.spring(duration: 0.6, bounce: 0.45)) { landed = true } }
+            .sensoryFeedback(.success, trigger: landed)
         }
     }
     private func names(_ w: [WishlistEntry]) -> String {
@@ -135,6 +139,8 @@ struct WishRow: View {
     let entry: WishlistEntry
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
+    /// Today's price, once it is no more than you would pay.
+    @State private var within: String?
     var body: some View {
         let card = entry.cardID.flatMap { app.catalog?.card($0) }
         HStack(spacing: 13) {
@@ -150,11 +156,23 @@ struct WishRow: View {
                 else { PriorityStars(priority: entry.priority) }
             }
             Spacer(minLength: 6)
-            if let p = entry.targetPrice { Text(p.formatted(.currency(code: entry.currency).precision(.fractionLength(0...2)))).font(.subheadline.weight(.semibold).monospacedDigit()).fixedSize() }
+            VStack(alignment: .trailing, spacing: 2) {
+                if let p = entry.targetPrice { Text(p.formatted(.currency(code: entry.currency).precision(.fractionLength(0...2)))).font(.subheadline.weight(.semibold).monospacedDigit()) }
+                if let within { Text("\(within) now").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(theme.goldText) }
+            }
+            .fixedSize()
             ChevronMark()
         }
+        .task(id: "\(entry.targetPrice ?? 0) \(entry.currency) \(entry.stateRaw) \(app.pricesRenewed)") { await look(card) }
         .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// Only for a wish in the currency the market quotes; nothing is converted.
+    private func look(_ card: Card?) async {
+        guard entry.state == .wanted, let most = entry.targetPrice, app.gates.isOpen(.prices), !app.launch.inMemory, let card, let v = entry.variantID ?? card.defaultVariant,
+              let p = await PriceService.shared.price(card: card.id, variant: v), let price = p.price, p.currency == entry.currency, price <= most else { within = nil; return }
+        within = p.formatted(price)
     }
 
     private func target(_ card: Card?) -> String {

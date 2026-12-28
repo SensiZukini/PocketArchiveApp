@@ -8,7 +8,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @AppStorage("palette") private var palette = Palette.gallery.rawValue
     @AppStorage("density") private var density = Density.regular.rawValue
-    @AppStorage("style") private var style = ThemeStyle.colorful.rawValue
+    @AppStorage("style") private var style = ThemeStyle.subtle.rawValue
     @AppStorage("appearance") private var appearance = AppearanceMode.system.rawValue
     /// Tabs opened so far. They stay alive behind the current one, so each keeps its scroll position and search.
     @State private var opened: Set<AppTab> = []
@@ -17,7 +17,7 @@ struct RootView: View {
         let mode = AppearanceMode(rawValue: appearance) ?? .system
         let scheme = mode.scheme ?? systemScheme
         let theme = Theme(palette: Palette(rawValue: palette) ?? .gallery, density: Density(rawValue: density) ?? .regular,
-                          style: ThemeStyle(rawValue: style) ?? .colorful, scheme: scheme)
+                          style: ThemeStyle(rawValue: style) ?? .subtle, scheme: scheme)
         VStack(spacing: 0) {
             if model.isFixturePreview { FixtureBanner() }
             ZStack {
@@ -67,7 +67,9 @@ struct RootView: View {
         .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
         .task(id: scene) {
             guard scene == .active, let owned = try? context.fetch(FetchDescriptor<Holding>()) else { return }
-            await model.renewPrices(cards: Set(owned.map(\.cardID)))
+            if !model.launch.inMemory { await WeeklyBackup.runIfDue(context) }
+            let wished = ((try? context.fetch(FetchDescriptor<WishlistEntry>())) ?? []).filter { $0.state == .wanted }.compactMap(\.cardID)
+            await model.renewPrices(cards: Set(owned.map(\.cardID) + wished))
         }
     }
 

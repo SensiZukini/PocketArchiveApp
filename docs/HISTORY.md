@@ -1,4 +1,6 @@
-# Progress (resume here)
+# History
+
+Notes from the first builds of the app, oldest first. What is new since then is in the [pull requests](https://github.com/SensiZukini/PocketArchiveApp/pulls?q=is%3Apr).
 
 ## 2026-12-17 checkpoint 1
 

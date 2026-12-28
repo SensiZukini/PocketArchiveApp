@@ -90,7 +90,7 @@ struct SpreadStart: View {
                         RowPanel {
                             ForEach(binders) { b in
                                 NavigationLink { SpreadChooser(binder: b) { open(b, $0) } } label: {
-                                    RowLabel(title: b.name, detail: "\(plural(b.layout.pages.count, "page")), \(cardCount(b.layout.placedRefs.count))", symbol: "book.closed.fill", energy: Energy.types[abs(b.name.count + b.layout.pages.count) % Energy.types.count])
+                                    RowLabel(title: b.name, detail: "\(plural(b.layout.pages.count, "page")), \(cardCount(b.layout.placedRefs.count))", symbol: "book.closed.fill")
                                 }
                                 .buttonStyle(.plain)
                                 if b != binders.last { RowDivider() }
@@ -456,7 +456,7 @@ struct SpreadSourceSheet: View {
                 RowPanel {
                     let rows = own
                     ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                        Button { pick(r.source); dismiss() } label: { RowLabel(title: r.title, detail: r.detail, symbol: r.symbol, energy: r.energy, value: r.source == current ? "✓" : nil, chevron: false) }.buttonStyle(.plain)
+                        Button { pick(r.source); dismiss() } label: { RowLabel(title: r.title, detail: r.detail, symbol: r.symbol, value: r.source == current ? "✓" : nil, chevron: false) }.buttonStyle(.plain)
                         if i < rows.count - 1 { RowDivider() }
                     }
                 }
@@ -480,9 +480,9 @@ struct SpreadSourceSheet: View {
                     }
                 }
                 RowPanel {
-                    NavigationLink { SpeciesChooser(dex: $dex) } label: { RowLabel(title: "One Pokémon", detail: "All of its artwork", symbol: "pawprint.fill", energy: .grass) }.buttonStyle(.plain)
+                    NavigationLink { SpeciesChooser(dex: $dex) } label: { RowLabel(title: "One Pokémon", detail: "All of its artwork", symbol: "pawprint.fill") }.buttonStyle(.plain)
                     RowDivider()
-                    NavigationLink { ArtistChooser(artistID: $artist) } label: { RowLabel(title: "One illustrator", detail: "Everything by them", symbol: "paintbrush.pointed.fill", energy: .psychic) }.buttonStyle(.plain)
+                    NavigationLink { ArtistChooser(artistID: $artist) } label: { RowLabel(title: "One illustrator", detail: "Everything by them", symbol: "paintbrush.pointed.fill") }.buttonStyle(.plain)
                 }
             }
             .navigationTitle("Cards from").navigationBarTitleDisplayMode(.inline)
@@ -505,16 +505,16 @@ struct SpreadSourceSheet: View {
         }
     }
 
-    private struct Own { let source: SpreadSource; let title: String; let detail: String; let symbol: String; let energy: Energy }
+    private struct Own { let source: SpreadSource; let title: String; let detail: String; let symbol: String }
     private var own: [Own] {
         var out: [Own] = []
-        if let seed { out.append(Own(source: .seed, title: seed.title, detail: "What you started from, \(cardCount(seed.count))", symbol: "sparkles", energy: .fire)) }
-        out.append(Own(source: .collection, title: "My collection", detail: owned.cards.isEmpty ? "Nothing in it yet" : cardCount(owned.cards.count), symbol: "square.stack.3d.up.fill", energy: .electric))
-        out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill", energy: .water))
+        if let seed { out.append(Own(source: .seed, title: seed.title, detail: "What you started from, \(cardCount(seed.count))", symbol: "sparkles")) }
+        out.append(Own(source: .collection, title: "My collection", detail: owned.cards.isEmpty ? "Nothing in it yet" : cardCount(owned.cards.count), symbol: "square.stack.3d.up.fill"))
+        out.append(Own(source: .wishlist, title: "Wishlist", detail: wishes.isEmpty ? "Nothing on it yet" : cardCount(wishes.count), symbol: "star.fill"))
         let open = picks.filter { !$0.isSecret }.count
-        if seed.map({ $0.title == "Art picks" && $0.count == open }) != true { out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill", energy: .fairy)) }
-        for l in lists { out.append(Own(source: .list(l.id), title: l.name, detail: l.kind.title, symbol: "list.bullet.rectangle.fill", energy: .normal)) }
-        if filled { out.append(Own(source: .pages, title: "These pages", detail: "Rearrange the cards already on them", symbol: "rectangle.2.swap", energy: .steel)) }
+        if seed.map({ $0.title == "Art picks" && $0.count == open }) != true { out.append(Own(source: .picks, title: "Art picks", detail: open == 0 ? "Nothing saved yet" : plural(open, "artwork"), symbol: "heart.fill")) }
+        for l in lists { out.append(Own(source: .list(l.id), title: l.name, detail: l.kind.title, symbol: "list.bullet.rectangle.fill")) }
+        if filled { out.append(Own(source: .pages, title: "These pages", detail: "Rearrange the cards already on them", symbol: "rectangle.2.swap")) }
         return out
     }
 }

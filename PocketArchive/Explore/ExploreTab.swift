@@ -26,7 +26,7 @@ struct ExploreTab: View {
     }
 }
 
-/// Home answers three questions in order: which card (search, scan), what's worth looking at today, and where to browse.
+/// Home begins with finding a card (search, scan) and with your own collection. Then come today's cards and the ways to browse.
 struct ExploreHome: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -44,13 +44,14 @@ struct ExploreHome: View {
             VStack(alignment: .leading, spacing: 30) {
                 if model.gates.isOpen(.catalog), let catalog = model.catalog {
                     let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
+                    let started = catalog.progress(owned: Set(copies.keys))
                     VStack(alignment: .leading, spacing: 18) {
                         SearchPrompt()
+                        MyShelf(progress: started)
                         let featured = catalog.featured(scope: model.scope, day: day)
                         if !featured.isEmpty { Showcase(cards: featured).id(featured.first?.id).zIndex(-1) }   // its light reaches up behind the search field
                     }
                     ArtDoors(entries: entries, day: day, picks: picks.count)
-                    let started = catalog.progress(owned: Set(copies.keys))
                     if !started.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             SectionHeader(title: "Sets in progress")
@@ -153,8 +154,8 @@ private struct SearchPrompt: View {
                 Spacer()
             }
             .foregroundStyle(.quiet).padding(.horizontal, 16).frame(minHeight: 50)
-            .background(theme.surface.opacity(theme.isDark ? 0.8 : 0.9), in: Capsule())
-            .contentShape(Capsule())
+            .background(theme.surface, in: ButtonShape())
+            .contentShape(ButtonShape())
         }
         .buttonStyle(.pressable)
         .accessibilityIdentifier("explore-search")
@@ -168,14 +169,14 @@ struct ScanCardsButton: View {
     var body: some View {
         Button { model.scan() } label: {
             Image(systemName: "camera.viewfinder").font(.system(size: 21, weight: .semibold)).foregroundStyle(theme.onInk)
-                .frame(width: 50, height: 50).background(theme.ink, in: Circle())
+                .frame(width: 50, height: 50).background(theme.ink, in: ButtonShape())
                 .overlay(alignment: .topTrailing) {
                     if model.basket.count > 0 {
                         Text("\(model.basket.count)").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(Color(hex: "14121F"))
                             .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20).background(theme.gold, in: Capsule()).offset(x: 3, y: -3)
                     }
                 }
-                .contentShape(Circle())
+                .contentShape(ButtonShape())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Scan cards").accessibilityValue(model.basket.count > 0 ? "\(cardCount(model.basket.count)) waiting" : "")
@@ -227,7 +228,7 @@ private struct Showcase: View {
             .animation(.snappy(duration: 0.25), value: card.id)
         }
         .background(alignment: .top) {
-            if let catalog = model.catalog {
+            if theme.glow > 0, let catalog = model.catalog {
                 Backdrop(light: .card(card, catalog, height: 480)).padding(.horizontal, -Metrics.margin).padding(.top, -140)
             }
         }
@@ -281,7 +282,7 @@ private struct CollectorTools: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "For collectors")
             TilePairs(items: entries) { e in
-                e.link { SymbolTile(title: e.title, symbol: e.symbol, energy: e.energy) }
+                e.link { SymbolTile(title: e.title, symbol: e.symbol) }
                     .buttonStyle(.pressable).accessibilityHint(e.detail).accessibilityIdentifier("explore-\(e.rawValue)")
             }
         }

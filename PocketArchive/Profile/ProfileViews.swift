@@ -37,7 +37,7 @@ struct ProfileHome: View {
                 RowPanel {
                     NavigationLink(value: Route.picks) { picksRow }.buttonStyle(.plain).accessibilityIdentifier("open-picks")
                     RowDivider()
-                    NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: figures, symbol: "chart.bar.fill", energy: .water) }.buttonStyle(.plain).accessibilityIdentifier("open-statistics")
+                    NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: figures, symbol: "chart.bar.fill") }.buttonStyle(.plain).accessibilityIdentifier("open-statistics")
                 }
             }
         }
@@ -57,7 +57,7 @@ struct ProfileHome: View {
         guard app.catalog == nil || u != nil else { return nil }
         return AnyView(NavigationLink(value: Route.dataStatus) {
             RowLabel(title: u != nil ? "A catalog pack isn't complete yet" : "No catalog installed", detail: u?.needed.map { "Still needed: \($0.count == 1 ? "part" : "parts") \(partList($0))" } ?? "Install your catalog pack",
-                     symbol: "externaldrive.fill", energy: .electric).surface(padding: 0)
+                     symbol: "externaldrive.fill").surface(padding: 0)
         }
         .buttonStyle(.pressable).accessibilityIdentifier("catalog-notice"))
     }
@@ -72,7 +72,7 @@ struct ProfileHome: View {
         let secret = picks.filter(\.isSecret).count
         let shown = picks.lazy.filter { !$0.isSecret }.prefix(3).compactMap { app.catalog?.card($0.cardID) }
         return HStack(spacing: 13) {
-            EnergyOrb(energy: .psychic, symbol: "heart.fill", size: 34)
+            Image(systemName: "heart").font(.system(size: 19)).foregroundStyle(.quiet).frame(width: 34, height: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Art picks").font(.body.weight(.medium))
                 Text(picks.isEmpty ? "Artwork you save, or choose blind" : "\(picks.count) saved" + (secret > 0 ? ", \(secret) still secret" : "")).font(.footnote).foregroundStyle(.quiet)
@@ -196,7 +196,7 @@ struct ProfileEditor: View {
                 }
                 PhotosPicker("Choose a banner", selection: $bannerItem, matching: .images)
                 if profile.bannerData != nil { Button("Remove banner", role: .destructive) { profile.bannerData = nil } }
-            } header: { Text("Banner") } footer: { Text("Photos are center-cropped and re-encoded on this iPhone, which strips location and other metadata.") }
+            } header: { Text("Banner") } footer: { Text("Your photo is cropped to the middle, and where it was taken is removed.") }
             .listRowBackground(theme.surface)
         }
         .tint(theme.accent)
@@ -212,10 +212,10 @@ struct ProfileEditor: View {
 }
 
 enum ImageSanitizer {
-    /// Decodes, center-crops to `aspect` (w/h), resizes, and re-encodes as JPEG: no EXIF/GPS survives.
-    static func load(_ item: PhotosPickerItem?, aspect: CGFloat, maxSide: CGFloat) async -> Data? {
+    /// Decodes, center-crops to `aspect` (w/h, or nil for the whole photo), resizes, and re-encodes as JPEG: no EXIF/GPS survives.
+    static func load(_ item: PhotosPickerItem?, aspect: CGFloat?, maxSide: CGFloat) async -> Data? {
         guard let item, let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else { return nil }
-        let s = img.size
+        let s = img.size, aspect = aspect ?? s.width / max(s.height, 1)
         let crop: CGRect = s.width / s.height > aspect
             ? CGRect(x: (s.width - s.height * aspect) / 2, y: 0, width: s.height * aspect, height: s.height)
             : CGRect(x: 0, y: (s.height - s.width / aspect) / 2, width: s.width, height: s.width / aspect)
@@ -231,7 +231,7 @@ enum ImageSanitizer {
 struct SettingsView: View {
     @AppStorage("appearance") private var appearance = AppearanceMode.system.rawValue
     @AppStorage("palette") private var palette = Palette.gallery.rawValue
-    @AppStorage("style") private var style = ThemeStyle.colorful.rawValue
+    @AppStorage("style") private var style = ThemeStyle.subtle.rawValue
     @AppStorage("density") private var density = Density.regular.rawValue
     @AppStorage("ghostMissing") private var ghostMissing = true
     @AppStorage("defaultCondition") private var defaultCondition = CardCondition.nm.rawValue
@@ -248,19 +248,19 @@ struct SettingsView: View {
         PageColumn(light: PageLight(colors: theme.palette.energy.glow, height: 300)) {
             group("Catalog and data") {
                 RowPanel {
-                    NavigationLink(value: Route.dataStatus) { RowLabel(title: "Catalog pack", detail: app.catalog == nil ? "Install your catalog pack" : "What's installed, and newer packs", symbol: "externaldrive.fill", energy: .electric) }
+                    NavigationLink(value: Route.dataStatus) { RowLabel(title: "Catalog pack", detail: app.catalog == nil ? "Install your catalog pack" : "What's installed, and newer packs", symbol: "externaldrive.fill") }
                         .buttonStyle(.plain).accessibilityIdentifier("open-data-status")
                     RowDivider()
-                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Save everything you've recorded to a file", symbol: "arrow.up.doc.fill", energy: .water) }
+                    NavigationLink(value: Screen.backup) { RowLabel(title: "Backup and restore", detail: "Keep a copy, by hand or every week", symbol: "arrow.up.doc.fill") }
                         .buttonStyle(.plain).accessibilityIdentifier("open-backup")
                     RowDivider()
-                    NavigationLink(value: Screen.collectr) { RowLabel(title: "Import from Collectr", detail: "Bring your collection and wishlist over", symbol: "square.and.arrow.down.fill", energy: .psychic) }
+                    NavigationLink(value: Screen.collectr) { RowLabel(title: "Import from Collectr", detail: "Bring your collection and wishlist over", symbol: "square.and.arrow.down.fill") }
                         .buttonStyle(.plain).accessibilityIdentifier("open-collectr")
                     if app.catalog != nil {
                         RowDivider()
-                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill", energy: .grass) }.buttonStyle(.plain)
+                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill") }.buttonStyle(.plain)
                         RowDivider()
-                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill", energy: .fighting) }
+                        NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill") }
                             .buttonStyle(.plain).accessibilityIdentifier("open-image-review")
                     }
                 }
@@ -272,7 +272,7 @@ struct SettingsView: View {
             group("Appearance") {
                 SegmentBar(selection: $appearance, segments: AppearanceMode.allCases.map { Segment(value: $0.rawValue, title: $0.rawValue.capitalized) })
                 RowPanel {
-                    toggle("Light from the artwork", "Card pictures color the top of each page. Off keeps a hint of it.",
+                    toggle("Light from the artwork", "Card pictures color the top of each page.",
                            Binding(get: { style == ThemeStyle.colorful.rawValue }, set: { style = ($0 ? ThemeStyle.colorful : .subtle).rawValue }))
                 }
                 Note("Text size and Reduce Motion follow your iPhone's Accessibility settings.")
@@ -294,12 +294,12 @@ struct SettingsView: View {
             }
             if owned.count > 0 {
                 RowPanel {
-                    Button { emptying = true } label: { RowLabel(title: "Remove all cards", detail: "Empties your collection. A backup is saved first.", symbol: "trash.fill", energy: .fire, chevron: false) }
+                    Button { emptying = true } label: { RowLabel(title: "Remove all cards", detail: "Empties your collection. A backup is saved first.", symbol: "trash.fill", chevron: false) }
                         .buttonStyle(.plain).accessibilityIdentifier("remove-all")
                 }
             }
-            RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info", energy: .normal) }.buttonStyle(.plain) }
-            Note("Everything you record stays on this iPhone. There are no accounts and no cloud sync.")
+            RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info") }.buttonStyle(.plain) }
+            Note("What you record stays on this iPhone, unless you put a backup somewhere else yourself. No accounts.")
         }
         .sensoryFeedback(.selection, trigger: palette)
         .confirmationDialog("Remove all \(cardCount(owned.count))?", isPresented: $emptying, titleVisibility: .visible) {
@@ -360,7 +360,7 @@ struct ImageHealthView: View {
                     }
                     .surface()
                 }
-                Note("Borrowed pictures are never shown as a different version. Where no exact picture exists the app says so instead of substituting.")
+                Note("If we don't have the exact picture, the app says so. It never swaps in another one.")
                 if c.isFixture { Note("Fixture: images are intentionally absent.") }
             } else { EmptyStateView(symbol: "photo.fill", title: "No catalog installed", message: "Install a catalog pack to check its pictures.") }
         }
@@ -377,7 +377,7 @@ struct ImageReviewView: View {
             if reports.isEmpty {
                 EmptyStateView(symbol: "exclamationmark.bubble.fill", title: "No reports", message: "If a card shows the wrong picture, report it from the menu on its page. Reports are kept here, on this iPhone.")
             } else {
-                Note("Your reports of wrong pictures, stored on this iPhone. Replacement pictures are not fetched automatically.")
+                Note("Wrong pictures you reported. They stay on this iPhone and aren't replaced by themselves.")
                 RowPanel {
                     ForEach(reports) { r in
                         HStack(spacing: 0) {
@@ -406,7 +406,7 @@ struct BackupView: View {
     var body: some View {
         PageColumn {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Save a backup", subtitle: "One file with your collection, portfolios, binders, unfinished pages, lists, wishlist, art picks and profile.")
+                SectionHeader(title: "Save a backup", subtitle: "Everything you've put into the app, in one file.")
                 if let exportURL {
                     ShareLink(item: exportURL) { Label("Save or share backup", systemImage: "square.and.arrow.up") }.buttonStyle(.pill)
                 } else {
@@ -416,6 +416,7 @@ struct BackupView: View {
                     .buttonStyle(.pill)
                 }
             }
+            WeeklyBackupPanel { saved = BackupService.saved() }
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Restore", subtitle: "Brings back what is missing. Everything you have now stays, and is saved to a file first.")
                 Button("Choose a backup file") { importing = true }.buttonStyle(.softPill)
@@ -425,12 +426,12 @@ struct BackupView: View {
             if let message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("backup-message") }
             if !saved.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "On this iPhone", subtitle: "Yours, and the ones Pocket Archive saved by itself. Tap one to restore it.")
+                    SectionHeader(title: "On this iPhone", subtitle: "Tap one to restore it.")
                     RowPanel {
                         let shown = every ? saved : Array(saved.prefix(5))
                         ForEach(shown, id: \.file) { s in
                             Button { restore(s.file) } label: {
-                                RowLabel(title: name(s.file), detail: s.at.formatted(date: .abbreviated, time: .shortened), symbol: "clock.arrow.circlepath", energy: .grass, chevron: false)
+                                RowLabel(title: name(s.file), detail: s.at.formatted(date: .abbreviated, time: .shortened), symbol: "clock.arrow.circlepath", chevron: false)
                             }
                             .buttonStyle(.plain).accessibilityIdentifier("saved-backup")
                             if s.file != shown.last?.file { RowDivider() }
@@ -449,7 +450,7 @@ struct BackupView: View {
 
     private func name(_ file: URL) -> String {
         let n = file.lastPathComponent
-        return n.hasPrefix(BackupService.beforeRemoving) ? "Before cards were removed" : n.hasPrefix(BackupService.beforeRestoring) ? "Before a restore" : "Backup"
+        return n.hasPrefix(WeeklyBackup.prefix) ? "Weekly backup" : n.hasPrefix(BackupService.beforeRemoving) ? "Before cards were removed" : n.hasPrefix(BackupService.beforeRestoring) ? "Before a restore" : "Backup"
     }
 
     private func restore(_ url: URL) {

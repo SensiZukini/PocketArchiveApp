@@ -22,13 +22,14 @@ struct BinderListView: View {
     @State private var renaming: Binder?
     @State private var newName = ""
     @State private var drafts: [SpreadDraft] = []
+    @State private var covering: Binder?
 
     var body: some View {
         PageColumn {
             if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
             if binders.isEmpty {
                 EmptyStateView(symbol: "book.closed.fill", title: "Start a binder",
-                               message: "Lay out a set, a favorite Pokémon or everything by one illustrator in pockets, then fill it. Binders only arrange cards. They never change your collection.",
+                               message: "Pick a set, a favorite Pokémon or an artist, and fill it pocket by pocket. Moving cards around here never changes your collection.",
                                action: "New binder") { creating = true }
             } else {
                 LongGrid(items: binders, columns: 2, spacing: 18, between: 28, about: 230) { b in shelfItem(b) }.padding(.top, 6)
@@ -39,6 +40,7 @@ struct BinderListView: View {
             Button { creating = true } label: { Label("New binder", systemImage: "plus") }.accessibilityIdentifier("new-binder")
         }
         .sheet(isPresented: $creating) { NewBinderSheet { model.open($0) } }
+        .sheet(item: $covering) { b in CoverSheet(binder: b, first: b.layout.placedRefs.first.flatMap { model.catalog?.card($0.cardID) }) }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { b in
             Button("Delete binder", role: .destructive) { let id = b.id; SpreadDrafts.standard.drop(binder: id); model.remove(b); withAnimation { drafts.removeAll { $0.binder == id } } }
         } message: { _ in Text("Only the arrangement goes. Your collection stays as it is.") }
@@ -58,7 +60,7 @@ struct BinderListView: View {
         let have = refs.filter(status.isOwned).count
         return VStack(alignment: .leading, spacing: 10) {
             NavigationLink(value: Screen.binder(b)) {
-                BinderCover(name: b.name, first: refs.first.flatMap { model.catalog?.card($0.cardID) }, seed: b.name.count + layout.pages.count)
+                BinderCover(name: b.name, first: refs.first.flatMap { model.catalog?.card($0.cardID) }, seed: b.name.count + layout.pages.count, look: b.look)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("\(b.name), \(have) of \(cardCount(refs.count)) collected").accessibilityIdentifier("open-binder")
@@ -70,6 +72,7 @@ struct BinderListView: View {
                 }
                 Menu {
                     Button("Rename…", systemImage: "pencil") { newName = b.name; renaming = b }
+                    Button("Cover and sticker…", systemImage: "paintpalette") { covering = b }
                     Button("Delete…", systemImage: "trash", role: .destructive) { deleting = b }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(.quiet).hitTarget() }
                 .padding(.top, -12).padding(.trailing, -10)
@@ -85,11 +88,12 @@ struct BinderCover: View {
     let name: String
     let first: Card?
     var seed = 0
+    var look = CoverLook()
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        let energy = first.flatMap { model.catalog?.energy(of: $0) } ?? Energy.types[abs(seed) % Energy.types.count]
+        let energy = look.color ?? first.flatMap { model.catalog?.energy(of: $0) } ?? Energy.types[abs(seed) % Energy.types.count]
         VStack(spacing: 12) {
             Group {
                 if let first { CardPicture(card: first, maxPixel: 360) }
@@ -110,6 +114,8 @@ struct BinderCover: View {
                 }
             }
         }
+        .overlay { WornCorners(wear: look.wear) }
+        .overlay(alignment: .topTrailing) { if let s = look.sticker { StickerView(sticker: s).rotationEffect(.degrees(11)).padding(9) } }
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 7, bottomTrailingRadius: 16, topTrailingRadius: 16, style: .continuous))
         .shadow(color: theme.shadow, radius: 9, x: 2, y: 6)
     }
@@ -148,11 +154,12 @@ struct NewBinderSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "Fill it with", subtitle: template.detail)
                     TilePairs(items: BinderTemplate.visible(model.gates)) { t in
-                        Button { withAnimation(.snappy(duration: 0.22)) { template = t } } label: { SymbolTile(title: t.title, symbol: t.symbol, energy: t.energy, chosen: template == t) }
+                        Button { withAnimation(.snappy(duration: 0.22)) { template = t } } label: { SymbolTile(title: t.title, symbol: t.symbol, chosen: template == t) }
                             .buttonStyle(.pressable).accessibilityHint(t.detail).accessibilityAddTraits(template == t ? .isSelected : []).accessibilityIdentifier("template-\(t.rawValue)")
                     }
                     if template != .blank && template != .wishlist {
                         RowPanel { subject }
+                        if template == .masterSet { Note("Want all of them? Pokédex → Master sets counts every Pokémon for you.") }
                         Note(template == .portfolio && mine.isEmpty ? "There are no cards in it yet. The binder starts empty." : needsSubject ? "Choose one to fill the binder. Without it, the binder starts empty." : "\(plural(previewCount, "pocket")) will be filled.")
                     }
                 }
@@ -257,11 +264,6 @@ extension BinderTemplate {
         switch self {
         case .blank: "square.dashed"; case .portfolio: "folder.fill"; case .pokemonArtwork: "photo.stack"; case .masterSet: "square.grid.3x3.fill"; case .artist: "paintbrush.pointed.fill"
         case .cameo: "eye.fill"; case .connecting: "puzzlepiece.fill"; case .wishlist: "star.fill"
-        }
-    }
-    var energy: Energy {
-        switch self {
-        case .blank: .normal; case .portfolio: .water; case .pokemonArtwork: .grass; case .masterSet: .fire; case .artist: .psychic; case .cameo: .fighting; case .connecting: .ice; case .wishlist: .electric
         }
     }
 }
@@ -424,8 +426,7 @@ struct AddToBinderSheet: View {
                 ForEach(binders) { b in
                     let l = b.layout
                     Button { put(in: b) } label: {
-                        RowLabel(title: b.name, detail: place(in: l) ?? "\(plural(l.pages.count, "page")), \(cardCount(l.placedRefs.count))", symbol: "book.closed.fill",
-                                 energy: l.placedRefs.first.flatMap { model.catalog?.card($0.cardID) }.flatMap { model.catalog?.energy(of: $0) } ?? .normal, chevron: false)
+                        RowLabel(title: b.name, detail: place(in: l) ?? "\(plural(l.pages.count, "page")), \(cardCount(l.placedRefs.count))", symbol: "book.closed.fill", chevron: false)
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("add-to-binder")
                     if b != binders.last { RowDivider() }

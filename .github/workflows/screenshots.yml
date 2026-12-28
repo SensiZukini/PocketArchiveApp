@@ -35,9 +35,15 @@ jobs:
           EVENT: ${{ github.event_name }}
           PARTS: ${{ inputs.parts }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BEFORE: ${{ github.event.before }}
         run: |
           MESSAGE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD" --jq .commit.message)
-          export MESSAGE
+          # What this push changed. Unknown for the first run of a pull request and when more than 300 files changed: then the checks run.
+          FILES=""
+          if [ -n "$BEFORE" ]; then
+            FILES=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$HEAD" --jq 'if (.files | length) < 300 then .files[].filename else empty end') || FILES=""
+          fi
+          export MESSAGE FILES
           python3 scripts/ci_parts.py | tee -a "$GITHUB_OUTPUT"
       - name: Draw the demo catalog
         # Generated card pictures and a made-up collection, to see the design with artwork: no scans, nothing published.

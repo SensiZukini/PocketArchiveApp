@@ -21,10 +21,10 @@ struct MarketPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Market price", subtitle: single ? nil : version?.name)
             if !pricesOpen {
-                Note("Market prices are not connected in this build. Prices and history are never estimated or invented.")
+                Note("This version has no prices. We'd rather show none than guess.")
             } else if let prices {
                 if quotes.isEmpty && points.isEmpty {
-                    Note(prices.values.allSatisfy(\.isEmpty) ? "No marketplace lists a price for this card today. Nothing is estimated." : "No marketplace lists a price for this version today. Nothing is estimated.")
+                    Note(prices.values.allSatisfy(\.isEmpty) ? "Nobody lists a price for this card today, so there's none here." : "Nobody lists a price for this version today, so there's none here.")
                 } else {
                     VStack(alignment: .leading, spacing: 16) {
                         if !quotes.isEmpty {
@@ -44,7 +44,7 @@ struct MarketPanel: View {
                     }
                     .surface(padding: 14)
                     if let day = prices.values.flatMap({ $0 }).first?.day {
-                        Note("From recent sales of ungraded copies, as of \(longDate(day)). TCGplayer is in US dollars, Cardmarket in euros. Renewed every day through prices.cardcorpus.com, never estimated.")
+                        Note("From recent sales of ungraded copies, as of \(longDate(day)). TCGplayer is in US dollars, Cardmarket in euros. New every day.")
                     }
                 }
             } else {
@@ -162,6 +162,7 @@ struct CopiesPanel: View {
                         if h != holdings.last { RowDivider() }
                     }
                 }
+                ForEach(holdings.filter(\.hasMemory)) { MemoryNote(holding: $0) }
             }
         }
     }
@@ -223,7 +224,7 @@ struct MarketLinks: View {
     var body: some View {
         let sites = sites(PriceService.queryValue("\(card.language == .ja ? card.name : card.englishName) \(card.number ?? "") \(setName)"))
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Find one", subtitle: "Product pages are for the chosen version. Searches may include other printings.")
+            SectionHeader(title: "Find one", subtitle: "Searches may show other printings too.")
             LongGrid(items: sites.filter { URL(string: $0.url) != nil }, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 10, about: 58) { s in
                 if let url = URL(string: s.url) {
                     Link(destination: url) {
@@ -379,7 +380,7 @@ struct CardArtwork: View {
         if !cards.isEmpty {
             let lines = min(2, LetterWidths.labels(labelSize).lines(cards.map(\.title), at: 150))   // the same for all, so that the shelf keeps its height
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Looks similar", subtitle: "Other illustrations, matched by an image model. Not an official connection.") {
+                SectionHeader(title: "Looks similar", subtitle: "Other art that reminds us of this one") {
                     NavigationLink("Follow", value: Route.lookalikes(card.id)).font(.subheadline.weight(.semibold)).hitTarget().accessibilityLabel("Follow look-alikes from here")
                 }
                 Carousel(spacing: 12) {

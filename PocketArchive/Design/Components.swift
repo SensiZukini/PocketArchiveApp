@@ -64,7 +64,7 @@ struct PageColumn<Content: View>: View {
                     .tint(theme.accent)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28)
-                    .background(alignment: .top) { if let light { Backdrop(light: light) } }
+                    .background(alignment: .top) { if let light, theme.glow > 0 { Backdrop(light: light) } }
                     .id(pageStart).pageWide()
             }
             .scrollDismissesKeyboard(.immediately)
@@ -138,12 +138,16 @@ struct PillStyle: ButtonStyle {
             .padding(.horizontal, inset)
             .frame(maxWidth: fills ? .infinity : nil, minHeight: 48)
             .foregroundStyle(kind == .solid ? theme.onInk : Color.primary)
-            .background(kind == .solid ? AnyShapeStyle(theme.ink) : AnyShapeStyle(theme.well), in: Capsule())
+            .background(kind == .solid ? AnyShapeStyle(theme.ink) : AnyShapeStyle(theme.well), in: ButtonShape())
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.snappy(duration: 0.18), value: configuration.isPressed)
-            .contentShape(Capsule())
+            .contentShape(ButtonShape())
     }
+}
+/// What buttons and choices are cut from.
+struct ButtonShape: Shape {
+    func path(in rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: 10, style: .continuous) }
 }
 extension ButtonStyle where Self == PillStyle {
     static var pill: PillStyle { PillStyle() }
@@ -160,8 +164,8 @@ struct PillLabel: View {
         HStack(spacing: 5) { Text(title); Image(systemName: "chevron.up").imageScale(.small).accessibilityHidden(true) }
             .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
             .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(soft ? Color.primary : theme.onInk).background(soft ? theme.well : theme.ink, in: Capsule())
-            .opacity(enabled ? 1 : 0.4).contentShape(Capsule())
+            .foregroundStyle(soft ? Color.primary : theme.onInk).background(soft ? theme.well : theme.ink, in: ButtonShape())
+            .opacity(enabled ? 1 : 0.4).contentShape(ButtonShape())
     }
 }
 
@@ -485,7 +489,6 @@ struct RowLabel: View {
     let title: String
     var detail: String? = nil
     var symbol: String? = nil
-    var energy: Energy? = nil
     var value: String? = nil
     var chevron = true
     /// Of several to choose from, the one that counts.
@@ -494,8 +497,7 @@ struct RowLabel: View {
     var body: some View {
         HStack(spacing: 13) {
             if let symbol {
-                if let energy { EnergyOrb(energy: energy, symbol: symbol, size: 34) }
-                else { Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(.quiet).frame(width: 34, height: 34).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
@@ -520,13 +522,12 @@ struct RowDivider: View {
 struct SymbolTile: View {
     let title: String
     let symbol: String
-    let energy: Energy
     /// The one that is chosen.
     var chosen = false
     @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: 10) {
-            EnergyOrb(energy: energy, symbol: symbol, size: 32)
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(chosen ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.quiet)).frame(width: 26).accessibilityHidden(true)
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).fits(2, downTo: 0.8).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
@@ -761,10 +762,10 @@ struct Chip: View {
             Text(title).lineLimit(1)
         }
         .font(.subheadline.weight(selected ? .semibold : .medium))
-        .padding(.horizontal, 14).frame(minHeight: 38)
-        .background(selected ? theme.ink : onPanel ? theme.well : theme.surface, in: Capsule())
+        .padding(.horizontal, 12).frame(minHeight: 38)
+        .background(selected ? theme.ink : onPanel ? theme.well : theme.surface, in: ButtonShape())
         .foregroundStyle(selected ? theme.onInk : Color.primary)
-        .contentShape(Capsule())
+        .contentShape(ButtonShape())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -802,7 +803,7 @@ struct MenuPill: View {
         }
         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)   // in a Menu, `.primary` would be the accent, which is hard to read on a page's light
         .padding(.horizontal, 14).frame(minHeight: 44)
-        .background(theme.well, in: Capsule()).contentShape(Capsule())
+        .background(theme.well, in: ButtonShape()).contentShape(ButtonShape())
     }
 }
 

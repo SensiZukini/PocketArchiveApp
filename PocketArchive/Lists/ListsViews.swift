@@ -115,13 +115,13 @@ struct NewListSheet: View {
     @State private var kind = ListKind.manual
     @State private var parameter = ""
 
-    private struct Choice: Identifiable { let kind: ListKind, title: String, detail: String, symbol: String, energy: Energy; var id: String { kind.rawValue } }
+    private struct Choice: Identifiable { let kind: ListKind, title: String, detail: String, symbol: String; var id: String { kind.rawValue } }
     private var choices: [Choice] {
-        var out = [Choice(kind: .manual, title: "Cards I pick", detail: "Search for them, or add each from its page.", symbol: "hand.tap.fill", energy: .fire)]
-        if app.gates.isOpen(.pokedex) { out.append(Choice(kind: .species, title: "One Pokémon", detail: "Every card of it, new ones included.", symbol: "pawprint.fill", energy: .grass)) }
+        var out = [Choice(kind: .manual, title: "Cards I pick", detail: "Search for them, or add each from its page.", symbol: "hand.tap.fill")]
+        if app.gates.isOpen(.pokedex) { out.append(Choice(kind: .species, title: "One Pokémon", detail: "Every card of it, new ones included.", symbol: "pawprint.fill")) }
         if app.gates.isOpen(.catalog) {
-            out.append(Choice(kind: .illustrator, title: "One illustrator", detail: "Everything by them, new cards included.", symbol: "paintbrush.pointed.fill", energy: .psychic))
-            out.append(Choice(kind: .language, title: "One language", detail: "The cards of your collection in that language.", symbol: "character.book.closed.fill", energy: .water))
+            out.append(Choice(kind: .illustrator, title: "One illustrator", detail: "Everything by them, new cards included.", symbol: "paintbrush.pointed.fill"))
+            out.append(Choice(kind: .language, title: "One language", detail: "The cards of your collection in that language.", symbol: "character.book.closed.fill"))
         }
         return out
     }
@@ -141,7 +141,7 @@ struct NewListSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "What it holds", subtitle: choices.first { $0.kind == kind }?.detail)
                     TilePairs(items: choices) { c in
-                        Button { withAnimation(.snappy(duration: 0.22)) { kind = c.kind } } label: { SymbolTile(title: c.title, symbol: c.symbol, energy: c.energy, chosen: kind == c.kind) }
+                        Button { withAnimation(.snappy(duration: 0.22)) { kind = c.kind } } label: { SymbolTile(title: c.title, symbol: c.symbol, chosen: kind == c.kind) }
                             .buttonStyle(.pressable).accessibilityHint(c.detail).accessibilityAddTraits(kind == c.kind ? .isSelected : []).accessibilityIdentifier("list-\(c.kind.rawValue)")
                     }
                     switch kind {

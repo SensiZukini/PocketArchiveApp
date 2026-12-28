@@ -91,7 +91,7 @@ struct BlindGallery: View {
 
     private func light(_ art: Art) -> some View {
         let colors = model.catalog?.colors(of: art.card).prefix(3).map { Color(hex: $0.hex) } ?? []
-        return VStack { Backdrop(light: PageLight(colors: colors.count > 1 ? Array(colors) : theme.palette.energy.glow, height: 620)); Spacer(minLength: 0) }.ignoresSafeArea()
+        return VStack { if theme.glow > 0 { Backdrop(light: PageLight(colors: colors.count > 1 ? Array(colors) : theme.palette.energy.glow, height: 620)) }; Spacer(minLength: 0) }.ignoresSafeArea()
     }
 
     private func control(symbol: String, title: String, size: CGFloat, tint: Color? = nil, id: String, perform: @escaping () -> Void) -> some View {

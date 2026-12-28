@@ -92,6 +92,7 @@ struct BinderEditorContent: View {
     @State private var composing: Composing?
     /// Where a card chosen in the picker goes: one pocket, or the first free one.
     @State private var picking: PickTarget?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     struct Composing: Identifiable { let id = UUID(); let model: SpreadComposerModel }
     struct PickTarget: Identifiable { let slot: SlotAddress?; var id: String { slot.map { "\($0.page):\($0.slot)" } ?? "any" } }
@@ -103,7 +104,8 @@ struct BinderEditorContent: View {
                 if let page = m.layout.pages[safe: m.pageIndex] {
                     VStack(spacing: 6) {
                         BinderSheetView(m: m, page: page, pageIndex: m.pageIndex, isLeft: m.spread.left == m.pageIndex, status: status) { picking = PickTarget(slot: $0) }
-                            .id(page.id).transition(.opacity)
+                            .modifier(PageCelebration(page: page.id, finished: page.isFinished(status)))
+                            .id(page.id).transition(PageTurn.transition(left: m.spread.left == m.pageIndex, still: reduceMotion))
                         pager(page)
                     }
                     SideBySide(spacing: 10) {
@@ -125,7 +127,7 @@ struct BinderEditorContent: View {
         }
         .animation(.snappy(duration: 0.25), value: m.selected)
         .animation(.snappy(duration: 0.25), value: m.selectedTray)
-        .animation(.snappy(duration: 0.25), value: m.pageIndex)
+        .animation(.snappy(duration: 0.38), value: m.pageIndex)
         .sensoryFeedback(.selection, trigger: m.selected)
         .sensoryFeedback(.impact(weight: .light), trigger: m.layout.placedRefs)
         .navigationTitle(m.binder.name).navigationBarTitleDisplayMode(.inline)
@@ -392,6 +394,7 @@ struct PocketCell: View {
                     .overlay { Image(systemName: slot.locked ? "lock.fill" : slot.ref != nil ? "questionmark" : "plus").font(.body.weight(.semibold)).foregroundStyle(.tertiary) }
             }
         }
+        .overlay { PocketShine() }
         .overlay(alignment: .bottomTrailing) {
             Group {
                 switch status {
@@ -546,7 +549,7 @@ struct ModeChangeSheet: View {
                         LabeledContent("Moved to the tray", value: "\(p.toTray)")
                         LabeledContent("Locked, kept in place", value: "\(p.lockedKept)")
                     } else {
-                        Text("This binder has no saved source, so only the mode changes. Its pockets stay as they are.").font(.callout).foregroundStyle(.quiet)
+                        Text("Only the mode changes. The pockets stay as they are.").font(.callout).foregroundStyle(.quiet)
                     }
                 }
                 .listRowBackground(theme.surface)

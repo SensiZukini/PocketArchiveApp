@@ -207,7 +207,7 @@ private struct ErrorsSection: View {
         let rows = model.catalog?.errorCards(scope: model.scope) ?? []
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
-                Text("Documented misprints and their corrected versions. Only errors the catalog records are listed.").font(.callout).foregroundStyle(.quiet)
+                Text("Documented misprints and their corrected versions. Only the ones our catalog knows.").font(.callout).foregroundStyle(.quiet)
                 Spacer(minLength: 0)
                 ScopePicker()
             }

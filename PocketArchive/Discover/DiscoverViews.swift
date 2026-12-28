@@ -14,6 +14,7 @@ struct PageView: View {
         case .discover: LookalikesView()
         case .stats: StatsView()
         case .eras: ErasView()
+        case .masterSets: MasterSetsView()
         }
     }
 }
@@ -70,7 +71,7 @@ struct ArtistDirectoryView: View {
                     Spacer(minLength: 0)
                     ScopePicker()
                 }
-                LongGrid(items: shown, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 12, about: 150) { a in
+                LongGrid(items: shown, columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: 18, between: 26, about: 180) { a in
                     NavigationLink(value: Route.artist(a.id)) { ArtistTile(artist: a) }.buttonStyle(.pressable).accessibilityIdentifier("artist-\(a.id)")
                 }
             }
@@ -108,14 +109,14 @@ struct ArtistDirectoryView: View {
     }
 }
 
-/// An illustrator, shown by the painted part of one of their cards.
+/// An illustrator, shown by the painted part of one of their cards: framed, with a small plate under it, as on a gallery's wall.
 struct ArtistTile: View {
     let artist: ArtistInfo
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var body: some View {
         let cover = artist.coverCardID.flatMap { model.catalog?.card($0) }
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 2) {
             GeometryReader { g in
                 if let c = cover {
                     // The illustration window of the card, edge to edge, not its frame.
@@ -124,12 +125,14 @@ struct ArtistTile: View {
                 } else { Energy.psychic.field }
             }
             .frame(height: 104).clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).padding(.bottom, 8)
+            .padding(9).background(.white)   // the mat
+            .padding(4).background(Color(hex: theme.isDark ? "6B5138" : "3A2A1C"))   // the frame
+            .shadow(color: theme.shadow, radius: 7, y: 5).padding(.bottom, 10)
             Lettering(artist.name, .card).fits(downTo: 0.7)
             Text(([cardCount(artist.cardCount)] + [artist.years].compactMap { $0 }).joined(separator: " · "))
                 .font(.caption).foregroundStyle(.quiet).fits(downTo: 0.8)
         }
-        .surface(padding: 10)
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -242,7 +245,7 @@ struct CameoIndexView: View {
     var body: some View {
         let typed = Typed(query), shown = typed.isEmpty ? rows : rows.filter { typed.fits($0.name) || String($0.dex) == typed.text }
         PageColumn(spacing: 18, about: query) {
-            ExpandableText(text: "Pokémon that appear in the background of another card's artwork. Documented by the TCGdex community and carried to every printing of the same artwork. Not every cameo in the hobby is documented yet.", lines: 2)
+            ExpandableText(text: "Pokémon hiding in the background of other cards. Fans at TCGdex spotted these, and there are surely more nobody has written down yet.", lines: 2)
             HStack { Text(plural(shown.count, "Pokémon", "Pokémon")).font(.subheadline).foregroundStyle(.quiet); Spacer(); ScopePicker() }
             LongGrid(items: shown, columns: 2, spacing: 12, about: 68) { r in
                 NavigationLink(value: Route.cameos(r.dex)) {
@@ -302,7 +305,7 @@ struct ConnectingIndexView: View {
     var body: some View {
         PageColumn(spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
-                Text("Cards designed to sit side by side and form one larger picture: LEGEND, V-UNION and others. Every group listed is complete.")
+                Text("Cards that make one big picture when you lay them side by side, like LEGEND and V-UNION.")
                     .font(.callout).foregroundStyle(.quiet)
                 ScopePicker()
             }
@@ -397,7 +400,7 @@ struct SameArtworkView: View {
                         LongGrid(items: list, columns: typeSize.isAccessibilitySize ? 1 : 3, spacing: 12, between: 16, about: 190) { PrintingTile(printing: $0) }
                     }
                 }
-                if !all.isEmpty { Note("Documented by CardCorpus, which records which cards share a painting. Illustrations that only look alike are never listed here.") }
+                if !all.isEmpty { Note("These all share the same painting. Cards that only look alike aren't here.") }
             }
             .pageTitle("Same artwork")
         } else {
@@ -468,7 +471,7 @@ struct LookalikesView: View {
                         Button { withAnimation(.snappy) { trail.append(a) } } label: { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityHint("Shows what looks like this one")
                     }
                 }
-                Note("Matched on the illustration alone by an image model. It isn't an official connection, and two printings of one artwork are never matched to each other.")
+                Note("A computer picked these because the art looks alike. Nothing official.")
             } else if loaded {
                 EmptyStateView(symbol: "sparkle.magnifyingglass", title: "Nothing to follow yet", message: "This catalog has no look-alikes in the chosen language.")
             }

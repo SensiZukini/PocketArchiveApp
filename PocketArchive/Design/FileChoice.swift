@@ -78,7 +78,7 @@ struct FilesHere: View {
                 RowPanel {
                     ForEach(files, id: \.self) { file in
                         Button { take(file) } label: {
-                            RowLabel(title: file.lastPathComponent, detail: "In the Pocket Archive folder", symbol: "doc.fill", energy: .electric, chevron: false)
+                            RowLabel(title: file.lastPathComponent, detail: "In the Pocket Archive folder", symbol: "doc.fill", chevron: false)
                         }
                         .buttonStyle(.plain).accessibilityIdentifier("file-here")
                         if file != files.last { RowDivider() }

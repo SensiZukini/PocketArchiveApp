@@ -143,7 +143,7 @@ struct ValuePanel: View {
                 }
                 Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". Prices of \(longDate(value.day))").")
                     .font(.subheadline).foregroundStyle(.quiet)
-                if !short { Note("TCGplayer's market price (USD), worked out from recent sales, or Cardmarket's (EUR) where it has none. Renewed every day by itself. Condition and grading are not priced.").padding(.top, 8) }
+                if !short { Note("TCGplayer's market price (USD), worked out from recent sales, or Cardmarket's (EUR) where it has none. Renewed every day by itself. Condition and grade aren't counted.").padding(.top, 8) }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 60)
             }

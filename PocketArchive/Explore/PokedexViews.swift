@@ -19,6 +19,7 @@ struct PokedexView: View {
     @State private var region = 0            // 0 = every region, else the generation
     @State private var type: Energy?
     @State private var collectedOnly = false
+    @AppStorage("ghostMissing") private var ghosts = true
 
     static let regions = [(1, "Kanto"), (2, "Johto"), (3, "Hoenn"), (4, "Sinnoh"), (5, "Unova"), (6, "Kalos"), (7, "Alola"), (8, "Galar"), (9, "Paldea")]
 
@@ -36,6 +37,7 @@ struct PokedexView: View {
                 if typed.isEmpty {   // while searching, the matches come first
                     ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
                                 have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
+                    RowPanel { NavigationLink(value: Route.page(.masterSets)) { RowLabel(title: "Master sets", detail: "Every card of every Pokémon, counted for you") }.buttonStyle(.plain).accessibilityIdentifier("open-master-sets") }
                 }
                 Carousel(spacing: 8) {
                     Button { region = 0 } label: { Chip(title: "All regions", selected: region == 0) }.buttonStyle(.pressable)
@@ -45,7 +47,7 @@ struct PokedexView: View {
                 }
             }
             LongGrid(items: shown, columns: typeSize.isAccessibilitySize ? 2 : 3, spacing: 10, about: 120) { s in
-                NavigationLink(value: Route.species(s.dex)) { SpeciesTile(species: s, collected: have.contains(s.dex)) }
+                NavigationLink(value: Route.species(s.dex)) { SpeciesTile(species: s, collected: have.contains(s.dex), faded: ghosts && !have.isEmpty && !have.contains(s.dex)) }
                     .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
             }
             if shown.isEmpty {
@@ -70,30 +72,31 @@ struct PokedexView: View {
     }
 }
 
-/// A Pokémon on its type's color.
+/// A Pokémon as in a field guide: its number, its picture and its name on plain paper. One you haven't met yet is only a sketch.
 struct SpeciesTile: View {
     let species: Species
     var collected = false
+    var faded = false
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     var body: some View {
         let url = model.catalog?.speciesArtURL(species)
         VStack(spacing: 4) {
             HStack {
-                Text(String(format: "%04d", species.dex)).font(.system(.caption2, design: .rounded).weight(.bold)).opacity(0.8)
+                Text(String(format: "%04d", species.dex)).font(.caption2.monospacedDigit()).foregroundStyle(.quiet)
                 Spacer(minLength: 0)
                 if collected { OwnedMark() }
             }
             .frame(height: 18)
             ZStack {
-                if url != nil { FreeImage(url: url, maxPixel: 260).shadow(color: .black.opacity(0.25), radius: 5, y: 3) }
-                else { Image(systemName: species.energy.symbol).font(.system(size: 34, weight: .bold)).opacity(0.9) }
+                if url != nil { FreeImage(url: url, maxPixel: 260) }
+                else { Image(systemName: species.energy.symbol).font(.system(size: 34, weight: .bold)).foregroundStyle(species.energy.field) }
             }
-            .frame(height: 66)
+            .saturation(faded ? 0 : 1).opacity(faded ? 0.45 : 1).frame(height: 66)
             Lettering(species.nameEN, .card).fits(downTo: 0.7)
         }
-        .foregroundStyle(.white)
         .padding(10).frame(maxWidth: .infinity)
-        .background(species.energy.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(theme.surface).overlay { Rectangle().strokeBorder(theme.hairline, lineWidth: 0.5) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(species.nameEN), number \(species.dex)\(collected ? ", collected" : "")")
@@ -241,7 +244,7 @@ struct PrintingExplorerView: View {
                     ArtWall(arts: often) { a in NavigationLink(value: Screen.printings(a.card)) { ArtTile(art: a) }.buttonStyle(.pressable).accessibilityIdentifier("printings-\(a.card.id)") }
                 }
             } else if query.isEmpty {
-                EmptyStateView(symbol: "square.on.square.fill", title: "One artwork, many cards", message: "Find a card to see every documented printing, edition and finish of its artwork, in English and Japanese.")
+                EmptyStateView(symbol: "square.on.square.fill", title: "One artwork, many cards", message: "Find a card and see every time its art was printed, in English and Japanese.")
             } else if let results, results.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try the English or Japanese name, the set, or the number printed on the card.")
             } else if let results {
@@ -333,13 +336,13 @@ struct FinishGuideView: View {
     struct Item: Identifiable { let title: String; let finish: String?; let symbol: String; let text: String; var id: String { title } }
     let items: [Item] = [
         Item(title: "Non-holo", finish: "non_holo", symbol: "square", text: "No foil. The standard finish for commons and uncommons."),
-        Item(title: "Holo", finish: "holo", symbol: "sparkles", text: "Foil in the artwork box only. A different variant from reverse holo."),
-        Item(title: "Reverse holo", finish: "reverse_holo", symbol: "sparkles.rectangle.stack", text: "Foil everywhere except the artwork. Never interchangeable with holo."),
-        Item(title: "Cosmos, cracked ice and other patterns", finish: "cosmos_holo", symbol: "circle.hexagongrid", text: "Named foil patterns, each documented as its own variant where the catalog lists it."),
+        Item(title: "Holo", finish: "holo", symbol: "sparkles", text: "The picture shines, the rest doesn't."),
+        Item(title: "Reverse holo", finish: "reverse_holo", symbol: "sparkles.rectangle.stack", text: "Everything shines except the picture."),
+        Item(title: "Cosmos, cracked ice and other patterns", finish: "cosmos_holo", symbol: "circle.hexagongrid", text: "Foil patterns with a name, like Poké Ball or Cosmos."),
         Item(title: "1st Edition", finish: nil, symbol: "1.circle.fill", text: "Early print run marked with the 1st Edition stamp (English vintage)."),
         Item(title: "Shadowless", finish: nil, symbol: "square.dashed", text: "Early Base Set print without the drop shadow on the art box."),
-        Item(title: "Stamps", finish: nil, symbol: "seal.fill", text: "Promo, prerelease, event and staff stamps. Each documented stamp is a separate variant."),
-        Item(title: "Jumbo", finish: nil, symbol: "rectangle.expand.vertical", text: "Oversized cards. Shown only where the catalog documents them."),
+        Item(title: "Stamps", finish: nil, symbol: "seal.fill", text: "Promo, prerelease, event and staff stamps. Each one counts as its own version."),
+        Item(title: "Jumbo", finish: nil, symbol: "rectangle.expand.vertical", text: "The big ones that don't fit a sleeve."),
         Item(title: "Errors", finish: nil, symbol: "exclamationmark.triangle.fill", text: "Documented misprints and corrected versions; never inferred."),
     ]
     @Environment(AppModel.self) private var model
@@ -364,7 +367,7 @@ struct FinishGuideView: View {
                     HStack(alignment: .top, spacing: 12) { FinishColumn(finishes: finishes, selection: $a); FinishColumn(finishes: finishes, selection: $b) }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Every finish", subtitle: "All the foils the catalog documents. Holo and reverse holo are always separate variants.")
+                    SectionHeader(title: "Every finish", subtitle: "Every foil our catalog knows. Holo and reverse holo always count apart.")
                     RowPanel {
                         ForEach(finishes) { f in
                             NavigationLink(value: Screen.finish(f)) {
@@ -526,7 +529,8 @@ struct AboutView: View {
                 "Official Japanese card database (pokemon-card.com): reference search links only.",
                 "Cameos: TCGdex cards-database (MIT), community-documented.",
                 "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day with only the public ids of the sets; nothing about you is sent.",
-                "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. Colors are measured on the illustrations.",
+                "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. They are not official connections. Colors are measured on the illustration alone, never on the frame, and two printings of one artwork are not matched to each other.",
+                "Same artwork: CardCorpus records which cards share a painting. English names of Japanese cards come from its reviewed mapping.",
             ])
             block("Why Pokémon TCG Pocket is excluded", ["Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム."])
             block("Scope", ["The catalog reflects a pinned CardCorpus snapshot. That is a verified inventory of that snapshot, not proof that every card ever printed is included. Sections whose complete scope could not be verified are left out of this build entirely."])

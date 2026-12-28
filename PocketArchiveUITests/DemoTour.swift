@@ -198,7 +198,7 @@ final class DemoTour: DemoCase {
         app = launch()
         openCollection(app)
         let asList = app.buttons["Show as a list"]
-        for _ in 0..<6 where !asList.isHittable { app.swipeUp(velocity: 900) }
+        for _ in 0..<6 { if asList.isHittable { break }; app.swipeUp(velocity: 900) }
         if asList.isHittable {
             asList.tap(); shot(app, "e03-collection-list", wait: 0.9)
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'NM' OR label CONTAINS 'PSA'")).firstMatch

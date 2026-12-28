@@ -104,17 +104,17 @@ struct ScanDestinationSheet: View {
         PaperNavigationStack {
             PageColumn(spacing: 24) {
                 RowPanel {
-                    row("My collection", "After a look at them, scanned cards count as copies you own.", "square.stack.fill", .grass, basket.count(for: nil), binder == nil) { go(nil, "my collection") }
+                    row("My collection", "After a look at them, scanned cards count as copies you own.", "square.stack.fill", basket.count(for: nil), binder == nil) { go(nil, "my collection") }
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "Or put them in a binder", subtitle: "Each card gets a pocket. Your collection stays as it is unless you say so.")
                     RowPanel {
                         ForEach(binders.filter { $0.id == first } + binders.filter { $0.id != first }) { b in
-                            row(b.name, detail(b), "book.closed.fill", Energy.types[abs(b.name.count + b.layout.pages.count) % Energy.types.count], basket.count(for: b.id), b.id == binder?.id) { go(ScanTarget(binder: b.id), b.name) }
+                            row(b.name, detail(b), "book.closed.fill", basket.count(for: b.id), b.id == binder?.id) { go(ScanTarget(binder: b.id), b.name) }
                             if b.id == binder?.id { settings(b).transition(.opacity) }
                             RowDivider()
                         }
-                        row("New binder", "Name it, choose its pockets, start scanning", "plus", .normal, 0, false) { creating = true }.accessibilityIdentifier("scan-new-binder")
+                        row("New binder", "Name it, choose its pockets, start scanning", "plus", 0, false) { creating = true }.accessibilityIdentifier("scan-new-binder")
                     }
                 }
             }
@@ -132,8 +132,8 @@ struct ScanDestinationSheet: View {
 
     private var one: Bool { session.basket.currentCount == 1 }
 
-    private func row(_ title: String, _ detail: String, _ symbol: String, _ energy: Energy, _ waiting: Int, _ chosen: Bool, _ act: @escaping () -> Void) -> some View {
-        Button { if !chosen { act() } } label: { RowLabel(title: title, detail: waiting > 0 && !chosen ? "\(detail) · \(waiting) waiting" : detail, symbol: symbol, energy: energy, chevron: false, chosen: chosen) }
+    private func row(_ title: String, _ detail: String, _ symbol: String, _ waiting: Int, _ chosen: Bool, _ act: @escaping () -> Void) -> some View {
+        Button { if !chosen { act() } } label: { RowLabel(title: title, detail: waiting > 0 && !chosen ? "\(detail) · \(waiting) waiting" : detail, symbol: symbol, chevron: false, chosen: chosen) }
             .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("scan-into")
     }
     private func detail(_ b: Binder) -> String {

@@ -154,9 +154,10 @@ final class BackupTests: XCTestCase {
     private func fill(_ c: ModelContext) throws {
         let h = Holding(cardID: "english/base-set/4", variantID: "unlimited-holo", condition: .lp, quantity: 2)
         h.gradingCompany = "PSA"; h.grade = "9"; h.certNumber = "1"; h.purchasePrice = 12.5; h.currency = "EUR"; h.purchaseDate = day; h.seller = "A shop"; h.storageLocation = "Box"; h.notes = "日本"; h.createdAt = day
+        h.memory = "Traded with my brother"; h.memoryDate = day; h.memoryPhoto = Data([4, 5, 6])
         let w = WishlistEntry(artwork: "painting-9", language: "ja", name: "Blastoise", sampleCardID: "english/base-set/2"); w.targetPrice = 9; w.priority = 1; w.createdAt = day
         let b = Binder(name: "Facing pages", mode: .printing); b.layout = BinderEngine.build(refs: (1...10).map { PocketRef(kind: .printing, cardID: "english/base-set/\($0)") }, columns: 2, rows: 2)
-        b.firstPageLeft = true; b.representative = .japanese; b.includeJumbo = true; b.createdAt = day
+        b.firstPageLeft = true; b.representative = .japanese; b.includeJumbo = true; b.createdAt = day; b.coverRaw = "fire"; b.stickerRaw = "star"
         let l = UserList(name: "Up for trade", kind: .manual); l.cardIDs = ["english/base-set/58"]; l.createdAt = day
         let shown = ArtPick(artKey: "painting-9", cardID: "english/base-set/2", state: .saved, blind: false); shown.revealedAt = day; shown.decidedAt = day
         let secret = ArtPick(artKey: "painting-3", cardID: "english/base-set/3", state: .saved, blind: true); secret.decidedAt = day
@@ -196,6 +197,43 @@ final class BackupTests: XCTestCase {
     }
 
     /// Deleted things come back. What was changed since stays as it is, and pages that look different come back beside it.
+    func testAWeeklyBackupIsDueAfterAWeekAndOnlyWhenAskedFor() {
+        let now = day.addingTimeInterval(100 * 24 * 3600), d = 24.0 * 3600
+        XCTAssertFalse(WeeklyBackup.isDue(on: false, last: nil, now: now), "never unless it's turned on")
+        XCTAssertTrue(WeeklyBackup.isDue(on: true, last: nil, now: now))
+        XCTAssertFalse(WeeklyBackup.isDue(on: true, last: now.addingTimeInterval(-6 * d), now: now))
+        XCTAssertTrue(WeeklyBackup.isDue(on: true, last: now.addingTimeInterval(-7 * d), now: now))
+        XCTAssertTrue(WeeklyBackup.isDue(on: true, last: now.addingTimeInterval(d), now: now), "a clock turned back doesn't stop it")
+    }
+
+    func testOnlyTheOldestWeeklyFilesGo() {
+        let weekly = (10...19).map { "PocketArchive-weekly-202601\($0)-090000.json" }
+        let others = ["PocketArchive-backup-20250101-090000.json", "PocketArchive-weekly.json", "PocketArchive-weekly-20250101.txt", "Taxes.json"]
+        XCTAssertEqual(WeeklyBackup.outdated((weekly + others).shuffled()), [weekly[1], weekly[0]])
+        XCTAssertEqual(WeeklyBackup.outdated(others), [], "nobody else's file is touched")
+    }
+
+    func testAWeeklyBackupIsWrittenAndOpens() async throws {
+        let a = try empty(), b = try empty(), home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let name = "weekly-test-\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name); try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        func written() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: home.path) }
+        await WeeklyBackup.run(a.mainContext, defaults: defaults, home: home)
+        XCTAssertEqual(try written(), [], "an empty app writes nothing")
+        try fill(a.mainContext)
+        // A folder that can't be opened any more: the file is kept here, and the problem is told.
+        defaults.set(Data([1, 2, 3]), forKey: WeeklyBackup.folderKey)
+        let now = Date()
+        await WeeklyBackup.run(a.mainContext, defaults: defaults, home: home, now: now)
+        XCTAssertEqual(try written().count, 1); XCTAssertNotEqual(defaults.string(forKey: WeeklyBackup.problemKey), "")
+        let last = Date(timeIntervalSince1970: defaults.double(forKey: WeeklyBackup.lastKey))
+        XCTAssertFalse(WeeklyBackup.isDue(on: true, last: last, now: now.addingTimeInterval(3600))); XCTAssertTrue(WeeklyBackup.isDue(on: true, last: last, now: now.addingTimeInterval(25 * 3600)), "tried again the next day")
+        let file = home.appendingPathComponent(try XCTUnwrap(try written().first))
+        XCTAssertGreaterThan(try BackupService.restore(from: file, context: b.mainContext, spreads: new).added, 0)
+        XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Holding>()).map(\.memory), ["Traded with my brother"])
+    }
+
     func testWhatIsMissingComesBackAndNothingIsDoubled() throws {
         let c = try empty(), x = c.mainContext
         try fill(x)
@@ -242,8 +280,8 @@ final class BackupTests: XCTestCase {
         let file = try BackupService.export(context: a.mainContext, spreads: old)
         var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         for new in ["picks", "profile", "activity", "reports", "spreads", "portfolios"] { XCTAssertNotNil(json[new], new); json[new] = nil }
-        json["binders"] = (json["binders"] as? [[String: Any]])?.map { b in var b = b; b["firstPageLeft"] = nil; b["id"] = nil; return b }
-        json["holdings"] = (json["holdings"] as? [[String: Any]])?.map { h in var h = h; h["updatedAt"] = nil; h["portfolio"] = nil; return h }
+        json["binders"] = (json["binders"] as? [[String: Any]])?.map { b in var b = b; b["firstPageLeft"] = nil; b["id"] = nil; b["cover"] = nil; b["sticker"] = nil; return b }
+        json["holdings"] = (json["holdings"] as? [[String: Any]])?.map { h in var h = h; h["updatedAt"] = nil; h["portfolio"] = nil; for k in ["memory", "memoryDate", "memoryPhoto"] { h[k] = nil }; return h }
         try JSONSerialization.data(withJSONObject: json).write(to: file)
         XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 4, kept: 0))
         XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Binder>()).map(\.firstPageLeft), [false])

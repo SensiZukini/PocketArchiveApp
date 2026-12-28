@@ -11,12 +11,14 @@ enum BackupService {
         var storageLocation: String; var notes: String; var createdAt: Date
         var updatedAt: Date?              // since build 76
         var portfolio: UUID?              // since build 76
+        var memory: String?; var memoryDate: Date?; var memoryPhoto: Data?   // newer than the portfolios
 
         init(_ h: Holding) {
             cardID = h.cardID; variantID = h.variantID; condition = h.conditionRaw; quantity = h.quantity
             gradingCompany = h.gradingCompany; grade = h.grade; certNumber = h.certNumber
             purchasePrice = h.purchasePrice; currency = h.currency; purchaseDate = h.purchaseDate; seller = h.seller
             storageLocation = h.storageLocation; notes = h.notes; createdAt = h.createdAt; updatedAt = h.updatedAt; portfolio = h.portfolioID
+            memory = h.memory; memoryDate = h.memoryDate; memoryPhoto = h.memoryPhoto
         }
         /// A new record that says the same.
         var record: Holding {
@@ -24,6 +26,7 @@ enum BackupService {
             x.gradingCompany = gradingCompany; x.grade = grade; x.certNumber = certNumber
             x.purchasePrice = purchasePrice; x.currency = currency; x.purchaseDate = purchaseDate; x.seller = seller
             x.storageLocation = storageLocation; x.notes = notes; x.createdAt = createdAt; x.updatedAt = updatedAt ?? createdAt; x.portfolioID = portfolio
+            x.memory = memory ?? ""; x.memoryDate = memoryDate; x.memoryPhoto = memoryPhoto
             return x
         }
     }
@@ -42,6 +45,7 @@ enum BackupService {
         var source: String; var layout: Data; var createdAt: Date
         var firstPageLeft: Bool?          // since build 48
         var id: UUID?                     // since build 48: unfinished spreads name their binder by it
+        var cover: String?; var sticker: String?   // newer still
     }
     struct PickDTO: Codable { var artKey: String; var cardID: String; var state: String; var blind: Bool; var revealedAt: Date?; var decidedAt: Date }
     struct ListDTO: Codable { var name: String; var kind: String; var parameter: String; var cardIDs: [String]; var createdAt: Date }
@@ -79,7 +83,7 @@ enum BackupService {
             },
             binders: try ctx.fetch(FetchDescriptor<Binder>()).map {
                 BinderDTO(name: $0.name, mode: $0.modeRaw, representative: $0.representativeRaw, wcd: $0.includeWorldChampionship, jumbo: $0.includeJumbo,
-                          errors: $0.includeErrors, source: $0.sourceJSON, layout: $0.layoutData, createdAt: $0.createdAt, firstPageLeft: $0.firstPageLeft, id: $0.id)
+                          errors: $0.includeErrors, source: $0.sourceJSON, layout: $0.layoutData, createdAt: $0.createdAt, firstPageLeft: $0.firstPageLeft, id: $0.id, cover: $0.coverRaw, sticker: $0.stickerRaw)
             },
             lists: try ctx.fetch(FetchDescriptor<UserList>()).map {
                 ListDTO(name: $0.name, kind: $0.kindRaw, parameter: $0.parameter, cardIDs: $0.cardIDs, createdAt: $0.createdAt)
@@ -94,11 +98,16 @@ enum BackupService {
             portfolios: try ctx.fetch(FetchDescriptor<Portfolio>()).map(PortfolioDTO.init))
     }
 
-    static func write(_ b: Backup, prefix: String) throws -> URL {
+    static func encoded(_ b: Backup) throws -> Data {
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let url = backupDir.appendingPathComponent("\(prefix)-\(stamp).json")
-        try enc.encode(b).write(to: url, options: [.atomic, .completeFileProtection])
+        return try enc.encode(b)
+    }
+    static func fileName(_ prefix: String, at now: Date = Date()) -> String {
+        "\(prefix)-\(ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")).json"
+    }
+    static func write(_ b: Backup, prefix: String) throws -> URL {
+        let url = backupDir.appendingPathComponent(fileName(prefix))
+        try encoded(b).write(to: url, options: [.atomic, .completeFileProtection])
         return url
     }
 
@@ -180,6 +189,7 @@ enum BackupService {
             x.representativeRaw = d.representative; x.includeWorldChampionship = d.wcd; x.includeJumbo = d.jumbo; x.includeErrors = d.errors
             x.sourceJSON = d.source; x.layoutData = d.layout; x.createdAt = d.createdAt
             x.firstPageLeft = d.firstPageLeft ?? false
+            x.coverRaw = d.cover ?? ""; x.stickerRaw = d.sticker ?? ""
             context.insert(x)
         }
         for l in lost(b.lists, now.lists, by: { Key(at: $0.createdAt, what: "\($0.kind) \($0.parameter)", cards: $0.cardIDs) }) {

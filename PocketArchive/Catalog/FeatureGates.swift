@@ -87,11 +87,11 @@ enum ExploreEntry: String, CaseIterable, Identifiable {
 
 /// Index pages of catalog sections, reachable from Home and by `-openRoute page:<name>`.
 enum Page: String, CaseIterable, Hashable {
-    case artists, cameos, connecting, museum, palette, artwork, discover, stats, eras
+    case artists, cameos, connecting, museum, palette, artwork, discover, stats, eras, masterSets
     var feature: Feature? {
         switch self {
         case .artists: .artists; case .cameos: .cameos; case .connecting: .connectingArt; case .museum: .historyMuseum
-        case .palette: .paletteSearch; case .artwork: .artworkExplorer; case .discover: .visualSimilarity; case .stats: nil; case .eras: .catalog
+        case .palette: .paletteSearch; case .artwork: .artworkExplorer; case .discover: .visualSimilarity; case .stats: nil; case .eras: .catalog; case .masterSets: .pokedex
         }
     }
 }

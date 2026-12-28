@@ -75,7 +75,7 @@ struct DataStatusView: View {
     private var install: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: installer.unfinished != nil ? "Add the missing parts" : app.catalog == nil ? "Install your catalog pack" : "Install a newer pack",
-                          subtitle: "Copy the .papack file, or its numbered parts, to this iPhone with Files, OneDrive, iCloud Drive, Finder or Apple Devices, then choose them here.")
+                          subtitle: "Get the .papack file, or its numbered parts, onto this iPhone, then choose them here. iCloud Drive or a cable both work.")
             // Packs copied in over USB (Apple Devices / Finder file sharing) land in Documents.
             if !installer.localPacks.isEmpty {
                 let packs = installer.localPacks.filter { !isOlder($0) } + installer.localPacks.filter(isOlder)
@@ -83,7 +83,7 @@ struct DataStatusView: View {
                     ForEach(packs) { p in
                         if isOlder(p) {
                             Button { deleting = p } label: {
-                                RowLabel(title: "Delete older pack files", detail: "Pack \(p.version) · \(plural(p.files.count, "file")) · \(size(p.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
+                                RowLabel(title: "Delete older pack files", detail: "Pack \(p.version) · \(plural(p.files.count, "file")) · \(size(p.bytes))", symbol: "trash.fill", chevron: false)
                             }
                             .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("delete-older-pack")
                         } else { localRow(p) }
@@ -109,7 +109,7 @@ struct DataStatusView: View {
             }
             if let notChosen { Text(notChosen).font(.callout.weight(.medium)) }
             if let message = installer.message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("import-message") }
-            Note("The import checks free space and every file's checksum. It can resume if interrupted, and only switches catalogs once everything is verified. If a file can't be picked, move it to On My iPhone → Pocket Archive in the Files app. It then shows up here.")
+            Note("Every file is checked first, and your old catalog stays until the new one is complete. If it gets interrupted, just start again. File can't be picked? Move it to On My iPhone → Pocket Archive in the Files app and it shows up here.")
         }
     }
 
@@ -123,19 +123,19 @@ struct DataStatusView: View {
         if let parts = p.parts, !installed {
             Button { installer.start(wanted.map(\.url)) } label: {
                 RowLabel(title: wanted.isEmpty ? "No new parts here" : "Install \(plural(wanted.count, "part"))",
-                         detail: "Pack \(p.version) · parts \(partList(p.files.compactMap(\.part))) of \(parts) are on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false)
+                         detail: "Pack \(p.version) · parts \(partList(p.files.compactMap(\.part))) of \(parts) are on this iPhone", symbol: "shippingbox.fill", chevron: false)
             }
             .buttonStyle(.plain).disabled(installer.busy || wanted.isEmpty).accessibilityIdentifier("install-local-parts")
         }
         if p.parts != nil, !spare.files.isEmpty {
             if !installed { RowDivider() }
             Button { deleting = spare } label: {
-                RowLabel(title: "Delete installed pack files", detail: "\(plural(spare.files.count, "file")) you no longer need · \(size(spare.bytes))", symbol: "trash.fill", energy: .normal, chevron: false)
+                RowLabel(title: "Delete installed pack files", detail: "\(plural(spare.files.count, "file")) you no longer need · \(size(spare.bytes))", symbol: "trash.fill", chevron: false)
             }
             .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("delete-local-pack")
         }
         if p.parts == nil {
-            Button { installer.start(p.files.map(\.url)) } label: { RowLabel(title: "Install \(p.files[0].url.lastPathComponent)", detail: "Found on this iPhone", symbol: "shippingbox.fill", energy: .electric, chevron: false) }
+            Button { installer.start(p.files.map(\.url)) } label: { RowLabel(title: "Install \(p.files[0].url.lastPathComponent)", detail: "Found on this iPhone", symbol: "shippingbox.fill", chevron: false) }
                 .buttonStyle(.plain).disabled(installer.busy).accessibilityIdentifier("install-local-pack")
         }
     }

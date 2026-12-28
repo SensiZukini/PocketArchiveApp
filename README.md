@@ -28,7 +28,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 </tr>
 <tr>
 <td align="center" valign="top"><img src="docs/images/versions.webp" alt="All versions of one card, from Unlimited to 1st Edition and Shadowless" width="230"><br><b>Know every version</b><br>1st Edition, Shadowless, stamps, foils: counted one by one.</td>
-<td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="The Pokédex with collected Pokémon marked" width="230"><br><b>Fill your Pokédex</b><br>And spot the Pokémon hiding on other cards.</td>
+<td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="The Pokédex with collected Pokémon marked" width="230"><br><b>Fill your Pokédex</b><br>With the master set of every Pokémon counted for you.</td>
 <td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection sorted by the latest cards" width="230"><br><b>Keep it all in order</b><br>Portfolios of your own, condition, grades, what you paid. Imports from Collectr.</td>
 </tr>
 </table>
@@ -36,7 +36,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 ### What it stands for
 
 - **Your collection stays yours.** There is no account and no tracking. Photos are read on the phone and never leave it. The app goes online
-  only for market prices, and a backup is one readable JSON file.
+  only for market prices, and a backup is one readable JSON file. It can make one every week, in a folder you choose.
 - **It never makes things up.** A missing picture stays missing instead of being replaced by a similar one, a price without a source isn't
   shown, and a scan that isn't certain asks you.
 - **It adapts to you.** Buttons and pictures have VoiceOver labels, pages follow your text size and dark mode, and tests check that words stay
@@ -85,7 +85,7 @@ Help is very welcome, with or without a Mac, and with or without code. Good plac
 ## More to read
 
 [Architecture](ARCHITECTURE.md) · [The scanner](docs/SCANNER_RESEARCH.md) · [Catalog packs](docs/CATALOG_PACK.md) · [Testing](TESTING.md) ·
-[What was checked, feature by feature](FEATURE_VERIFICATION.md) · [Where the data comes from](DATA_PROVENANCE.md) · [Data audit](DATA_AUDIT.md) · [Progress](PROGRESS.md)
+[What was checked, feature by feature](docs/FEATURE_VERIFICATION.md) · [Where the data comes from](docs/DATA_PROVENANCE.md) · [Data audit](docs/DATA_AUDIT.md) · [History](docs/HISTORY.md)
 
 ## License and credits
 

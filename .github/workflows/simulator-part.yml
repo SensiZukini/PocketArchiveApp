@@ -127,7 +127,7 @@ jobs:
         run: |
           case "${{ inputs.part }}" in
             photos) TESTS="DemoTour" ;;
-            lists) TESTS="ListFlowTests PortfolioFlowTests" ;;
+            lists) TESTS="ListFlowTests PortfolioFlowTests OwnTouchTests" ;;
             binders) TESTS="BinderFlowTests" ;;
             artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
             walk) TESTS="AuditTests" ;;

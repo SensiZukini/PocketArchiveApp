@@ -384,22 +384,22 @@ struct CardFacts: View {
         if !species.isEmpty || !artists.isEmpty {
             RowPanel {
                 ForEach(species) { s in
-                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "\(s.nameEN) in the Pokédex", detail: "Its evolutions and all its cards", symbol: s.energy.symbol, energy: s.energy) }.buttonStyle(.plain)
+                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "\(s.nameEN) in the Pokédex", detail: "Its evolutions and all its cards", symbol: s.energy.symbol) }.buttonStyle(.plain)
                     if s != species.last || !artists.isEmpty { RowDivider() }
                 }
                 ForEach(artists) { a in
-                    NavigationLink(value: Route.artist(a.id)) { RowLabel(title: a.name, detail: "\(cardCount(a.cardCount)) illustrated", symbol: "paintbrush.pointed.fill", energy: .psychic) }.buttonStyle(.plain)
+                    NavigationLink(value: Route.artist(a.id)) { RowLabel(title: a.name, detail: "\(cardCount(a.cardCount)) illustrated", symbol: "paintbrush.pointed.fill") }.buttonStyle(.plain)
                     if a != artists.last { RowDivider() }
                 }
             }
         }
         if !releases.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: "How it was released", subtitle: "The boxes, events and promotions a version of it came from")
+                SectionHeader(title: "How it was released", subtitle: "Where you could get it")
                 RowPanel {
                     ForEach(releases) { d in
                         NavigationLink(value: Route.distribution(d.id)) {
-                            RowLabel(title: d.name, detail: catalog.vocab("distribution", d.category)?.label ?? d.category, symbol: "shippingbox.fill", energy: .ground)
+                            RowLabel(title: d.name, detail: catalog.vocab("distribution", d.category)?.label ?? d.category, symbol: "shippingbox.fill")
                         }
                         .buttonStyle(.plain)
                         if d != releases.last { RowDivider() }
@@ -429,8 +429,8 @@ struct ProvenanceCaption: View {
         VStack(alignment: .leading, spacing: 6) {
             if isFixture { Note("Test data: card images are never included in the fixture.") }
             else if card.imageExact { Note("Picture: CardCorpus image of this card\(pictured.map { " (\($0))" } ?? ""). © its rights holders.") }
-            else { Note("No picture of this exact card is published by the source, and no substitute is shown.") }
-            if card.language == .ja { Note("English name from the CardCorpus reviewed mapping. The Japanese name is the one printed on the card.") }
+            else { Note("We couldn't find a picture of this exact card, so we don't show another one.") }
+            if card.language == .ja { Note("The Japanese name is the one printed on the card.") }
         }
     }
 }

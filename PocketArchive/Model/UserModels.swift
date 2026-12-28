@@ -82,6 +82,10 @@ struct Spending {
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var portfolioID: UUID? = nil          // nil = in none (since build 76)
+    // The story of this copy, in your own words.
+    var memory: String = ""
+    var memoryDate: Date? = nil
+    @Attribute(.externalStorage) var memoryPhoto: Data? = nil
 
     init(cardID: String, variantID: String?, condition: CardCondition = .nm, quantity: Int = 1) {
         self.cardID = cardID; self.variantID = variantID; self.conditionRaw = condition.rawValue; self.quantity = quantity
@@ -90,6 +94,7 @@ struct Spending {
     var condition: CardCondition { get { CardCondition(rawValue: conditionRaw) ?? .nm } set { conditionRaw = newValue.rawValue } }
     var targetKey: String { Self.key(cardID, variantID) }
     static func key(_ card: String, _ variant: String?) -> String { card + "#" + (variant ?? "?") }
+    var hasMemory: Bool { !memory.isEmpty || memoryDate != nil || memoryPhoto != nil }
 }
 
 /// Copies kept together under a name of your own. A copy is in one portfolio or in none, and belongs to the collection either way.
@@ -156,6 +161,8 @@ enum WishState: String, Codable, CaseIterable { case wanted, fulfilled }
     var sourceJSON: String = ""           // BinderSource, for "check for new cards"
     var layoutData: Data = Data()         // encoded BinderLayout (pages + tray)
     var firstPageLeft: Bool = false       // false: page 1 faces the inside of the cover, pages 2 and 3 lie side by side
+    var coverRaw: String = ""             // Energy, the color of the cover; empty = the color of its first card
+    var stickerRaw: String = ""           // CoverSticker; empty = none
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
 

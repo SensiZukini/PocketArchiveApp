@@ -32,7 +32,7 @@ final class ScreenshotTour: TourCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         let search = app.buttons["explore-search"]
-        for _ in 0..<8 where !search.isHittable { app.swipeDown(velocity: 2500) }
+        for _ in 0..<8 { if search.isHittable { break }; app.swipeDown(velocity: 2500) }
         search.tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))

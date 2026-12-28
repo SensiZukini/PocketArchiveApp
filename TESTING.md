@@ -4,7 +4,7 @@
 |---|---|---|
 | Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (Linux) |
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
-| Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
+| Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read; the weekly one: when it is due, which files it clears away, a folder that can't be reached | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
 | Finding cards: words in any order and spelling, by name, set, set code and number, the best answers first; names in every other list | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Whole lists: every card of a finish, every release and what is known of it, everything paid, whatever its length | `PocketArchiveTests/WholeListTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Lists and wishes: which wishes came true, what a wishlist binder lacks, the order of a list, currencies | `PocketArchiveTests/WishTests.swift` | iOS Simulator (CI); also builds on Linux |
@@ -26,7 +26,9 @@
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`), with the app built optimised like the one for the phone |
 | Whole tasks: composing a spread and saving it, printing it, scanning into a binder | `PocketArchiveUITests/BinderFlowTests.swift` | iOS Simulator (CI part `binders`) |
-| Whole tasks: a list from its name to a binder, the wishlist and a wish that came true, pages of records that were taken out elsewhere | `PocketArchiveUITests/ListFlowTests.swift` | iOS Simulator (CI part `binders`) |
+| Whole tasks: what is yours on Home, master sets of every Pokémon and binders for them, a cover, a memory, the weekly backup | `PocketArchiveUITests/OwnTouchTests.swift` | iOS Simulator (CI part `lists`) |
+| Covers wear off, a finished page is celebrated once | `PocketArchiveTests/BinderLookTests.swift` | iOS Simulator (CI) |
+| Whole tasks: a list from its name to a binder, the wishlist and a wish that came true, pages of records that were taken out elsewhere | `PocketArchiveUITests/ListFlowTests.swift` | iOS Simulator (CI part `lists`) |
 | Speed: a walk through 60 pages with a catalog of full size (52,000 cards) and a collection of 3,000 copies, next to the same walk with a small one. Prints how long the app didn't answer on each page | `PocketArchive/App/SpeedTour.swift` (debug builds only), `scripts/speed_tour.sh`, `scripts/make_big_catalog.py` | iOS Simulator (CI part `walk`, optimised build) |
 | Apple's accessibility audit on sixteen pages at the usual and at a very large text size. It writes a list of cut words, small targets, missing names and weak contrast into the log and doesn't fail by itself: the list needs a person | `PocketArchiveUITests/AuditTests.swift` | iOS Simulator (CI part `walk`) |
 | Names in the fonts they are drawn in: as many lines as a wall planned for, never cut or shrunk while there is room | `PocketArchiveTests/NameWidthTests.swift` | iOS Simulator (CI) |
@@ -44,6 +46,7 @@ hangs or does not answer before the first test, it tries once more, and never af
 
 ## What is NOT tested
 
+- The weekly backup into a folder in iCloud Drive: the simulator has none. Tested are the app's own folder and a chosen one that can't be opened.
 - No real-iPhone testing. The camera, a print measured with a ruler, the zoom viewer during a screen recording on the phone
   (see `docs/VIEWER.md`), decoding speed and importing the real pack on a device can only be checked by the user.
 - The simulator runs the **synthetic fixture** (5 sets, metadata only, no card images). It is not the production catalog.

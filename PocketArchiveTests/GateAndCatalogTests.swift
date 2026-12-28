@@ -101,6 +101,19 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertTrue(store.gates().allSatisfy { !$0.enabled }, "fixture gates are all closed")
     }
 
+    func testMasterSetsCountWhatTheirPagesShow() throws {
+        let owned: Set = ["english/base-set/4", "japanese/expansion-pack-base-set/no-006", "not/a/card"]
+        for scope in LanguageScope.allCases {
+            let all = store.masterSets(owned: owned, scope: scope)
+            XCTAssertFalse(all.isEmpty)
+            XCTAssertEqual(all.map(\.id), all.map(\.id).sorted(), "in the order of the Pokédex")
+            for s in all {
+                let cards = Set(store.cards(species: s.id, scope: scope).map(\.id))
+                XCTAssertEqual(s.total, cards.count, s.species.nameEN); XCTAssertEqual(s.have, cards.intersection(owned).count, s.species.nameEN)
+            }
+        }
+    }
+
     func testCanonicalIdentityAndEnglishFirstNames() throws {
         let c = try XCTUnwrap(store.card("english/base-set/4"))
         XCTAssertEqual(c.englishName, "Charizard")

@@ -52,7 +52,7 @@ enum Density: String, CaseIterable, Identifiable {
     var showsNames: Bool { self != .compact }
 }
 
-/// Colorful: artwork and types light the top of each page. Subtle: the same, turned well down.
+/// Colorful: artwork and types light the top of each page. Subtle: plain paper, which is what the app comes with.
 enum ThemeStyle: String, CaseIterable, Identifiable { case colorful, subtle; var id: String { rawValue } }
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case system, light, dark
@@ -80,14 +80,14 @@ struct Theme {
     var well: Color { isDark ? Color.white.opacity(0.08) : Color(hex: "1A1830").opacity(0.065) }
     var hairline: Color { Color.primary.opacity(isDark ? 0.12 : 0.09) }
     var shadow: Color { isDark ? .black.opacity(0.5) : Color(hex: "1A1830").opacity(0.14) }
-    var glow: Double { style == .colorful ? 1 : 0.35 }
+    var glow: Double { style == .colorful ? 1 : 0 }
     /// How a page's light falls on the paper.
     var light: LightTone { LightTone(paper: paper.components.rgb, isDark: isDark, amount: LightTone.amount(dark: isDark) * glow) }
     var radius: CGFloat { 20 }
 }
 
 private struct ThemeKey: EnvironmentKey {
-    static let defaultValue = Theme(palette: .gallery, density: .regular, style: .colorful, scheme: .light)
+    static let defaultValue = Theme(palette: .gallery, density: .regular, style: .subtle, scheme: .light)
 }
 /// Height the floating tab bar covers; pages leave this much room at the bottom. Zero in sheets.
 private struct BarInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }

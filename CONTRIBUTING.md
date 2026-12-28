@@ -64,18 +64,19 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
 pushes to `main` and on pull requests to it.
 
 - Only `main` publishes builds (`pocket-archive-build-N`). A pull request with the `preview` label publishes `pocket-archive-preview-N` from its
-  current commit. The newest three of each stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
+  current commit. The newest three builds and four previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
 - A full test run takes eight Macs, so a push should be worth one. Put related fixes into **one pull request** and push them together:
 
   | Commit message says | What runs |
   |---|---|
   | nothing special | Everything, and a preview with the `preview` label. For a finished batch, and always for the last commit before merging. |
-  | `[no preview]` | Unfinished work: the unit tests, the UI tests on the fixture and the pack installs. |
-  | `[no preview] [test: lists walk]` | The same, and the named parts (`lists`, `binders`, `artwork`, `photos`, `walk`). |
+  | `[no preview]` | Unfinished work: the unit tests, the UI tests on the fixture and the pack installs, and the parts that walk through the pages you changed. Nothing when the app and its tests are unchanged. |
+  | `[no preview] [test: lists walk]` | The checks and exactly the named parts (`lists`, `binders`, `artwork`, `photos`, `walk`). |
   | `[skip ci]` | Nothing. For documentation only. |
 
 - After a failure that has nothing to do with the change, run only the failed jobs again; the app isn't built again for that.
-- The slow `scanner` job, with the real models inside the app, runs on a pull request only with the `scanner` label.
+- The slow `scanner` job, with the real models inside the app, runs on a pull request only with the `scanner` label. On macOS 26 it runs only by hand: Apple's
+  Core ML crashes there.
 - Xcode and XcodeGen versions are pinned in `.github/actions/setup-toolchain/action.yml`. Dependabot proposes updates of actions every month.
 - The build number is the run's number: **Profile → Settings → Data status → App version**.
 

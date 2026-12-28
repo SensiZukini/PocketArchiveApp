@@ -38,7 +38,7 @@ final class ViewerTests: XCTestCase {
         for y in 30..<90 { for x in 15..<45 { let i = (y * w + x) * 4; all += 1; if max(px[i], px[i + 1], px[i + 2]) > 90 { bright += 1 } } }
         return Double(bright) / Double(all)
     }
-    private func closest(_ app: XCUIApplication) { for _ in 0..<4 where percent(app) < 590 { app.pinch(withScale: 5, velocity: 6) }; usleep(700_000) }
+    private func closest(_ app: XCUIApplication) { for _ in 0..<4 { if percent(app) >= 590 { break }; app.pinch(withScale: 5, velocity: 6) }; usleep(700_000) }
 
     func testCloseUpAndBack() {
         let app = open("english/scarlet-violet-151/199")

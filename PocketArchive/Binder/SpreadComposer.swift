@@ -498,7 +498,7 @@ private struct SpreadIdeas: View {
                     Button { m.clearSuggested() } label: { Text("Clear") }.buttonStyle(.softPill).accessibilityHint("Takes out suggested cards that aren't pinned")
                 } else { Button { m.undo() } label: { Text("Put back") }.buttonStyle(.softPill) }
             }
-            Note(said.idea == .connected ? "Which cards were printed as one picture is documented in the catalog." : said.idea == .families ? "Evolution lines are the Pokédex's. Placing them this way is a suggestion." : "Goes by colors measured on the artwork. It isn't an official connection between the cards.")
+            Note(said.idea == .connected ? "These cards really were printed as one picture." : said.idea == .families ? "The evolutions are real. Putting them side by side is our idea." : "This goes by the colors in the art. Nothing official.")
         }
         .disabled(m.working)
     }

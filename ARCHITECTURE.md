@@ -18,6 +18,8 @@
   A backup (`Model/BackupService.swift`) is one JSON file with all of it except waiting scans. Restoring adds what is missing here and
   changes nothing that is: a record is known by its card and the moment it was made, and a binder or list that looks different
   comes back beside the present one as “… (backup)”.
+  `Model/WeeklyBackup` writes the same file every seven days, when the app is opened, into Documents/Backups or a folder chosen in Files
+  (kept as a bookmark). It is off until it is turned on, keeps the latest eight and never deletes a file it didn't name.
 
 Identity: species, cards (printings), variants, paintings (shared artwork), images, artists and owned copies are
 separate records linked by canonical ids. Nothing is derived from filenames or translated names.
@@ -82,8 +84,11 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
 - `Import/` a collection exported from Collectr: `CollectrFile` reads the file, `CollectrMatcher` finds each row's card and `CollectrVersion` its version
   (both say so when they can't be certain), `CollectrPlan` works out what isn't here yet and saves it, `CollectrView` shows it all first.
-- `Explore/` (Home and the Pokédex), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
+- `Explore/` (Home, which begins with `MyShelf`: what you added last, the binder and the set in progress; the Pokédex; `MasterSetsView`, every
+  Pokémon's cards counted in SQL without a binder for each), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
 - `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
+- `Collection/Memories`: a line, a day and a photo for a copy, shown on the card's page.
+- `Binder/BinderLook`: covers with a color and a sticker, corners that wear off in a year, the page turn, and the stamp on a page's first completion.
 - `Discover/` artwork by scene and color (`Gallery`), the blind gallery (`BlindRound` is pure) and saved picks.
 - `Binder/` pure and unit-tested: `BinderEngine` (pages, pockets, tray), `Spread` (facing pages, color distance, arrangement ideas), `SpreadDraft`
   (a spread being designed; the binder isn't touched until it is saved), `PrintPlanner` (pages onto paper, in millimetres). On top of
@@ -92,7 +97,7 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   Placing a card and recording a copy are separate steps.
 - `Design/` the look, in one place:
   - `Theme`: neutral paper and ink with one accent (a starter: Fire, Water or Grass), light/dark, card size. Gold means *collected*, everywhere.
-  - `Energy`: the 18 Pokémon types with their colours and symbols; a page takes its light from the card or type on it.
+  - `Energy`: the 18 Pokémon types with their colours and symbols; a page takes its light from the card or type on it when “Light from the artwork” is on. It is off at first: color belongs to the cards.
   - `Foil`: finish diagrams and the tilt-driven sheen on a held card.
   - `Lettering`: Gill Sans for names and headings (it ships with iOS), Avenir Next for its figures.
   - `Components`: the shared kit (card tiles and grids, panels, progress, chips, filters, empty states).

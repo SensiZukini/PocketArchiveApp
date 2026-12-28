@@ -24,13 +24,20 @@ class TourCase: XCTestCase {
     @discardableResult func reach(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true) -> XCUIElement {
         XCTAssertTrue(e.waitForExistence(timeout: 8), "\(e) exists")
         let bar = app.buttons["tab-explore"], floor = bar.exists ? bar.frame.minY - 20 : app.frame.maxY
-        for _ in 0..<14 where !e.isHittable || e.frame.midY > floor { if down { app.swipeUp(velocity: 700) } else { app.swipeDown(velocity: 700) }; settle() }
+        // Leaves at the first yes: on a slow Mac every look at a page takes seconds.
+        for _ in 0..<14 {
+            if e.isHittable && e.frame.midY <= floor { break }
+            if down { app.swipeUp(velocity: 700) } else { app.swipeDown(velocity: 700) }; settle()
+        }
         return e
     }
 
     /// Scrolls until something exists at all: a long page only makes what is near.
     @discardableResult func seek(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true, most: Int = 14) -> XCUIElement {
-        for _ in 0..<most where !e.exists { if down { app.swipeUp(velocity: 1200) } else { app.swipeDown(velocity: 1200) }; settle() }
+        for _ in 0..<most {
+            if e.exists { break }
+            if down { app.swipeUp(velocity: 1200) } else { app.swipeDown(velocity: 1200) }; settle()
+        }
         return reach(app, e, down: down)
     }
 

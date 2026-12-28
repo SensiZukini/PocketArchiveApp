@@ -73,7 +73,7 @@ struct SceneIndex: View {
             EmptyStateView(symbol: "photo.artframe", title: searching ? "No scene like that" : "Nothing to browse yet",
                            message: searching ? "Try a simpler word, such as sea, forest or night." : "The installed catalog has no pictures to look through.")
         }
-        else if !searching { Note("An image model found these scenes. Each was checked on samples, and its page says how many clearly fit.") }
+        else if !searching { Note("A computer sorted these, so a few will be off.") }
     }
 }
 
@@ -348,18 +348,18 @@ struct GalleryWall: View {
                 if beyond.maybe > 0 {
                     Button { withAnimation { wider = true } } label: {
                         RowLabel(title: "\(beyond.maybe.formatted()) more that may fit", detail: "Arguable, or the image model was less sure",
-                                 symbol: "questionmark", energy: .normal).surface(padding: 0)
+                                 symbol: "questionmark").surface(padding: 0)
                     }
                     .buttonStyle(.pressable).accessibilityIdentifier("gallery-wider")
                 }
                 if beyond.energy > 0 {
-                    NavigationLink(value: Route.gallery(energy(query))) { RowLabel(title: "Energy cards", detail: "\(plural(beyond.energy, "artwork")), kept apart so they don't crowd out the rest", symbol: "bolt.fill", energy: .electric).surface(padding: 0) }
+                    NavigationLink(value: Route.gallery(energy(query))) { RowLabel(title: "Energy cards", detail: "\(plural(beyond.energy, "artwork")), kept apart so they don't crowd out the rest", symbol: "bolt.fill").surface(padding: 0) }
                         .buttonStyle(.pressable).accessibilityIdentifier("gallery-energy")
                 }
                 if info.count == 1, let p = info[0].precision {
-                    Note("Found by an image model, not named by the publisher. " + (p > 0.995 ? "Each one was checked." : "Going by checked samples, about \(Int((p * 100).rounded()))% clearly show it."))
+                    Note(p > 0.995 ? "Sorted by a computer, then checked one by one." : "Sorted by a computer. About \(Int((p * 100).rounded())) in 100 clearly fit.")
                 }
-                if !query.colors.isEmpty { Note("Colors are measured on the illustration alone. The card's frame and the Pokémon's type don't count.") }
+                if !query.colors.isEmpty { Note("We only look at the art, not the border.") }
             }
             .padding(.top, 10)
         }
