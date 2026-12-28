@@ -146,14 +146,13 @@ struct ConnectingIndexView: View {
     @ScaledMetric(relativeTo: .subheadline) private var wide: CGFloat = 236
 
     var body: some View {
-        let typed = Typed(query), here = section.map { s in all.filter { $0.group.isIn(s) } } ?? all
-        let shown = here.filter { (typed.isEmpty || typed.fits($0.words)) && (!filter.isOn || filter.fits($0, owned)) }
+        let typed = Typed(query), here: [ConnectedCards] = ofSection, shown: [ConnectedCards] = fitting(here, typed)
         let overview = section == nil && typed.isEmpty && !filter.isOn
         PageColumn(spacing: 22, about: query) {
             VStack(alignment: .leading, spacing: 12) {
                 if typed.isEmpty { Text(section?.detail ?? "Cards whose pictures belong together. These are the ones known so far; there are surely more.").font(.callout).foregroundStyle(.quiet) }
                 HStack(spacing: 8) {
-                    if loaded { Text("\(plural(shown.count, "group")), \(plural(Set(shown.flatMap(\.cards).map(\.id)).count, "different card"))").font(.subheadline.weight(.medium)).foregroundStyle(.quiet).fits(2, downTo: 0.8).accessibilityIdentifier("connecting-count") }
+                    if loaded { Text(count(shown)).font(.subheadline.weight(.medium)).foregroundStyle(.quiet).fits(2, downTo: 0.8).accessibilityIdentifier("connecting-count") }
                     Spacer(minLength: 0)
                     ScopePicker()
                 }
@@ -182,6 +181,19 @@ struct ConnectingIndexView: View {
         }
     }
 
+    private var ofSection: [ConnectedCards] {
+        guard let section else { return all }
+        return all.filter { $0.group.isIn(section) }
+    }
+    private func fitting(_ groups: [ConnectedCards], _ typed: Typed) -> [ConnectedCards] {
+        groups.filter { g in (typed.isEmpty || typed.fits(g.words)) && (!filter.isOn || filter.fits(g, owned)) }
+    }
+    private func count(_ groups: [ConnectedCards]) -> String {
+        var cards = Set<String>()
+        for g in groups { for c in g.cards { cards.insert(c.id) } }
+        return "\(plural(groups.count, "group")), \(plural(cards.count, "different card"))"
+    }
+
     private func link<L: View>(_ c: ConnectedCards, @ViewBuilder label: () -> L) -> some View {
         NavigationLink(value: Route.connecting(c.id), label: label).buttonStyle(.pressable).accessibilityIdentifier("connection-\(c.id)")
     }
@@ -198,8 +210,9 @@ struct ConnectingIndexView: View {
 
     private func filters(_ here: [ConnectedCards]) -> some View {
         // Illustrators and eras to choose from: only those with more than one group, or the list would be endless.
-        let artists = Dictionary(here.flatMap { g in g.artists.map { ($0, 1) } }, uniquingKeysWith: +).filter { $0.value > 1 }.keys.sorted()
-        let eras = here.flatMap(\.eras).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.sorted()
+        var often: [String: Int] = [:], seen = Set<String>()
+        for g in here { for a in g.artists { often[a, default: 0] += 1 }; for e in g.eras { seen.insert(e) } }
+        let artists: [String] = often.filter { $0.value > 1 }.keys.sorted(), eras: [String] = seen.sorted()
         return Menu {
             Picker("Size", selection: $filter.size) { ForEach(ConnectionFilter.Size.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu)
             Picker("Collection", selection: $filter.have) { ForEach(ConnectionFilter.Have.allCases) { Text($0.title).tag($0) } }.pickerStyle(.menu)
@@ -221,46 +234,74 @@ struct ConnectingGroupView: View {
     /// Printings chosen instead of those the list names.
     @State private var swapped: [String: String] = [:]
 
+    private var scope: LanguageScope { language.map { $0 == .ja ? .ja : .en } ?? model.scope }
+
     var body: some View {
-        if let catalog = model.catalog, let first = catalog.connection(groupKey, language == nil ? model.scope : language == .ja ? .ja : .en) {
-            let shown = exchange(first, catalog), g = shown.group, cards = shown.cards
-            PageColumn(light: cards.first.map { PageLight.card($0, catalog, height: 420) }) {
+        if let catalog = model.catalog, let first = catalog.connection(groupKey, scope) {
+            let shown = exchange(first, catalog)
+            PageColumn(light: shown.cards.first.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 14) {
-                    LaidCards(connected: shown, whole: whole, opens: true, maxPixel: cards.count > 6 ? 560 : 900).frame(maxWidth: .infinity)
-                        .shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8).id("\(whole) \(cards.map(\.id))")
-                    let cuts = g.section != .legend && g.section != .vunion && cards.contains { catalog.crop($0) != nil }
-                    if cuts { SegmentBar(selection: $whole, segments: [Segment(value: false, title: "Artwork"), Segment(value: true, title: "Whole cards")]) }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(g.section.single).font(.eyebrow).foregroundStyle(.quiet)
-                        Lettering(g.title, .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
-                        if !shown.artists.isEmpty && shown.artists.count < 4 { Text("Art by \(shown.artists.formatted(.list(type: .and)))").font(.subheadline).foregroundStyle(.quiet) }
-                    }
-                    Text(g.text).font(.callout)
-                    if g.incomplete { Note("More of this picture is known to exist. How all of it lies isn't written down anywhere, so the cards are shown without places.") }
-                    if g.section == .story { Note("The cards are in the order of the story.") }
-                    let both = g.en != nil && g.ja != nil && [LanguageScope.en, .ja].allSatisfy { l in catalog.connections(l).contains { $0.id == g.id } }
-                    if both {
-                        SegmentBar(selection: Binding(get: { cards.first?.language ?? .en }, set: { language = $0; swapped = [:] }), segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
-                    } else if let l = cards.first?.language, g.mixed == nil {
-                        Note("Known only with \(l == .ja ? "Japanese" : "English") cards: the catalog doesn't have each of these pictures in \(l == .ja ? "English" : "Japanese").")
-                    }
+                    picture(shown, catalog)
+                    heading(shown)
+                    notes(shown.group)
+                    languages(shown, catalog)
                     GroupPanel(connected: shown)
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: g.section == .story ? "The cards in order" : "The cards")
-                    CardGrid(cards: cards)
+                    SectionHeader(title: shown.group.section == .story ? "The cards in order" : "The cards")
+                    CardGrid(cards: shown.cards)
                 }
                 others(first, catalog)
             }
-            .pageTitle(g.title)
+            .pageTitle(shown.group.title)
         } else {
             EmptyStateView(symbol: "puzzlepiece.fill", title: "Not in this catalog", message: "The installed catalog doesn't have all of these cards.")
         }
     }
 
+    @ViewBuilder private func picture(_ c: ConnectedCards, _ catalog: CatalogStore) -> some View {
+        let fused = c.group.section == .legend || c.group.section == .vunion
+        LaidCards(connected: c, whole: whole, opens: true, maxPixel: c.cards.count > 6 ? 560 : 900).frame(maxWidth: .infinity)
+            .shadow(color: .black.opacity(0.25), radius: 14, y: 8).padding(.top, 8).id("\(whole) \(c.cards.map(\.id).joined())")
+        if !fused && c.cards.contains(where: { catalog.crop($0) != nil }) {
+            SegmentBar(selection: $whole, segments: [Segment(value: false, title: "Artwork"), Segment(value: true, title: "Whole cards")])
+        }
+    }
+    private func heading(_ c: ConnectedCards) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(c.group.section.single).font(.eyebrow).foregroundStyle(.quiet)
+            Lettering(c.group.title, .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
+            if !c.artists.isEmpty && c.artists.count < 4 {
+                let names: String = c.artists.formatted(.list(type: .and))
+                Text("Art by \(names)").font(.subheadline).foregroundStyle(.quiet)
+            }
+        }
+    }
+    @ViewBuilder private func notes(_ g: Connection) -> some View {
+        Text(g.text).font(.callout)
+        if g.incomplete { Note("More of this picture is known to exist. How all of it lies isn't written down anywhere, so the cards are shown without places.") }
+        if g.section == .story { Note("The cards are in the order of the story.") }
+    }
+    /// English and Japanese beside each other, or which of the two it is known in.
+    @ViewBuilder private func languages(_ c: ConnectedCards, _ catalog: CatalogStore) -> some View {
+        let now: CatalogLanguage = c.cards.first?.language ?? .en
+        if inBoth(c.group, catalog) {
+            let chosen = Binding<CatalogLanguage>(get: { now }, set: { language = $0; swapped = [:] })
+            SegmentBar(selection: chosen, segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
+        } else if c.group.mixed == nil {
+            let this = now == .ja ? "Japanese" : "English", other = now == .ja ? "English" : "Japanese"
+            Note("Known only with \(this) cards: the catalog doesn't have each of these pictures in \(other).")
+        }
+    }
+    private func inBoth(_ g: Connection, _ catalog: CatalogStore) -> Bool {
+        guard g.en != nil && g.ja != nil else { return false }
+        return catalog.connections(.en).contains { $0.id == g.id } && catalog.connections(.ja).contains { $0.id == g.id }
+    }
+
     private func exchange(_ c: ConnectedCards, _ catalog: CatalogStore) -> ConnectedCards {
         guard !swapped.isEmpty else { return c }
-        return ConnectedCards(group: c.group, rows: c.rows.map { $0.map { card in swapped[card.id].flatMap { catalog.card($0) } ?? card } }, eras: c.eras, words: c.words)
+        func now(_ card: Card) -> Card { swapped[card.id].flatMap { catalog.card($0) } ?? card }
+        return ConnectedCards(group: c.group, rows: c.rows.map { row in row.map(now) }, eras: c.eras, words: c.words)
     }
 
     private static func again(_ c: ConnectedCards, _ catalog: CatalogStore) -> [String: [Card]] {
@@ -273,23 +314,37 @@ struct ConnectingGroupView: View {
     }
     /// The same pictures on other cards, to look at the group with those.
     @ViewBuilder private func others(_ c: ConnectedCards, _ catalog: CatalogStore) -> some View {
-        let again = Self.again(c, catalog)
-        let cards = c.cards.reduce(into: [Card]()) { out, card in if again[card.id] != nil && !out.contains(card) { out.append(card) } }
+        let again: [String: [Card]] = Self.again(c, catalog)
+        let cards: [Card] = Self.once(c.cards).filter { again[$0.id] != nil }
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: "Other printings", subtitle: "The same artwork on another card. Choose one to see the group with it.")
                 RowPanel {
                     ForEach(cards) { card in
-                        MenuRow(card.title, Binding(get: { swapped[card.id] ?? card.id }, set: { swapped[card.id] = $0 == card.id ? nil : $0 }),
-                                ([card] + (again[card.id] ?? [])).map { c in (name: name(c, catalog), value: c.id) })
-                            .font(.subheadline).padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50)
-                        if card != cards.last { RowDivider(inset: 16) }
+                        printing(of: card, choices: Self.choices([card] + (again[card.id] ?? []), catalog))
+                        if card.id != cards.last?.id { RowDivider(inset: 16) }
                     }
                 }
             }
         }
     }
-    private func name(_ c: Card, _ catalog: CatalogStore) -> String { [catalog.set(c.setID)?.englishName, c.number, c.language == .ja ? "JP" : nil].compactMap { $0 }.joined(separator: " ") }
+    private func printing(of card: Card, choices: [(name: String, value: String)]) -> some View {
+        let chosen = Binding<String>(get: { swapped[card.id] ?? card.id }, set: { new in swapped[card.id] = new == card.id ? nil : new })
+        return MenuRow(card.title, chosen, choices).font(.subheadline).padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50)
+    }
+    private static func once(_ cards: [Card]) -> [Card] {
+        var seen = Set<String>()
+        return cards.filter { seen.insert($0.id).inserted }
+    }
+    private static func choices(_ cards: [Card], _ catalog: CatalogStore) -> [(name: String, value: String)] {
+        cards.map { c -> (name: String, value: String) in
+            var parts: [String] = []
+            if let set = catalog.set(c.setID)?.englishName { parts.append(set) }
+            if let number = c.number { parts.append(number) }
+            if c.language == .ja { parts.append("JP") }
+            return (name: parts.joined(separator: " "), value: c.id)
+        }
+    }
 }
 
 /// How much of a group you have, and what to do with it: a binder page laid out like it, or the missing cards on the wishlist.
@@ -303,7 +358,7 @@ private struct GroupPanel: View {
 
     var body: some View {
         let n = connected.cards.count, have = connected.have(owned)
-        let missing = connected.cards.reduce(into: [Card]()) { out, c in if !owned.has(c) && !out.contains(c) && !wanted.contains(PocketRef(kind: .artwork, cardID: c.id, paintingID: c.paintingID)) { out.append(c) } }
+        let missing: [Card] = self.missing
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 ProgressRing(value: Double(have) / Double(max(n, 1)))
@@ -329,6 +384,14 @@ private struct GroupPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading).surface(padding: 14)
     }
 
+    /// Not owned, not wished for yet, each once.
+    private var missing: [Card] {
+        var out: [Card] = []
+        for c in connected.cards where !owned.has(c) && !out.contains(c) {
+            if !wanted.contains(PocketRef(kind: .artwork, cardID: c.id, paintingID: c.paintingID)) { out.append(c) }
+        }
+        return out
+    }
     private func make() {
         let b = Binder(name: connected.group.title.free(among: binders.map(\.name)), mode: .custom)
         b.source = BinderSource(kind: .cards, parameter: "pieces:\(connected.id)", languages: [])
