@@ -12,23 +12,33 @@ struct LaidPlan {
 
     private var heights: [Double] {
         let most = shapes.map(\.count).max() ?? 1
-        let full = shapes.map { row in (1 - gap * Double(row.count - 1)) / max(row.reduce(0, +), 0.01) }
-        let tallest = zip(shapes, full).filter { $0.0.count == most }.map(\.1).max() ?? 1
+        var full: [Double] = [], tallest = 0.0
+        for row in shapes {
+            let gaps: Double = gap * Double(row.count - 1), wide: Double = row.reduce(0, +)
+            let height: Double = (1 - gaps) / max(wide, 0.01)
+            full.append(height)
+            if row.count == most { tallest = max(tallest, height) }
+        }
         return full.map { min($0, tallest) }
     }
     /// Width for a height of 1.
-    var shape: Double { 1 / max(heights.reduce(0, +) + gap * Double(max(shapes.count - 1, 0)), 0.01) }
+    var shape: Double {
+        let gaps: Double = gap * Double(max(shapes.count - 1, 0)), high: Double = heights.reduce(0, +)
+        return 1 / max(high + gaps, 0.01)
+    }
 
     func frames(width: Double) -> [[CGRect]] {
-        var y = 0.0
-        return zip(shapes, heights).map { row, h in
-            var x = (1 - row.reduce(0, +) * h - gap * Double(row.count - 1)) / 2
-            defer { y += h + gap }
-            return row.map { a in
-                defer { x += a * h + gap }
-                return CGRect(x: x * width, y: y * width, width: a * h * width, height: h * width)
+        var y = 0.0, out: [[CGRect]] = []
+        for (row, h) in zip(shapes, heights) {
+            let gaps: Double = gap * Double(row.count - 1), wide: Double = row.reduce(0, +) * h
+            var x: Double = (1 - wide - gaps) / 2, line: [CGRect] = []
+            for a in row {
+                line.append(CGRect(x: x * width, y: y * width, width: a * h * width, height: h * width))
+                x += a * h + gap
             }
+            out.append(line); y += h + gap
         }
+        return out
     }
 }
 
@@ -49,11 +59,11 @@ struct LaidCards: View {
         let group = connected.group, legend = group.section == .legend || group.section == .vunion
         let rows = most == nil || group.laid ? connected.rows : Self.arranged(connected.cards, most: most ?? 6)
         let crops = whole || legend ? [:] : self.crops(rows.flatMap { $0 }, all: group.joined)
-        let plan = LaidPlan(shapes: rows.map { $0.map { crops[$0.id]?.aspect ?? 63.0 / 88 } }, gap: group.joined && (legend || !crops.isEmpty || whole) ? 0 : 0.014)
+        let touch = group.joined && (legend || whole || !crops.isEmpty)
+        let plan = LaidPlan(shapes: rows.map { row in row.map { crops[$0.id]?.aspect ?? 63.0 / 88 } }, gap: touch ? 0 : 0.014)
         Color.clear.aspectRatio(plan.shape, contentMode: .fit).overlay {
             GeometryReader { g in
-                let frames = plan.frames(width: g.size.width).flatMap { $0 }
-                let pieces = zip(rows.flatMap { $0 }, frames).enumerated().map { Piece(id: $0, card: $1.0, crop: crops[$1.0.id], frame: $1.1) }
+                let pieces = Self.pieces(rows, crops, plan.frames(width: g.size.width))
                 ForEach(pieces) { p in
                     Group {
                         if opens { NavigationLink(value: Route.card(p.card.id)) { picture(p) }.buttonStyle(.pressable).accessibilityLabel([p.card.title, p.card.number].compactMap { $0 }.joined(separator: ", ")) }
@@ -66,6 +76,11 @@ struct LaidCards: View {
         .clipShape(RoundedRectangle(cornerRadius: crops.isEmpty ? 0 : 10, style: .continuous))
     }
 
+    private static func pieces(_ rows: [[Card]], _ crops: [String: Crop], _ frames: [[CGRect]]) -> [Piece] {
+        var out: [Piece] = []
+        for (row, places) in zip(rows, frames) { for (card, frame) in zip(row, places) { out.append(Piece(id: out.count, card: card, crop: crops[card.id], frame: frame)) } }
+        return out
+    }
     @ViewBuilder private func picture(_ p: Piece) -> some View {
         if let crop = p.crop { ArtPicture(card: p.card, crop: crop, maxPixel: maxPixel) } else { CardPicture(card: p.card, maxPixel: maxPixel, fills: true) }
     }
@@ -223,7 +238,8 @@ struct ConnectingGroupView: View {
                     Text(g.text).font(.callout)
                     if g.incomplete { Note("More of this picture is known to exist. How all of it lies isn't written down anywhere, so the cards are shown without places.") }
                     if g.section == .story { Note("The cards are in the order of the story.") }
-                    if g.en != nil && g.ja != nil && catalog.connections(.en).contains(where: { $0.id == g.id }) && catalog.connections(.ja).contains(where: { $0.id == g.id }) {
+                    let both = g.en != nil && g.ja != nil && [LanguageScope.en, .ja].allSatisfy { l in catalog.connections(l).contains { $0.id == g.id } }
+                    if both {
                         SegmentBar(selection: Binding(get: { cards.first?.language ?? .en }, set: { language = $0; swapped = [:] }), segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
                     } else if let l = cards.first?.language, g.mixed == nil {
                         Note("Known only with \(l == .ja ? "Japanese" : "English") cards: the catalog doesn't have each of these pictures in \(l == .ja ? "English" : "Japanese").")
@@ -247,9 +263,17 @@ struct ConnectingGroupView: View {
         return ConnectedCards(group: c.group, rows: c.rows.map { $0.map { card in swapped[card.id].flatMap { catalog.card($0) } ?? card } }, eras: c.eras, words: c.words)
     }
 
+    private static func again(_ c: ConnectedCards, _ catalog: CatalogStore) -> [String: [Card]] {
+        var out: [String: [Card]] = [:]
+        for card in c.cards where card.paintingID != nil && out[card.id] == nil {
+            let others = catalog.printings(like: card, documented: false).map(\.card)
+            if !others.isEmpty { out[card.id] = others }
+        }
+        return out
+    }
     /// The same pictures on other cards, to look at the group with those.
     @ViewBuilder private func others(_ c: ConnectedCards, _ catalog: CatalogStore) -> some View {
-        let again = Dictionary(c.cards.map { card in (card.id, card.paintingID == nil ? [] : catalog.printings(like: card, documented: false).map(\.card)) }, uniquingKeysWith: { a, _ in a }).filter { !$0.value.isEmpty }
+        let again = Self.again(c, catalog)
         let cards = c.cards.reduce(into: [Card]()) { out, card in if again[card.id] != nil && !out.contains(card) { out.append(card) } }
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -257,7 +281,7 @@ struct ConnectingGroupView: View {
                 RowPanel {
                     ForEach(cards) { card in
                         MenuRow(card.title, Binding(get: { swapped[card.id] ?? card.id }, set: { swapped[card.id] = $0 == card.id ? nil : $0 }),
-                                ([card] + (again[card.id] ?? [])).map { (name($0, catalog), $0.id) })
+                                ([card] + (again[card.id] ?? [])).map { c in (name: name(c, catalog), value: c.id) })
                             .font(.subheadline).padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50)
                         if card != cards.last { RowDivider(inset: 16) }
                     }
