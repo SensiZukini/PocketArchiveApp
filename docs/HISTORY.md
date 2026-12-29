@@ -130,3 +130,10 @@ Done:
 - Connecting cards: 399 groups in eight kinds, from the owner's list of 429 records and nine found besides. Every record has a decision, and 35 wait
   for proof (`docs/CONNECTING_CARDS.md`, `pipeline/connections/`).
 - Pictures of LEGEND cards that lie on their side are turned, so both halves are the same size and meet.
+
+Checked on 2026-12-29: the unit tests, and the lists, portfolios, binders, artwork, photos and the full walkthrough on the demo catalog pass on
+one version (`29bb507`, preview 102). Its install test found the button for a new pack, but later than the ten seconds it allowed: the first page
+of a first start is slow on a Mac that has just begun. It now waits up to thirty. Apple's accessibility audit ran out of time on seven of the
+pages it looks at, so those are only partly covered by it.
+
+Not checked: real card pictures inside the app. The halves of Suicune & Entei and of Palkia & Dialga were put together outside it.
