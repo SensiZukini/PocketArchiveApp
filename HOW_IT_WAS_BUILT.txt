@@ -1,0 +1,236 @@
+HOW POCKET ARCHIVE WAS BUILT
+============================
+
+A plain-language tour for someone who is getting into programming.
+
+
+1. WHAT THE APP IS
+------------------
+
+Pocket Archive is an iPhone app for physical Pokémon cards. You can scan cards with the camera,
+keep track of the ones you own, plan binder pages, and browse cards by their artwork. It runs
+entirely on the phone: there is no account and no server, and it only goes online to look up
+market prices.
+
+The project, in numbers (December 2026):
+
+  - about 25,500 lines of Swift: the app itself
+  - about 6,000 lines of Swift: automated tests
+  - about 4,100 lines of Python: tools that prepare the card data on a computer
+  - 186 commits (saved snapshots of the code) since the rebuild began on 16 December 2026
+
+
+2. WHO DID WHAT
+---------------
+
+You decided what the app should be and do. I (Claude, an AI) wrote the code, ran the tests and
+fixed what broke. Here is how each round went:
+
+  1. You describe what you want ("combine Collection and Binders into Portfolios").
+  2. I read the existing code, plan the change and write it.
+  3. Robots on GitHub build the app, test it and take screenshots.
+  4. I look at the results and the screenshots, and fix what is wrong.
+  5. You get a "preview" file to install on your phone and try.
+
+A surprising part: I never had a Mac. Apps for iPhone normally need a Mac running Xcode, Apple's
+programming tool. I work in a Linux computer in the cloud, so I borrowed Macs from GitHub
+instead (see section 5).
+
+
+3. THE TOOLS AND LANGUAGES
+--------------------------
+
+Swift
+  Apple's programming language. Everything that runs on the phone is written in it.
+
+SwiftUI
+  Apple's way of building screens. You describe what a screen should show ("a list of these
+  cards, each with a picture and a name"), and SwiftUI draws it and keeps it up to date when
+  the data changes.
+
+SwiftData
+  Apple's way of saving your own data on the phone: the cards you own, your binders, your lists.
+
+SQLite
+  A small database stored in a single file. All 53,000+ cards in the catalog live in one
+  SQLite file, which the app only reads and never changes.
+
+Core ML
+  Apple's way of running machine-learning models on the phone. The scanner is built from six
+  of these models.
+
+Python
+  Used on a computer, not on the phone, to turn raw card data into the catalog file and the
+  "pack" you copy onto the phone.
+
+Git and GitHub
+  Git keeps every version of every file, so nothing is ever lost. GitHub hosts the code
+  online and runs the robots.
+
+The app uses no third-party packages: everything is built on what Apple provides. That keeps it
+small, and it never breaks because someone else's library changed.
+
+
+4. HOW THE PARTS FIT TOGETHER
+-----------------------------
+
+Think of the app as four boxes.
+
+  [ Card catalog ]     Read-only. Every card, set, Pokémon, illustrator and picture.
+                       Built on your computer with the Python tools, then copied onto the
+                       phone as one ".papack" file.
+
+  [ Your data ]        Saved with SwiftData: your copies of cards, portfolios, binders,
+                       wishlist, lists and profile. A backup is one readable JSON file.
+
+  [ Scanner ]          The camera feeds pictures to the Core ML models: one finds the card,
+                       one matches the picture against every card, one reads the number,
+                       one guesses the language, and one tells normal, holo and reverse holo
+                       apart.
+
+  [ Screens ]          SwiftUI views that read from the catalog and your data and show them:
+                       Home, Pokédex, Artists, Portfolios, Profile.
+
+The code is organised into folders by topic. Inside PocketArchive/ you will find:
+
+  Catalog/      reading the card database (Connections.swift, SQLiteDB.swift, ...)
+  Model/        your saved data and backups
+  Scanner/      the camera and the recognition models
+  Collection/   the new Portfolios browser
+  Binder/       binders and page design
+  Discover/     artwork features such as Connecting Cards
+  Design/       shared building blocks: colours, card pictures, buttons
+
+ARCHITECTURE.md describes all of this in more detail.
+
+A rule that shaped the design: the app never makes things up. If a picture is missing, it shows
+that the picture is missing, never a similar-looking one. If a price has no source, it isn't
+shown. If the scanner isn't sure, it asks you.
+
+
+5. HOW A CHANGE GETS BUILT AND CHECKED
+--------------------------------------
+
+This is the most useful part to understand, because real software teams work the same way.
+
+Step 1: Change the code.
+  For example, to show your three most expensive cards on a portfolio instead of the three
+  newest, I changed which cards are picked and how they are sorted.
+
+Step 2: Quick check on my own computer.
+  Swift's compiler can't build an iPhone app on Linux, but it can still check that the code is
+  valid Swift (the "parse" step). This catches typos within seconds.
+
+Step 3: Save and upload (commit and push).
+  A commit is a named snapshot, for example "The binder setup says connecting cards, as
+  everywhere else". Pushing sends it to GitHub.
+
+Step 4: The robots take over (GitHub Actions).
+  Each push starts a chain of jobs, written down in the .github/workflows/ folder:
+    - a Linux machine runs the Python tests (about a minute)
+    - a Mac builds the app
+    - several Macs run the tests at the same time, each taking one part:
+        checks   - unit tests, plus installing a card pack the way you would
+        lists    - wishlist, lists, portfolios, backups
+        binders  - making and filling binders
+        artwork  - artwork features, dark mode, large text
+        photos   - photographs every screen on a demo catalog
+        walk     - walks through the whole app and runs Apple's accessibility check
+    - another Mac builds the file you install on your phone
+
+  Splitting the tests into parts that run at the same time cut the wait from many hours to
+  about two.
+
+Step 5: Look at the screenshots.
+  Tests only catch what they were written to catch, so I also look at the screenshots. That is
+  how I noticed the large card in the new browser sat about 20 points left of centre, and that
+  its name was pushed off the screen.
+
+Step 6: Repeat until everything passes, then you try the preview on your phone.
+
+
+6. REAL PROBLEMS FROM THIS ROUND, AND HOW THEY WERE SOLVED
+----------------------------------------------------------
+
+Bugs are normal. What matters is finding them and understanding why they happen.
+
+The same name used twice
+  I named a new type "Connection" (a group of connecting cards). The database code already had
+  a type with that name, so the compiler couldn't tell them apart.
+  Fix: renamed the database one to "SQLiteConnection".
+  Lesson: names must be unique, so give them precise ones.
+
+The compiler gave up
+  Swift works out the type of every value by itself. One long expression that drew the
+  Connecting Cards layout had so many possibilities that the compiler stopped with "unable to
+  type-check this expression in reasonable time".
+  Fix: rewrote it as several short steps, each with its type spelled out.
+  Lesson: short, plain code is easier for people and for compilers.
+
+Pictures that never appeared
+  The Hidden Pokémon and Connecting Cards buttons on Home showed no picture. A small cache
+  (a memory of answers already looked up) stored "nothing" when a picture didn't exist yet.
+  Later, it couldn't tell "nothing was found" from "never looked".
+  Fix: check whether the answer is in the cache, not whether the answer is empty. I also added
+  a test so this bug can't come back unnoticed.
+  Lesson: "empty" and "unknown" are different things, so keep them apart.
+
+Off-centre card
+  The browser measured its width after a layout step had already shifted it, so its centre was
+  calculated in the wrong place.
+  Fix: measure first, then shift.
+
+Tests that failed when the app was fine
+  The weekly-backup test looked for a "Cancel" button that Apple's folder picker doesn't always
+  show, so I changed the test to swipe the picker closed instead. The card-pack install test
+  allowed 10 seconds, but the first launch on a freshly started Mac can take longer, so it now
+  allows 30.
+  Lesson: when a test fails, first ask whether the app or the test is wrong.
+
+Halves that didn't meet
+  On the Suicune & Entei LEGEND cards, one picture is stored lying on its side, so the two
+  halves came out at different sizes. Turning that picture upright before joining them fixed it.
+
+
+7. HABITS THAT KEPT THE PROJECT HEALTHY
+---------------------------------------
+
+  - One pull request at a time. A pull request is a proposed set of changes waiting to be
+    accepted into the main version. Collecting fixes into one keeps the history tidy.
+
+  - Push once per batch. Every push starts the Macs, so fixes are collected first and then
+    tested together.
+
+  - A test for every bug fixed. Otherwise the same bug can quietly return later.
+
+  - Saved data only grows. A new version may add fields to your saved data, always with a
+    default value, so backups from older versions still open.
+
+  - Check light mode, dark mode and very large text. Many people use the larger text sizes.
+
+  - Plain words in the app. "Wish for the other 2" rather than technical jargon.
+
+These rules are written down in CONTRIBUTING.md, TESTING.md and CLAUDE.md.
+
+
+8. IF YOU WANT TO LEARN PROGRAMMING FROM THIS PROJECT
+-----------------------------------------------------
+
+Start small. The whole app is big, but every file is small enough to read.
+
+  1. Learn the basics of Swift with Apple's free "Swift Playgrounds" app (iPad or Mac), or the
+     "Develop in Swift" tutorials.
+  2. Then read one simple screen. Profile/WeeklyBackupPanel.swift is short: a switch, a folder
+     button and a few notes. Try to match each line to what you see on screen.
+  3. Read a test next to the code it tests, for example PocketArchiveTests/ConnectionTests.swift.
+     Tests are a great way to understand what code is supposed to do.
+  4. Read the Python in pipeline/. Python is often the easiest first language, and these tools
+     are ordinary scripts that read files and write files.
+  5. Change something tiny and see what happens: a word, a colour, a spacing number. Breaking
+     things and fixing them is how everyone learns.
+
+To run the app yourself you need a Mac with Xcode (free from the Mac App Store). CONTRIBUTING.md
+explains how to open the project, and the simulator shows a demo catalog with drawn cards, so you
+don't need a card pack to start.
+
+Have fun with it. Every programmer started by reading code they didn't understand yet.
