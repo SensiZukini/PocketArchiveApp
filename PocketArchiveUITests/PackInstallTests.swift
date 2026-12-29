@@ -9,8 +9,9 @@ final class PackInstallTests: TourCase {
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         shot("90-first-launch-no-catalog")
+        // The very first start on a Mac that has just begun: the page can take longer than usual to be drawn.
         tab(app, "profile")
-        tap(app, "catalog-notice")   // only there while something is missing
+        tap(app, "catalog-notice", timeout: 30)   // only there while something is missing
         let install = app.buttons["install-local-pack"]
         XCTAssertTrue(install.waitForExistence(timeout: 10), "pack copied into Documents is listed")
         shot("91-data-status-pack-found")
