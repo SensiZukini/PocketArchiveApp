@@ -166,10 +166,12 @@ jobs:
           TAG=${PR:+pr-$PR-screens}; TAG=${TAG:-main-screens}
           FROM=${PR:+pull request #$PR}; FROM=${FROM:-main}
           NOTES="Simulator only, from $FROM at $HEAD. Demo pictures are generated: not real cards. Replaced by every run; a run of some parts leaves the others' pictures."
+          # A moment without a connection isn't a failed test: the runners lose theirs now and then.
+          again() { for wait in 10 30 60; do "$@" && return; sleep $wait; done; "$@"; }
           gh release create "$TAG" --target "$HEAD" --prerelease --title "Screenshots of $FROM" --notes "$NOTES" 2>/dev/null \
-            || gh release edit "$TAG" --notes "$NOTES"
+            || again gh release edit "$TAG" --notes "$NOTES"
           for f in ${{ env.SHOTS }}.zip ${{ env.LOG }}; do
-            if [ -s "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi
+            if [ -s "$f" ]; then again gh release upload "$TAG" "$f" --clobber; fi
           done
       - name: Result of every part
         if: always()
