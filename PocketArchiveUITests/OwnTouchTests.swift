@@ -18,7 +18,7 @@ final class OwnTouchTests: DemoCase {
     func testACoverOfYourOwn() {
         let app = launch()
         tab(app, "binders")
-        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Options for '")).firstMatch, timeout: 10)
+        press(seek(app, app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Options for '")).firstMatch))
         press(app.buttons["Cover and sticker…"]); XCTAssertTrue(app.buttons["cover-done"].waitForExistence(timeout: 8))
         tap(app, "Dragon"); let star = app.buttons["Star"].firstMatch; reach(app, star).tap()
         XCTAssertTrue(wait { star.isSelected }); shot(app, "o08-cover", wait: 0.6)
@@ -43,8 +43,9 @@ final class OwnTouchTests: DemoCase {
         seek(app, on); on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["weekly-folder"].waitForExistence(timeout: 8)); XCTAssertTrue(contains(app, "Last one:").waitForExistence(timeout: 10)); shot(app, "o12-weekly", wait: 0.6)
         // Closed without a folder, for which iOS also is a reason on a sideloaded app: the page says so.
-        tap(app, "weekly-folder"); let cancel = app.buttons["Cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 20)); shot(app, "o13-folder", wait: 1); cancel.tap()
+        // Inside a folder Apple's picker has no button to close it, so it is pulled down.
+        tap(app, "weekly-folder"); XCTAssertTrue(app.buttons["Open"].firstMatch.waitForExistence(timeout: 30), "the picker is there"); shot(app, "o13-folder", wait: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.095)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
         XCTAssertTrue(contains(app, "No folder came back").waitForExistence(timeout: 10)); shot(app, "o14-no-folder", wait: 0.6)
         on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }

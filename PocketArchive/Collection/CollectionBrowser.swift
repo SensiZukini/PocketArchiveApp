@@ -71,7 +71,7 @@ struct CardStage: View {
 
     var body: some View {
         let now = owned.first { $0.id == current } ?? owned[0]
-        let wide = min(264, max(width * 0.6, 160)), side = max((width - wide) / 2, 0)
+        let wide = min(264, max(width * 0.53, 160)), side = max((width - wide) / 2, 0)
         VStack(spacing: 14) {
             HStack(spacing: 8) {
                 OrderMenu(order: $order)
