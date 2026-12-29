@@ -12,7 +12,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 
 [What it does](#what-it-does) · [Get the app](#get-the-app) · [How it works](#how-it-works) · [Contribute](#contribute)
 
-<img src="docs/images/hero.webp" alt="Five screens of Pocket Archive: binders, a card, the home page, the scanner over a binder page, and the artists" width="100%">
+<img src="docs/images/hero.webp" alt="Five screens of Pocket Archive: the portfolios, a collection to leaf through, the home page, the scanner over a binder page, and the artists" width="100%">
 
 <sub>Real screenshots. The cards in them are placeholders drawn by a script: this repository contains no card pictures.</sub>
 
@@ -29,7 +29,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 <tr>
 <td align="center" valign="top"><img src="docs/images/versions.webp" alt="All versions of one card, from Unlimited to 1st Edition and Shadowless" width="230"><br><b>Know every version</b><br>1st Edition, Shadowless, stamps, foils: counted one by one.</td>
 <td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="The Pokédex with collected Pokémon marked" width="230"><br><b>Fill your Pokédex</b><br>With the master set of every Pokémon counted for you.</td>
-<td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection sorted by the latest cards" width="230"><br><b>Keep it all in order</b><br>Portfolios of your own, condition, grades, what you paid. Imports from Collectr.</td>
+<td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection to leaf through, one large card at a time" width="230"><br><b>Leaf through your cards</b><br>In portfolios of your own, with condition, grades and what you paid. Imports from Collectr.</td>
 </tr>
 </table>
 
