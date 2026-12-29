@@ -103,7 +103,7 @@ enum BinderTemplate: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .blank: "Blank"; case .portfolio: "Cards I own"; case .pokemonArtwork: "Pokémon artwork"; case .masterSet: "Master set"
-        case .artist: "Illustrator"; case .cameo: "Cameo"; case .connecting: "Connecting art"; case .wishlist: "Wishlist"
+        case .artist: "Illustrator"; case .cameo: "Cameo"; case .connecting: "Connecting cards"; case .wishlist: "Wishlist"
         }
     }
     static func visible(_ g: FeatureGates) -> [BinderTemplate] {
