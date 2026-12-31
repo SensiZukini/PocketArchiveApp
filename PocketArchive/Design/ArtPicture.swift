@@ -8,12 +8,15 @@ struct ArtPicture: View {
     let card: Card
     let crop: Crop
     var maxPixel: CGFloat = 640
+    /// The color that is there until the picture is, or in its place. Without one it is a plain gray.
+    var ground: Energy? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var shown = LoadedPicture()
 
     var body: some View {
         theme.well
+            .overlay { if let ground { ground.field } }
             .overlay { if let image = shown.image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }
             .clipped()
             .loads(model.catalog?.imageURL(card.imageID).map { PictureRequest(url: $0, maxPixel: maxPixel, form: .artwork(crop)) }, into: $shown)
@@ -41,14 +44,15 @@ struct ArtFrame: View {
     }
 }
 
-/// An artwork filling whatever space it is given, for tiles and doors. Falls back to a color field.
+/// An artwork filling whatever space it is given, for tiles and doors. Falls back to a color field: the one given, or that of the card's type.
 struct ArtFill: View {
     let card: Card?
-    var energy: Energy = .normal
+    var energy: Energy? = nil
     var maxPixel: CGFloat = 480
     @Environment(AppModel.self) private var model
     var body: some View {
-        if let card, let crop = model.catalog?.crop(card) { ArtPicture(card: card, crop: crop, maxPixel: maxPixel) }
+        let energy = energy ?? card.flatMap { model.catalog?.energy(of: $0) } ?? .normal
+        if let card, let crop = model.catalog?.crop(card) { ArtPicture(card: card, crop: crop, maxPixel: maxPixel, ground: energy) }
         else if let card, card.imageExact {   // the upper half of the whole card, where its illustration is
             energy.field.overlay { GeometryReader { g in CardPicture(card: card, maxPixel: maxPixel).frame(width: g.size.width * 1.1).offset(x: -g.size.width * 0.05, y: -g.size.width * 0.12) } }.clipped()
         }
@@ -71,7 +75,7 @@ struct PictureTile: View {
     var detail: String? = nil
     var symbol: String? = nil
     var card: Card? = nil
-    var energy: Energy = .normal
+    var energy: Energy? = nil
     var height: CGFloat = 104
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
