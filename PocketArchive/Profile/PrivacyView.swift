@@ -14,7 +14,7 @@ struct PrivacyView: View {
         PageColumn {
             part("On this iPhone", "Your cards, portfolios, binders, lists, wishlist, notes, photos, profile and backups are kept here and nowhere else. There is no account. If your iPhone backs itself up to iCloud or a computer, they are in that backup too.")
             if OnlineSource.allCases.contains(where: { $0.isBuiltIn() }) { asked }
-            part("Camera and photos", "The scanner reads your cards on this iPhone, and the app sends its pictures nowhere. It keeps a small photo of each scanned card until you add the card or take it off the list. Photos you choose are saved without the place and time they were taken.") {
+            part("Camera and photos", "The scanner recognizes cards with AI models that run on this iPhone, and the app sends no picture anywhere. It can be wrong, so check what it found. It keeps a small photo of each scanned card until you add the card or take it off the list. Photos you choose are saved without the place and time they were taken.") {
                 RowPanel {
                     Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { RowLabel(title: "Camera access", detail: "In your iPhone's settings", symbol: "camera.fill") }
                         .buttonStyle(.plain)
@@ -41,7 +41,7 @@ struct PrivacyView: View {
             Button("Erase, but keep the backups", role: .destructive) { erase(backups: false) }
             Button("Erase the backups too", role: .destructive) { erase(backups: true) }
         } message: {
-            Text("Your cards, portfolios, binders, lists, wishlist, scans, photos, profile and settings go for good. With the backups on this iPhone you could bring them back. The catalog stays.")
+            Text("Your cards, portfolios, binders, lists, wishlist, scans, photos, profile and settings go for good. With the backups on this iPhone you could bring them back. The catalog stays, and so does your choice about prices and pictures.")
         }
     }
 

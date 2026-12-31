@@ -60,7 +60,9 @@ final class OnlineTests: XCTestCase {
         XCTAssertFalse(app.consent.isAnswered); XCTAssertFalse(app.mayPrice); XCTAssertFalse(app.gates.isOpen(.prices)); XCTAssertTrue(app.asksOnline)
         app.answer(prices: false, pictures: false)
         XCTAssertFalse(app.asksOnline, "it is asked once"); XCTAssertFalse(app.mayPrice); XCTAssertEqual(PictureSupply.shared.mode, .off)
+        let first = app.consent.answered ?? .distantFuture
         app.allowPrices(true); XCTAssertTrue(app.mayPrice)
+        XCTAssertGreaterThan(app.consent.answered ?? .distantPast, first, "the day of the last choice counts")
         app.allowPrices(false); XCTAssertFalse(app.mayPrice); XCTAssertFalse(OnlineGate.prices.isOpen)
         PictureSupply.shared.choose(.always)
     }

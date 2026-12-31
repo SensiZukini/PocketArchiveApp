@@ -175,7 +175,7 @@ final class AppModel {
         servePictures()
     }
     func allowPrices(_ yes: Bool) {
-        consent.prices = yes
+        consent = OnlineConsent(version: consent.version, answered: Date(), prices: yes)
         if !launch.isRehearsal { consent.store() }
         if !yes { appraisal = nil; Task { await PriceService.shared.forget() } }   // off means off: the kept ones go too
     }
