@@ -202,6 +202,29 @@ final class ScreenshotTour: TourCase {
         XCTAssertTrue(app.buttons["collection-scan"].exists, "more cards can be scanned from the collection")
     }
 
+    /// A scan whose card the catalog doesn't have is neither counted nor thrown away.
+    func testAScanOfAnUnknownCardWaits() {
+        let app = launch(["-demoScan", "-demoLostScan"])
+        let scan = app.buttons["scan-cards"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 20)); scan.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["scan-latest"].firstMatch.waitForExistence(timeout: 30))
+        app.buttons["scan-review"].tap()
+        let add = app.buttons["scan-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10)); let count = add.label.filter(\.isNumber)
+        let find = seek(app, app.buttons["scan-find"]); shot(app, "97-scan-unknown")
+        find.tap(); XCTAssertTrue(app.buttons["scan-search"].waitForExistence(timeout: 5)); settle(); shot(app, "97a-scan-which-card")
+        XCTAssertFalse(app.buttons["scan-confirm"].exists, "there is no match to agree with")
+        app.buttons["Close"].firstMatch.tap(); settle()
+        add.tap()
+        let anyway = app.buttons["Add all anyway"]
+        if anyway.waitForExistence(timeout: 3) { anyway.tap() }
+        let waiting = app.buttons["scan-waiting"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 8), "the page says that one is left"); settle(); shot(app, "97b-scan-added-one-waits")
+        XCTAssertTrue(contains(app, count == "1" ? "1 card added" : "\(count) cards added").exists, "only what was added counts: \(count)")
+        waiting.tap(); settle()
+        XCTAssertTrue(app.buttons["scan-find"].waitForExistence(timeout: 5)); XCTAssertFalse(add.exists, "nothing else is left to add"); shot(app, "97c-scan-only-unknown")
+    }
+
     func testJapaneseCardEnglishFirst() {
         let app = launch(["-openCard", "japanese/expansion-pack-base-set/no-006"])
         XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: 10), "Japanese name shown")

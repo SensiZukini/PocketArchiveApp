@@ -67,6 +67,7 @@ struct RootView: View {
         .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
         .task(id: scene) {
             guard scene == .active, let owned = try? context.fetch(FetchDescriptor<Holding>()) else { return }
+            model.basket.forget(saved: Set(owned.map(\.id)))
             if !model.launch.inMemory { await WeeklyBackup.runIfDue(context) }
             let wished = ((try? context.fetch(FetchDescriptor<WishlistEntry>())) ?? []).filter { $0.state == .wanted }.compactMap(\.cardID)
             await model.renewPrices(cards: Set(owned.map(\.cardID) + wished))

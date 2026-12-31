@@ -12,6 +12,7 @@ struct LaunchOptions {
     #if DEBUG
     var demoCatalog: String?      // folder made by scripts/make_demo_pack.py (screenshots only)
     var demoCollection = false
+    var demoLostScan = false      // a scan waits whose card the catalog doesn't have
     var demoScan = false          // the scanner on drawn cards, with a stand-in for the camera and the models
     var keepData = false          // a demo run that writes to the simulator's real store, to see that it's all there next time
     var demoPile = false          // as much as someone may have after many years, on top of the demo collection
@@ -46,6 +47,7 @@ struct LaunchOptions {
         o.demoCatalog = value(after: "-demoCatalog")
         o.demoCollection = args.contains("-demoCollection")
         o.demoScan = args.contains("-demoScan")
+        o.demoLostScan = args.contains("-demoLostScan")
         o.keepData = args.contains("-keepData")
         o.demoPile = args.contains("-demoPile")
         o.demoImport = value(after: "-demoImport")
@@ -91,7 +93,11 @@ final class AppModel {
         if launch.keepData && launch.resetData { DemoCollection.wipe() }   // before anything is read
         #endif
         if launch.inMemory { SpreadDrafts.standard = SpreadDrafts(folder: FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)")) }
+        #if DEBUG
+        basket = launch.demoLostScan ? DemoScanFeed.basketWithALostScan() : ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
+        #else
         basket = ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
+        #endif
         installer.onInstalled = { [weak self] in self?.reloadCatalog() }
         reloadCatalog()
     }

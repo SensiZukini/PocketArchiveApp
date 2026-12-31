@@ -30,6 +30,12 @@ struct ScanItem: Identifiable, Codable, Hashable {
     var pockets: [Int: ScanPocket]?
     /// Copies that get a pocket of their own although the binder has the card already.
     var another: Set<Int>?
+
+    /// Whether another copy of this card says the same: its version, condition and language, and nobody has to look at either.
+    func records(asMuchAs o: ScanItem) -> Bool {
+        func settled(_ i: ScanItem) -> Bool { !i.check && i.askVersion != true }
+        return settled(self) && settled(o) && variantID == o.variantID && condition == o.condition && otherLanguage == o.otherLanguage
+    }
 }
 
 /// The cards scanned so far. They wait here until they are added to the collection or placed in a binder, also when the app
@@ -75,16 +81,17 @@ final class ScanBasket {
         let own = items.indices.filter { items[$0].cardID == id && items[$0].firstEdition == r.isFirstEdition && items[$0].binder == target?.binder }
         let same = own.first { items[$0].variantID == version.id }
             ?? (version.share < ScanVersion.apart ? own.first : own.first { items[$0].askVersion == true || items[$0].finish == nil })
-        if let i = same {
-            guard another else { return .again(items[i].id) }
-            var item = items.remove(at: i)
-            item.quantity += 1
-            items.insert(item, at: 0); save()
-            return .copy(item.id)
-        }
+        if let i = same, !another { return .again(items[i].id) }
         let item = ScanItem(cardID: id, variantID: version.id, condition: condition,
                             alternatives: r.matches.map(\.cardID).filter { $0 != id }, check: check, otherLanguage: r.otherLanguage, firstEdition: r.isFirstEdition,
                             finish: r.finish, askVersion: version.ask, binder: target?.binder)
+        // Two copies share a line only when the same would be recorded for both.
+        if let i = own.first(where: { items[$0].records(asMuchAs: item) }) {
+            var both = items.remove(at: i)
+            both.quantity += 1
+            items.insert(both, at: 0); save()
+            return .copy(both.id)
+        }
         items.insert(item, at: 0)
         if let photo { keep(photo, for: item.id) }
         save()
@@ -122,11 +129,14 @@ final class ScanBasket {
     /// Takes out everything for where scans go now.
     @discardableResult
     func takeCurrent() -> Taking {
-        let out = items.enumerated().filter { $0.element.binder == target?.binder }.map { (at: $0.offset, item: $0.element) }
+        takeOut(Set(current.map(\.id)))
+    }
+    @discardableResult
+    func takeOut(_ ids: Set<UUID>) -> Taking {
+        let out = items.enumerated().filter { ids.contains($0.element.id) }.map { (at: $0.offset, item: $0.element) }
         var pictures: [UUID: UIImage] = [:]
         for (_, i) in out { pictures[i.id] = photo(i.id) }
-        let ids = Set(out.map(\.item.id))
-        items.removeAll { ids.contains($0.id) }; drop(Array(ids)); save()
+        items.removeAll { ids.contains($0.id) }; drop(out.map(\.item.id)); save()
         return Taking(items: out, photos: pictures)
     }
     func putBack(_ t: Taking) {

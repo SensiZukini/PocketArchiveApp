@@ -36,6 +36,23 @@ final class ScanBasketTests: XCTestCase {
         XCTAssertNil(take(b, reading("english/base-set/not-a-card")), "a card this catalog doesn't have can't be recorded")
     }
 
+    /// A second copy shares the line of the first only when the same would be recorded for both.
+    func testCopiesThatDifferGetTheirOwnLines() throws {
+        let b = ScanBasket(folder: nil), r = reading("english/base-set/4"), id = "english/base-set/4"
+        take(b, r); take(b, r, another: true); XCTAssertEqual(b.items.map(\.quantity), [2])
+        b.setCondition(.damaged)
+        take(b, r, another: true)
+        XCTAssertEqual(b.items.map(\.condition), [.lp, .damaged], "one is damaged, the next isn't"); XCTAssertEqual(b.items.map(\.quantity), [1, 2])
+        take(b, reading(id, language: "it"), another: true)
+        XCTAssertEqual(b.items.map(\.otherLanguage), ["it", nil, nil]); XCTAssertEqual(b.count, 4)
+        take(b, r, check: true, another: true)
+        XCTAssertEqual(b.items.map(\.check), [true, false, false, false], "a doubtful one is looked at by itself"); XCTAssertEqual(b.unchecked.count, 1)
+        take(b, r, another: true)
+        XCTAssertEqual(b.items.count, 4, "one like that is there already"); XCTAssertEqual(b.items[0].quantity, 2); XCTAssertEqual(b.count, 6)
+        guard case .again = try XCTUnwrap(take(b, r)) else { return XCTFail("seen again is no other copy") }
+        XCTAssertEqual(b.count, 6)
+    }
+
     func testVersionFollowsTheFirstEditionStamp() throws {
         let b = ScanBasket(folder: nil)
         take(b, reading("english/base-set/4"))
