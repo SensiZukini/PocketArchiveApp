@@ -116,7 +116,7 @@ private struct CardPlate: View {
     var body: some View {
         // A version with a picture of its own shows it. Another version's picture is only ever shown under its own name.
         let own = version.flatMap { $0.imageExact ? $0.imageID : nil }
-        let held = HeldCard(card: card, imageID: own, foil: Foil(finish: (own == nil ? pictured : version)?.finish), still: still, open: open)
+        let held = HeldCard(card: card, imageID: own, still: still, open: open)
         let label = CardLabel(card: card, set: set, version: version, versions: versions, prices: prices,
                               shows: own == nil && card.imageExact && version != pictured ? pictured?.name : nil)
         if typeSize.isAccessibilitySize {
@@ -199,12 +199,11 @@ private struct CardLabel: View {
     }
 }
 
-/// The card at the top of its page. It leans as the phone leans, and foil finishes catch the light. Tap to pick it up.
+/// The card at the top of its page. It leans as the phone leans, and nothing lies over its picture. Tap to pick it up.
 struct HeldCard: View {
     let card: Card
     /// The chosen version's own picture; the card's main one without it.
     var imageID: String? = nil
-    let foil: Foil
     /// Something covers it: nobody sees it lean.
     var still = false
     let open: () -> Void
@@ -220,7 +219,6 @@ struct HeldCard: View {
                 else { CatalogImage(url: card.imageExact ? model.catalog?.imageURL(card.imageID) : nil, absence: model.catalog?.isFixture == true ? .fixture : .notPublished,
                                     maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
             }
-            .overlay { FoilSheen(foil: foil, fullArt: card.isFullArt, x: tilt.x, y: tilt.y).clipShape(CardShape()) }
             .compositingGroup()
             .rotation3DEffect(.degrees(tilt.x * 11), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .rotation3DEffect(.degrees(tilt.y * -9), axis: (x: 1, y: 0, z: 0), perspective: 0.5)

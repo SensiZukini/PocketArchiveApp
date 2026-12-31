@@ -154,3 +154,6 @@ A review of the whole app found three things that could cost a collector somethi
 - A restore brings back the very copy that is missing. Before, when two versions of a card were added in the same second and one was gone, it
   could bring back the other one a second time. Everything is read before the first change, so a restore that fails changes nothing.
 - A build of `main` is published only after the simulator tests of exactly its files. Build 104 and earlier were published while they ran.
+
+The owner saw a white layer over a card until zooming in. It was the light effect for foil, which lay over the picture as a film. It is gone
+from the card's page and the full-screen view; the card still tilts.

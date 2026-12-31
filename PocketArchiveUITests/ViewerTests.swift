@@ -53,6 +53,32 @@ final class ViewerTests: XCTestCase {
         app.pinch(withScale: 0.2, velocity: -4); usleep(900_000); XCTAssertEqual(percent(app), 100, "pinching in stops at the normal size"); shot("v05-back")
     }
 
+    /// The mean color of the middle of a card this wide, 12% of its width, in steps of 0 to 255.
+    private func color(_ app: XCUIApplication, at f: CGRect) -> [Double] {
+        let side = f.width * 0.12
+        guard side > 1, let cg = XCUIScreen.main.screenshot().image.cgImage else { XCTFail("no picture"); return [] }
+        let s = CGFloat(cg.width) / app.frame.width
+        guard let part = cg.cropping(to: CGRect(x: (f.midX - side / 2) * s, y: (f.midY - side / 2) * s, width: side * s, height: side * s)) else { XCTFail("not on screen"); return [] }
+        let n = 64; var px = [UInt8](repeating: 0, count: n * n * 4)
+        guard let c = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return [] }
+        c.draw(part, in: CGRect(x: 0, y: 0, width: n, height: n))
+        return (0..<3).map { k in Double(stride(from: k, to: px.count, by: 4).reduce(0) { $0 + Int(px[$1]) }) / Double(n * n) }
+    }
+
+    /// On its page, in the dark room and close up a card has the same colors. A film of light once lay over it until one came closer:
+    /// the same spot was up to 35 steps paler.
+    func testNothingLiesOverTheColors() {
+        for card in ["english/scarlet-violet-151/199", "english/base-set/4"] {
+            let app = open(card), f = picture(app).frame, rest = color(app, at: f); shot("v20-rest-\(card.suffix(3).replacingOccurrences(of: "/", with: "-"))")
+            app.doubleTap(); usleep(900_000); XCTAssertEqual(percent(app), 260)
+            let near = color(app, at: f.insetBy(dx: f.width * -0.8, dy: f.height * -0.8)); shot("v21-near-\(card.suffix(3).replacingOccurrences(of: "/", with: "-"))")
+            app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 8)); usleep(900_000)
+            let page = color(app, at: app.buttons["open-viewer"].frame)
+            for (a, b) in zip(rest, near) { XCTAssertEqual(a, b, accuracy: 9, "\(card) at rest \(rest), close up \(near)") }
+            for (a, b) in zip(page, near) { XCTAssertEqual(a, b, accuracy: 9, "\(card) on its page \(page), close up \(near)") }
+        }
+    }
+
     func testAgainAndAgain() {
         let app = open("english/scarlet-violet-151/199")
         for round in 0..<10 {

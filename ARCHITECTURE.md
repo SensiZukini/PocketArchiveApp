@@ -109,7 +109,7 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
 - `Design/` the look, in one place:
   - `Theme`: neutral paper and ink with one accent (a starter: Fire, Water or Grass), light/dark, card size. Gold means *collected*, everywhere.
   - `Energy`: the 18 Pokémon types with their colours and symbols; a page takes its light from the card or type on it when “Light from the artwork” is on. It is off at first: color belongs to the cards.
-  - `Foil`: finish diagrams and the tilt-driven sheen on a held card.
+  - `Foil`: finish diagrams, and how far a held card tilts. Nothing is drawn over a card's picture there.
   - `Lettering`: Gill Sans for names and headings (it ships with iOS), Avenir Next for its figures.
   - `Components`: the shared kit (card tiles and grids, panels, progress, chips, filters, empty states).
   - `Wall`: long pages. SwiftUI's lazy stacks guess the height of rows they haven't drawn, and a page whose guesses are wrong moves under

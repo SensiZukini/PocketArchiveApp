@@ -1,10 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// The card alone in a dark room. At rest it tilts under a finger and its foil catches the light; pinch or double-tap to
-/// come up to six times closer, and drag to move around.
+/// The card alone in a dark room, in the colors of its picture: nothing lies over it. At rest it tilts under a finger; pinch or
+/// double-tap to come up to six times closer, and drag to move around.
 ///
-/// Close up there is one finished bitmap in a scroll view and nothing else. Foil, tilt and glow belong to the card at rest:
+/// There is one finished bitmap in a scroll view and nothing else, and it tilts only at rest:
 /// a mask, a blend or a shadow is worked out off screen at the size it is shown, and at six times the size each one takes the
 /// phone's screen process about 200 MB (docs/VIEWER.md).
 struct CardViewer: View {
@@ -33,19 +33,13 @@ struct CardViewer: View {
                     LinearGradient(colors: catalog.glow(of: card).map { $0.opacity(0.30) } + [.clear], startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
                 if let image {
-                    ZStack {
-                        ZoomPicture(image: image, rest: rest, label: [card.title, card.number, versions.count > 1 ? version?.name : nil].compactMap { $0 }.joined(separator: ", "),
-                                    margins: UIEdgeInsets(top: g.safeAreaInsets.top + 64, left: 20, bottom: g.safeAreaInsets.bottom + 64, right: 20),
-                                    onTilt: { t in
-                                        if let t { withAnimation(.interactiveSpring) { tilt.drag(t, in: 320) } }
-                                        else { withAnimation(.spring(duration: 0.6, bounce: 0.45)) { tilt.settle() } }
-                                    },
-                                    onClose: { c in close = c; if c { tilt.settle() } })
-                        if !close, let foil = version?.foil {
-                            FoilSheen(foil: foil, fullArt: card.isFullArt, x: tilt.x, y: tilt.y).clipShape(CardShape())
-                                .frame(width: rest.width, height: rest.height).transition(.opacity.animation(.easeOut(duration: 0.12)))
-                        }
-                    }
+                    ZoomPicture(image: image, rest: rest, label: [card.title, card.number, versions.count > 1 ? version?.name : nil].compactMap { $0 }.joined(separator: ", "),
+                                margins: UIEdgeInsets(top: g.safeAreaInsets.top + 64, left: 20, bottom: g.safeAreaInsets.bottom + 64, right: 20),
+                                onTilt: { t in
+                                    if let t { withAnimation(.interactiveSpring) { tilt.drag(t, in: 320) } }
+                                    else { withAnimation(.spring(duration: 0.6, bounce: 0.45)) { tilt.settle() } }
+                                },
+                                onClose: { c in close = c; if c { tilt.settle() } })
                     .rotation3DEffect(.degrees(tilt.x * 24), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
                     .rotation3DEffect(.degrees(tilt.y * -20), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
                 } else if missing || version == nil {
@@ -104,12 +98,11 @@ struct CardViewer: View {
     }
 }
 
-/// A version of a card that has a picture of its own, and the foil the catalog documents for it.
+/// A version of a card that has a picture of its own.
 struct PicturedVersion: Identifiable, Hashable {
     let id: String
     let name: String
     let imageID: String
-    let foil: Foil
 
     /// Which of them shows a version: its own picture, else the card's main one.
     static func shown(for version: CardVariant?, of card: Card, _ variants: [CardVariant]) -> String? {
@@ -120,12 +113,12 @@ struct PicturedVersion: Identifiable, Hashable {
     /// The versions with pictures of their own, the card's main picture first. Versions that share a picture are one entry.
     static func all(of card: Card, _ variants: [CardVariant]) -> [PicturedVersion] {
         var out: [PicturedVersion] = [], seen = Set<String>()
-        func add(_ id: String, _ name: String, _ image: String?, _ finish: String?) {
-            if let image, seen.insert(image).inserted { out.append(PicturedVersion(id: id, name: name, imageID: image, foil: Foil(finish: finish))) }
+        func add(_ id: String, _ name: String, _ image: String?) {
+            if let image, seen.insert(image).inserted { out.append(PicturedVersion(id: id, name: name, imageID: image)) }
         }
         let main = variants.first { $0.variantID == card.imageVariant ?? card.defaultVariant } ?? variants.first
-        if card.imageExact { add(main?.variantID ?? card.id, main?.name ?? card.title, card.imageID, main?.finish) }
-        for v in variants where v.imageExact { add(v.variantID, v.name, v.imageID, v.finish) }
+        if card.imageExact { add(main?.variantID ?? card.id, main?.name ?? card.title, card.imageID) }
+        for v in variants where v.imageExact { add(v.variantID, v.name, v.imageID) }
         return out
     }
 }
