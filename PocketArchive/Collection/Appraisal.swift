@@ -27,7 +27,7 @@ struct Appraisal: Equatable {
         var v = CollectionValue(totals: [:], priced: 0, unpriced: 0, day: "")
         for h in copies {
             guard let known = prices[h.targetKey] else { continue }   // its price is on its way
-            if let p = known { v.totals[p.currency, default: 0] += p.amount * Double(h.quantity); v.priced += h.quantity; v.day = max(v.day, p.day) }
+            if let p = known { v.totals[p.currency, default: 0] += p.amount * Double(h.quantity); v.priced += h.quantity; v.count(p.day) }
             else { v.unpriced += h.quantity }
         }
         return v

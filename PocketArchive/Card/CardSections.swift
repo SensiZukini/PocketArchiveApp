@@ -7,6 +7,8 @@ struct MarketPanel: View {
     /// The card has no other version, so there is no need to say which one this is about.
     let single: Bool
     let pricesOpen: Bool
+    /// There would be prices, but they were switched off.
+    let switchedOff: Bool
     let prices: [String: [MarketPrice]]?
     let history: PriceHistory?
     @Environment(\.theme) private var theme
@@ -20,7 +22,9 @@ struct MarketPanel: View {
         let points = (history?.points[id] ?? []).filter { $0.market == shown }
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Market price", subtitle: single ? nil : version?.name)
-            if !pricesOpen {
+            if switchedOff {
+                RowPanel { NavigationLink(value: Screen.privacy) { RowLabel(title: "Prices are switched off", detail: "Turn them on under Privacy and data", symbol: "chart.line.uptrend.xyaxis") }.buttonStyle(.plain) }
+            } else if !pricesOpen {
                 Note("This version has no prices. We'd rather show none than guess.")
             } else if let prices {
                 if quotes.isEmpty && points.isEmpty {
@@ -43,9 +47,7 @@ struct MarketPanel: View {
                         }
                     }
                     .surface(padding: 14)
-                    if let day = prices.values.flatMap({ $0 }).first?.day {
-                        Note("From recent sales of ungraded copies, as of \(longDate(day)). TCGplayer is in US dollars, Cardmarket in euros. New every day.")
-                    }
+                    if !quotes.isEmpty { Note(PriceNote.text(quotes)).accessibilityIdentifier("price-note") }
                 }
             } else {
                 HStack(spacing: 10) { ProgressView(); Text("Loading prices").foregroundStyle(.quiet) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 84).surface()
@@ -74,7 +76,7 @@ struct MarketPanel: View {
     private func reading(_ points: [PriceHistory.Point], currency: String, source: String) -> some View {
         let day = picked.flatMap { p in points.min { abs($0.day.timeIntervalSince(p)) < abs($1.day.timeIntervalSince(p)) } }
         return HStack {
-            Text(day.map { $0.day.formatted(date: .abbreviated, time: .omitted) } ?? "\(source), day by day").foregroundStyle(.quiet)
+            Text(day.map { $0.day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: PriceHistory.zone)) } ?? "\(source), day by day").foregroundStyle(.quiet)
             Spacer(minLength: 8)
             if let day { Text(day.price.formatted(.currency(code: currency))).fontWeight(.bold).monospacedDigit() }
         }
@@ -129,7 +131,8 @@ struct PriceChart: View {
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)) } }
         .frame(height: 148)
         .sensoryFeedback(.selection, trigger: marked?.id)
-        .accessibilityLabel("Price history")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Price history").accessibilityValue(SeriesWords.text(points.map { ($0.day, $0.price) }, currency: currency, zone: PriceHistory.zone))
     }
 }
 

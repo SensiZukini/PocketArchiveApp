@@ -94,6 +94,8 @@ struct CollectionValue: Equatable {
     var priced: Int
     var unpriced: Int
     var day: String
+    /// The oldest day among the prices; `day` is the newest.
+    var since = ""
     /// The copies it was worked out from. While the prices of new ones are on their way, that is fewer than there are.
     var copies: Int { priced + unpriced }
 
@@ -102,13 +104,15 @@ struct CollectionValue: Equatable {
         totals.isEmpty ? nil : totals.keys.sorted().reversed().map { (totals[$0] ?? 0).formatted(.currency(code: $0)) }.joined(separator: " + ")
     }
 
+    mutating func count(_ of: String) { day = max(day, of); since = since.isEmpty ? of : min(since, of) }
+
     /// Prefers TCGplayer (USD); falls back to Cardmarket (EUR) for a variant TCGplayer doesn't price.
     static func compute(_ items: [(card: String, variant: String?, qty: Int)]) async -> CollectionValue {
         var v = CollectionValue(totals: [:], priced: 0, unpriced: 0, day: "")
         for it in items {
             guard let variant = it.variant else { v.unpriced += it.qty; continue }
             if let p = await PriceService.shared.price(card: it.card, variant: variant), let price = p.price {
-                v.totals[p.currency, default: 0] += price * Double(it.qty); v.priced += it.qty; v.day = max(v.day, p.day)
+                v.totals[p.currency, default: 0] += price * Double(it.qty); v.priced += it.qty; v.count(p.day)
             } else { v.unpriced += it.qty }
         }
         return v
@@ -127,9 +131,9 @@ struct ValuePanel: View {
                 ForEach(value.totals.keys.sorted().reversed(), id: \.self) { cur in
                     Text((value.totals[cur] ?? 0).formatted(.currency(code: cur))).font(.system(size: short ? 32 : 40, weight: .bold, design: .rounded)).fits(downTo: 0.5)
                 }
-                Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". Prices of \(longDate(value.day))").")
+                Text("\(plural(value.priced, "copy", "copies")) priced\(value.unpriced > 0 ? ", \(value.unpriced) without a price for their exact version" : "")\(value.day.isEmpty ? "" : ". \(PriceNote.days(from: value.since, to: value.day))").")
                     .font(.subheadline).foregroundStyle(.quiet)
-                if !short { Note("TCGplayer's market price (USD), worked out from recent sales, or Cardmarket's (EUR) where it has none. Renewed every day by itself. Condition and grade aren't counted.").padding(.top, 8) }
+                if !short { Note("An estimate, not an offer. It adds up TCGplayer's market prices, which come from its recent sales, or Cardmarket's trend in euros where TCGplayer has none. Every copy counts as an ungraded one: condition, grade and selling fees are left out. Renewed once a day.").padding(.top, 8) }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 60)
             }

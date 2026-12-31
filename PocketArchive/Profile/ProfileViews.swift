@@ -298,8 +298,19 @@ struct SettingsView: View {
                         .buttonStyle(.plain).accessibilityIdentifier("remove-all")
                 }
             }
-            RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info") }.buttonStyle(.plain) }
-            Note("What you record stays on this iPhone, unless you put a backup somewhere else yourself. No accounts.")
+            group("Privacy and legal") {
+                RowPanel {
+                    NavigationLink(value: Screen.privacy) { RowLabel(title: "Privacy and data", detail: "What goes online, and erasing everything", symbol: "hand.raised.fill") }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-privacy")
+                    RowDivider()
+                    NavigationLink(value: Screen.licenses) { RowLabel(title: "Licenses", detail: "Data and code by others", symbol: "doc.text.fill") }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-licenses")
+                    RowDivider()
+                    NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "An unofficial fan project, and where its data comes from", symbol: "info") }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-about")
+                }
+                Note("What you record is kept on this iPhone, unless you put a backup somewhere else yourself. No accounts.")
+            }
         }
         .sensoryFeedback(.selection, trigger: palette)
         .confirmationDialog("Remove all \(cardCount(owned.count))?", isPresented: $emptying, titleVisibility: .visible) {

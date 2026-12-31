@@ -303,7 +303,7 @@ final class ScreenshotTour: TourCase {
     }
 
     func testAboutAndDataStatus() {
-        var app = launch(["-openRoute", "about"]); shot(app, "80-about"); app.terminate()
+        var app = launch(["-openRoute", "about"]); XCTAssertTrue(contains(app, "not produced, endorsed or supported").waitForExistence(timeout: 10)); shot(app, "80-about"); app.terminate()
         app = launch(["-openRoute", "dataStatus"]); shot(app, "81-data-status"); app.terminate()
         app = launch(["-openRoute", "imageHealth"]); shot(app, "82-image-health")
     }

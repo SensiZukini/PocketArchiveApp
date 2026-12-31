@@ -1,0 +1,49 @@
+{
+ "entries": [
+  {
+   "id": "pocket-archive",
+   "name": "Pocket Archive",
+   "use": "The app itself",
+   "licence": "MIT License",
+   "notice": "Copyright (c) 2026 Pocket Archive contributors. The license covers the app's own code. It covers no card picture, name, logo or printed card text.",
+   "link": "https://github.com/SensiZukini/PocketArchiveApp",
+   "text": "MIT-PocketArchive"
+  },
+  {
+   "id": "cardcorpus-data",
+   "name": "CardCorpus card data",
+   "use": "Cards, sets, versions, artists and their ids",
+   "licence": "Creative Commons Attribution 4.0",
+   "notice": "Card data from CardCorpus (cardcorpus.com), Copyright 2026 The CardCorpus Authors, used under the Creative Commons Attribution 4.0 International license. Pocket Archive uses parts of it, rearranged for this app. CardCorpus doesn't endorse the app.",
+   "link": "https://cardcorpus.com",
+   "text": "CC-BY-4.0"
+  },
+  {
+   "id": "cardcorpus-scanner",
+   "name": "CardCorpus Scanner",
+   "use": "How the scanner works, rewritten in Swift",
+   "licence": "Apache License 2.0",
+   "notice": "Copyright 2026 The CardCorpus Authors\n\nThis product includes software developed by The CardCorpus Authors, licensed under the Apache License, Version 2.0.\n\nPocket Archive's scanner is a rewrite in Swift of the CardCorpus Scanner (github.com/cardcorpus/pokemon-card-scanner). It was changed to run on an iPhone.",
+   "link": "https://github.com/cardcorpus/pokemon-card-scanner",
+   "text": "Apache-2.0"
+  },
+  {
+   "id": "pokeapi",
+   "name": "PokéAPI",
+   "use": "Height, weight and evolution of Pokémon",
+   "licence": "BSD 3-Clause License",
+   "notice": "Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors. Pokémon and Pokémon character names are trademarks of Nintendo.",
+   "link": "https://github.com/PokeAPI/pokeapi",
+   "text": "BSD-3-Clause-PokeAPI"
+  },
+  {
+   "id": "tcgdex",
+   "name": "TCGdex",
+   "use": "Which other Pokémon a card shows",
+   "licence": "MIT License",
+   "notice": "Copyright (c) 2021 TCGdex",
+   "link": "https://github.com/tcgdex/cards-database",
+   "text": "MIT-TCGdex"
+  }
+ ]
+}

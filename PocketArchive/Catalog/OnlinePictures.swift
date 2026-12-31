@@ -6,7 +6,8 @@ import Observation
 /// Card pictures the installed pack doesn't have. They come from CardCorpus' picture server when a page shows them, each one once, and
 /// stay on this iPhone. The pack's own pictures are always looked at first, so with a complete pack nothing is ever asked for.
 ///
-/// A request names a picture and nothing else. Nothing is asked for on behalf of a catalog that isn't the installed one.
+/// A request names one picture, which tells CardCorpus what someone looks at (`OnlineSource`). Nothing is asked for on behalf of a catalog
+/// that isn't the installed one.
 actor OnlinePictures {
     /// The server's widths the app uses. A card is 1.4 times as high as it is wide.
     enum Size: Int, Comparable, Sendable {
@@ -20,7 +21,7 @@ actor OnlinePictures {
     typealias Get = @Sendable (URL) async -> Answer
 
     static var shared = OnlinePictures(pack: CatalogLocation.active, folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Pictures", isDirectory: true))
-    static let server = URL(string: "https://img.cardcorpus.com/s1")!
+    static let server = URL(string: "https://\(OnlineSource.pictures.host)/s1")!
     /// The most that are asked for side by side.
     static let atOnce = 6
 
@@ -48,11 +49,9 @@ actor OnlinePictures {
     init(pack: URL, folder: URL, now: @escaping @Sendable () -> Date = { Date() }, nap: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
          accepts: @escaping @Sendable (Data) -> Bool = OnlinePictures.isAVIF, again: @escaping @Sendable () async -> Void = { await PictureSupply.shared.again() }, get: Get? = nil) {
         self.pack = pack; self.folder = folder; self.now = now; self.nap = nap; self.accepts = accepts; self.again = again
-        let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 20; c.httpMaximumConnectionsPerHost = Self.atOnce; c.urlCache = nil
-        let session = URLSession(configuration: c)
+        let session = OnlineSource.session(timeout: 20, atOnce: Self.atOnce)
         self.get = get ?? { url in
-            guard let (data, r) = try? await session.data(from: url), let r = r as? HTTPURLResponse else { return Answer() }
+            guard OnlineSource.allows(url), let (data, r) = try? await session.data(from: url), let r = r as? HTTPURLResponse else { return Answer() }
             let whole = r.expectedContentLength < 0 || r.expectedContentLength == Int64(data.count)
             return Answer(data: r.statusCode == 200 && whole ? data : nil, status: r.statusCode, wait: r.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init))
         }
@@ -234,11 +233,12 @@ final class PictureSupply {
     @ObservationIgnored private let tell: @Sendable (Bool) async -> Void
     /// Only the installed catalog's pictures can be loaded. A test catalog's can't, and that is no fault of the connection.
     @ObservationIgnored private(set) var isServing = false
-    private static let key = "cardPictures"
+    static let key = "cardPictures"
 
-    init(store: UserDefaults = .standard, tell: @escaping @Sendable (Bool) async -> Void = { await OnlinePictures.shared.open($0) }) {
+    /// `builtIn`: whether this build may load pictures at all.
+    init(store: UserDefaults = .standard, builtIn: Bool = OnlineSource.pictures.isBuiltIn(), tell: @escaping @Sendable (Bool) async -> Void = { await OnlinePictures.shared.open($0) }) {
         self.store = store; self.tell = tell
-        mode = store.string(forKey: Self.key).flatMap(Mode.init) ?? .always
+        mode = !builtIn ? .off : store.string(forKey: Self.key).flatMap(Mode.init) ?? .always
     }
 
     var isOpen: Bool {

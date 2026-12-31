@@ -36,7 +36,7 @@ struct DataStatusView: View {
                         fact("Source", "\(c.meta["source"] ?? "") \(c.meta["source_release"] ?? c.meta["source_version"] ?? "")")
                         fact("Built", c.meta["built_at"].map { longDate(String($0.prefix(10))) } ?? "–")
                         fact("Snapshot", String((c.meta["source_snapshot_sha256"] ?? "").prefix(12)))
-                        fact("Prices", app.gates.isOpen(.prices) ? "Live (TCGplayer, Cardmarket)" : "Not connected")
+                        fact("Prices", app.gates.isOpen(.prices) ? "Every day (TCGplayer, Cardmarket)" : app.pricesAreOff ? "Switched off" : "Not in this pack")
                         fact("App version", Self.appVersion)
                     }
                     .surface()

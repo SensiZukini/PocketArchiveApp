@@ -4,7 +4,8 @@ import SwiftUI
 /// whole path and tapping the tab again can go back to its first page. They have no deep links.
 enum Screen: Hashable {
     case holding(Holding), binder(Binder), list(UserList), wish(WishlistEntry), editProfile(UserProfile)
-    case quality, recordedValue, upgrades, activity, settings, backup, collectr, pictures, imageReview, cardShow
+    case quality, recordedValue, upgrades, activity, settings, backup, collectr, pictures, imageReview, cardShow, privacy, licenses
+    case license(LicenseText)
     case year(String), printings(Card), finish(VocabItem), shelf(ShelfPlace)
 }
 
@@ -26,6 +27,9 @@ struct ScreenView: View {
         case .collectr: CollectrView()
         case .pictures: PicturesView()
         case .imageReview: ImageReviewView()
+        case .privacy: PrivacyView()
+        case .licenses: LicensesView()
+        case .license(let l): LicenseTextView(which: l)
         case .cardShow: CardShowView()
         case .year(let y): YearView(year: y)
         case .printings(let c): PrintingFamilyView(card: c)

@@ -29,6 +29,8 @@ struct FeatureGates: Equatable {
     }
 
     func isOpen(_ f: Feature) -> Bool { open.contains(f) }
+    /// Without one of them, because it was switched off.
+    func closing(_ f: Feature) -> FeatureGates { var g = self; g.open.remove(f); return g }
 
     #if DEBUG
     /// Screenshots of the scanner run on drawn cards with a stand-in for the models.

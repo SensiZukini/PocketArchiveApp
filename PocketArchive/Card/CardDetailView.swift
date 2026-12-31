@@ -48,7 +48,7 @@ struct CardDetailView: View {
             } content: { tab in
                 switch tab {
                 case .value:
-                    MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), prices: prices, history: history)
+                    MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), switchedOff: model.pricesAreOff, prices: prices, history: history)
                     CopiesPanel(variants: variants, holdings: holdings)
                     if variants.count > 1 { VersionTable(variants: variants, holdings: holdings, prices: prices ?? [:], chosen: version?.variantID, choose: { chosen = $0 }, onAdd: { adding = $0 }) }
                     MarketLinks(card: card, version: version, setName: set?.englishName ?? "")
@@ -71,8 +71,8 @@ struct CardDetailView: View {
             }
             .sensoryFeedback(.success, trigger: added)
             .sensoryFeedback(.selection, trigger: chosen)
-            .task(id: cardID) {
-                guard model.gates.isOpen(.prices) else { return }
+            .task(id: "\(cardID) \(model.gates.isOpen(.prices))") {
+                guard model.gates.isOpen(.prices) else { prices = nil; history = nil; return }
                 prices = await PriceService.shared.prices(card: cardID)
                 history = await PriceService.shared.history(card: cardID)
             }

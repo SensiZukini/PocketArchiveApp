@@ -745,7 +745,8 @@ private struct SpendingPanel: View {
                 }
                 .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)) } }
                 .frame(height: 180)
-                .accessibilityLabel("Cumulative recorded cost in \(currency)")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Paid in total, over time").accessibilityValue(SeriesWords.text(points.map { ($0.date, $0.total) }, currency: currency))
             }
         }
         .surface()

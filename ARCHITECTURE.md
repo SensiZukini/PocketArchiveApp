@@ -127,15 +127,21 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
     with it. Trouble is waited out for all pictures together, 20 seconds at first and up to ten minutes. `PictureSupply` holds the setting and the
     connection, and tells views that miss a picture when to ask again.
 
+  - `Online` (in `App/`): the only way to the net. The two servers, a connection without cookies, disk cache or redirects elsewhere, the switches of a
+    build (`OnlinePrices`, `OnlinePictures` in Info.plist) and what was answered to `OnlineQuestion`. `AppModel.gates` closes the prices until then.
+  - `Eraser` (in `Model/`): takes out every record, file and setting. Meanwhile `ErasingView` stands in place of all pages, because none may read a
+    record that isn't there any more.
+  - `Notices` (in `Profile/`): the licences page, from `Resources/notices.json`, which `scripts/rights.py --write` makes from `compliance/rights.json`.
+
 ## Launch arguments (UI tests)
 
 `-uiTesting` (in-memory user store + bundled fixture + fixture banner), `-openCard <card id>`, `-openSet <set id>`,
-`-openRoute <route>`, for example `binders`, `wishlist`, `dataStatus`, `species:25`, `gallery:beach,blue`, `blind:`, `picks` (all in `Route`, `Catalog/FeatureGates.swift`).
+`-openRoute <route>`, for example `binders`, `wishlist`, `dataStatus`, `species:25`, `gallery:beach,blue`, `blind:`, `picks` (all in `Route`, `Catalog/FeatureGates.swift`); debug builds also know `settings:pictures`, `settings:privacy`, `settings:licenses` and `settings:backup`.
 Routes into closed sections are ignored.
 
 Debug builds only: `-demoCatalog <folder>` opens a folder made by `scripts/make_demo_pack.py` (fixture data with generated
 pictures, in-memory user store), and `-demoCollection` fills it with made-up copies, binders and lists. For screenshots.
-`-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
+`-demoAsk` asks whether prices and pictures may be loaded, which such runs otherwise take as answered; they never ask a server for pictures. `-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
 
 ## Not built yet
 

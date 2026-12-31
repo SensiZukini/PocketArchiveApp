@@ -521,14 +521,15 @@ struct AboutView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         PageColumn(spacing: 26) {
-            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast."])
+            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is free and has no ads. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast, nor by CardCorpus or any marketplace. Pokémon and the names of cards and Pokémon are trademarks of their owners and are used here only to say which card is meant."])
             block("Sources and credits", [
                 "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
-                "Card pictures: CardCorpus image mirror (img.cardcorpus.com) and its Hugging Face picture dataset. Those your pack doesn't have are loaded one by one while you browse, unless you switch that off in Settings; the mirror then sees which picture is asked for and your internet address. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
-                "Species height, weight and evolution: PokéAPI (BSD 3-Clause data).",
+                "Card pictures: CardCorpus image mirror (img.cardcorpus.com) and its Hugging Face picture dataset. Those your pack doesn't have are loaded one by one while you browse, if you allowed that; the mirror then sees which picture is asked for and your internet address. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
+                "Species height, weight and evolution: PokéAPI (BSD 3-Clause).",
                 "Official Japanese card database (pokemon-card.com): reference search links only.",
                 "Cameos: TCGdex cards-database (MIT), community-documented.",
-                "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day with only the public ids of the sets; nothing about you is sent.",
+                "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day if you allowed that. The app then names the sets of the cards you own or want, so CardCorpus could tell which sets those are. Prices are estimates: they come from sales and listings of ungraded copies.",
+                "Card scanner: based on the CardCorpus Scanner (Apache 2.0). Its models come with the catalog pack. Built with DINOv3.",
                 "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. They are not official connections. Colors are measured on the illustration alone, never on the frame, and two printings of one artwork are not matched to each other.",
                 "Same artwork: CardCorpus records which cards share a painting. English names of Japanese cards come from its reviewed mapping.",
             ])

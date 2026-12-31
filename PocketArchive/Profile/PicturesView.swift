@@ -17,12 +17,12 @@ struct PicturesView: View {
 
     var body: some View {
         PageColumn {
-            VStack(alignment: .leading, spacing: 14) {
+            if OnlineSource.pictures.isBuiltIn() { VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Load while you browse", subtitle: "Pictures your pack doesn't have come from CardCorpus when a page shows them. Each one is loaded once and stays on this iPhone.")
                 SegmentBar(selection: Binding(get: { supply.mode }, set: { supply.choose($0) }), segments: PictureSupply.Mode.allCases.map { Segment(value: $0, title: $0.title) })
                     .accessibilityIdentifier("picture-mode")
-                Note("CardCorpus sees which picture is asked for and your internet address, as every website does. Nothing about you or your collection is sent.")
-            }
+                Note("CardCorpus sees which pictures are asked for and your internet address, so it could tell which cards you look at or have. The app sends no name and no ID.")
+            } }
             if let s = stock {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeader(title: "On this iPhone")

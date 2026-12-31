@@ -3,8 +3,9 @@ import XCTest
 /// Production-mode install of a catalog pack, the way a user does it over USB: CI copies a pack into the
 /// app's Documents, then this test taps Install on Data status. Runs only in the CI install job.
 final class PackInstallTests: TourCase {
-    /// The real app, but for loading pictures: these packs lack some of real cards, and the screenshots of this test are public.
-    private static let quiet = ["-cardPictures", "off"]
+    /// The real app, but it asks no server: these packs lack pictures of real cards, and the screenshots of this test are public.
+    /// The first test says so itself, when the app asks. For the second one it has been answered.
+    private static let quiet = ["-cardPictures", "off"], answered = ["-onlineVersion", "1", "-marketPrices", "NO"]
 
     func testInstallPackFromDocuments() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
@@ -19,6 +20,9 @@ final class PackInstallTests: TourCase {
         XCTAssertTrue(install.waitForExistence(timeout: 10), "pack copied into Documents is listed")
         shot("91-data-status-pack-found")
         install.tap()
+        // As soon as there is a catalog the app asks whether it may load anything, once.
+        let no = app.buttons["online-no"]
+        XCTAssertTrue(no.waitForExistence(timeout: 120)); shot("91b-may-it-load"); no.tap(); XCTAssertTrue(no.waitForNonExistence(timeout: 10))
         let msg = app.staticTexts["import-message"]
         XCTAssertTrue(msg.waitForExistence(timeout: 120))
         shot("92-pack-installed")
@@ -39,7 +43,7 @@ final class PackInstallTests: TourCase {
     /// test asks for it (scripts/make_ci_packs.py, screenshots.yml).
     func testInstallPackInParts() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
-        let app = XCUIApplication(); app.launchArguments = Self.quiet
+        let app = XCUIApplication(); app.launchArguments = Self.quiet + Self.answered
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func openDataStatus() {   // from Profile, or from Settings when coming back

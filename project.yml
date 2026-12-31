@@ -13,6 +13,9 @@ settings:
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
+    # Which servers the app may ask at all (App/Online.swift). "NO" makes a build without prices or without loading pictures.
+    ONLINE_PRICES: "YES"
+    ONLINE_PICTURES: "YES"
 targets:
   PocketArchive:
     type: application

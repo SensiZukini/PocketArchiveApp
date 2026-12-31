@@ -1,3 +1,6 @@
+// Based on the CardCorpus Scanner, Copyright 2026 The CardCorpus Authors, Apache License 2.0 (Resources/Licenses/Apache-2.0.txt).
+// Changed for Pocket Archive: rewritten in Swift, to run on an iPhone.
+
 import Foundation
 #if canImport(Accelerate)
 import Accelerate

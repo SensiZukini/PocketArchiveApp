@@ -25,8 +25,12 @@
 		<string>en</string>
 		<string>ja</string>
 	</array>
+	<key>OnlinePrices</key>
+	<string>$(ONLINE_PRICES)</string>
+	<key>OnlinePictures</key>
+	<string>$(ONLINE_PICTURES)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Pocket Archive uses the camera to recognise your cards. The pictures are read on this iPhone and never leave it.</string>
+	<string>Pocket Archive uses the camera to recognize your cards. That happens on this iPhone; the app doesn't send the pictures anywhere.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIFileSharingEnabled</key>

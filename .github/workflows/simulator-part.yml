@@ -128,7 +128,7 @@ jobs:
           case "${{ inputs.part }}" in
             photos) TESTS="DemoTour" ;;
             lists) TESTS="ListFlowTests PortfolioFlowTests OwnTouchTests BarTests" ;;
-            binders) TESTS="BinderFlowTests PictureFlowTests" ;;
+            binders) TESTS="BinderFlowTests PictureFlowTests PrivacyFlowTests" ;;
             artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
             walk) TESTS="AuditTests" ;;
           esac

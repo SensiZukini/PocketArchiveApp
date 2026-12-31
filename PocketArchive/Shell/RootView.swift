@@ -60,12 +60,13 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { model.isScanning }, set: { model.isScanning = $0 })) {
             if let c = model.catalog { ScanScreen(catalog: c, basket: model.basket, demo: model.isScanDemo) }
         }
+        .sheet(isPresented: Binding(get: { model.asksOnline && !model.isScanning }, set: { _ in })) { OnlineQuestion() }
         .environment(\.theme, theme)
         .tint(theme.ink)   // bars and back buttons sit on artwork light of any color, where only ink always reads; pages tint their own links
         .preferredColorScheme(mode.scheme)
         .onAppear { opened.insert(model.selectedTab) }
         .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
-        .task(id: scene) {
+        .task(id: "\(scene) \(model.gates.isOpen(.prices))") {
             guard scene == .active, let owned = try? context.fetch(FetchDescriptor<Holding>()) else { return }
             model.basket.forget(saved: Set(owned.map(\.id)))
             if !model.launch.inMemory { await WeeklyBackup.runIfDue(context) }
