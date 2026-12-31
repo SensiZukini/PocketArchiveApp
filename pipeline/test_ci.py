@@ -104,10 +104,18 @@ print(json.dumps({'artifacts': [] if missing else [{'name': name, 'workflow_run'
         part = (pathlib.Path(__file__).resolve().parent.parent / '.github/workflows/simulator-part.yml').read_text()
         steps = part[part.index('- name: Result of every part'):].split('\n      - ')
         self.assertEqual([s.split('\n')[0].removeprefix('- ') for s in steps],
-                         ['name: ' + n for n in ('Result of every part', 'Leave a mark that this part passed for exactly these files', 'Upload the mark', 'Wait for the connection', 'Upload the mark once more')])
-        self.assertNotIn('continue-on-error', steps[0]); self.assertNotIn('continue-on-error', steps[4])
+                         ['name: ' + n for n in ('Result of every part', 'Leave a mark that this part passed for exactly these files', 'Upload the mark')])
+        self.assertNotIn('continue-on-error', ''.join(steps))
         for s in steps[1:]: self.assertNotIn('always()', s); self.assertNotIn('cancelled()', s)
-        self.assertEqual(part.count(mark('${{ inputs.part }}', '${{ steps.mark.outputs.tree }}')), 2)
+        self.assertEqual(part.count(mark('${{ inputs.part }}', '${{ steps.mark.outputs.tree }}')), 1)
+
+    def test_what_jobs_hand_each_other_gets_a_second_try(self):
+        home = pathlib.Path(__file__).resolve().parent.parent / '.github'
+        for f in [*home.glob('workflows/*.yml'), home / 'actions/build-for-tests/action.yml']:
+            self.assertNotIn('actions/download-artifact', f.read_text(), f.name)
+        for name in ('fetch', 'keep'):   # the first may fail, the last may not
+            tries = (home / f'actions/{name}/action.yml').read_text().split('load-artifact@')
+            self.assertEqual(len(tries), 3); self.assertIn('continue-on-error', tries[0]); self.assertNotIn('continue-on-error', tries[1] + tries[2])
 
     def test_main_publishes_only_through_it(self):
         flow = (pathlib.Path(__file__).resolve().parent.parent / '.github/workflows/build-ipa.yml').read_text()

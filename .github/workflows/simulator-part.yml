@@ -29,9 +29,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
-      - uses: actions/download-artifact@v8
+      - uses: ./.github/actions/fetch
         with: {name: "${{ inputs.app }}", path: "${{ runner.temp }}/ready"}
-      - uses: actions/download-artifact@v8
+      - uses: ./.github/actions/fetch
         with: {name: demo-catalog, path: "${{ runner.temp }}/ready"}
       - name: Unpack them and wait for the simulator
         run: |
@@ -197,14 +197,5 @@ jobs:
           TREE=$(git rev-parse 'HEAD^{tree}')
           echo "$TREE" > passed.txt; echo "tree=$TREE" >> "$GITHUB_OUTPUT"
       - name: Upload the mark
-        id: marked
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, retention-days: 90, overwrite: true}
-      - name: Wait for the connection
-        if: steps.marked.outcome == 'failure'
-        run: sleep 90
-      - name: Upload the mark once more
-        if: steps.marked.outcome == 'failure'
-        uses: actions/upload-artifact@v7
-        with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, retention-days: 90, overwrite: true}
+        uses: ./.github/actions/keep
+        with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, days: 90}

@@ -58,8 +58,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
           python3 scripts/make_big_catalog.py --demo /tmp/demo --out /tmp/big   # its pictures are a link to /tmp/demo
           tar czf demo.tgz -C /tmp demo big
-      - uses: actions/upload-artifact@v7
-        with: {name: demo-catalog, path: demo.tgz, retention-days: 3, compression-level: 0}
+      - uses: ./.github/actions/keep
+        with: {name: demo-catalog, path: demo.tgz, days: 3, packed: true}
 
   # The app is built once for each kind of test instead of once on every machine.
   app:

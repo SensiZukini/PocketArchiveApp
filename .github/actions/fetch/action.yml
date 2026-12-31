@@ -1,0 +1,19 @@
+name: Fetch files of an earlier job
+description: Downloads an artifact, and tries again when the connection was lost.
+# On 2026-12-31 two Macs lost theirs for a moment: one couldn't fetch the app it was to test, one couldn't hand over its logs.
+inputs:
+  name: {description: Name of the artifact, required: true}
+  path: {description: Where it goes, default: .}
+runs:
+  using: composite
+  steps:
+    - id: first
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with: {name: "${{ inputs.name }}", path: "${{ inputs.path }}"}
+    - if: steps.first.outcome == 'failure'
+      shell: bash
+      run: sleep 90
+    - if: steps.first.outcome == 'failure'
+      uses: actions/download-artifact@v8
+      with: {name: "${{ inputs.name }}", path: "${{ inputs.path }}"}

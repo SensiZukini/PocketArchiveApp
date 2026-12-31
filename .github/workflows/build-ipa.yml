@@ -79,8 +79,8 @@ jobs:
           path: build.log
           if-no-files-found: ignore
           retention-days: 14
-      - uses: actions/upload-artifact@v7
-        with: {name: ipa, path: PocketArchive-unsigned.ipa, retention-days: 30, overwrite: true}
+      - uses: ./.github/actions/keep
+        with: {name: ipa, path: PocketArchive-unsigned.ipa, days: 30}
 
   tests:
     # A build of main is published only after the simulator tests of exactly its files. What passed for them in the pull request counts.
@@ -108,9 +108,9 @@ jobs:
         run: |
           python3 scripts/tested.py ${{ github.ref == 'refs/heads/main' && '--all' || '' }} | tee tested.txt
           exit "${PIPESTATUS[0]}"
-      - uses: actions/download-artifact@v8
+      - uses: ./.github/actions/fetch
         with: {name: ipa}
-      - uses: actions/download-artifact@v8
+      - uses: ./.github/actions/fetch
         with: {name: build-log}
       - name: Publish release
         if: github.ref == 'refs/heads/main'
