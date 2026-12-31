@@ -73,11 +73,24 @@ final class OnlinePicturesTests: XCTestCase {
 
     func testOnlyPicturesOfTheInstalledPackAreAskedFor() async {
         let o = await pictures()
-        let others = [pack.appendingPathComponent("marks/logo/\(a).avif"), base.appendingPathComponent("else/images/a1/\(a).avif"), pack.appendingPathComponent("images/a1/short.avif"),
+        let others = [pack.appendingPathComponent("marks/symbol/\(a).avif"), base.appendingPathComponent("else/images/a1/\(a).avif"), pack.appendingPathComponent("images/a1/short.avif"),
                       pack.appendingPathComponent("images/A1/\(a.uppercased()).avif")]
         for u in others { let f = await o.file(for: u, height: 300); XCTAssertNil(f, u.path) }
         let shut = await pictures(open: false), f = await shut.file(for: url(a), height: 300); XCTAssertNil(f, "switched off")
         let asked = await server.asked; XCTAssertEqual(asked, [])
+    }
+
+    /// Logos come from the server alone: not from the app, and not from an older pack that still has them.
+    func testALogoIsLoadedAndNeverReadFromAPack() async throws {
+        let o = await pictures(), logo = OnlinePictures.logo(a, of: pack)
+        try FileManager.default.createDirectory(at: logo.deletingLastPathComponent(), withIntermediateDirectories: true); try Data("an older pack's".utf8).write(to: logo)
+        XCTAssertNil(o.here(logo))
+        let f = await o.file(for: logo, height: 100); XCTAssertEqual(f?.size, .large); XCTAssertEqual(try Data(contentsOf: XCTUnwrap(f?.file)), Self.body("960/\(a).avif"))
+        _ = await o.file(for: logo, height: 1000)
+        var asked = await server.asked; XCTAssertEqual(asked, ["960/\(a).avif"], "once, in one size"); XCTAssertEqual(o.here(logo), f)
+        await o.forget(); XCTAssertNil(o.here(logo), "it goes with the other loaded pictures")
+        let shut = await pictures(open: false), none = await shut.file(for: logo, height: 100); XCTAssertNil(none, "not without permission")
+        asked = await server.asked; XCTAssertEqual(asked.count, 1)
     }
 
     func testAPictureThatIsNotTheRightOneIsRefused() async {

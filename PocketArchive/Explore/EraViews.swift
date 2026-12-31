@@ -1,77 +1,109 @@
 import SwiftUI
 import SwiftData
 
-// Language → era → set → cards. Eras and sets are shown by their official logos, from the installed pack.
+// Language → era → set → cards. A set is shown by its name and code; its official logo stands above them once CardCorpus has sent it.
 
 // MARK: Logos
 
-/// A picture from the pack that arrives when it is ready, or the name when there is no picture.
-struct LogoPicture<Fallback: View>: View {
-    let url: URL?
+/// Where a set's or an era's logo is.
+enum LogoState {
+    case shown([UIImage])
+    case coming          // on this iPhone, and there in a moment: its place is kept free
+    case none            // not loaded, not allowed or never published: words stand in its place
+    var isNone: Bool { if case .none = self { true } else { false } }
+}
+
+/// Lays something out with its logos, all of them or none. They are loaded from CardCorpus like a card's picture, with the same
+/// permission, and are neither part of the app nor read from a pack.
+struct WithLogos<Content: View>: View {
+    let urls: [URL]
     var maxPixel: CGFloat = 480
-    @ViewBuilder let fallback: () -> Fallback
-    @State private var shown = LoadedPicture()
-    @Environment(\.theme) private var theme
+    @ViewBuilder let content: (LogoState) -> Content
+    @State private var logos: [UIImage] = []
+    @State private var of: [URL] = []
+    private struct Attempt: Hashable { let urls: [URL]; let round: Int }
+
+    private var state: LogoState {
+        if of == urls { return logos.isEmpty ? .none : .shown(logos) }
+        return !urls.isEmpty && urls.allSatisfy { OnlinePictures.shared.here($0) != nil } ? .coming : .none
+    }
     var body: some View {
-        ZStack {
-            // Many official logos are solid black: on a dark surface a thin light edge keeps them readable.
-            if let image = shown.image {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .shadow(color: .white.opacity(theme.isDark ? 0.9 : 0), radius: 0.9)
-                    .shadow(color: .white.opacity(theme.isDark ? 0.6 : 0), radius: 0.9)
-                    .transition(.opacity)
+        ZStack { content(state) }   // there even when it is empty, or nothing would ever be loaded
+            .onAppear { atOnce() }
+            .task(id: Attempt(urls: urls, round: PictureSupply.shared.round)) {
+                if of == urls && !logos.isEmpty || atOnce() { return }
+                var all: [UIImage] = []
+                for u in urls { if let i = await ImageLoader.shared.picture(request(u)) { all.append(i) } else { break } }
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.25)) { logos = all.count == urls.count ? all : []; of = urls }
             }
-            else if shown.failed || url == nil { fallback() }
-            else { Color.clear }
-        }
-        .loads(url.map { PictureRequest(url: $0, maxPixel: maxPixel) }, into: $shown, keeps: true)
-        .accessibilityHidden(true)
+    }
+    private func request(_ u: URL) -> PictureRequest { PictureRequest(url: u, maxPixel: maxPixel) }
+    @discardableResult private func atOnce() -> Bool {
+        let there = urls.compactMap { ImageLoader.shared.ready(request($0)) }
+        guard !urls.isEmpty, there.count == urls.count else { return false }
+        if of != urls || logos.isEmpty { logos = there; of = urls }
+        return true
     }
 }
 
 extension AppModel {
-    func hasLogo(_ set: CardSet) -> Bool { gates.isOpen(.setLogos) && catalog?.setsWithLogo().contains(set.id) == true }
-    func hasLogo(_ era: Era) -> Bool { gates.isOpen(.setLogos) && catalog?.eraLogoURLs(era.id).isEmpty == false }
+    func logos(_ set: CardSet) -> [URL] { catalog?.setLogoURL(set.id).map { [$0] } ?? [] }
+    func logos(_ era: Era) -> [URL] { catalog?.eraLogoURLs(era.id) ?? [] }
 }
 
-/// A set's logo at a given height. A set that never had one shows its official symbol, if there is one, over its name.
-struct SetLogo: View {
-    let set: CardSet
-    var height: CGFloat = 84
-    var maxPixel: CGFloat = 480
-    var name: LetteringStyle = .row
+/// One logo, or the two of twin sets one above the other.
+struct LogoImages: View {
+    let logos: [UIImage]
+    var height: CGFloat
     var alignment: Alignment = .center
-    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     var body: some View {
-        let logos = model.gates.isOpen(.setLogos)
-        LogoPicture(url: logos ? model.catalog?.setLogoURL(set.id) : nil, maxPixel: maxPixel) {
-            VStack(spacing: 8) {
-                if logos, let symbol = model.catalog?.setSymbolURL(set.id) {
-                    LogoPicture(url: symbol, maxPixel: 120) { EmptyView() }.frame(height: height * 0.36)
-                }
-                Lettering(set.englishName, name).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7)
+        VStack(spacing: height * 0.09) {
+            ForEach(logos.indices, id: \.self) { i in
+                // Many official logos are solid black: on a dark surface a thin light edge keeps them readable.
+                Image(uiImage: logos[i]).resizable().scaledToFit()
+                    .shadow(color: .white.opacity(theme.isDark ? 0.9 : 0), radius: 0.9)
+                    .shadow(color: .white.opacity(theme.isDark ? 0.6 : 0), radius: 0.9)
             }
         }
-        .frame(maxWidth: .infinity, alignment: alignment).frame(height: height, alignment: alignment)
+        .frame(maxWidth: .infinity, alignment: alignment).frame(height: height).transition(.opacity).accessibilityHidden(true)
     }
 }
 
-struct EraLogo: View {
-    let era: Era
-    var height: CGFloat
-    var maxPixel: CGFloat = 480
+/// A set's code on a small plate, where its logo would be.
+struct CodeBadge: View {
+    let code: String
+    var size: CGFloat = 24
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Text(code).font(.system(size: size, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, size * 0.55).padding(.vertical, size * 0.24)
+            .background(theme.well, in: RoundedRectangle(cornerRadius: size * 0.4, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.4, style: .continuous).strokeBorder(theme.hairline, lineWidth: 1))
+            .transition(.opacity).accessibilityHidden(true)
+    }
+}
+
+extension CardSet {
+    /// Its code, where the catalog has one.
+    var plate: String? { code.flatMap { $0.isEmpty ? nil : $0 } }
+}
+
+/// A set's logo in a row or beside a card, or its code. Nothing where it has neither: its name stands next to it.
+struct SetMark: View {
+    let set: CardSet
+    let height: CGFloat
+    var alignment: Alignment = .center
     @Environment(AppModel.self) private var model
     var body: some View {
-        let urls = model.gates.isOpen(.setLogos) ? model.catalog?.eraLogoURLs(era.id) ?? [] : []
-        VStack(spacing: height * 0.09) {
-            if urls.count > 1 { ForEach(urls, id: \.self) { LogoPicture(url: $0, maxPixel: maxPixel) { EmptyView() } } }
-            else {
-                LogoPicture(url: urls.first, maxPixel: maxPixel) {
-                    Lettering(era.title, .title).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
-                }
+        WithLogos(urls: model.logos(set)) { state in
+            switch state {
+            case .shown(let l): LogoImages(logos: l, height: height, alignment: alignment)
+            case .coming: Color.clear.frame(height: height)
+            case .none: if let code = set.plate { CodeBadge(code: code, size: min(15, height * 0.42)).frame(maxWidth: .infinity, alignment: alignment) }
             }
         }
-        .frame(maxWidth: .infinity).frame(height: height)
     }
 }
 
@@ -122,9 +154,17 @@ struct EraTile: View {
     var body: some View {
         NavigationLink(value: Route.era(era.id)) {
             VStack(spacing: wide ? 16 : 12) {
-                EraLogo(era: era, height: wide ? 96 : 66, maxPixel: wide ? 760 : 480).padding(.horizontal, wide ? 24 : 0)
+                let height: CGFloat = wide ? 96 : 66
+                WithLogos(urls: model.logos(era), maxPixel: wide ? 760 : 480) { state in
+                    // Without a logo the name takes its place and its own, so that a tile is as high either way.
+                    VStack(spacing: wide ? 16 : 12) {
+                        Group { if case .shown(let l) = state { LogoImages(logos: l, height: height) } else { Color.clear.frame(height: height) } }.padding(.horizontal, wide ? 24 : 0)
+                        Lettering(era.title, .card).fits(downTo: 0.75).opacity(state.isNone ? 0 : 1)
+                    }
+                    .overlay { if state.isNone { Lettering(era.title, wide ? .title : .section).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.6).transition(.opacity) } }
+                }
+                .padding(.bottom, wide ? -14 : -10)   // the figures belong close to the name
                 VStack(spacing: 2) {
-                    if model.hasLogo(era) { Lettering(era.title, .card).fits(downTo: 0.75) }   // without a logo the name already stands in its place
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 6) { figures }
                         VStack(spacing: 3) { figures.fits(downTo: 0.65) }
@@ -170,7 +210,7 @@ private struct EraLight: View {
 
 // MARK: One era
 
-/// Every set of an era, by its logo: expansions first, then promos, decks, boxes and the rest.
+/// Every set of an era: expansions first, then promos, decks, boxes and the rest.
 struct EraView: View {
     let eraID: String
     @Environment(AppModel.self) private var model
@@ -182,11 +222,15 @@ struct EraView: View {
             let sets = catalog.sets(era: eraID)
             let progress = Dictionary(catalog.progress(owned: Set(copies.keys)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let groups = Dictionary(grouping: newestFirst ? sets.reversed() : sets) { SetGroup(type: $0.type) }
-            let logos = model.gates.isOpen(.setLogos) ? catalog.setsWithLogo() : []
-            let without = sets.filter { !logos.contains($0.id) }.count
             PageColumn(light: catalog.eraCard(eraID).map { PageLight.card($0, catalog, height: 420) }, spacing: 30) {
                 VStack(spacing: 14) {
-                    if model.hasLogo(era) { EraLogo(era: era, height: 128, maxPixel: 1000).padding(.horizontal, 12).padding(.top, 10) }
+                    WithLogos(urls: model.logos(era), maxPixel: 1000) { state in
+                        switch state {
+                        case .shown(let l): LogoImages(logos: l, height: 128).padding(.horizontal, 12).padding(.top, 10)
+                        case .coming: Color.clear.frame(height: 128).padding(.top, 10)
+                        case .none: EmptyView()
+                        }
+                    }
                     VStack(spacing: 3) {
                         Lettering(era.title, .title).fits(2, downTo: 0.7).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).pageHeading()
                         if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.quiet) }
@@ -202,9 +246,6 @@ struct EraView: View {
                             SetGrid(sets: list, progress: progress)
                         }
                     }
-                }
-                if without > 0 && without < sets.count {
-                    Note("The catalog has no official logo for \(plural(without, "set")) here, so \(without == 1 ? "it shows its name" : "they show their names").")
                 }
             }
             .pageTitle(era.title)
@@ -239,7 +280,7 @@ struct SetGrid: View {
     }
 }
 
-/// A set as a tile: its official logo, then its name and size. Without a logo the name takes the logo's place. One set in four has a
+/// A set as a tile: its logo or its code, then its name and size. With neither, the name takes their place. One set in four has a
 /// name of three lines or more, like "2004 World Championships Deck: Blaziken Tech"; its tile gets higher, and the one beside it too.
 struct SetTile: View {
     let set: CardSet
@@ -253,15 +294,19 @@ struct SetTile: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let hasLogo = model.hasLogo(set)
         NavigationLink(value: Route.set(set.id)) {
             VStack(spacing: 12) {
-                VStack(spacing: 12) {
-                    if hasLogo { SetLogo(set: set, height: logoHeight) } else { Color.clear.frame(height: logoHeight) }
-                    Lettering(hasLogo ? set.englishName : "", .card).reserving(nameLines ?? 2, upTo: nameLines ?? 4, downTo: nameLines == nil ? 0.85 : 0.7).multilineTextAlignment(.center)
+                WithLogos(urls: model.logos(set)) { state in
+                    let alone = state.isNone && set.plate == nil
+                    VStack(spacing: 12) {
+                        mark(state).frame(height: logoHeight)
+                        Lettering(alone ? "" : set.englishName, .card).reserving(nameLines ?? 2, upTo: nameLines ?? 4, downTo: nameLines == nil ? 0.85 : 0.7).multilineTextAlignment(.center)
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .overlay {   // the same height either way, so rows line up
+                        if alone { Lettering(set.englishName, .row).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7).transition(.opacity) }
+                    }
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
-                .overlay { if !hasLogo { SetLogo(set: set, height: logoHeight + 34) } }   // the same height either way, so rows line up
                 // How many cards it has or, once you have some of them, how far along you are: one line, so that the tiles are one height.
                 HStack(spacing: 6) {
                     let year = String(set.released.prefix(4))
@@ -287,5 +332,13 @@ struct SetTile: View {
                              have > 0 ? "\(have) of \(total) collected" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("set-\(set.id)")
+    }
+
+    @ViewBuilder private func mark(_ state: LogoState) -> some View {
+        switch state {
+        case .shown(let l): LogoImages(logos: l, height: logoHeight)
+        case .coming: Color.clear
+        case .none: if let code = set.plate { CodeBadge(code: code, size: logoHeight * 0.36) } else { Color.clear }
+        }
     }
 }

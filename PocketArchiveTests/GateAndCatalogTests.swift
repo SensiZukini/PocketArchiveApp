@@ -184,7 +184,7 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertEqual(sv.title, "Scarlet & Violet")
         XCTAssertEqual(sv.subtitle, "スカーレット＆バイオレット")
         XCTAssertEqual(sv.years, "2023")
-        XCTAssertNil(store.eraLogoURLs(sv.id).first, "fixture never points at image files")
+        XCTAssertNil(store.eraLogoURLs(sv.id).first, "the fixture asks for no logos")
         XCTAssertNotNil(store.eraCard(sv.id))
         // A logo is only ever borrowed from a set of the same language.
         for (era, sets) in EraBook.logoSets {
@@ -227,7 +227,7 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertFalse(store.curatedCollections().isEmpty)
         XCTAssertFalse(store.timeline(scope: .both).isEmpty)
         XCTAssertFalse(store.vocabulary("finish").isEmpty)
-        XCTAssertNil(store.setLogoURL("english/base-set"), "fixture never points at image files")
+        XCTAssertNil(store.setLogoURL("english/base-set"), "the fixture asks for no logos")
         XCTAssertTrue(store.similar(to: "english/base-set/4").isEmpty, "similarity is not in the fixture")
     }
 

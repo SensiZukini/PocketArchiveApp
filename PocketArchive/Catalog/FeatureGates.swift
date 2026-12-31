@@ -2,7 +2,7 @@ import Foundation
 
 /// Catalog-dependent sections. Every gate defaults to closed.
 enum Feature: String, CaseIterable {
-    case catalog, pokedex, setLogos = "set_logos", artists, cameos
+    case catalog, pokedex, artists, cameos
     case connectingArt = "connecting_art", scanner, prices, artworkExplorer = "artwork_explorer"
     case paletteSearch = "palette_search", visualSimilarity = "visual_similarity", familyTree = "family_tree"
     case historyMuseum = "history_museum"

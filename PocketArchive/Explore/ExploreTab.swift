@@ -430,9 +430,16 @@ struct SetGridView: View {
             PageColumn(light: catalog.highlights(set: setID, limit: 1).first.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(spacing: 10) {
-                        // The set's own logo is its title; the name in the bar above says it in words.
-                        SetLogo(set: set, height: 104, maxPixel: 1000, name: .title).padding(.horizontal, 12).padding(.top, 4)
-                            .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
+                        // Its logo is the title once it is here; the name in the bar above says it in words.
+                        WithLogos(urls: model.logos(set), maxPixel: 1000) { state in
+                            switch state {
+                            case .shown(let l): LogoImages(logos: l, height: 104)
+                            case .coming: Color.clear.frame(height: 104)
+                            case .none: Lettering(set.englishName, .title).fits(3, downTo: 0.7).multilineTextAlignment(.center).transition(.opacity)
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.top, 4)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
                         if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).multilineTextAlignment(.center) }
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 12) { facts(set); era(set, catalog) }

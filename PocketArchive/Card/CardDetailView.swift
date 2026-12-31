@@ -146,7 +146,7 @@ private struct CardLabel: View {
             if let set {
                 NavigationLink(value: Route.set(set.id)) {
                     VStack(alignment: .leading, spacing: 6) {
-                        if model.hasLogo(set) { SetLogo(set: set, height: 48, alignment: .leading).padding(.trailing, 6) }
+                        SetMark(set: set, height: 48, alignment: .leading).padding(.trailing, 6)
                         (Text(set.englishName) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundStyle(.quiet))
                             .font(.footnote.weight(.semibold)).fits(3, downTo: 0.85).multilineTextAlignment(.leading)
                     }

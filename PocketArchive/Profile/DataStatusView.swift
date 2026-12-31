@@ -164,7 +164,7 @@ struct DataStatusView: View {
     }
 
     private func included(_ c: CatalogStore) -> some View {
-        let gates = c.gates().filter { $0.section != "era_logos" }   // packs built before eras took their logos from the set logos
+        let gates = c.gates().filter { !["era_logos", "set_logos"].contains($0.section) }   // older packs held logos; the app loads them from CardCorpus instead
         return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "What this catalog includes", subtitle: "Sections open only when their data passed its checks.")
             RowPanel {

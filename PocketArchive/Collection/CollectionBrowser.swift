@@ -215,7 +215,7 @@ private struct ShelfRow: View {
                 }
             }
             Spacer(minLength: 6)
-            if shelf.kind == .set, let set = model.catalog?.set(shelf.key), model.hasLogo(set) { SetLogo(set: set, height: 34, maxPixel: 240).frame(width: 70) }
+            if shelf.kind == .set, let set = model.catalog?.set(shelf.key) { SetMark(set: set, height: 34).frame(width: 70) }
             ChevronMark()
         }
         .contentShape(Rectangle()).accessibilityElement(children: .combine)

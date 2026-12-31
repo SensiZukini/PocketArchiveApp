@@ -1,8 +1,8 @@
 #if DEBUG
 import Foundation
 
-/// The demo catalog without its card pictures. They come from its folder instead, one by one and a little late, as they would from the
-/// server. Tests never ask the real one for anything: their screenshots are public, and card pictures don't belong there.
+/// The demo catalog without its card pictures. They come from its folder instead, and so do its drawn set logos, one by one and a little
+/// late, as they would from the server. Tests never ask the real one for anything: their screenshots are public, and card pictures don't belong there.
 @MainActor enum DemoPictures {
     /// The folder of a catalog that has everything but card pictures.
     static func start(_ folder: URL, online: Bool) -> URL {
@@ -18,7 +18,7 @@ import Foundation
         OnlinePictures.shared = OnlinePictures(pack: pack, folder: base.appendingPathComponent("loaded", isDirectory: true), accepts: { !$0.isEmpty }) { url in
             let id = url.deletingPathExtension().lastPathComponent
             try? await Task.sleep(for: .milliseconds(150))
-            let data = try? Data(contentsOf: cards.appendingPathComponent("\(id.prefix(2))/\(id).jpg"))
+            let data = (try? Data(contentsOf: cards.appendingPathComponent("\(id.prefix(2))/\(id).jpg"))) ?? (try? Data(contentsOf: folder.appendingPathComponent("images/logos/\(id).png")))
             return OnlinePictures.Answer(data: data, status: data == nil ? 404 : 200)
         }
         PictureSupply.shared.pretend(online ? .free : .none)

@@ -3,8 +3,9 @@ import Foundation
 import Network
 import Observation
 
-/// Card pictures the installed pack doesn't have. They come from CardCorpus' picture server when a page shows them, each one once, and
-/// stay on this iPhone. The pack's own pictures are always looked at first, so with a complete pack nothing is ever asked for.
+/// Card pictures the installed pack doesn't have, and set logos. They come from CardCorpus' picture server when a page shows them, each one
+/// once, and stay on this iPhone. The pack's own card pictures are always looked at first, so with a complete pack none is ever asked for.
+/// Logos are neither in the app nor in a pack: those of older packs aren't looked at.
 ///
 /// A request names one picture, which tells CardCorpus what someone looks at (`OnlineSource`). Nothing is asked for on behalf of a catalog
 /// that isn't the installed one.
@@ -59,12 +60,16 @@ actor OnlinePictures {
 
     // MARK: Names
 
-    /// The server's name for one of the pack's pictures: its file is called after it. Nil for anything else, such as a logo.
+    /// The server's name for a set's logo or one of the pack's pictures: its file is called after it. Nil for anything else.
     private nonisolated func id(_ picture: URL) -> String? {
         let name = picture.deletingPathExtension().lastPathComponent
-        guard name.utf8.count == 32, name.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }), picture.path.hasPrefix(pack.path + "/images/") else { return nil }
+        guard name.utf8.count == 32, name.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }), picture.path.hasPrefix(pack.path + "/images/") || isLogo(picture) else { return nil }
         return name
     }
+    private nonisolated func isLogo(_ picture: URL) -> Bool { picture.path.hasPrefix(pack.path + "/\(Self.logos)/") }
+    private static let logos = "marks/logo"
+    /// What a set's logo is asked for by.
+    static func logo(_ id: String, of pack: URL) -> URL { pack.appendingPathComponent("\(logos)/\(id).avif") }
     private nonisolated func place(_ k: Key) -> URL { folder.appendingPathComponent("\(k.id.prefix(2))/\(k.id)-\(k.size.rawValue).avif") }
     static func address(_ id: String, _ size: Size) -> URL { server.appendingPathComponent("\(size.rawValue)/\(id).avif") }
     static func isAVIF(_ d: Data) -> Bool { d.count > 100 && d.dropFirst(4).prefix(8) == Data("ftypavif".utf8) }
@@ -78,7 +83,7 @@ actor OnlinePictures {
     }
     /// Where a picture can be read right now: in the pack, or loaded before.
     nonisolated func here(_ picture: URL) -> Found? {
-        if FileManager.default.fileExists(atPath: picture.path) { return Found(file: picture, size: .large) }
+        if !isLogo(picture), FileManager.default.fileExists(atPath: picture.path) { return Found(file: picture, size: .large) }
         return id(picture).flatMap(kept)
     }
 
@@ -86,7 +91,7 @@ actor OnlinePictures {
 
     /// The picture's file, loaded if need be. A smaller one stands in while the large one can't be had.
     func file(for picture: URL, height: CGFloat) async -> Found? {
-        let want = Size.of(height: height)
+        let want = isLogo(picture) ? .large : Size.of(height: height)   // a logo's large file is as small as a card's small one
         if let have = here(picture), have.size >= want { return have }
         guard let id = id(picture) else { return nil }
         _ = await load(Key(id: id, size: want))

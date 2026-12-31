@@ -111,16 +111,12 @@ extension CatalogStore {
         return ids.compactMap { set($0) }
     }
 
-    // MARK: Set marks and info
+    // MARK: Set logos and info
+    /// The name of a set's logo for `OnlinePictures`, which loads it from CardCorpus and never reads it from a pack. Nil where none was published.
     func setLogoURL(_ setID: String) -> URL? {
-        guard let url = markURL(setID, column: "logo_file") else { return nil }
-        let holder = EraBook.logoHolder(of: setID, file: url.deletingPathExtension().lastPathComponent)
-        return holder == setID ? url : markURL(holder, column: "logo_file")
-    }
-    func setSymbolURL(_ setID: String) -> URL? { markURL(setID, column: "symbol_file") }
-    private func markURL(_ setID: String, column: String) -> URL? {
-        guard !isFixture, let rel = (try? db.query("SELECT \(column) FROM set_info WHERE set_id=?", [.text(setID)]) { $0.string(0) })?.first ?? nil else { return nil }
-        return rootURL.appendingPathComponent(rel)
+        guard !isFixture else { return nil }
+        let ids = once("set-logos") { Dictionary((try? db.query("SELECT id, logo FROM sets WHERE logo != ''") { ($0.text(0), $0.text(1)) }) ?? [], uniquingKeysWith: { a, _ in a }) }
+        return ids[setID].flatMap { ids[EraBook.logoHolder(of: setID, file: $0)] }.map { OnlinePictures.logo($0, of: rootURL) }
     }
     func setDescription(_ setID: String) -> String? {
         (try? db.query("SELECT description FROM set_info WHERE set_id=?", [.text(setID)]) { $0.string(0) })?.first ?? nil

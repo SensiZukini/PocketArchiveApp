@@ -120,17 +120,14 @@ def species_art(job):
     p = pathlib.Path(path); p.parent.mkdir(parents=True, exist_ok=True); im.save(p)
 
 
-def set_marks(job):
-    out, sid, name, hue, logo, symbol = job
-    d0 = out / 'images' / 'sets'; d0.mkdir(parents=True, exist_ok=True); slug = sid.replace('/', '-')
+def set_logo(job):
+    """A drawn logo with the set's name, for DemoPictures: the app asks for it by its id, as it would ask CardCorpus."""
+    path, name, hue = job
     words = plain(name).replace('(Base Set)', '').strip().split(); mid = math.ceil(len(words) / 2); lines = [' '.join(words[:mid]), ' '.join(words[mid:])] if len(words) > 1 else words
     im = Image.new('RGBA', (900, 380)); d = ImageDraw.Draw(im)
     size = min(120, int(120 * 860 / max(font(120).getlength(l) for l in lines)))
     for i, l in enumerate(lines): d.text((450, 110 + 150 * i if len(lines) > 1 else 190), l, font=font(size), anchor='mm', fill=rgb(hue, .35, 1), stroke_width=12, stroke_fill=rgb(hue, .8, .35))
-    if logo: im.crop(im.getbbox()).save(d0 / f'{slug}-logo.png')
-    s = Image.new('RGBA', (120, 120)); d = ImageDraw.Draw(s); d.regular_polygon((60, 60, 54), 3 + len(name) % 5, fill=rgb(hue, .8, .35)); d.ellipse([42, 42, 78, 78], fill='white')
-    if symbol: s.save(d0 / f'{slug}-symbol.png')
-    return f'images/sets/{slug}-logo.png' if logo else None, f'images/sets/{slug}-symbol.png' if symbol else None, sid
+    p = pathlib.Path(path); p.parent.mkdir(parents=True, exist_ok=True); im.crop(im.getbbox()).save(p)
 
 
 def sample_text(db, cards):
@@ -258,12 +255,12 @@ def main():
     with ProcessPoolExecutor(os.cpu_count()) as ex:
         made = list(ex.map(card, jobs, chunksize=16))
         list(ex.map(species_art, [(str(out / f'images/species/{d}.png'), HUES[t], d) for d, t in types.items()], chunksize=32))
-        sets = db.execute('SELECT id, english_name, logo, symbol FROM sets ORDER BY sort').fetchall()
-        marks = list(ex.map(set_marks, [(out, sid, name, (28 + n * 77) % 360, bool(logo), bool(symbol)) for n, (sid, name, logo, symbol) in enumerate(sets)], chunksize=16))
+        sets = db.execute("SELECT id, english_name, logo FROM sets WHERE logo IS NOT NULL ORDER BY sort").fetchall()
+        twins = {'japanese/mega-brave': 'Mega Symphonia', 'japanese/mega-symphonia': 'Mega Brave'}   # the source has these two the wrong way round (EraBook.logoHolder)
+        list(ex.map(set_logo, [(str(out / f'images/logos/{logo}.png'), twins.get(sid, name), (28 + n * 77) % 360) for n, (sid, name, logo) in enumerate(sets)], chunksize=16))
     for i in byid: db.execute("INSERT OR REPLACE INTO images VALUES (?,?,'demo','',0)", (i, f'images/cards/{i[:2]}/{i}.jpg'))
     db.execute("UPDATE cards SET image_exact=1 WHERE image_id IN (SELECT image_id FROM images)"); db.execute("UPDATE variants SET image_exact=1 WHERE image_id IN (SELECT image_id FROM images)")
     db.execute("UPDATE species SET artwork='images/species/' || dex || '.png'")
-    db.executemany('UPDATE set_info SET logo_file=?, symbol_file=? WHERE set_id=?', marks)
     for tag, grp, label in TAGS: db.execute('INSERT INTO tag_info VALUES (?,?,?,0.9,1)', (tag, grp, label))
     sample_text(db, [(cid, name, kind, types.get(first.get(cid), 'normal')) for cid, name, _, _, kind, _, _ in cards])
     group = {}
