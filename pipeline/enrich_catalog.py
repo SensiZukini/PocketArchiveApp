@@ -1,80 +1,42 @@
 #!/usr/bin/env python3
-"""Add the discovery features to a catalog built by build_catalog.py. Every row cites its source.
+"""Add the discovery features to a catalog built by build_catalog.py. Every row cites its source. What the illustrations
+show, their colours and their look-alikes come after this, from build_artwork.py --into.
 
 Sources (all pinned, nothing fabricated):
-  --cardcorpus   CardCorpus dataset checkout at tag 2026-12-16 (same snapshot as the catalog): artists, paintings
+  --cardcorpus   CardCorpus dataset checkout at the catalog's own release: artists, paintings
                  (reprints / counterparts / parallels), distributions + series, collections, eras, vocabulary,
-                 marketplace product ids, ids/tcgdex.json
+                 marketplace product ids, ids/tcgdex.json, and text/ (what each card prints)
   --tcgdex       TCGdex cards-database checkout (MIT): community-documented `cameoDexIds`
   --marks        pokemon_set_marks/ from fetch_set_marks.py: set logos and symbols
-  --artwork      derived/artwork chunks from compute_artwork.py: palettes, and SigLIP embeddings for tags
-  --tag-review   JSON of hand-checked tag precision; only tags that passed review are published
+  --scanner      the folder build_scanner.py wrote; the same one build_pack.py packs
 
     python -I pipeline/enrich_catalog.py --catalog X.sqlite --cardcorpus ... --tcgdex ... [--fixture]
 """
-import argparse, colorsys, glob, gzip, json, pathlib, re, sqlite3, sys
+import argparse, json, pathlib, re, sqlite3, sys
 from collections import defaultdict
 
+# WITHOUT ROWID on the long tables: their keys would otherwise be stored twice, 60 MB in all.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS artist_info(id TEXT PRIMARY KEY, card_count INTEGER NOT NULL, first_sort TEXT, last_sort TEXT, cover_card TEXT);
 CREATE TABLE IF NOT EXISTS cameos(card_id TEXT NOT NULL, dex INTEGER NOT NULL, via TEXT NOT NULL, PRIMARY KEY(card_id, dex));
-CREATE TABLE IF NOT EXISTS card_links(card_id TEXT NOT NULL, kind TEXT NOT NULL, other_id TEXT NOT NULL, differs TEXT, PRIMARY KEY(card_id, kind, other_id));
+CREATE TABLE IF NOT EXISTS card_links(card_id TEXT NOT NULL, kind TEXT NOT NULL, other_id TEXT NOT NULL, differs TEXT, PRIMARY KEY(card_id, kind, other_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS distributions(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, series_id TEXT, description TEXT, first_sort TEXT);
 CREATE TABLE IF NOT EXISTS distribution_series(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT, description TEXT);
 CREATE TABLE IF NOT EXISTS variant_distributions(card_id TEXT NOT NULL, variant_id TEXT NOT NULL, distribution_id TEXT NOT NULL, PRIMARY KEY(card_id, variant_id, distribution_id));
 CREATE TABLE IF NOT EXISTS collections(id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, coverage TEXT, sort INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS collection_items(collection_id TEXT NOT NULL, section TEXT NOT NULL, card_id TEXT NOT NULL, variant_id TEXT, note TEXT, sort INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS vocab(kind TEXT NOT NULL, id TEXT NOT NULL, label TEXT NOT NULL, tell TEXT, PRIMARY KEY(kind, id));
-CREATE TABLE IF NOT EXISTS market_ids(card_id TEXT NOT NULL, variant_id TEXT NOT NULL, tcgplayer INTEGER, cardmarket INTEGER, PRIMARY KEY(card_id, variant_id));
+CREATE TABLE IF NOT EXISTS market_ids(card_id TEXT NOT NULL, variant_id TEXT NOT NULL, tcgplayer INTEGER, cardmarket INTEGER, PRIMARY KEY(card_id, variant_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS card_info(card_id TEXT PRIMARY KEY, description TEXT, error_states TEXT);
 CREATE TABLE IF NOT EXISTS set_info(set_id TEXT PRIMARY KEY, description TEXT, era_position INTEGER, logo_file TEXT, symbol_file TEXT);
-CREATE TABLE IF NOT EXISTS similar(card_id TEXT NOT NULL, other_id TEXT NOT NULL, rank INTEGER NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, rank));
-CREATE TABLE IF NOT EXISTS palettes(card_id TEXT NOT NULL, rank INTEGER NOT NULL, rgb TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, rank));
-CREATE TABLE IF NOT EXISTS card_colors(card_id TEXT NOT NULL, color TEXT NOT NULL, weight REAL NOT NULL, PRIMARY KEY(card_id, color));
-CREATE TABLE IF NOT EXISTS card_tags(card_id TEXT NOT NULL, tag TEXT NOT NULL, score REAL NOT NULL, PRIMARY KEY(card_id, tag));
-CREATE TABLE IF NOT EXISTS tag_info(tag TEXT PRIMARY KEY, grp TEXT NOT NULL, label TEXT NOT NULL, precision REAL, reviewed INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS card_text(card_id TEXT PRIMARY KEY, hp INTEGER, checked TEXT NOT NULL, body TEXT NOT NULL);
 """
 INDEXES = """
 CREATE INDEX IF NOT EXISTS cameos_dex ON cameos(dex);
 CREATE INDEX IF NOT EXISTS links_other ON card_links(other_id);
 CREATE INDEX IF NOT EXISTS vd_dist ON variant_distributions(distribution_id);
 CREATE INDEX IF NOT EXISTS ci_coll ON collection_items(collection_id, sort);
-CREATE INDEX IF NOT EXISTS colors_color ON card_colors(color, weight);
-CREATE INDEX IF NOT EXISTS tags_tag ON card_tags(tag, score);
 """
-# Named colours for palette search (HSV rules on the palette's colours).
-COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'black', 'gray', 'white']
-
-# Artwork explorer vocabulary: (tag, group, label, prompt). Published only if --tag-review passed it.
-TAGS = [
-    ('forest', 'scenery', 'Forest', 'an illustration of a forest with trees'),
-    ('ocean', 'scenery', 'Sea & water', 'an illustration of the sea or a lake with water'),
-    ('underwater', 'scenery', 'Underwater', 'an underwater illustration below the surface of the sea'),
-    ('beach', 'scenery', 'Beach', 'an illustration of a sandy beach by the sea'),
-    ('mountains', 'scenery', 'Mountains', 'an illustration of mountains and rocky peaks'),
-    ('cave', 'scenery', 'Cave', 'an illustration inside a dark rocky cave'),
-    ('city', 'scenery', 'City & buildings', 'an illustration of a city street with buildings'),
-    ('indoors', 'scenery', 'Indoors', 'an illustration of an indoor room with furniture'),
-    ('field', 'scenery', 'Meadow & field', 'an illustration of a grassy meadow with flowers'),
-    ('desert', 'scenery', 'Desert', 'an illustration of a sandy desert'),
-    ('snow', 'scenery', 'Snow & ice', 'an illustration of a snowy icy landscape'),
-    ('volcano', 'scenery', 'Volcano & lava', 'an illustration of a volcano with lava and fire'),
-    ('sky', 'scenery', 'Sky', 'an illustration of a creature flying high in the open sky among clouds'),
-    ('space', 'scenery', 'Space & stars', 'an illustration of outer space with stars and planets'),
-    ('sunny', 'weather', 'Sunny', 'a bright sunny day with clear blue sky'),
-    ('rain', 'weather', 'Rain', 'a rainy scene with falling rain drops'),
-    ('snowfall', 'weather', 'Snowfall', 'a scene with snowflakes falling'),
-    ('storm', 'weather', 'Storm & lightning', 'a stormy scene with dark clouds and lightning'),
-    ('sunset', 'time', 'Sunset', 'a scene at sunset with an orange sky'),
-    ('night', 'time', 'Night', 'a scene at night with a dark sky and the moon'),
-    ('cozy', 'mood', 'Cozy & calm', 'a cozy calm peaceful cute scene'),
-    ('action', 'mood', 'Action', 'a dynamic action scene with an attack and energy blast'),
-    ('spooky', 'mood', 'Spooky', 'a dark spooky eerie scene'),
-    ('cg', 'style', '3D CG', 'a 3D computer generated render'),
-    ('watercolor', 'style', 'Watercolor', 'a soft watercolor painting'),
-    ('painterly', 'style', 'Painterly', 'a detailed oil painting with visible brush strokes'),
-    ('lineart', 'style', 'Flat & line art', 'a flat cartoon illustration with bold outlines'),
-]
 
 
 def load(p):
@@ -85,22 +47,6 @@ def text(x):
     return (x or {}).get('text') if isinstance(x, dict) else x
 
 
-def color_name(r, g, b):
-    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-    if v < 0.18: return 'black'
-    if s < 0.15: return 'white' if v > 0.85 else 'gray'
-    h *= 360
-    if (h < 40 and v < 0.55 and s > 0.2) or (20 <= h < 45 and s < 0.5 and v < 0.7): return 'brown'
-    if h < 15 or h >= 345: return 'pink' if (s < 0.5 and v > 0.7) else 'red'
-    if h < 40: return 'orange'
-    if h < 68: return 'yellow'
-    if h < 160: return 'green'
-    if h < 195: return 'teal'
-    if h < 255: return 'blue'
-    if h < 290: return 'purple'
-    return 'pink'
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--catalog', required=True, type=pathlib.Path)
@@ -108,8 +54,8 @@ def main():
     ap.add_argument('--sets-cache', required=True, type=pathlib.Path, help='PokemonStrictWork/cache (same snapshot; holds sets/)')
     ap.add_argument('--tcgdex', type=pathlib.Path)
     ap.add_argument('--marks', type=pathlib.Path)
-    ap.add_argument('--artwork', type=pathlib.Path)
-    ap.add_argument('--tag-review', type=pathlib.Path)
+    ap.add_argument('--scanner', type=pathlib.Path, help='build_scanner.py output; the scanner stays closed without it')
+    ap.add_argument('--release', required=True, help='CardCorpus dataset tag of the checkout, e.g. 2026-12-22.2')
     a = ap.parse_args()
     v1 = a.cardcorpus / 'v1'
     db = sqlite3.connect(a.catalog)
@@ -250,84 +196,22 @@ def main():
     ev['cameo_source_cards'] = n_cameo_src
     ev['cameo_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM cameos').fetchone()[0]
 
-    sim_ok = False
-
-    # Palettes + tags from compute_artwork.py output.
-    pal_ok = tags_ok = False
-    if a.artwork and not fixture and a.artwork.exists():
-        import numpy as np
-        img_cards = defaultdict(list)
-        for cid, r in cards.items():
-            if r[3] and r[2]: img_cards[r[2]].append(cid)
-        ids, embs, pals = [], [], []
-        for f in sorted(a.artwork.glob('chunk-*.npz')):
-            z = np.load(f); ids += list(z['ids']); embs.append(z['emb']); pals.append(z['pal'])
-        E = np.concatenate(embs).astype(np.float32) if embs else None
-        P = np.concatenate(pals) if pals else None
-        pos = {i: k for k, i in enumerate(ids)}
-        db.execute('DELETE FROM palettes'); db.execute('DELETE FROM card_colors')
-        have = 0
-        for iid, cl in img_cards.items():
-            k = pos.get(iid)
-            if k is None: continue
-            have += 1
-            named = defaultdict(float)
-            for rank, (r, g, b, w) in enumerate(P[k]):
-                for c in cl:
-                    db.execute('INSERT INTO palettes VALUES (?,?,?,?)', (c, rank, '%02x%02x%02x' % (int(r), int(g), int(b)), float(w)))
-                named[color_name(r, g, b)] += float(w)
-            for c in cl:
-                db.executemany('INSERT INTO card_colors VALUES (?,?,?)', [(c, n, w) for n, w in named.items() if w >= 0.12])
-        ev['palette_pictures'] = have; ev['exact_pictures'] = len(img_cards)
-        pal_ok = have == len(img_cards)
-        # Visually similar: nearest neighbours of each illustration crop's SigLIP embedding, skipping the same artwork.
-        if E is not None:
-            pic = [k for k, i in enumerate(ids) if i in img_cards]
-            X = E[pic]
-            paint = [cards[img_cards[ids[k]][0]][1] or ids[k] for k in pic]
-            db.execute('DELETE FROM similar')
-            for b0 in range(0, len(pic), 2048):
-                S = X[b0:b0 + 2048] @ X.T
-                top = np.argpartition(-S, 80, axis=1)[:, :80]
-                for i, cand in enumerate(top):
-                    gi = b0 + i
-                    cand = cand[np.argsort(-S[i, cand])]
-                    out, seen = [], {paint[gi]}
-                    for j in cand:
-                        if paint[j] in seen: continue   # skip the same artwork (reprints, other languages)
-                        seen.add(paint[j]); out.append((img_cards[ids[pic[j]]][0], float(S[i, j])))
-                        if len(out) == 12: break
-                    for c in img_cards[ids[pic[gi]]]:
-                        db.executemany('INSERT INTO similar VALUES (?,?,?,?)', [(c, o, r, sc) for r, (o, sc) in enumerate(out)])
-            ev['similar_cards'] = db.execute('SELECT COUNT(DISTINCT card_id) FROM similar').fetchone()[0]
-            ev['exact_cards'] = sum(len(v) for v in img_cards.values())
-            sim_ok = ev['similar_cards'] >= 0.99 * ev['exact_cards']
-        review = load(a.tag_review) if a.tag_review and a.tag_review.exists() else {}
-        db.execute('DELETE FROM card_tags'); db.execute('DELETE FROM tag_info')
-        if E is not None:
-            import torch, open_clip
-            model, _, _ = open_clip.create_model_and_transforms('ViT-B-16-SigLIP', pretrained='webli')
-            tok = open_clip.get_tokenizer('ViT-B-16-SigLIP')
-            with torch.no_grad():
-                T = torch.nn.functional.normalize(model.encode_text(tok([t[3] for t in TAGS])), dim=-1).numpy()
-                scale, bias = float(model.logit_scale.exp()), float(model.logit_bias)
-            prob = 1 / (1 + np.exp(-(E @ T.T * scale + bias)))
-            # Energy cards have no scene; tag only pictures of Pokémon and Trainer cards.
-            prob[[all(cards[c][4] == 'energy' for c in img_cards.get(i, [])) for i in ids]] = 0
-            for ti, (tag, grp, label, _) in enumerate(TAGS):
-                r = review.get(tag) or {}
-                ok = r.get('precision', 0) >= 0.8
-                db.execute('INSERT INTO tag_info VALUES (?,?,?,?,?)', (tag, grp, label, r.get('precision'), 1 if ok else 0))
-                if not ok: continue
-                thr = r['threshold']
-                for k in np.nonzero(prob[:, ti] >= thr)[0]:
-                    for c in img_cards.get(ids[k], []):
-                        db.execute('INSERT INTO card_tags VALUES (?,?,?)', (c, tag, float(prob[k, ti])))
-            if a.tag_review is None:   # export scores so a reviewer can pick thresholds
-                np.save(a.artwork / 'tag-probs.npy', prob.astype(np.float16)); (a.artwork / 'tag-ids.json').write_text(json.dumps(ids))
-            tags_ok = db.execute('SELECT COUNT(*) FROM tag_info WHERE reviewed=1').fetchone()[0] > 0
+    # What each card prints: HP, abilities, attacks, rules, weakness, flavour text. Empty parts are left out.
+    db.execute('DELETE FROM card_text')
+    for sid in sorted(sets):
+        f = v1 / 'text' / f'{sid}.json'
+        if not f.exists(): continue
+        for c in load(f)['cards']:
+            cid = f"{c['set']}/{c['id']}"
+            body = {k: v for k, v in (c.get('text') or {}).items() if v not in (None, '', [], {})}
+            if cid not in cards or fixture or not body: continue   # the public fixture never carries printed card text
+            db.execute('INSERT INTO card_text VALUES (?,?,?,?)', (cid, body.pop('hp', None), c['checked'], json.dumps(body, ensure_ascii=False, separators=(',', ':'))))
+    ev['cards_with_text'] = db.execute('SELECT COUNT(*) FROM card_text').fetchone()[0]
 
     # Gates: open only on the evidence gathered above.
+    n_cards = db.execute('SELECT COUNT(*) FROM cards').fetchone()[0]
+    known = {r[0] for r in db.execute('SELECT id FROM cards')}
+    scanned = sum(line.split('\t', 1)[0] in known for line in (a.scanner / 'prints.tsv').read_text(encoding='utf-8').split('\n')) if a.scanner else 0
     pieces_ok = db.execute("""SELECT COUNT(*) FROM pieces p WHERE (SELECT COUNT(*) FROM pieces q WHERE q.group_key=p.group_key)
                               < (LENGTH(p.group_key) - LENGTH(REPLACE(p.group_key, ',', '')) + 1)""").fetchone()[0] == 0
     gates = {
@@ -338,17 +222,15 @@ def main():
         'history_museum': (ev['distributions'] > 0, f"{ev['distributions']} documented distributions, their series and CardCorpus curated collections."),
         'prices': (True, 'Live from prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR) with the date of each price; nothing shown when unavailable.'),
         'set_logos': (marks_missing == 0 and a.marks is not None, 'Every logo and symbol the source publishes for EN/JA sets is present; sets without one use their name.'),
-        'visual_similarity': (sim_ok, 'Nearest neighbours by SigLIP embedding of the illustration crop of each card picture, excluding the same artwork.'),
-        'palette_search': (pal_ok, 'Five-colour palette of each illustration, computed from the local pictures.'),
-        'artwork_explorer': (tags_ok, 'Automatic tags from a SigLIP image model; only tags whose precision was hand-checked at 80% or more are shown.'),
-        # Stays closed until a real-photo evaluation exists: the only test set is synthetic photos made from pictures that
-        # are in the scanner's own index (leakage), and 1,918 EN/JA cards have no fingerprint (FEATURE_VERIFICATION.md).
-        'scanner': (False, 'Ported to iOS and matched to the reference on synthetic photos only; no real-photo evaluation yet, and 1,918 catalog cards have no scanner fingerprint.'),
+        # Opened by what tools/scanner-check measured with the app's own code on real photos (docs/SCANNER_RESEARCH.md).
+        'scanner': (scanned > 0, f'CardCorpus Scanner, run by the app itself: the exact printing first for 97.2% of 1,290 labelled photos. It knows {scanned:,} of the {n_cards:,} cards; the others share a known card\'s artwork or can be picked by hand.'
+                    if scanned else 'This catalog was built without the scanner files.'),
     }
     for g, (ok, reason) in gates.items():
         db.execute('UPDATE gates SET enabled=?, reason=?, evidence=? WHERE section=?', (1 if (ok and not fixture) else 0, reason, json.dumps(ev), g))
     db.executescript(INDEXES)
-    db.execute("INSERT OR REPLACE INTO meta VALUES ('enriched_with', ?)", (json.dumps({'cardcorpus_tag': '2026-12-16', 'tcgdex': bool(a.tcgdex), 'artwork': bool(a.artwork)}),))
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('enriched_with', ?)", (json.dumps({'cardcorpus_tag': a.release, 'tcgdex': bool(a.tcgdex)}),))
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('source_release', ?)", (a.release,))
     db.commit()
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     db.execute('VACUUM'); db.close()

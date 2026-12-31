@@ -1,0 +1,32 @@
+name: Something looks or works wrong
+description: A page that looks broken, a crash, a wrong card, a scan that went wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected. A screenshot helps a lot; you can paste it here.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: App version
+      description: "Profile → Settings → Data status → App version"
+      placeholder: "2.0.0 (72)"
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone and iOS version
+      placeholder: "iPhone 14, iOS 18.5"
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options: [Every time, Now and then, Once so far]
+  - type: input
+    id: card
+    attributes:
+      label: Which card? (if it is about one)
+      placeholder: "Charizard, Base Set 4/102, English"

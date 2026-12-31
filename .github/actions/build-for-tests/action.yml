@@ -1,0 +1,26 @@
+name: Build the app for the simulator tests
+description: Builds the app and its tests once and hands them to the machines that run them.
+inputs:
+  name: {description: Name of the artifact, required: true}
+  settings: {description: Further build settings, default: ""}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-toolchain
+    - name: Build
+      shell: bash
+      env:
+        SETTINGS: ${{ inputs.settings }}
+      run: |
+        set -o pipefail
+        # For any simulator, so none has to be started here; only for the kind of Mac the tests run on.
+        xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive -destination 'generic/platform=iOS Simulator' \
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO $SETTINGS 2>&1 | tee build.log
+        # Packed, because an artifact forgets which files can be run.
+        tar czf products.tgz build/Build/Products
+        ls -lh products.tgz
+    - uses: actions/upload-artifact@v7
+      with: {name: "${{ inputs.name }}", path: products.tgz, retention-days: 3, compression-level: 0}
+    - uses: actions/upload-artifact@v7
+      if: failure()
+      with: {name: "${{ inputs.name }}-log", path: build.log, retention-days: 14}

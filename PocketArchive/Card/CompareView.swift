@@ -1,60 +1,116 @@
 import SwiftUI
 import SwiftData
 
-/// Two real catalog printings side by side, exact verified images only, synced zoom and pan.
+/// Two printings of one artwork, close up. Zoom and pan move both together, so a small difference stays side by side.
+/// Only exact images of these printings are used.
 struct CompareView: View {
     let left: Card
     @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
     @State private var right: Card?
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var baseOffset: CGSize = .zero
+    @State private var link = ZoomLink()
+    @State private var close = false
     @State private var binderSheet: PocketRef?
 
     var body: some View {
         let family = (left.paintingID.flatMap { app.catalog?.cards(painting: $0) } ?? []).filter { $0.id != left.id }
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                pane(left)
-                if let right { pane(right) } else {
-                    EmptyStateView(symbol: "rectangle.split.2x1", title: "Pick a printing", message: "Choose another printing of this artwork below.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(spacing: 10) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ZoomPane(card: left, link: link, close: $close)
+                        if let right { ZoomPane(card: right, link: link, close: $close) } else { vacant(family.isEmpty) }
+                    }
+                    both(caption)
+                    both(actions)
+                }
+                HStack {
+                    Note("Pinch and drag either card. Both move together.")
+                    Spacer()
+                    if close { Button("Reset") { link.reset() }.font(.footnote.weight(.semibold)) }
+                }
+                if family.isEmpty {
+                    Note("No other printing shares this verified artwork.")
+                } else {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SectionHeader(title: "Compare with")
+                        LongPanel(items: family) { c in
+                            Button { withAnimation(.snappy) { right = c } } label: {
+                                CardRow(card: c) { Image(systemName: right?.id == c.id ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(right?.id == c.id ? theme.accent : Color.primary.opacity(0.25)) }
+                            }
+                            .buttonStyle(.plain).accessibilityAddTraits(right?.id == c.id ? .isSelected : [])
+                        }
+                    }
                 }
             }
-            .gesture(SimultaneousGesture(
-                MagnificationGesture().onChanged { scale = max(1, min(baseScale * $0, 6)) }.onEnded { _ in baseScale = scale },
-                DragGesture().onChanged { offset = CGSize(width: baseOffset.width + $0.translation.width, height: baseOffset.height + $0.translation.height) }
-                    .onEnded { _ in baseOffset = offset }))
-            Text("Pinch or drag either side; both move together. Only exact images of these printings are used.").font(.caption2).foregroundStyle(.secondary)
-            List(family) { c in
-                Button { right = c } label: {
-                    HStack { LanguageBadge(language: c.language); Text("\(c.title) · \(app.catalog?.set(c.setID)?.englishName ?? "") \(c.number ?? "")").font(.caption) }
-                }
-            }
-            .overlay { if family.isEmpty { Text("No other printing shares this verified artwork.").font(.caption).foregroundStyle(.secondary) } }
+            .padding(Metrics.margin).pageWide()
         }
-        .padding(12)
+        .tint(theme.accent)
         .navigationTitle("Compare printings").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        .task { right = right ?? family.first }
         .sheet(item: Binding(get: { binderSheet.map { IdentifiedRef(ref: $0) } }, set: { binderSheet = $0?.ref })) { AddToBinderSheet(ref: $0.ref) }
     }
 
-    func pane(_ c: Card) -> some View {
-        VStack(spacing: 6) {
-            CatalogImage(url: c.imageExact ? app.catalog?.imageURL(c.imageID) : nil, absence: app.catalog?.isFixture == true ? .fixture : .notPublished, maxPixel: 1200)
-                .scaleEffect(scale).offset(offset).clipped()
-            CardTitle(card: c)
-            HStack {
-                Button { context.insert(WishlistEntry(printing: c.id, variantID: nil, name: c.title)) } label: { Image(systemName: "star") }
-                    .hitTarget().accessibilityLabel("Wishlist this exact printing")
-                Button { binderSheet = PocketRef(kind: .printing, cardID: c.id, variantID: c.defaultVariant) } label: { Image(systemName: "book.closed") }
-                    .hitTarget().accessibilityLabel("Add to binder")
-                NavigationLink(value: Route.card(c.id)) { Image(systemName: "plus.circle") }.hitTarget().accessibilityLabel("Open to add to collection")
-            }
+    private func vacant(_ none: Bool) -> some View {
+        CardShape().strokeBorder(Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .aspectRatio(63.0 / 88.0, contentMode: .fit)
+            .overlay { Text(none ? "No other printing" : "Pick a printing below").font(.footnote.weight(.medium)).foregroundStyle(.quiet).multilineTextAlignment(.center).padding(12) }
+            .frame(maxWidth: .infinity)
+    }
+
+    /// The same part of each card side by side, so that it starts at one height however long the part above it is.
+    private func both<Part: View>(_ part: (Card) -> Part) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            part(left).frame(maxWidth: .infinity, alignment: .topLeading)
+            Group { if let right { part(right) } else { Color.clear.frame(height: 0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity)
+    }
+    private func place(_ c: Card) -> String { [app.catalog?.set(c.setID)?.englishName, c.number].compactMap { $0 }.joined(separator: " · ") }
+
+    private func caption(_ c: Card) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            CardTitle(card: c)
+            Text(place(c)).font(.footnote).foregroundStyle(.quiet).lineLimit(3)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func actions(_ c: Card) -> some View {
+        let wish = wanted.first { $0.kind == .printing && $0.cardID == c.id }
+        return HStack(spacing: 2) {
+                Button { if let wish { app.remove(wish) } else { context.insert(WishlistEntry(printing: c.id, variantID: nil, name: c.title)) } } label: {
+                    Image(systemName: wish == nil ? "star" : "star.fill").foregroundStyle(wish == nil ? Color.primary : theme.goldText)
+                }
+                .hitTarget().accessibilityLabel("\(wish == nil ? "Wishlist this exact printing" : "Remove from wishlist"), \(place(c))")
+                Button { binderSheet = PocketRef(kind: .printing, cardID: c.id, variantID: c.defaultVariant) } label: { Image(systemName: "book.closed") }
+                    .hitTarget().accessibilityLabel("Add to binder, \(place(c))")
+                NavigationLink(value: Route.card(c.id)) { Image(systemName: "plus.circle") }.hitTarget().accessibilityLabel("Open to add to collection, \(place(c))")
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary).padding(.leading, -12)
+    }
+}
+
+/// A card's picture that zooms together with its neighbor.
+private struct ZoomPane: View {
+    let card: Card
+    let link: ZoomLink
+    @Binding var close: Bool
+    @Environment(AppModel.self) private var app
+    @State private var shown = LoadedPicture()
+    var body: some View {
+        GeometryReader { g in
+            // The same picture twice, small and then large: nothing to fade between.
+            if let image = shown.image { ZoomPicture(image: image, rest: g.size, label: [card.title, card.number].compactMap { $0 }.joined(separator: ", "), link: link, onClose: { close = $0 }).transition(.identity) }
+            else { CardPicture(card: card, maxPixel: 700).transition(.identity) }
+        }
+        .aspectRatio(63.0 / 88.0, contentMode: .fit).frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .loads(card.imageExact ? app.catalog?.imageURL(card.imageID).map { PictureRequest(url: $0, maxPixel: 2400, form: .card) } : nil, into: $shown)
     }
 }
 

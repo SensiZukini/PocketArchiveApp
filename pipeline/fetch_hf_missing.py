@@ -6,7 +6,7 @@ the row groups that hold a missing id. Never fetches the whole 15 GB, never touc
 img.cardcorpus.com. Verifies each picture's sha256 against the dataset's own column.
 Resumable: already-saved, hash-verified pictures are skipped.
 
-    python -I pipeline/fetch_hf_missing.py --root "C:/.../Pocket Archiveq"
+    python -I pipeline/fetch_hf_missing.py --root "<your data>"
 """
 import argparse, csv, hashlib, io, json, pathlib, time, urllib.request
 import pyarrow.parquet as pq

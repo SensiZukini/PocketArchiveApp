@@ -7,10 +7,11 @@ struct PocketArchiveApp: App {
     private let container: ModelContainer
 
     init() {
+        NavigationLook.apply()
         let launch = LaunchOptions.parse()
         let schema = Schema(UserSchema.models)
         // UI tests use an in-memory store so every run starts empty; real users start empty too (no samples).
-        let config = ModelConfiguration("PocketArchive", schema: schema, isStoredInMemoryOnly: launch.uiTesting)
+        let config = ModelConfiguration("PocketArchive", schema: schema, isStoredInMemoryOnly: launch.inMemory)
         do {
             container = try ModelContainer(for: schema, configurations: [config])
         } catch {
@@ -23,21 +24,29 @@ struct PocketArchiveApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(CountsCollection())   // out here, because the root view is drawn again with every change of tab
                 .environment(model)
                 .modelContainer(container)
                 .onAppear {
+                    #if DEBUG
+                    if model.launch.demoCollection, let c = model.catalog { DemoCollection.fill(container.mainContext, from: c, pile: model.launch.demoPile) }
+                    SpeedTour.start(model, container.mainContext)
+                    BarTour.start(model, list: (try? container.mainContext.fetch(FetchDescriptor<UserList>()))?.max { $0.cardIDs.count < $1.cardIDs.count })
+                    if let file = model.launch.demoFile.map({ URL(fileURLWithPath: $0) }), let data = try? Data(contentsOf: file) { try? data.write(to: FilesHere.folder.appendingPathComponent(file.lastPathComponent)) }
+                    if let file = model.launch.demoImport { model.takeCollection(URL(fileURLWithPath: file)) }
+                    #endif
                     model.applyLaunchRoutes()
                     // iOS only lists the app under Files → On My iPhone once its Documents folder has something in it.
                     let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                     let readme = docs.appendingPathComponent("Put your .papack file here.txt")
-                    if !FileManager.default.fileExists(atPath: readme.path) {
-                        try? Data("Move your Pocket Archive .papack file into this folder, then open Profile → Data status in the app and tap Install.\n".utf8).write(to: readme)
-                    }
+                    let words = Data("Move your Pocket Archive .papack file, or all of its numbered parts, into this folder, then open Profile → Settings → Data status in the app and tap Install.\n".utf8)
+                    if (try? Data(contentsOf: readme)) != words { try? words.write(to: readme) }
                 }
-                // Tapping a .papack in Files, or Share → Pocket Archive, opens it here.
+                // Tapping a .papack in Files, or Share → Pocket Archive, opens it here. So does a collection exported from Collectr.
                 .onOpenURL { url in
+                    if url.pathExtension.lowercased() == "csv" { model.takeCollection(url) }
                     guard url.pathExtension.lowercased() == "papack" else { return }
-                    model.pendingPack = url
+                    model.pendingPacks.append(url)
                     model.selectedTab = .profile
                     model.profilePath = NavigationPath([Route.dataStatus])
                 }

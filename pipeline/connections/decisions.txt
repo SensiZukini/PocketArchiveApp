@@ -1,0 +1,441 @@
+# One decision for each record of the intake (and for the groups found later, X...). Read by build_connections.py.
+# id | section, or review / merged / rejected | cards in rows (" / " between rows, "," between cards) | title | what connects them, or why it is not published
+# Sections: panorama mosaic scene story callback theme legend vunion. "+joined" the pictures touch, "+laid" a layout but no shared picture, "+parts" more pieces than are known.
+A001 | theme | english/ascended-heroes/247,english/ascended-heroes/248,english/prismatic-evolutions/165 | Dreepy, Drakloak and Dragapult ex | The Dreepy family in one style of cut shapes, from calm to jagged.
+A002 | theme | english/journey-together/167,japanese/mega-dream-ex/210 | N's Reshiram and N's Zekrom | N rides Reshiram on one card and stands with Zekrom on the other, drawn as a pair.
+A003 | theme | japanese/xy-promos/294,japanese/xy-promos/296 | Pikachu as Mario and Luigi | Pikachu as Mario and as Luigi by the same kind of temple roofs.
+A004 | scene | japanese/movie-commemoration-random-pack/002,japanese/movie-commemoration-random-pack/003 | Heracross and Beautifly | Heracross and Beautifly fight. Each shows in the other's picture.
+A005 | scene | english/aquapolis/59,japanese/the-town-on-no-map/021 | Seaking and Golduck | The same lighthouse coast behind Seaking by day and Golduck by night.
+A006 | callback | english/great-encounters/30,japanese/tag-bolt/019 | Wailord and Magikarp & Wailord-GX | The huge open mouth of Wailord is back, now with Magikarp in front of it.
+A007 | scene | japanese/theater-limited-vs-pack/008,japanese/theater-limited-vs-pack/009 | Alto Mare's Kabutops and Alto Mare's Aerodactyl | Kabutops and Aerodactyl in the same museum hall.
+A017 | scene | japanese/movie-commemoration-vs-pack/009,japanese/movie-commemoration-vs-pack/010,japanese/movie-commemoration-vs-pack/012 | Butler's Kirlia, Butler's Dusclops and Butler's Mightyena | Three of Butler's Pokémon in one circus.
+A018 | scene | english/rising-rivals/12,english/rising-rivals/85 | Roserade GL and Turtwig GL | Roserade and Turtwig in Gardenia's Gym.
+A019 | scene | english/rising-rivals/11,english/rising-rivals/55 | Rampardos GL and Aerodactyl GL | Rampardos and Aerodactyl in Roark's Gym.
+A020 | scene | english/rising-rivals/46,english/rising-rivals/8 | Machamp GL and Lucario GL | Machamp and Lucario in Maylene's Gym.
+A021 | scene | english/rising-rivals/4,english/rising-rivals/76,english/forbidden-light/104 | Floatzel GL, Quagsire GL and Crasher Wake | Floatzel, Quagsire and Crasher Wake at the pool of his Gym.
+A022 | scene | english/plasma-storm/126,english/boundaries-crossed/72,english/cosmic-eclipse/205 | Virbank City Gym, Venipede and Roxie | The same Koffing on the wall and the same pink speakers on three cards from three sets.
+A023 | scene | english/unified-minds/202,english/hidden-fates/14,english/hidden-fates/61 | Misty's Gym | Misty and her Gym with its star-shaped pool.
+A024 | scene | english/rising-rivals/31,english/rising-rivals/9,english/rising-rivals/94,english/rising-rivals/98,english/ultra-prism/135 | Volkner's Gym | The gears and coils of Volkner's Gym, with Volkner drawn twice.
+A025 | scene | english/rising-rivals/43,english/rising-rivals/47,english/rising-rivals/60,english/rising-rivals/65,english/rising-rivals/91 | Flint and his four Pokémon | Flint and four of his Pokémon in his room of fire.
+A026 | scene | english/rising-rivals/16,english/rising-rivals/18,english/rising-rivals/20,english/rising-rivals/28,english/rising-rivals/38,english/rising-rivals/92 | Lucian and his five Pokémon | Lucian and five of his Pokémon under the high windows of his room.
+A027 | scene | japanese/movie-commemoration-random-pack/001,japanese/movie-commemoration-random-pack/004 | Chikorita and Cyndaquil | Chikorita and Cyndaquil in the same brick kitchen.
+A028 | scene | japanese/movie-commemoration-random-pack/008,japanese/movie-commemoration-random-pack/016 | Palkia and Dialga | Palkia and Dialga fight. Each shows in the other's picture.
+A029 | scene | japanese/movie-commemoration-random-pack/007,japanese/movie-commemoration-random-pack/018 | Piplup and Staraptor | Piplup and Staraptor by the same bridge, with Dawn and Ash.
+A030 | scene | english/burning-shadows/50,english/sm-black-star-promos/sm46 | Seviper | Seviper twice in the same rocky cave.
+A031 | theme | english/black-bolt/025,english/black-bolt/026 | Cubchoo and Beartic | Cubchoo and Beartic under the same paper moon among the same paper ice.
+A032 | scene | english/ultra-prism/66,japanese/sun-moon-promos/159 | Riolu | Riolu twice between the same canyon walls.
+A033 | scene | english/heartgold-soulsilver/58,english/heartgold-soulsilver/36 | Chansey and Blissey | Chansey and Blissey at the desk of one Pokémon Center.
+A034 | scene | english/ancient-origins/38,english/ancient-origins/39 | Wooper and Quagsire | Wooper and Quagsire in the same hot spring behind the bamboo fence.
+A035 | scene | english/breakthrough/130,english/breakthrough/132,japanese/legendary-shine-collection/018 | Braviary, Noibat and Latias | Braviary and Noibat fly on their own cards. Both show up around Latias.
+A036 | scene | english/ex-dragon-frontiers/68,english/ex-dragon-frontiers/42 | Trapinch δ and Vibrava δ | Trapinch and Vibrava in the same glowing cave.
+A037 | scene | english/ex-sandstorm/90,english/ex-sandstorm/92 | Claw Fossil and Root Fossil | Two fossils in the same sand. The edge of one shows beside the other.
+A038 | scene | english/ancient-origins/52,english/breakthrough/100 | Ralts | Ralts twice in one dark room with light from the window.
+A039 | review | - | - | Only one of the two cards shows the angler, so the meeting could not be confirmed.
+A040 | review | - | - | A cave of lava and an open field at night. The older scene could not be recognized in the later card.
+A041 | theme | english/undaunted/52,english/undaunted/51 | Hitmonlee and Hitmonchan | Hitmonlee and Hitmonchan train under the moon, drawn as a pair.
+A042 | theme | english/call-of-legends/58,english/call-of-legends/57 | Hitmonlee and Hitmonchan | A new pair of drawings of the two fighters under the moon.
+A043 | theme | english/triumphant/71,english/triumphant/47,english/triumphant/29 | Pidgey, Pidgeotto and Pidgeot | The Pidgey family in the style of old Japanese paintings.
+A044 | theme | english/call-of-legends/67,english/call-of-legends/48,english/call-of-legends/30 | Pidgey, Pidgeotto and Pidgeot | A second set of the Pidgey family in the style of old Japanese paintings.
+A045 | theme | english/breakthrough/89,english/breakthrough/90 | Zorua | Zorua alone at night and Zorua with friends by day.
+A046 | scene | english/ex-delta-species/34,english/ex-delta-species/26,english/ex-delta-species/29,english/ex-delta-species/31 | Castform in every weather | Castform in four kinds of weather. The same tower stands in the distance.
+A047 | scene | english/aquapolis/51,japanese/p-promos/030,english/aquapolis/2,english/aquapolis/11 | Growlithe, Arcanine and Espeon | One blue fountain, seen from four sides.
+A048 | theme | english/expedition-base-set/124,japanese/p-promos/021 | Pikachu | Pikachu in soft grass, painted twice as a pair.
+A049 | theme | english/aquapolis/44,japanese/p-promos/024 | Zapdos | Zapdos in the same purple lightning, twice.
+A050 | theme | english/expedition-base-set/55,japanese/p-promos/033 | Mew | Mew among tall grasses, once by day and once at dusk.
+A051 | review | - | - | A red cushion and a burst of stars. The same cushion could not be found on both cards.
+A052 | review | - | - | Two Hoppip in a similar flat style, but with nothing else in common.
+A053 | theme | english/aquapolis/20,japanese/p-promos/031 | Lanturn | Lanturn lights up the dark water, painted twice as a pair.
+A054 | theme | english/expedition-base-set/58,japanese/p-promos/032 | Pichu | Pichu among the same big daisies, twice.
+A055 | scene | english/aquapolis/7,japanese/p-promos/034 | Donphan | Donphan twice in the same brick lane.
+A056 | scene | english/aquapolis/114,japanese/p-promos/035 | Togepi | Togepi twice in the same park of red flowers and round trees.
+A057 | scene | english/aquapolis/110,japanese/p-promos/036 | Sneasel | Sneasel twice in the fork of one tree.
+A058 | scene | english/aquapolis/32,japanese/p-promos/037 | Scizor | Scizor breaks the same cliff on both cards.
+A059 | scene | english/ex-dragon/63,english/ex-dragon/35,english/ex-hidden-legends/80,english/ex-hidden-legends/5 | The power plant | Magnemite, Magneton, Voltorb and Electrode in one tiled power plant.
+A060 | scene | english/ex-dragon/50,english/ex-dragon/19 | Bagon and Salamence | Bagon and Salamence among the same pillars of rock.
+A061 | scene | english/plasma-storm/63,english/plasma-storm/80 | Trubbish and Gurdurr | The same arched steel bridge behind Trubbish and Gurdurr.
+A062 | theme | english/plasma-storm/79,english/plasma-storm/80,english/plasma-storm/81 | Timburr, Gurdurr and Conkeldurr | A wooden, a steel and a stone bridge, each behind the one who carries that material.
+A063 | scene | english/plasma-storm/124,english/plasma-storm/84,english/plasma-storm/70,english/plasma-storm/92,english/plasma-storm/112,english/plasma-storm/41,english/plasma-storm/86,english/plasma-storm/113,english/plasma-storm/118,english/plasma-storm/125,english/plasma-storm/13,japanese/black-white-promos/176 | Team Plasma's ship | Team Plasma's ship and eleven cards that take place on its deck.
+A064 | scene | english/mysterious-treasures/66,english/mysterious-treasures/67,english/secret-wonders/39,english/secret-wonders/68,english/secret-wonders/69,english/secret-wonders/70,english/secret-wonders/71,english/secret-wonders/72,english/great-encounters/29,english/great-encounters/56,english/great-encounters/57,english/great-encounters/91 | Letters of Unown | Twelve letters of Unown in one old ruin.
+A065 | scene | english/pop-series-1/13,english/pop-series-1/12 | Plusle and Minun | Plusle and Minun in the same glass garden.
+A066 | scene | english/ex-delta-species/45,english/ex-delta-species/56 | Illumise and Volbeat | Illumise and Volbeat by the same mossy stump.
+A067 | callback | english/gym-challenge/29,english/team-up/53 | Sabrina's Gengar and Gengar & Mimikyu-GX | Gengar grins in front of the moon again, eighteen years later.
+A068 | scene | english/supreme-victors/56,english/supreme-victors/9 | Dragonite FB and Regigigas FB | Dragonite and Regigigas on the same patterned floor.
+A069 | scene | english/perfect-order/077,english/perfect-order/042 | Lumiose City and Binacle | Lumiose City by day, with and without Binacle.
+A070 | scene | english/chaos-rising/023,english/chaos-rising/060,english/chaos-rising/056,english/chaos-rising/070,english/chaos-rising/097,english/chaos-rising/111,english/chaos-rising/080,english/chaos-rising/075,english/chaos-rising/001,english/chaos-rising/066,english/chaos-rising/030,english/chaos-rising/038 | A night in Lumiose City | One night in Lumiose City. The tower glows pink behind twelve cards.
+A071 | review | - | - | The two drawings are known, but the mountain they are said to share could not be confirmed.
+A072 | review | - | - | Both show a cave, but nothing shows that it is the same one.
+A073 | theme | english/platinum/126,english/platinum/127 | Shaymin LV.X | The two forms of Shaymin in front of the same stars, looking away from each other.
+A074 | story | english/black-bolt/001,english/black-bolt/002 | Snivy and Servine | Snivy in the shade of the forest, Servine out in the bright clearing.
+A075 | theme | english/black-bolt/004,english/black-bolt/005 | Pansage and Simisage | Two green forests full of food, from the first leaf to the yellow fruit.
+A076 | story | english/black-bolt/006,english/black-bolt/007 | Petilil and Lilligant | Petilil among red flowers. Lilligant above them, under open sky.
+A077 | scene | english/black-bolt/009,english/white-flare/008,english/black-bolt/060,english/white-flare/009 | Karrablast and Shelmet trade shells | Karrablast and Shelmet show up in each other's pictures. Their evolutions have swapped the shell.
+A078 | theme | english/black-bolt/010,english/black-bolt/011 | Foongus and Amoonguss | A forest of mushrooms, first dark, then in the sun.
+A079 | story | english/black-bolt/013,english/black-bolt/014 | Darumaka and Darmanitan | Darumaka rolls down the red canyon. Darmanitan charges through it.
+A080 | theme | english/white-flare/016,english/white-flare/017,english/white-flare/018 | Litwick, Lampent and Chandelure | Candles, then a street lamp, then a chandelier.
+A081 | review | - | - | A dry plain and a storm of flames. Nothing on the cards proves that they belong together, and the list says so too.
+A082 | story | english/black-bolt/017,english/black-bolt/018 | Panpour and Simipour | One garden of flowers and splashing water.
+A083 | story | english/black-bolt/019,english/black-bolt/020,english/black-bolt/021 | Tympole, Palpitoad and Seismitoad | One pond that gets wider with every evolution.
+A084 | theme | english/black-bolt/022,english/black-bolt/023 | Tirtouga and Carracosta | Tirtouga in the water plants, Carracosta on the shore.
+A085 | story | english/black-bolt/030,english/black-bolt/031,english/black-bolt/032 | Tynamo, Eelektrik and Eelektross | From the pink water plants out into the open sea.
+A086 | theme | english/black-bolt/035,english/black-bolt/036 | Munna and Musharna | One night full of flowers and clouds for Munna and Musharna.
+A087 | story | english/black-bolt/037,english/black-bolt/038,english/black-bolt/039 | Solosis, Duosion and Reuniclus | One bright landscape of yellow leaves and water for all three.
+A088 | review | - | - | Rocks and dark grass. Nothing on the cards proves that they belong together, and the list says so too.
+A089 | review | - | - | A stream by day and a valley by night. Nothing on the cards proves that they belong together, and the list says so too.
+A090 | review | - | - | Two scenes of digging. Nothing on the cards proves that they belong together, and the list says so too.
+A091 | theme | english/black-bolt/047,english/black-bolt/048,english/black-bolt/049 | Timburr, Gurdurr and Conkeldurr | Wood, then steel, then concrete on three building sites.
+A092 | theme | english/black-bolt/051,english/black-bolt/052 | Dwebble and Crustle | A small stone house becomes a large one.
+A093 | story | english/black-bolt/054,english/black-bolt/055,english/black-bolt/056 | Venipede, Whirlipede and Scolipede | One pale forest with orange leaves, from the tree stump to the open ground.
+A094 | theme | english/black-bolt/057,english/black-bolt/058,english/black-bolt/059 | Sandile, Krokorok and Krookodile | The desert by day, at night and under a turning sky.
+A095 | review | - | - | Two flights over open land. Nothing on the cards proves that they belong together, and the list says so too.
+A096 | story | english/black-bolt/064,english/black-bolt/065 | Pawniard and Bisharp | Pale rocks by the water, first close, then from further away.
+A097 | story | english/black-bolt/068,english/black-bolt/069,english/black-bolt/070 | Axew, Fraxure and Haxorus | The same gray cliffs through all three stages.
+A098 | theme | english/black-bolt/071,english/black-bolt/072,english/black-bolt/073 | Pidove, Tranquill and Unfezant | From the stump to the branch to the open sky.
+A099 | review | - | - | A waterfall and a bed of tulips. Nothing on the cards proves that they belong together, and the list says so too.
+A100 | story | english/white-flare/001,english/white-flare/002,english/white-flare/003 | Sewaddle, Swadloon and Leavanny | One clearing with long shadows, from bud to dancer.
+A101 | review | - | - | Two forests. Nothing on the cards proves that they belong together, and the list says so too.
+A102 | story | english/white-flare/006,english/white-flare/007 | Deerling and Sawsbuck | The same woodland water behind Deerling and Sawsbuck.
+A103 | theme | english/white-flare/011,english/white-flare/012,english/white-flare/013 | Tepig, Pignite and Emboar | Green hills that end in fire.
+A104 | story | english/white-flare/014,english/white-flare/015 | Pansear and Simisear | One dark, shining forest for Pansear and Simisear.
+A105 | story | english/white-flare/021,english/white-flare/022,english/white-flare/023 | Oshawott, Dewott and Samurott | Oshawott floats, Dewott trains, Samurott swims. The water stays the same.
+A106 | review | - | - | Two scenes on the water. Nothing on the cards proves that they belong together, and the list says so too.
+A107 | theme | english/white-flare/027,english/white-flare/028,english/white-flare/029 | Vanillite, Vanillish and Vanilluxe | Snow, then ice, then a frozen night.
+A108 | theme | english/white-flare/031,english/white-flare/032 | Blitzle and Zebstrika | Blitzle on a meadow of flowers, Zebstrika in the storm.
+A109 | review | - | - | A log and a thunderstorm. Nothing on the cards proves that they belong together, and the list says so too.
+A110 | theme | english/white-flare/036,english/white-flare/037 | Woobat and Swoobat | Woobat inside the forest, Swoobat above it at dusk.
+A111 | review | - | - | Two scenes in stone ruins. Nothing on the cards proves that they belong together, and the list says so too.
+A112 | story | english/white-flare/041,english/white-flare/042,english/white-flare/043 | Gothita, Gothorita and Gothitelle | A garden, a field and a night sky around one far-off house.
+A113 | review | - | - | Two scenes under water. Nothing on the cards proves that they belong together, and the list says so too.
+A114 | story | english/white-flare/046,english/white-flare/047,english/white-flare/048 | Roggenrola, Boldore and Gigalith | One rocky highland, from the morning to the sunset.
+A115 | theme | english/white-flare/050,english/white-flare/051 | Archen and Archeops | Two scenes by the water with the same rocks and pines.
+A116 | review | - | - | A bamboo wood and a cliff. Nothing on the cards proves that they belong together, and the list says so too.
+A117 | story | english/white-flare/055,english/white-flare/056 | Purrloin and Liepard | The same park at the edge of the city, by night and at sunset.
+A118 | theme | english/white-flare/057,english/white-flare/058 | Scraggy and Scrafty | Scraggy down in the street, Scrafty above the town.
+A119 | story | english/white-flare/059,english/white-flare/060 | Trubbish and Garbodor | One yard full of white bags.
+A120 | review | - | - | A forest path and open grass. Nothing on the cards proves that they belong together, and the list says so too.
+A121 | review | - | - | A cave and a dry valley. Nothing on the cards proves that they belong together, and the list says so too.
+A122 | story | english/white-flare/068,english/white-flare/069 | Ferroseed and Ferrothorn | One mossy cave for Ferroseed and Ferrothorn.
+A123 | theme | english/black-bolt/061,english/black-bolt/062,english/black-bolt/063 | Klink, Klang and Klinklang | From the forest, over the roofs, to the factory.
+A124 | story | english/white-flare/072,english/white-flare/073 | Patrat and Watchog | One forest of cut paper for Patrat and Watchog.
+A125 | theme | english/white-flare/074,english/white-flare/075,english/white-flare/076 | Lillipup, Herdier and Stoutland | Three painted landscapes with wind in the leaves.
+A126 | theme | english/black-bolt/077,english/black-bolt/078 | Rufflet and Braviary | Rufflet on the nest, Braviary over the trees.
+A127 | theme | english/scarlet-violet-151/001,english/scarlet-violet-151/002 | Bulbasaur and Ivysaur | The same green light in the forest for Bulbasaur and Ivysaur.
+A128 | theme | english/scarlet-violet-151/010,english/scarlet-violet-151/011,english/scarlet-violet-151/012 | Caterpie, Metapod and Butterfree | One kind of tree in blossom, with green fruit and with ripe fruit.
+A129 | theme | english/scarlet-violet-151/013,english/scarlet-violet-151/014,english/scarlet-violet-151/015 | Weedle, Kakuna and Beedrill | A golden forest for the whole Weedle family.
+A130 | theme | english/scarlet-violet-151/029,english/scarlet-violet-151/030,english/scarlet-violet-151/031 | Nidoran ♀, Nidorina and Nidoqueen | From the forest over the rocks to the snowy mountain.
+A131 | theme | english/scarlet-violet-151/035,english/scarlet-violet-151/036 | Clefairy and Clefable | Clefairy on a blooming branch by day, Clefable by the moon in the water.
+A132 | story | english/scarlet-violet-151/037,english/scarlet-violet-151/038 | Vulpix and Ninetales ex | The same forest of twisted roots for Vulpix and Ninetales.
+A133 | story | english/scarlet-violet-151/043,english/scarlet-violet-151/044,english/scarlet-violet-151/045 | Oddish, Gloom and Vileplume | Oddish sits in a pot, Gloom has left it and Vileplume lives among the flowers.
+A134 | story | english/scarlet-violet-151/046,english/scarlet-violet-151/047 | Paras and Parasect | One forest of ferns, by day with Paras and at night with Parasect.
+A135 | theme | english/scarlet-violet-151/048,english/scarlet-violet-151/049 | Venonat and Venomoth | A forest at night, from below and from above.
+A136 | theme | english/scarlet-violet-151/050,english/scarlet-violet-151/051 | Diglett and Dugtrio | Bare ground with seedlings, then a green field at sunset.
+A137 | theme | english/scarlet-violet-151/052,english/scarlet-violet-151/053 | Meowth and Persian | Meowth in the leaves by day, Persian among flowers at night.
+A138 | theme | english/scarlet-violet-151/054,english/scarlet-violet-151/055 | Psyduck and Golduck | Psyduck at the edge of the pond, Golduck in the water.
+A139 | story | english/scarlet-violet-151/060,english/scarlet-violet-151/061,english/scarlet-violet-151/062 | Poliwag, Poliwhirl and Poliwrath | From the pond into the town to the lights of the city. A reading of the pictures, not a stated story.
+A140 | story | english/scarlet-violet-151/066,english/scarlet-violet-151/067,english/scarlet-violet-151/068 | Machop, Machoke and Machamp | The same square blocks above the city at sunset, at night and by day.
+A141 | theme | english/scarlet-violet-151/069,english/scarlet-violet-151/070,english/scarlet-violet-151/071 | Bellsprout, Weepinbell and Victreebel | Thick leaves that grow with the family.
+A142 | theme | english/scarlet-violet-151/077,english/scarlet-violet-151/078 | Ponyta and Rapidash | Ponyta on the meadow by day, Rapidash at sunset.
+A143 | story | english/scarlet-violet-151/079,english/scarlet-violet-151/080 | Slowpoke and Slowbro | Slowpoke in the stream, Slowbro at the sea. A reading of the pictures, not a stated story.
+A144 | theme | english/scarlet-violet-151/081,english/scarlet-violet-151/082 | Magnemite and Magneton | Clay models photographed among real machines.
+A145 | theme | english/scarlet-violet-151/088,english/scarlet-violet-151/089 | Grimer and Muk | Grimer in the drain, Muk by the factory.
+A146 | theme | english/scarlet-violet-151/092,english/scarlet-violet-151/093,english/scarlet-violet-151/094 | Gastly, Haunter and Gengar | Three haunted places in one wild hand.
+A147 | story | english/scarlet-violet-151/096,english/scarlet-violet-151/097 | Drowzee and Hypno | One town of blue walls and pink roofs, from above and from the street.
+A148 | theme | english/scarlet-violet-151/100,english/scarlet-violet-151/101 | Voltorb and Electrode | Sparks between the rocks, then the explosion.
+A149 | story | english/scarlet-violet-151/102,english/scarlet-violet-151/103 | Exeggcute and Exeggutor | The same dune with palms, by moon and by sun.
+A150 | theme | english/scarlet-violet-151/111,english/scarlet-violet-151/112 | Rhyhorn and Rhydon | Rhyhorn charges, Rhydon smashes. Stones fly on both cards.
+A151 | theme | english/scarlet-violet-151/120,english/scarlet-violet-151/121 | Staryu and Starmie | Two reefs in ink, first colorful, then dark blue.
+A152 | scene | english/30th-celebration/139,english/30th-celebration/141,english/30th-celebration/144 | Alolan Meowth, Galarian Meowth and Meowth | Three Meowth live in one house: on the stairs, on the roof and by the laundry.
+A153 | scene | english/30th-celebration/147,english/30th-celebration/156 | Fuecoco ex and Salamence ex | One town festival with the same Pikachu balloon in the sky.
+A154 | theme | english/30th-celebration/149-pikachu-ex,english/30th-celebration/150 | Pikachu ex | The parade by day and the parade by night.
+C001 | panorama+joined | english/supreme-victors/148,english/supreme-victors/150,english/supreme-victors/149 | Articuno, Zapdos and Moltres | One storm-lit sky runs behind all three birds.
+C002 | panorama+joined | japanese/vending-sheet-3/no-033,japanese/vending-sheet-3/no-030 | Nidorino and Nidorina | The same hill and horizon carry on from Nidorino's card into Nidorina's.
+C003 | panorama+joined | english/wizards-black-star-promos/21,english/wizards-black-star-promos/23,english/wizards-black-star-promos/22 | Moltres, Zapdos and Articuno | The three birds share one sky that runs across the cards.
+C004 | panorama+joined+mosaic | english/southern-islands/1,english/southern-islands/2,english/southern-islands/3 | Mew, Pidgeot and Onix | One stretch of the Southern Islands, painted across three cards.
+C005 | panorama+joined+mosaic | english/southern-islands/4,english/southern-islands/5,english/southern-islands/6 | Togepi, Ivysaur and Raticate | One stretch of the Southern Islands, painted across three cards.
+C006 | panorama+joined+mosaic | english/southern-islands/7,english/southern-islands/8,english/southern-islands/9 | Ledyba, Jigglypuff and Butterfree | One stretch of the Southern Islands, painted across three cards.
+C007 | panorama+joined+mosaic | english/southern-islands/10,english/southern-islands/11,english/southern-islands/12 | Tentacruel, Marill and Lapras | One stretch of the Southern Islands, painted across three cards.
+C008 | panorama+joined+mosaic | english/southern-islands/13,english/southern-islands/14,english/southern-islands/15 | Exeggutor, Slowking and Wartortle | One stretch of the Southern Islands, painted across three cards.
+C009 | panorama+joined+mosaic | english/southern-islands/16,english/southern-islands/17,english/southern-islands/18 | Lickitung, Vileplume and Primeape | One stretch of the Southern Islands, painted across three cards.
+C010 | scene | english/neo-discovery/20,english/neo-discovery/32 | Espeon and Umbreon | Espeon and Umbreon stand in the same ruins under the same orange evening sky.
+C011 | panorama+joined | english/neo-revelation/20,english/neo-revelation/18,english/neo-revelation/23 | Lugia, Ho-oh and Skarmory | One sky runs behind Lugia, Ho-Oh and Skarmory.
+C012 | panorama+joined | english/neo-revelation/17,english/neo-revelation/27,english/neo-revelation/22 | Entei, Suicune and Raikou | The three beasts run through one landscape.
+C013 | panorama+joined | english/neo-revelation/13,english/neo-revelation/6,english/neo-revelation/14 | Raikou, Entei and Suicune | A second picture of the three beasts, again running from card to card.
+C014 | panorama+joined | english/neo-revelation/26,english/neo-revelation/24,english/neo-revelation/16 | Sudowoodo, Sneasel and Celebi | One forest runs from Sudowoodo past Sneasel to Celebi.
+C015 | panorama+joined | japanese/t-promos/002,japanese/t-promos/003,japanese/t-promos/001 | Vaporeon, Jolteon and Flareon | One picture of three Eevee evolutions across three cards.
+C016 | panorama+joined | japanese/t-promos/004,japanese/t-promos/005,japanese/t-promos/006 | Slowpoke, Slowbro and Slowking | One picture of the Slowpoke family across three cards.
+C017 | panorama+joined | japanese/t-promos/008,japanese/t-promos/009,japanese/t-promos/007 | Quilava, Croconaw and Bayleef | Three middle evolutions in one picture.
+C018 | panorama+joined | japanese/t-promos/010,japanese/t-promos/011,japanese/t-promos/012 | Ivysaur, Charmeleon and Wartortle | Three middle evolutions in one picture.
+C019 | panorama+joined | japanese/t-promos/015,japanese/t-promos/014,japanese/t-promos/013 | Zapdos, Articuno and Moltres | The three birds in one picture.
+C020 | panorama+joined | japanese/t-promos/016,japanese/t-promos/017,japanese/t-promos/018 | Dratini, Dragonair and Dragonite | The Dratini family in one picture.
+C021 | panorama+joined | japanese/t-promos/019,english/pop-series-1/9,english/pop-series-1/17 | Larvitar, Pupitar and Tyranitar ex | The Larvitar family in one picture.
+C022 | mosaic+joined | japanese/p-promos/046,japanese/p-promos/047,japanese/p-promos/042 / japanese/p-promos/038,japanese/p-promos/043,japanese/p-promos/045 | Six Pokémon at play | Six cards make one picture, three above three.
+C023 | panorama+joined | english/ex-ruby-sapphire/51,english/ex-ruby-sapphire/22 | Carvanha and Sharpedo | One stretch of water runs from Carvanha to Sharpedo.
+C024 | panorama+joined | english/ex-hidden-legends/67,english/ex-hidden-legends/69 | Minun and Plusle | Minun and Plusle reach for each other across the edge of the cards.
+C025 | panorama+joined | english/ex-emerald/42,english/ex-emerald/32 | Volbeat and Illumise | Volbeat and Illumise share one night sky.
+C026 | mosaic+joined | japanese/pokepark-forest/006,japanese/pokepark-forest/005,japanese/pokepark-forest/009 / japanese/pokepark-forest/001,japanese/pokepark-forest/004,japanese/pokepark-forest/008 / japanese/pokepark-forest/007,japanese/pokepark-forest/003,japanese/pokepark-forest/002 | The legends of PokéPark | Nine PokéPark cards make one big picture, three by three.
+C027 | mosaic+joined | english/ex-emerald/9,japanese/pokepark-blue/005,english/ex-unseen-forces/27 / english/ex-unseen-forces/29,japanese/pokepark-blue/001,japanese/pokepark-blue/008 / japanese/pokepark-blue/003,english/ex-emerald/15,english/ex-emerald/14 | Nine legends | Nine cards make one big picture, three by three.
+C028 | panorama+joined | english/pop-series-3/5,english/pop-series-3/4 | Plusle and Minun | Plusle and Minun play in one picture.
+C029 | panorama+joined | english/ex-deoxys/22,english/pop-series-4/17 | Rayquaza and Deoxys ex | Rayquaza faces Deoxys across the two cards.
+C030 | panorama+joined | english/pop-series-5/1,english/pop-series-5/2 | Ho-Oh and Lugia | Ho-Oh and Lugia fly through one sky.
+C031 | panorama+joined | english/ex-crystal-guardians/45,english/ex-crystal-guardians/34 | Bulbasaur and Ivysaur | Bulbasaur and Ivysaur sit in one picture.
+C032 | panorama+joined | japanese/pcg-promos/153,japanese/pcg-promos/154 | Pikachu and Sea's Manaphy | The sea and the pink evening sky run from Pikachu's card into Manaphy's.
+C033 | panorama+joined | english/dp-black-star-promos/dp51,english/dp-black-star-promos/dp52 | Cresselia and Darkrai | Cresselia and Darkrai share one night.
+C034 | panorama+joined | english/secret-wonders/45,english/secret-wonders/77 | Breloom and Bulbasaur | One forest runs from Breloom to Bulbasaur.
+C035 | panorama+joined | english/pop-series-7/7,english/secret-wonders/50 | Flaaffy | Flaaffy runs past the falls on both cards, one beside the other.
+C036 | panorama+joined | english/majestic-dawn/78,english/majestic-dawn/57,english/majestic-dawn/72 | Turtwig, Chimchar and Piplup | The three Sinnoh starters in one picture.
+C037 | mosaic+joined | japanese/11th-movie-commemoration-set/008,japanese/11th-movie-commemoration-set/005,japanese/11th-movie-commemoration-set/004 / japanese/11th-movie-commemoration-set/007,japanese/11th-movie-commemoration-set/001,japanese/11th-movie-commemoration-set/006 / japanese/11th-movie-commemoration-set/003,japanese/11th-movie-commemoration-set/002,japanese/11th-movie-commemoration-set/009 | The film cards of 2008 | Nine film cards make one big picture, three by three.
+C038 | panorama+joined | english/legends-awakened/30,english/legends-awakened/37 | Heatran and Regigigas | Heatran and Regigigas face each other across the two cards.
+C039 | mosaic+joined | english/pop-series-9/11,english/pop-series-9/15,english/pop-series-9/12,english/pop-series-9/9 / english/pop-series-9/3,english/pop-series-9/10,english/pop-series-9/6,english/pop-series-9/16 / english/pop-series-9/7,english/pop-series-9/17,english/pop-series-9/13 | One coast in eleven cards | Eleven cards show one coast, from the sky and the sea down to the rocks and flowers.
+C040 | panorama+joined | english/platinum/9,english/platinum/6 | Giratina and Dialga | Giratina and Dialga clash across the two cards.
+C041 | panorama+joined | english/rising-rivals/70,english/rising-rivals/33 | Munchlax and Snorlax | Munchlax and Snorlax share one picture.
+C042 | panorama+joined | english/supreme-victors/55,english/supreme-victors/96 | Cherrim and Cherubi | Cherrim and Cherubi share one picture.
+C043 | theme+laid | english/arceus/ar1,english/arceus/ar2,english/arceus/ar3 / english/arceus/ar4,english/arceus/ar5,english/arceus/ar6 / english/arceus/ar7,english/arceus/ar8,english/arceus/ar9 | The rings of the nine Arceus | The rings printed under the text make one ripple when the nine cards lie three by three. The pictures themselves stay separate.
+C044 | panorama+joined | english/hgss-black-star-promos/hgss10,english/hgss-black-star-promos/hgss11 | Latias and Latios | Latias and Latios fly side by side.
+C045 | panorama+joined | english/hgss-black-star-promos/hgss22,english/hgss-black-star-promos/hgss23 | Porygon and Porygon2 | Porygon and Porygon2 share one picture.
+C046 | panorama+joined | english/bw-black-star-promos/bw18,english/bw-black-star-promos/bw26,english/bw-black-star-promos/bw25 | Darumaka, Axew and Scraggy | Three Pokémon play in one picture.
+C047 | panorama+joined | english/noble-victories/102,english/black-white/115 | Meowth and Pikachu | Meowth and Pikachu meet across two sets.
+C048 | panorama+joined | japanese/everyone-s-exciting-battle/023,japanese/everyone-s-exciting-battle/022 | Gothorita and Gothita | Gothorita and Gothita share one picture.
+C049 | panorama+joined | english/xy-black-star-promos/xy82,english/xy-black-star-promos/xy83,english/xy-black-star-promos/xy81 | Regigigas, Arceus and White Kyurem | Regigigas, Arceus and White Kyurem fight in one picture.
+C050 | panorama+joined | english/xy-black-star-promos/xy74,english/xy-black-star-promos/xy80 | Reshiram and Black Kyurem | Reshiram and Black Kyurem fight in one picture.
+C051 | panorama+joined | english/furious-fists/31,english/furious-fists/32 | Plusle and Minun | Plusle and Minun cheer in one picture.
+C052 | panorama+joined | english/primal-clash/17,english/primal-clash/18 | Volbeat and Illumise | Volbeat and Illumise dance in one picture.
+C053 | panorama+joined | english/xy-trainer-kit-latias/14,english/xy-trainer-kit-latios/13 | Latias and Latios | Latias and Latios, one in each trainer kit, fly in one picture.
+C054 | panorama+joined | english/sm-black-star-promos/sm135,english/sm-black-star-promos/sm136 | Latias and Latios | Latias and Latios fly over the same red roofs.
+C055 | panorama+joined | english/celestial-storm/17,english/celestial-storm/18 | Volbeat and Illumise | Volbeat and Illumise share one picture.
+C056 | panorama+joined | english/shining-fates/052,english/swsh-black-star-promos/swsh072 | Eevee and Vaporeon | The same clear water runs from Eevee's card into Vaporeon's.
+C057 | panorama+joined | english/swsh-black-star-promos/swsh033,english/swsh-black-star-promos/swsh034 | Zacian and Zamazenta | Zacian and Zamazenta stand in one picture.
+C058 | panorama+joined | english/swsh-black-star-promos/swsh041,english/swsh-black-star-promos/swsh042 | Flareon and Eevee | Flareon and Eevee share one picture.
+C059 | panorama+joined | english/swsh-black-star-promos/swsh094,english/swsh-black-star-promos/swsh118 | Jolteon and Eevee | Jolteon and Eevee share one picture.
+C060 | panorama+joined | english/chilling-reign/102,english/chilling-reign/120 | Seviper and Zangoose | Seviper and Zangoose fight across the two cards.
+C061 | panorama+joined | english/celebrations/001,english/celebrations/022 | Ho-Oh and Lugia | Ho-Oh and Lugia fly through one picture.
+C062 | panorama+joined | english/celebrations/002,english/celebrations/010 | Reshiram and Zekrom | Reshiram and Zekrom face each other.
+C063 | panorama+joined | english/celebrations/016,english/celebrations/018 | Zacian V and Zamazenta V | Zacian and Zamazenta stand side by side.
+C064 | theme+laid | english/crown-zenith/gg70 / english/crown-zenith/gg67,english/crown-zenith/gg68 / english/crown-zenith/gg69 | The four golden VSTAR cards | Four golden cards drawn as one set, with Arceus above, Palkia and Dialga in the middle and Giratina below.
+C065 | mosaic+joined | english/crown-zenith/gg26,english/crown-zenith/gg27,english/crown-zenith/gg28 / english/crown-zenith/gg29,english/crown-zenith/gg30,english/crown-zenith/gg31 / english/crown-zenith/gg32,english/crown-zenith/gg33,english/crown-zenith/gg34 | The big picture of Crown Zenith | Nine cards from the Galarian Gallery make one big picture, three by three.
+C066 | panorama+joined | english/swsh-black-star-promos/swsh285,english/crown-zenith/108 | Pikachu V and Eevee V | Pikachu and Eevee run through the same rush of wind and light.
+C067 | panorama+joined | english/scarlet-violet/243 / english/scarlet-violet/199 | Spidops ex and Tarountula | Spidops hangs from the tree above and holds the thread that carries Tarountula below.
+C068 | mosaic+joined | english/paldean-fates/031,english/obsidian-flames/008,english/paradox-rift/152 / english/paldea-evolved/042,english/paldea-evolved/096,english/paradox-rift/091 / english/obsidian-flames/180,english/scarlet-violet/151,english/paradox-rift/030 | Nine common cards, first picture | Nine common cards from five sets make one big picture, three by three.
+C069 | panorama+joined | english/paradox-rift/203,english/paradox-rift/187 | Slither Wing and Iron Moth | Slither Wing and Iron Moth face each other.
+C070 | panorama+joined | english/paradox-rift/193,english/paradox-rift/194 | Plusle and Minun | Plusle and Minun share one picture.
+C071 | panorama+joined | english/paradox-rift/252 / english/paradox-rift/198 | Gholdengo ex and Gimmighoul | Gholdengo stands above. Its board and coins carry on over Gimmighoul's chest below.
+C072 | panorama+joined | english/temporal-forces/165,english/temporal-forces/166 | Deerling and Sawsbuck | One forest runs from Deerling to Sawsbuck.
+C073 | panorama+joined | english/twilight-masquerade/009,english/twilight-masquerade/010 | Volbeat and Illumise | Volbeat and Illumise share one picture.
+C074 | scene | english/twilight-masquerade/220,english/twilight-masquerade/181 | Perrin and Hisuian Growlithe | Perrin and Hisuian Growlithe, each on their own card, in the same moment.
+C075 | panorama+joined | english/surging-sparks/236,english/surging-sparks/236 | Durant ex | Lay copies of this card side by side and the line of ants goes on.
+C076 | panorama+joined | english/surging-sparks/203,english/surging-sparks/239 | Latios and Latias ex | Latios and Latias share one picture.
+C077 | mosaic+joined | english/surging-sparks/105,english/surging-sparks/071,english/twilight-masquerade/075 / english/twilight-masquerade/030,english/surging-sparks/111,english/surging-sparks/043 / english/shrouded-fable/028,english/temporal-forces/129,english/stellar-crown/057 | Nine common cards, second picture | Nine common cards from five sets make one big picture, three by three.
+C078 | mosaic+joined | english/destined-rivals/156,english/destined-rivals/057 / english/destined-rivals/090,english/journey-together/035 / english/journey-together/004,english/destined-rivals/029 | The overgrown stairway | Six common cards make one overgrown stairway, two by three.
+C079 | panorama+joined | english/mega-evolution-base-set/133,english/mega-evolution-base-set/134,english/mega-evolution-base-set/177 | Bulbasaur, Ivysaur and Mega Venusaur ex | The Bulbasaur family in one picture.
+C080 | scene | english/mega-evolution-base-set/137,english/mega-evolution-base-set/144 | Ninjask and Shedinja | Ninjask flies up into the light of the forest where its shell, Shedinja, stays behind.
+C081 | panorama+joined | english/phantasmal-flames/105,english/phantasmal-flames/105 | Wigglytuff | Lay copies of this card side by side and the picture goes on.
+C082 | scene | english/perfect-order/094,english/perfect-order/119 | Clefairy and Mega Clefable ex | Clefairy and Mega Clefable under the same painted clouds and stars.
+C083 | panorama+joined+mosaic | english/me-black-star-promos/037,english/me-black-star-promos/038,english/me-black-star-promos/039 | Bulbasaur, Charmander and Squirtle | The three Kanto starters make one picture across three cards.
+C084 | panorama+joined+mosaic | english/me-black-star-promos/040,english/me-black-star-promos/041,english/me-black-star-promos/042 | Turtwig, Chimchar and Piplup | The three Sinnoh starters make one picture across three cards.
+C085 | panorama+joined+mosaic | english/me-black-star-promos/043,english/me-black-star-promos/044,english/me-black-star-promos/045 | Rowlet, Litten and Popplio | The three Alola starters make one picture across three cards.
+C086 | panorama+joined+mosaic | english/me-black-star-promos/046,english/me-black-star-promos/047,english/me-black-star-promos/048 | Chikorita, Cyndaquil and Totodile | The three Johto starters make one picture across three cards.
+C087 | panorama+joined+mosaic | english/me-black-star-promos/049,english/me-black-star-promos/050,english/me-black-star-promos/051 | Snivy, Tepig and Oshawott | The three Unova starters make one picture across three cards.
+C088 | panorama+joined+mosaic | english/me-black-star-promos/052,english/me-black-star-promos/053,english/me-black-star-promos/054 | Grookey, Scorbunny and Sobble | The three Galar starters make one picture across three cards.
+C089 | panorama+joined+mosaic | english/me-black-star-promos/055,english/me-black-star-promos/056,english/me-black-star-promos/057 | Treecko, Torchic and Mudkip | The three Hoenn starters make one picture across three cards.
+C090 | panorama+joined+mosaic | english/me-black-star-promos/058,english/me-black-star-promos/059,english/me-black-star-promos/060 | Chespin, Fennekin and Froakie | The three Kalos starters make one picture across three cards.
+C091 | panorama+joined+mosaic | english/me-black-star-promos/061,english/me-black-star-promos/062,english/me-black-star-promos/063 | Sprigatito, Fuecoco and Quaxly | The three Paldea starters make one picture across three cards.
+C092 | story | english/chaos-rising/088,english/chaos-rising/089,english/chaos-rising/116 | Froakie, Frogadier and Mega Greninja ex | Froakie grows into Mega Greninja in the same green and blue water.
+C093 | panorama+joined | english/pitch-black/095,english/pitch-black/118 | Silvally and Gladion's Final Battle | Silvally and Gladion share one picture.
+C094 | panorama+joined | english/30th-celebration/130,english/30th-celebration/132,english/30th-celebration/133 | Moltres, Articuno and Zapdos | The three birds side by side, wing to wing.
+C095 | panorama+joined | english/delta-reign/094,english/delta-reign/095 | Legendary Pyroduct | One Stadium printed on two cards.
+C096 | panorama+joined | english/delta-reign/096,english/delta-reign/097 | Legendary Summit | One Stadium printed on two cards.
+C097 | panorama+joined | english/delta-reign/098,english/delta-reign/099 | Legendary Trench | One Stadium printed on two cards.
+C098 | mosaic+parts | japanese/aura-seeker/051,english/mega-evolution-base-set/103,english/mega-evolution-base-set/046,english/phantasmal-flames/078,english/chaos-rising/018,english/pitch-black/063,english/perfect-order/026,english/delta-reign/076 | The city by Saboteri | Eight cards by Saboteri show parts of one city. No one has shown how they all fit, and more pieces may come, so they are listed without a layout.
+C099 | merged | - | - | Kept as part of N113, where Araquanid and Mudkip share the beach with Sandygast.
+L001 | legend+joined | english/heartgold-soulsilver/111,english/heartgold-soulsilver/112 | Ho-Oh LEGEND | One Pokémon card printed on two halves. Turn them a quarter to see it upright.
+L002 | legend+joined | english/heartgold-soulsilver/113,english/heartgold-soulsilver/114 | Lugia LEGEND | One Pokémon card printed on two halves. Turn them a quarter to see it upright.
+L003 | legend+joined | english/unleashed/90,english/unleashed/91 | Entei & Raikou LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+L004 | legend+joined | english/unleashed/92,english/unleashed/93 | Raikou & Suicune LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+L005 | legend+joined | english/unleashed/94,english/unleashed/95 | Suicune & Entei LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+L006 | legend+joined | english/undaunted/87,english/undaunted/88 | Kyogre & Groudon LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+L007 | legend+joined | english/undaunted/89,english/undaunted/90 | Rayquaza & Deoxys LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+L008 | legend+joined | english/triumphant/99,english/triumphant/100 | Darkrai & Cresselia LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+L009 | legend+joined | english/triumphant/101,english/triumphant/102 | Palkia & Dialga LEGEND | Two Pokémon on one card, printed on two halves. Turn them a quarter to see it upright.
+N001 | callback | english/team-rocket/49,english/unified-minds/90 | Abra and Elgyem on the red roof | Elgyem sits on the same red roof as Abra did almost twenty years before.
+N002 | callback | japanese/vending-sheet-1/no-001,english/unified-minds/135 | Bulbasaur and Purrloin | Bulbasaur's laboratory from the vending cards is back, now with Purrloin in it.
+N003 | scene | japanese/miscellaneous-promos/touch-generation-change,japanese/p-promos/027 | Two children clap hands | Two children clap hands. Each card shows one of them.
+N004 | scene | japanese/p-promos/004,japanese/p-promos/005 | Pikachu and Larvitar | Pikachu and Larvitar on the same green hills. Pikachu's ears show behind Larvitar.
+N005 | callback | english/aquapolis/41,japanese/p-promos/025,english/undaunted/10,english/unified-minds/125 | Umbreon on the rooftops | Umbreon on the roofs of an old town, by night and by day, again and again through the years.
+N006 | scene | english/aquapolis/81,english/aquapolis/82,english/aquapolis/63,japanese/p-promos/023 | Hitmonchan, Hitmontop and Tyrogue | One boxing ring: Tyrogue, Hitmonchan and Hitmontop, seen from different sides.
+N007 | callback | english/aquapolis/80,english/unbroken-bonds/21 | Growlithe by the clock tower | Growlithe stands by the clock tower in both cards, seventeen years apart.
+N008 | callback | english/aquapolis/97,english/aquapolis/49,english/crown-zenith/002 | Oddish and Gloom | The same coast with its pointed hills, and Gloom by the same red tree years later.
+N009 | theme | english/unbroken-bonds/175,english/unbroken-bonds/184,english/unified-minds/188 | Green's Exploration, Red's Challenge and Blue's Tactics | Green, Red and Blue set out, drawn as a set of three.
+N010 | review | - | - | Both cards show open country with different landmarks. Nothing that ties them together could be found.
+N011 | scene | english/skyridge/54,english/skyridge/51 | Eevee and Ditto | Eevee and Ditto look at the same drawings on a cave wall.
+N012 | scene | english/skyridge/49,english/skyridge/115 | Delibird and Weedle | Delibird and Weedle in the same bright village at the foot of the hills.
+N013 | scene | english/skyridge/109,english/skyridge/110 | Teddiursa and Ursaring | Teddiursa and Ursaring by the same steaming springs.
+N014 | scene | english/skyridge/116,english/skyridge/149,english/skyridge/97,english/skyridge/60 | The desert drawings | Giant drawings on the desert floor, seen from the air by four fliers.
+N015 | scene | english/skyridge/3,english/skyridge/21 | Arcanine and Moltres | The same castle ruin stands small behind Arcanine and Moltres.
+N016 | scene | english/skyridge/41,english/skyridge/37 | Omanyte and Kabuto | Omanyte and Kabuto in the same green cave lake.
+N017 | scene | english/skyridge/48,english/skyridge/28,english/skyridge/69 | Cleffa, Raikou and Kadabra | A ring of standing stones, visited by three Pokémon.
+N018 | scene | english/skyridge/119,english/skyridge/20,english/skyridge/10,english/skyridge/63,english/skyridge/81 | The ancient ruins | The Ancient Ruins Stadium and four Pokémon that found their way into them.
+N019 | story | english/skyridge/50,english/skyridge/52 | Diglett and Dugtrio | Diglett by a lake in the pink morning, Dugtrio by the same lake at dusk.
+N020 | theme | english/neo-destiny/108,english/shining-legends/9 | Shining Kabutops and Shining Genesect | Shining Kabutops and Shining Genesect, both in front of a burning evening sky.
+N021 | story | japanese/t-promos/022,japanese/t-promos/023,japanese/t-promos/024 | Imakuni?'s Whismur, Imakuni?'s Loudred and Imakuni?'s Exploud ex | Imakuni? visits the Whismur family, and it gets louder on every card.
+N022 | scene | english/ex-dragon/7,english/ex-dragon/8 | Minun and Plusle | Minun and Plusle on the same branch.
+N023 | scene | japanese/movie-commemoration-vs-pack-sky-splitting-deoxys/004,japanese/movie-commemoration-vs-pack-sky-splitting-deoxys/005 | LaRousse's Plusle and LaRousse's Minun | Plusle and Minun on a balcony. Each one shows at the edge of the other's card.
+N024 | scene | english/ex-team-rocket-returns/79,english/ex-team-rocket-returns/60 | Swinub and Houndour | One shed full of apples and two thieves.
+N025 | scene | english/ex-team-rocket-returns/50,english/ex-team-rocket-returns/14 | Togepi and Togetic | Togepi and Togetic in the same cut-paper hills.
+N026 | scene | english/ex-deoxys/44,english/ex-deoxys/41 | Plusle and Minun | Plusle and Minun in one forest. Each sees the other in the background.
+N027 | scene | english/ex-emerald/39,english/ex-emerald/37 | Plusle and Minun | Plusle and Minun cheer at two stadiums under the same streaks of light.
+N028 | scene | english/ex-delta-species/20,english/ex-delta-species/76 | Azurill and Marill | Azurill and Marill ride the same river past the stone bridge.
+N029 | theme | english/ex-delta-species/35,english/ex-delta-species/36,english/ex-delta-species/37,english/ex-delta-species/38,english/ex-delta-species/39,english/ex-delta-species/40,english/ex-delta-species/61,english/ex-delta-species/62,english/ex-delta-species/63,english/ex-delta-species/64 | Ditto in disguise | Clay models of Ditto in disguise, photographed in the woods.
+N030 | theme | english/ex-trainer-kit-2-plusle/6,english/ex-trainer-kit-2-minun/6 | Plusle and Minun | Plusle and Minun drawn as a pair for the two halves of a kit.
+N031 | story | english/ex-crystal-guardians/50,english/ex-crystal-guardians/5 | Diglett and Dugtrio | A wave rolls towards Diglett. On the next card Dugtrio is in it.
+N032 | review | - | - | Only one card in Mysterious Treasures fits the description, so there is no pair to show.
+N033 | scene | japanese/platinum-promos/032,japanese/platinum-promos/047 | Chatot and Jigglypuff | Chatot and Jigglypuff on the same beach with palms.
+N034 | scene | english/rising-rivals/rt6,english/rising-rivals/rt1,english/rising-rivals/rt4,english/rising-rivals/rt5,english/rising-rivals/rt3,english/rising-rivals/rt2 | Charon and the five Rotom | Charon's plan, and five Rotom that have taken over the machines around the house.
+N035 | scene | english/arceus/4,english/arceus/23 | Kabutops and Omastar | Kabutops and Omastar in the same dark water.
+N036 | scene | english/pokemon-rumble/5,english/pokemon-rumble/6 | Starmie and Gyarados | Starmie and Gyarados on one beach. Each shows small behind the other.
+N037 | scene | english/heartgold-soulsilver/81,english/heartgold-soulsilver/52 | Slowpoke and Slowbro | Slowpoke and Slowbro in the same well.
+N038 | scene | english/unleashed/67,english/unleashed/31,english/unleashed/10,english/unleashed/47,english/unleashed/28,english/unleashed/66,english/unleashed/63,english/unleashed/42,english/unleashed/13,english/unleashed/45,english/unleashed/16,english/unleashed/3,english/unleashed/52,english/unleashed/2,english/unleashed/20,english/unleashed/35,english/unleashed/34,english/unleashed/36,english/unleashed/19 | The outdoor tournament | Nineteen Pokémon at one outdoor tournament, with the banners in green, blue, red and yellow.
+N039 | story | english/unleashed/50,english/unleashed/38,english/unleashed/51,english/unleashed/39 | Larvitar and Pupitar | Two pairs: Larvitar and Pupitar in the rock wall, and the two again under a full moon.
+N040 | scene | english/undaunted/66,english/undaunted/38 | Slowpoke and Slowbro | Slowpoke and Slowbro under the same apple tree.
+N041 | scene | english/triumphant/64,english/triumphant/82 | Illumise and Volbeat | Illumise and Volbeat in the same dark wood, each in the other's background.
+N042 | scene | english/black-white/40,english/black-white/42 | Blitzle and Zebstrika | Blitzle and Zebstrika on the same meadow.
+N043 | scene | english/dark-explorers/39,english/dark-explorers/40 | Plusle and Minun | Plusle and Minun at the airport, each in the other's background.
+N044 | scene | english/dragons-exalted/11,english/dragons-exalted/48 | Ninjask and Shedinja | Ninjask and Shedinja by the same old house, each in the other's background.
+N045 | scene | english/dragons-exalted/23,english/dragons-exalted/24 | Magikarp and Gyarados | Magikarp and Gyarados in front of the same flooded palace.
+N046 | scene | english/plasma-blast/52,english/plasma-blast/51 | Sawk and Throh | Sawk and Throh fight each other, seen from both sides.
+N047 | scene | english/legendary-treasures/18,english/legendary-treasures/103 | Charmeleon and Swablu | Charmeleon singed Swablu's wing. Each card shows one side of it.
+N048 | story | english/legendary-treasures/25,english/legendary-treasures/26,english/legendary-treasures/27 | Tepig, Pignite and Emboar | One family and its Tepig. With every evolution the children are older.
+N049 | scene | english/legendary-treasures/48,english/legendary-treasures/47 | Minun and Plusle | Minun and Plusle in the same cheering crowd.
+N050 | scene | english/legendary-treasures/67,english/legendary-treasures/36,english/legendary-treasures/35 | Trubbish, Phione and Empoleon | One dirty shore: Trubbish, then Phione, then Empoleon below the water with both above.
+N051 | story | english/legendary-treasures/55,english/legendary-treasures/107 | Natu and Bouffalant | Two Natu freeze in the snow. On the next card they are warm in Bouffalant's hair.
+N052 | scene | english/xy-black-star-promos/xy76,english/xy-black-star-promos/xy75,english/xy-black-star-promos/xy79 | Zekrom, Palkia and Latios | Three fighters in one battle, each from their own side.
+N053 | scene | english/xy-black-star-promos/xy38,english/primal-clash/33 | Mudkip | Mudkip in one pond, out in the open and under the bridge.
+N054 | scene | english/xy-base-set/8,english/xy-base-set/9 | Volbeat and Illumise | Volbeat and Illumise over the same field of flowers.
+N055 | scene | english/furious-fists/97,english/furious-fists/29,english/furious-fists/49,english/furious-fists/17,english/furious-fists/83,english/furious-fists/30,english/furious-fists/11,english/furious-fists/50 | The Mountain Ring | The Mountain Ring Stadium and seven Pokémon fighting in it.
+N056 | scene | english/furious-fists/90,english/furious-fists/88,english/furious-fists/48,english/furious-fists/57,english/furious-fists/58,english/furious-fists/46,english/furious-fists/37 | The Fighting Stadium | The Fighting Stadium, its reporter and five fighters in the ring.
+N057 | scene | english/furious-fists/31,english/furious-fists/32,english/furious-fists/67,english/furious-fists/44,english/furious-fists/47,english/furious-fists/51,english/furious-fists/33,english/furious-fists/79,english/furious-fists/43,english/furious-fists/22 | The tournament town | A town on the day of a tournament, with confetti in every street.
+N058 | scene | english/furious-fists/63,english/furious-fists/76,english/furious-fists/52,english/furious-fists/86,english/furious-fists/66,english/furious-fists/14 | Fights on the beach | Fights on one beach.
+N059 | scene | english/furious-fists/27,english/furious-fists/28 | Pikachu and Raichu | Pikachu and Raichu among the same flowers.
+N060 | theme | english/double-crisis/15,english/double-crisis/6 | Team Magma's Groudon-EX and Team Aqua's Kyogre-EX | Team Magma with Groudon and Team Aqua with Kyogre, drawn as a pair.
+N061 | scene | english/roaring-skies/1,english/roaring-skies/2 | Exeggcute and Exeggutor | Exeggcute chased by birds. Exeggutor meets the same flock.
+N062 | scene | english/roaring-skies/67,english/roaring-skies/41 | Meowth and Inkay | Meowth and Inkay share one melon field. Each shows behind the other.
+N063 | scene | english/ancient-origins/34,english/ancient-origins/41,english/roaring-skies/36 | Golett, Golurk and Gligar | Golett and Golurk at one old temple. Gligar flies high above it.
+N064 | scene | english/breakthrough/9,english/breakthrough/118 | Chespin and Snorlax | Chespin falls from the tree. Snorlax sees it coming.
+N065 | scene | english/breakthrough/46,english/breakthrough/47 | Froakie and Frogadier | Froakie and Frogadier race over the water, each in the other's background.
+N066 | review | - | - | A city street and a meadow. Nothing on the two cards ties them together.
+N067 | review | - | - | A night in the woods and the inside of a machine. Nothing on the two cards ties them together.
+N068 | story | english/breakthrough/108,english/breakthrough/109 | Axew | Axew helps to pick the fruit, then waits for its share at the table.
+N069 | theme | english/breakthrough/7,english/breakthrough/8 | Chespin | Chespin takes a fruit from the farmer on one card and from the scientist on the other.
+N070 | review | - | - | Both show Remoraid under water, but nothing shows that it is the same place or moment.
+N071 | theme | english/breakthrough/115,english/breakthrough/116 | Doduo | Doduo brings the mail at the door and later runs beside the delivery truck.
+N072 | review | - | - | Sixteen cards said to show one city. The pictures show too many different places to confirm it.
+N073 | scene | english/breakpoint/51,english/breakpoint/81,english/fates-collide/77 | Hypno, Clefairy and Snorlax | Hypno sends Clefairy, and then Snorlax, to sleep in one dream-like wood.
+N074 | scene | english/breakpoint/1,english/fates-collide/10 | Chikorita and Fennekin | Chikorita and Fennekin look at each other through one hole in the air.
+N075 | scene | english/breakpoint/22,english/fates-collide/33 | Shellder and Solosis | Shellder and Solosis on the same dry ground. Shellder shows behind Solosis.
+N076 | story | english/generations/rc3,english/generations/rc4,english/generations/rc5 | Charmander, Charmeleon and Charizard | A boy and his Charmander grow up together.
+N077 | review | - | - | A concert and a sunny room. Nothing on the two cards ties them together.
+N078 | scene | japanese/sun-moon-promos/373,japanese/sun-moon-promos/374,japanese/sun-moon-promos/375 | Chikorita, Litten and Meowth | Three friends with crowns of flowers on one meadow. Each shows behind the other two.
+N079 | scene | japanese/sun-moon-promos/259,japanese/sun-moon-promos/260,japanese/sun-moon-promos/261 | Litten, Chespin and Inkay | One room, one falling book, three Pokémon that notice it at different moments.
+N080 | theme | japanese/sun-moon-promos/286,japanese/sun-moon-promos/287,japanese/sun-moon-promos/288,japanese/sun-moon-promos/289,japanese/sun-moon-promos/290 | The Scream | Five Pokémon in the pose and colors of Edvard Munch's painting The Scream.
+N081 | scene | english/sm-black-star-promos/sm88,english/sm-black-star-promos/sm87,english/shining-legends/41 | Latios and Latias | Latios and Latias over the same town by the sea.
+N082 | scene | english/sm-black-star-promos/sm162,english/sm-black-star-promos/sm163 | Pikachu and Mimikyu | Pikachu and Mimikyu among the same pale flowers.
+N083 | story | english/shining-legends/78,english/unified-minds/71 | Mewtwo wakes | Mewtwo asleep in the tank, and Mewtwo breaking out of it.
+N084 | scene | english/team-up/33,english/unified-minds/192 | Pikachu & Zekrom-GX and Coach Trainer | Pikachu and Zekrom, and the two trainers who send them into battle.
+N085 | scene | english/unified-minds/146,english/unified-minds/117,english/unified-minds/123 | Garchomp & Giratina-GX, Lucario and Meloetta | One battle: Garchomp and Giratina, Lucario facing them, and Meloetta watching it on film.
+N086 | scene | english/unified-minds/54,english/unified-minds/163,english/unified-minds/81 | Raichu & Alolan Raichu-GX, Kangaskhan and Drifblim | Raichu and Alolan Raichu travel on with Kangaskhan and then with Drifblim.
+N087 | scene | english/unified-minds/10,english/hidden-fates/26,english/unified-minds/165,english/hidden-fates/44 | The great birds pass by | Three small Pokémon each see one of the great birds pass. The last card shows all three birds.
+N088 | callback | english/neo-genesis/20,english/unified-minds/77 | Cleffa and Wynaut | Wynaut plays with the wool that Cleffa played with nineteen years before.
+N089 | scene | english/cosmic-eclipse/165,english/cosmic-eclipse/140 | Mega Lopunny & Jigglypuff-GX and Mawile | Mega Lopunny and Jigglypuff, and the two of them again behind Mawile.
+N090 | scene | english/cosmic-eclipse/171,english/cosmic-eclipse/106,english/cosmic-eclipse/91,english/cosmic-eclipse/221 | The old statues | One place with old statues of Arceus, Dialga and Palkia. The last card shows the statue.
+N091 | scene | japanese/sword-shield-promos/146,japanese/sword-shield-promos/144,japanese/sword-shield-promos/145 | Sobble, Kanazawa's Pikachu and Milotic | Sobble, Pikachu and Milotic among the same giant patterned balls and fans.
+N092 | scene | english/swsh-black-star-promos/swsh071,english/swsh-black-star-promos/swsh070,english/swsh-black-star-promos/swsh073 | Scorbunny, Grookey and Sobble | Three friends share one pile of fruit. Each shows behind the other two.
+N093 | story | english/swsh-black-star-promos/swsh127,english/swsh-black-star-promos/swsh129 | Eevee and Umbreon | Eevee by the water at dusk becomes Umbreon under the moon.
+N094 | story | english/swsh-black-star-promos/swsh175,english/swsh-black-star-promos/swsh174 | Eevee and Espeon | Eevee rests on a bench among roses. Espeon sits in the same garden.
+N095 | story | english/swsh-black-star-promos/swsh190,english/swsh-black-star-promos/swsh192,english/swsh-black-star-promos/swsh191 | Eevee, Glaceon and Leafeon | One flower: a bud beside Eevee, in the snow with Glaceon and open beside Leafeon.
+N096 | story | english/swsh-black-star-promos/swsh212,english/swsh-black-star-promos/swsh211 | Eevee and Sylveon | Eevee in the playroom becomes Sylveon among the same toys.
+N097 | scene | english/sv-black-star-promos/185,english/sv-black-star-promos/187 | Yanma and Yanmega | Yanma and Yanmega over the same pond.
+N098 | scene | english/sv-black-star-promos/155,english/sv-black-star-promos/156 | Wooper and Quagsire | Wooper and Quagsire in the same town fountain.
+N099 | scene | english/sv-black-star-promos/186,english/sv-black-star-promos/188 | Scraggy and Scrafty | Scraggy slides down a roof by day, Scrafty stands on the roofs at red dusk.
+N100 | review | - | - | Several Marshadow cards fit the description and no two of them show the same place.
+N101 | scene | english/sword-shield/094,english/sword-shield/095 | Hitmonlee and Hitmonchan | Hitmonlee and Hitmonchan train on two peaks above the clouds. Each sees the other far off.
+N102 | scene | english/vivid-voltage/041,english/vivid-voltage/040 | Arrokuda and Cramorant | Cramorant dives behind Arrokuda. On the next card it has caught it.
+N103 | scene | english/battle-styles/024,english/battle-styles/155 | Pignite and Tyranitar V | Pignite cooks. Tyranitar has eaten and sleeps, with Pignite behind it.
+N104 | review | - | - | Both cards have logs, but the places differ and nothing else ties them together.
+N105 | story | english/chilling-reign/026,english/chilling-reign/027 | Scorbunny and Raboot | Scorbunny pushes a snowball. Raboot, older, juggles one.
+N106 | review | - | - | Two Passimian in a green wood. Nothing shows that it is the same place or moment.
+N107 | scene | english/chilling-reign/050,english/swsh-black-star-promos/swsh173 | Blitzle on the rock | Blitzle balances on a rock in the sea, by day and at dusk.
+N108 | scene | english/evolving-skies/128,english/fusion-strike/199,english/evolving-skies/016,english/fusion-strike/119 | Smeargle's clearing | One clearing with a tree stump, where Smeargle's green paint line is still on the grass.
+N109 | scene | english/fusion-strike/009,english/evolving-skies/050,english/fusion-strike/094 | Sewaddle, Raichu and Rotom | One hillside. Each card shows a bit of the Pokémon on the next.
+N110 | story | english/celebrations/013,english/celebrations/014,english/celebrations/021,english/celebrations/015 | Lillie and Cosmog | Lillie and Cosmog, from the first meeting to Solgaleo and Lunala.
+N111 | theme | english/celebrations/003,english/celebrations/017 | Kyogre and Groudon | Kyogre with Team Aqua and Groudon with Team Magma, drawn as a pair.
+N112 | theme | english/celebrations/020,english/celebrations/004 | Dialga and Palkia | Dialga and Palkia, drawn as a pair.
+N113 | scene | english/fusion-strike/020,english/fusion-strike/125,english/fusion-strike/062 | Araquanid, Sandygast and Mudkip | One beach: Araquanid, Mudkip and the sand castle between them that turns out to be Sandygast.
+N114 | scene | english/fusion-strike/213,english/fusion-strike/212 | Lopunny and Buneary | Lopunny fights. Buneary cheers, with the fight far behind it.
+N115 | story | english/fusion-strike/091,english/fusion-strike/092,english/fusion-strike/093 | Shinx, Luxio and Luxray | One campsite with a yellow tent, by day, at dusk and in the storm.
+N116 | review | - | - | A harbor and an underwater scene. Nothing shows that they belong together.
+N117 | scene | english/brilliant-stars/020,english/brilliant-stars/047 | Magmortar and Electivire | Magmortar and Electivire fight each other, seen from both sides.
+N118 | story | english/brilliant-stars/154,english/swsh-black-star-promos/swsh260 | Charizard's battle and rest | Charizard in the middle of a fight, and Charizard worn out after it.
+N119 | story | english/silver-tempest/030,english/silver-tempest/031,english/silver-tempest/032 | Litten, Torracat and Incineroar | Litten alone in the street, Torracat in a home, Incineroar asleep on the floor.
+N120 | scene | english/silver-tempest/127,english/silver-tempest/085,english/silver-tempest/116,english/silver-tempest/049 | An electric scuffle | Four electric Pokémon in one scuffle. Each card shows the next one behind.
+N121 | scene | english/crown-zenith/gg08,english/crown-zenith/gg03 | Electivire and Magmortar | Electivire and Magmortar perform together on both cards.
+N122 | scene | english/swsh-black-star-promos/swsh262,english/crown-zenith/gg44 | Charizard and Mewtwo | Charizard attacks Mewtwo, Mewtwo answers. One fight from both sides.
+N123 | review | - | - | The sun and the moon of one pair, but in two different styles and places.
+N124 | theme | english/lost-origin/052,english/silver-tempest/088,english/crown-zenith/004 | Pikachu, Drakloak and Tangela | Three Pokémon in the same forest of cut shapes and small stars.
+N125 | review | - | - | Several cards fit the description and no two of them show the same water.
+N126 | scene | english/sword-shield/152,english/brilliant-stars/003,english/darkness-ablaze/073,english/silver-tempest/104,english/rebel-clash/016,english/vivid-voltage/057,english/astral-radiance/042,english/shining-fates/029,english/silver-tempest/076,english/darkness-ablaze/086,english/brilliant-stars/070,english/silver-tempest/025,english/battle-styles/034,english/lost-origin/028,english/battle-styles/055,english/fusion-strike/063,english/pokemon-go/063,english/evolving-skies/079,english/silver-tempest/054,english/vivid-voltage/002,english/rebel-clash/119,english/lost-origin/149,english/fusion-strike/150,english/fusion-strike/214,english/evolving-skies/032,english/chilling-reign/059,english/evolving-skies/136,english/crown-zenith/gg02,japanese/sword-shield-promos/316 | The park of many cards | One park through the seasons, painted over the whole Sword & Shield era. Look for the brick paths, the lamps, the benches and the round pond.
+N127 | merged | - | - | The same Eevee pairs are listed one by one as N093, N095 and N096.
+N128 | story | english/scarlet-violet/211,english/scarlet-violet/212,english/scarlet-violet/245 | Ralts, Kirlia and Gardevoir ex | Ralts moves in with a young couple. Their home fills up as it grows.
+N129 | scene | english/scarlet-violet/218,english/scarlet-violet/249 | Mabosstiff and Arven | Mabosstiff waits under the picnic table. Arven stands behind it.
+N130 | scene | english/paldea-evolved/004,english/paldea-evolved/107 | Pineco and Primeape | The same round sign is carved behind Pineco and Primeape.
+N131 | story | english/paldea-evolved/196,english/paldea-evolved/197,english/paldea-evolved/256 | Sprigatito, Floragato and Meowscarada ex | One garden, from the flower bed to the tree tops.
+N132 | story | english/paldea-evolved/201,english/paldea-evolved/202,english/paldea-evolved/258 | Fuecoco, Crocalor and Skeledirge ex | Fuecoco goes shopping. Skeledirge still does.
+N133 | story | english/paldea-evolved/206,english/paldea-evolved/207,english/paldea-evolved/260 | Quaxly, Quaxwell and Quaquaval ex | One kitchen, where Quaxly grows up.
+N134 | story | english/paldea-evolved/208,english/paldea-evolved/209,english/paldea-evolved/210 | Frigibax, Arctibax and Baxcalibur | Frigibax slides down the hill and reaches the city as Baxcalibur, all in one crayon world.
+N135 | story | english/paldea-evolved/216,english/paldea-evolved/217,english/paldea-evolved/262 | Tinkatink, Tinkatuff and Tinkaton ex | Tinkatink finds its metal, and the hammer grows with it.
+N136 | theme | english/paldean-fates/238,english/paldean-fates/235,english/paldean-fates/239 | Nemona, Arven and Penny | Nemona, Arven and Penny, each with their own Pokémon, drawn as a set of three.
+N137 | story | english/obsidian-flames/206,english/obsidian-flames/224 | Varoom and Revavroom ex | Varoom in the workshop, Revavroom as the finished car.
+N138 | story | english/obsidian-flames/207,english/obsidian-flames/208,english/obsidian-flames/225 | Pidgey, Pidgeotto and Pidgeot ex | One flat, bright world: Pidgey in the bushes, then up over the trees and the town.
+N139 | review | - | - | Two trainers at two different buildings. Nothing ties the cards together.
+N140A | story | english/scarlet-violet-151/166,english/scarlet-violet-151/167,english/scarlet-violet-151/198 | Bulbasaur, Ivysaur and Venusaur ex | One jungle that blooms as Bulbasaur grows into Venusaur.
+N140B | story | english/scarlet-violet-151/168,english/scarlet-violet-151/169,english/scarlet-violet-151/199 | Charmander, Charmeleon and Charizard ex | Charmander looks up from the canyon, Charmeleon climbs, Charizard flies over it.
+N140C | story | english/scarlet-violet-151/170,english/scarlet-violet-151/171,english/scarlet-violet-151/200 | Squirtle, Wartortle and Blastoise ex | From the beach, below the waves, to the deep sea.
+N141 | theme | english/scarlet-violet-151/025,english/scarlet-violet-151/026 | Pikachu and Raichu | Pikachu in the forest by day, Raichu under the stars.
+N142 | scene | english/scarlet-violet-151/104,english/scarlet-violet-151/105 | Cubone and Marowak | The same round rocks behind Cubone by moonlight and Marowak at dawn.
+N143 | theme | english/scarlet-violet-151/056,english/scarlet-violet-151/057 | Mankey and Primeape | The edge of the jungle at sunset with Mankey, at night with Primeape.
+N144 | theme | english/scarlet-violet-151/074,english/scarlet-violet-151/075 | Geodude and Graveler | Geodude in the mountains by moonlight, Graveler by day.
+N145 | theme | english/scarlet-violet-151/129,english/scarlet-violet-151/130 | Magikarp and Gyarados | Magikarp fights its way up the river. Gyarados rules the water.
+N146 | theme | english/scarlet-violet-151/147,english/scarlet-violet-151/148,english/scarlet-violet-151/149 | Dratini, Dragonair and Dragonite | Under water, over the water at night, then up into the blue sky.
+N147 | theme | english/scarlet-violet-151/058,english/scarlet-violet-151/059 | Growlithe and Arcanine | Growlithe in the grass by day, Arcanine below the mountain at sunset.
+N148 | theme | english/scarlet-violet-151/004,english/scarlet-violet-151/005,english/scarlet-violet-151/006 | Charmander, Charmeleon and Charizard ex | Sparks in the grass, then a wall of fire. Charizard ex is by another artist, and one source counts it as the end of the story.
+N149 | theme | english/scarlet-violet-151/016,english/scarlet-violet-151/017,english/scarlet-violet-151/018 | Pidgey, Pidgeotto and Pidgeot | On the branch, over the clearing, into the evening.
+N150 | scene | english/scarlet-violet-151/007,english/scarlet-violet-151/008 | Squirtle and Wartortle | Squirtle and Wartortle on one rocky coast while the sun goes down.
+N151 | theme | english/scarlet-violet-151/021,english/scarlet-violet-151/022 | Spearow and Fearow | Spearow in the leaves by day, Fearow on a bare tree at dusk.
+N152 | scene | english/scarlet-violet-151/138,english/scarlet-violet-151/139 | Omanyte and Omastar | The same rock on the sea floor, first with Omanyte, then with Omastar.
+N153 | story | english/paradox-rift/191,english/paradox-rift/246 | Wimpod and Golisopod ex | A shed full of Wimpod. Later Golisopod fills it alone.
+N154 | story | english/paradox-rift/213,english/paradox-rift/253 | Swablu and Altaria ex | Swablu sits in a row of Wingull. Altaria flies out over the coast.
+N155 | scene | english/temporal-forces/182,english/temporal-forces/183 | Minccino and Cinccino | Minccino and Cinccino in the same room, decorated for spring.
+N156 | scene | english/twilight-masquerade/171,english/twilight-masquerade/210 | Poltchageist and Sinistcha ex | A boy finds Poltchageist in the old store room. Sinistcha is at home there.
+N157 | story | english/shrouded-fable/068,english/shrouded-fable/069,english/shrouded-fable/070 | Duskull, Dusclops and Dusknoir | One street at night, and something in it that grows.
+N158 | story | english/stellar-crown/150,english/stellar-crown/168 | Joltik and Galvantula ex | Joltik sits in a burst of crystal. Galvantula wears it as a crown.
+N159 | scene | english/stellar-crown/143,english/sv-black-star-promos/044,english/stellar-crown/148 | Bulbasaur, Charmander and Squirtle | Bulbasaur, Charmander and Squirtle around one house.
+N160 | scene | english/surging-sparks/078,english/surging-sparks/079,english/surging-sparks/204,english/surging-sparks/080 | Uxie, Mesprit and Azelf | One evening sky, from gold through red to blue, for the three lake spirits.
+N161 | review | - | - | Two pictures by hand in one family, but with nothing in common that ties them together.
+N162 | story | english/surging-sparks/198,english/surging-sparks/237 | Feebas and Milotic ex | Feebas in the reeds, and what it becomes in the light.
+N163 | story | english/destined-rivals/105,english/destined-rivals/106 | Hippopotas and Hippowdon | Hippopotas by day, Hippowdon in the same rocks by night.
+N164 | scene | english/me-black-star-promos/005,english/me-black-star-promos/006 | Drifloon and Drifblim | Drifloon and Drifblim over the same red roofs.
+Q001 | rejected | - | - | Listed by one index only. No picture shows that the two cards join, and the list itself leaves it out.
+Q002 | scene | english/me-black-star-promos/007,english/me-black-star-promos/008 | Psyduck and Golduck | Psyduck and Golduck in one pond full of water lilies.
+Q003 | rejected | - | - | The two trainers are rivals, but the cards show no common scene. The list itself leaves it out.
+Q004 | scene | japanese/theater-limited-vs-pack/011,japanese/theater-limited-vs-pack/012 | Alto Mare's Latias and Alto Mare's Latios | Latias and Latios over the canals of Alto Mare.
+V001 | vunion+joined | english/swsh-black-star-promos/swsh139,english/swsh-black-star-promos/swsh140 / english/swsh-black-star-promos/swsh141,english/swsh-black-star-promos/swsh142 | Pikachu V-UNION | One Pokémon on four cards, two above two.
+V002 | vunion+joined | english/swsh-black-star-promos/swsh155,english/swsh-black-star-promos/swsh156 / english/swsh-black-star-promos/swsh157,english/swsh-black-star-promos/swsh158 | Greninja V-UNION | One Pokémon on four cards, two above two.
+V003 | vunion+joined | english/swsh-black-star-promos/swsh159,english/swsh-black-star-promos/swsh160 / english/swsh-black-star-promos/swsh161,english/swsh-black-star-promos/swsh162 | Mewtwo V-UNION | One Pokémon on four cards, two above two.
+V004 | vunion+joined | english/swsh-black-star-promos/swsh163,english/swsh-black-star-promos/swsh164 / english/swsh-black-star-promos/swsh165,english/swsh-black-star-promos/swsh166 | Zacian V-UNION | One Pokémon on four cards, two above two.
+V005 | vunion+joined | english/swsh-black-star-promos/swsh215,english/swsh-black-star-promos/swsh216 / english/swsh-black-star-promos/swsh217,english/swsh-black-star-promos/swsh218 | Morpeko V-UNION, first picture | One Pokémon on four cards, two above two. There are two Morpeko with different pictures. This is the first one.
+V006 | vunion+joined | english/swsh-black-star-promos/swsh287,english/swsh-black-star-promos/swsh288 / english/swsh-black-star-promos/swsh289,english/swsh-black-star-promos/swsh290 | Morpeko V-UNION, second picture | One Pokémon on four cards, two above two. There are two Morpeko with different pictures. This is the second one.
+X001 | scene | english/gym-challenge/75,english/gym-challenge/76 | Giovanni's Nidoran ♀ and Giovanni's Nidoran ♂ | The two Nidoran stand in the same rocky hills.
+X002 | scene | english/dark-explorers/67,english/dark-explorers/68 | Scraggy and Scrafty | Scraggy and Scrafty fight between the same cliffs under the same sky.
+X003 | scene | english/fates-collide/11,english/fates-collide/12 | Fennekin and Braixen | Fennekin and Braixen play with fire on one windy meadow.
+X004 | theme | english/gym-heroes/97,english/gym-challenge/111,english/gym-challenge/112 | Blaine's Quiz | Blaine asks three questions, one on each card. In the end someone is thinking hard.
+X005 | scene | english/sm-black-star-promos/sm174,english/sm-black-star-promos/sm175,english/sm-black-star-promos/sm176 | Eevee under an evening sky | Three looks at one Eevee under the same evening sky.
+X006 | theme | english/team-up/173,english/team-up/175,english/team-up/178,english/team-up/180 | Dana, Evelyn, Morgan and Nita | Four trainers in four colors, drawn as a set.
+X007 | theme | english/prismatic-evolutions/096,english/prismatic-evolutions/097,english/prismatic-evolutions/098,english/prismatic-evolutions/099 | Black Belt's Training | One Trainer card with four pictures, each of another Black Belt at training.
+X008 | theme | english/boundaries-crossed/24,english/boundaries-crossed/25 | Tepig and Pignite | Tepig and Pignite blow fire among the same gray rocks.
+X009 | scene | english/rising-rivals/90,english/rising-rivals/91 | Bertha's Warmth and Flint's Willpower | Bertha and Flint stand on the same arena floor.

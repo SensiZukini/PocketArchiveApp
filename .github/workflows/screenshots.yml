@@ -2,178 +2,104 @@ name: Simulator screenshots
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      parts:
+        description: "Parts to run: all, or some of checks lists binders artwork photos walk"
+        default: all
 permissions:
   contents: write
 concurrency:
-  group: screenshots
-  cancel-in-progress: false
+  # A newer push to a pull request cancels the tests of the older one. With the label "finish tests" it waits for them instead, for a
+  # push that changes nothing the tests look at.
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'finish tests') }}
 jobs:
-  test:
-    runs-on: macos-15
-    timeout-minutes: 80
+  prepare:
+    # What a Linux machine does in a minute, before any Mac starts: the Python tests, which parts are needed, and the demo catalog.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      usual: ${{ steps.parts.outputs.usual }}
+      optimised: ${{ steps.parts.outputs.optimised }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Pipeline tests (Python)
-        run: python3 -m unittest discover -s pipeline -p "test_*.py" -v 2>&1 | tee pipeline-test.log
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
-      - name: Pick simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-      - name: Unit + UI tests
-        id: tests
-        run: |
-          set -o pipefail
-          xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
-            -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log
-      - name: Collect screenshots
-        if: always()
-        run: |
-          mkdir -p screenshots
-          if [ -d TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
-          fi
-          cat pipeline-test.log >> test.log || true
-          grep -E "Executed [0-9]+ tests?" test.log | tail -3 || true
-          (cd screenshots && zip -qr ../screenshots.zip .)
-      - name: Upload artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screens-and-logs
-          path: |
-            screenshots.zip
-            test.log
-      - name: Publish release
-        if: always()
+      - uses: actions/checkout@v7
+      - name: Python tests
+        run: python3 -m unittest discover -s pipeline -p "test_*.py" -v
+      - name: Which parts this run needs
+        id: parts
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PARTS: ${{ inputs.parts }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          STATUS="${{ steps.tests.outcome }}"
-          TAG="screens-${{ github.run_number }}"
-          gh release create "$TAG" screenshots.zip test.log \
-            --title "Screenshots ${{ github.run_number }} (tests: $STATUS)" \
-            --notes "Simulator only, synthetic fixture catalog. Tests outcome: $STATUS. Commit ${{ github.sha }}." \
-            --prerelease
-      - name: Fail if tests failed
-        if: steps.tests.outcome != 'success'
-        run: exit 1
+          MESSAGE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD" --jq .commit.message)
+          # What this push changed. Unknown for the first run of a pull request and when more than 300 files changed: then the checks run.
+          FILES=""
+          if [ -n "$BEFORE" ]; then
+            FILES=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$HEAD" --jq 'if (.files | length) < 300 then .files[].filename else empty end') || FILES=""
+          fi
+          export MESSAGE FILES
+          python3 scripts/ci_parts.py | tee -a "$GITHUB_OUTPUT"
+      - name: Draw the demo catalog
+        # Generated card pictures and a made-up collection, to see the design with artwork: no scans, nothing published.
+        # The names of all real eras and sets come from the public dataset at the catalog's own release (CC BY 4.0).
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow==13.0.0
+          mkdir -p "$RUNNER_TEMP/sets"
+          for f in eras.json sets/english.json sets/japanese.json; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/sets/$(basename "$f")" \
+              "https://raw.githubusercontent.com/cardcorpus/pokemon-card-dataset/2026-12-16/v1/$f"
+          done
+          "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
+          python3 scripts/make_big_catalog.py --demo /tmp/demo --out /tmp/big   # its pictures are a link to /tmp/demo
+          tar czf demo.tgz -C /tmp demo big
+      - uses: actions/upload-artifact@v7
+        with: {name: demo-catalog, path: demo.tgz, retention-days: 3, compression-level: 0}
 
-  install-test:
-    # Installs the app on an iOS simulator like a fresh device, launches it, then installs a catalog pack
-    # through the app's own Data status screen. Simulator only: real-iPhone signing is not covered.
-    runs-on: macos-15
-    timeout-minutes: 45
+  # The app is built once for each kind of test instead of once on every machine.
+  app:
+    needs: prepare
+    if: needs.prepare.outputs.usual != '[]'
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
-      - name: Pick simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID"
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee install-test.log
-      - name: Install and launch on a fresh simulator
-        run: |
-          UDID=${{ steps.sim.outputs.udid }}
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketArchive.app
-          xcrun simctl launch "$UDID" app.pocketarchive.ios
-          sleep 8
-          xcrun simctl spawn "$UDID" launchctl list | grep -q app.pocketarchive.ios || { echo "app not running after launch"; exit 1; }
-          mkdir -p install-shots && xcrun simctl io "$UDID" screenshot install-shots/00-fresh-launch.png
-          xcrun simctl terminate "$UDID" app.pocketarchive.ios
-      - name: Build a CI test pack and copy it into the app's Documents
-        run: |
-          # Fixture metadata relabelled as a production catalog so the real importer accepts it. CI-only, never published.
-          mkdir -p /tmp/cipack && cp PocketArchive/Resources/Fixture/catalog.sqlite /tmp/cipack/catalog.sqlite
-          sqlite3 /tmp/cipack/catalog.sqlite "UPDATE meta SET value='0' WHERE key='fixture'; UPDATE gates SET enabled=1 WHERE section='catalog';"
-          python3 pipeline/build_pack.py --root /tmp/cipack --catalog /tmp/cipack/catalog.sqlite --out /tmp/cipack/ci-test.papack
-          DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.pocketarchive.ios data)
-          mkdir -p "$DATA/Documents" && cp /tmp/cipack/ci-test.papack "$DATA/Documents/"
-          ls -l "$DATA/Documents"
-      - name: Install pack through the app (UI test, production mode)
-        run: |
-          set -o pipefail
-          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the UI test runner.
-          TEST_RUNNER_PACK_INSTALL_TEST=1 xcodebuild test-without-building -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build -resultBundlePath Install.xcresult \
-            -only-testing:PocketArchiveUITests/PackInstallTests 2>&1 | tee -a install-test.log
-          grep -q "Executed 1 test, with 0 failures" install-test.log || { echo "pack install test did not run and pass"; exit 1; }
-      - name: Collect
-        if: always()
-        run: |
-          [ -d Install.xcresult ] && xcrun xcresulttool export attachments --path Install.xcresult --output-path install-shots || true
-          (cd install-shots 2>/dev/null && zip -qr ../install-shots.zip .) || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: install-test
-          path: |
-            install-test.log
-            install-shots.zip
-
-  scanner-parity:
-    # The Swift scanner against the numpy reference (pipeline/scanner_ref.py) on the committed synthetic sample list.
-    # The scanner files are built on the runner from the pinned Hugging Face release, the photos from the public
-    # CardCorpus mirror (both checked by SHA-256). Neither is uploaded: only the log is kept.
-    runs-on: macos-15
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-for-tests
+        with: {name: app}
+  app-optimised:
+    # As it is on a phone: such code can behave differently. The other build can't show that.
+    needs: prepare
+    if: needs.prepare.outputs.optimised != '[]'
+    runs-on: macos-15-intel
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/scanner-cache
-          key: scanner-${{ hashFiles('pipeline/build_scanner.py', 'pipeline/scanner_baseline.json') }}
-      - name: Scanner files and evaluation photos (numpy reference run)
-        run: |
-          set -o pipefail
-          python -m pip install -q numpy==2.5.5 pillow==13.0.0
-          python -I pipeline/build_scanner.py --out "$RUNNER_TEMP/scanner" --cache "$RUNNER_TEMP/scanner-cache/hf" 2>&1 | tee scanner-parity.log
-          python -I pipeline/scanner_eval.py run --baseline pipeline/scanner_baseline.json --scanner "$RUNNER_TEMP/scanner" \
-            --cache "$RUNNER_TEMP/scanner-cache/pictures" --out "$RUNNER_TEMP/scanfix" --compare \
-            --device "GitHub macos-15 runner, numpy" 2>&1 | tee -a scanner-parity.log
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
-      - name: Pick simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-      - name: Swift scanner vs reference (simulator)
-        run: |
-          set -o pipefail
-          # TEST_RUNNER_* must be in the environment (not a build setting) to reach the test runner.
-          TEST_RUNNER_SCANNER_PACK="$RUNNER_TEMP/scanner" TEST_RUNNER_SCANNER_FIXTURES="$RUNNER_TEMP/scanfix" \
-            xcodebuild test -project PocketArchive.xcodeproj -scheme PocketArchive \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-            -only-testing:PocketArchiveTests/ScannerParityTests -only-testing:PocketArchiveTests/ScannerGeometryTests 2>&1 | tee -a scanner-parity.log
-          grep -q "testSwiftMatchesNumpyReference\]' passed" scanner-parity.log || { echo "parity test did not run and pass"; exit 1; }
-          grep "SCANNER_PARITY" scanner-parity.log | tail -1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: scanner-parity
-          path: scanner-parity.log
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-for-tests
+        with: {name: app-optimised, settings: SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule}
+
+  usual:
+    needs: [prepare, app]
+    name: ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      # GitHub drops a job that no Mac takes within 15 minutes, which happens on busy days when six are asked for at once.
+      max-parallel: 2
+      matrix:
+        part: ${{ fromJSON(needs.prepare.outputs.usual) }}
+    uses: ./.github/workflows/simulator-part.yml
+    with: {part: "${{ matrix.part }}", app: app}
+  optimised:
+    needs: [prepare, app-optimised]
+    name: ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # with the two above that is three Macs
+      matrix:
+        part: ${{ fromJSON(needs.prepare.outputs.optimised) }}
+    uses: ./.github/workflows/simulator-part.yml
+    with: {part: "${{ matrix.part }}", app: app-optimised}

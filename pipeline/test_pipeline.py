@@ -95,5 +95,70 @@ class PackFormatTests(unittest.TestCase):
             self.assertEqual(sorted(e['path'] for e in read_pack(out)['entries']), ['catalog.sqlite', 'marks/logo/m1.avif', 'marks/symbol/m1.avif'])
 
 
+class SplitPackTests(unittest.TestCase):
+    """--part-size: numbered parts that together hold the pack, what the previous pack lacks in the first of them."""
+
+    def test_parts_hold_every_file_once_and_the_catalog_names_them(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            pics = t / 'root' / 'pokemon_images_hf960' / 'images'; pics.mkdir(parents=True)
+            cat = t / 'catalog.sqlite'
+            db = sqlite3.connect(cat)
+            db.executescript("CREATE TABLE meta(key, value); INSERT INTO meta VALUES('fixture','0'); CREATE TABLE species(dex, artwork);"
+                             "CREATE TABLE images(image_id PRIMARY KEY, file, source, sha256, bytes); CREATE TABLE sets(id, sort); INSERT INTO sets VALUES('s',1);"
+                             "CREATE TABLE cards(id, set_id, sort); CREATE TABLE variants(card_id, image_id, image_exact, sort); INSERT INTO species VALUES(1, 'species/0001.png');")
+            art = t / 'root' / 'PokemonAssets' / 'PokemonArtwork' / 'shared' / '0001'; art.mkdir(parents=True)
+            (art / 'official.png').write_bytes(b'art' * 1000)
+            scanner = t / 'scanner'; (scanner / 'a.mlpackage' / 'Data').mkdir(parents=True)
+            for f in ('config.json', 'LICENSE-DINOv3.md', 'a.mlpackage/Data/weight.bin'):
+                (scanner / f).write_text(f)
+            for n in range(12):
+                data = bytes([n]) * 300_000
+                (pics / f'p{n}.avif').write_bytes(data)
+                db.execute('INSERT INTO images VALUES (?,?,?,?,?)', (f'p{n}', f'images/p{n}.avif', 'cardcorpus-hf-960', hashlib.sha256(data).hexdigest(), len(data)))
+                db.execute('INSERT INTO cards VALUES (?,?,?)', (f's/{n}', 's', n)); db.execute('INSERT INTO variants VALUES (?,?,1,0)', (f's/{n}', f'p{n}'))
+            db.commit(); db.close()
+            before = cat.read_bytes()
+            size = 1_000_000
+            build = [sys.executable, '-I', str(HERE / 'build_pack.py'), '--root', str(t / 'root'), '--catalog', str(cat), '--reserve', '0']
+            subprocess.run(build + ['--out', str(t / 'x.papack'), '--part-size', str(size), '--scanner', str(scanner)], check=True)
+            files = sorted(t.glob('x-*.papack'))
+            packs = [read_pack(f) for f in files]
+            self.assertEqual([f.name for f in files], [f'x-{n:02d}-of-{len(files):02d}.papack' for n in range(1, len(files) + 1)])
+            self.assertTrue(all(f.stat().st_size <= size for f in files))
+            self.assertEqual([(m['format'], m['part'], m['parts']) for m in packs], [(3, n, len(files)) for n in range(1, len(files) + 1)])
+            self.assertEqual(len({m['catalog_sha256'] for m in packs}), 1)
+            self.assertEqual(packs[0]['entries'][0]['path'], 'catalog.sqlite')
+            held = {e['path']: m['part'] for m in packs for e in m['entries']}
+            self.assertEqual(sum(len(m['entries']) for m in packs), 17); self.assertEqual(len(held), 17)
+            with open(files[0], 'rb') as f:   # the packed catalog says where every file is
+                f.seek(8); n = struct.unpack('<Q', f.read(8))[0]; f.seek(16 + n)
+                (t / 'packed.sqlite').write_bytes(f.read(packs[0]['entries'][0]['size']))
+            rows = sqlite3.connect(t / 'packed.sqlite').execute('SELECT file, part FROM images UNION SELECT file, part FROM pack_files').fetchall()
+            self.assertEqual(dict(rows), {k: v for k, v in held.items() if k != 'catalog.sqlite'})
+            self.assertIn('scanner/a.mlpackage/Data/weight.bin', held)
+
+            # The next pack: two pictures changed. They and nothing else of size go first; what the old pack has comes after.
+            db = sqlite3.connect(cat)
+            for n in (3, 10):
+                data = bytes([n + 100]) * 300_000
+                (pics / f'p{n}.avif').write_bytes(data)
+                db.execute('UPDATE images SET sha256=? WHERE image_id=?', (hashlib.sha256(data).hexdigest(), f'p{n}'))
+            db.commit(); db.close(); before = cat.read_bytes()
+            out = subprocess.run(build + ['--out', str(t / 'y.papack'), '--part-size', str(size), '--scanner', str(scanner), '--since', *map(str, files)],
+                                 check=True, capture_output=True, text=True).stdout
+            self.assertIn('needs parts 1 to 1\n', out)
+            first = [e['path'] for e in read_pack(sorted(t.glob('y-*.papack'))[0])['entries']]
+            self.assertEqual(first, ['catalog.sqlite', 'images/p3.avif', 'images/p10.avif'], 'nothing the app already has')
+            every = [e['path'] for f in sorted(t.glob('y-*.papack')) for e in read_pack(f)['entries']]
+            self.assertEqual(len(every), len(set(every)))
+            subprocess.run(build + ['--out', str(t / 'z.papack'), '--part-size', str(size), '--scanner', str(scanner), '--only-new', '--since', *map(str, files)],
+                           check=True, capture_output=True)
+            update = sorted(t.glob('z-*.papack'))
+            self.assertEqual([f.name for f in update], [f.name.replace('y-', 'z-') for f in sorted(t.glob('y-*.papack'))[:1]])
+            self.assertEqual([e['path'] for e in read_pack(update[0])['entries']], first)
+            self.assertEqual(cat.read_bytes(), before, 'the source catalog is left alone')
+
+
 if __name__ == '__main__':
     unittest.main()

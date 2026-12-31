@@ -2,7 +2,7 @@
 """Fetch EN/JA set logos and set symbols (single pictures, as the CardCorpus guide asks) into
 pokemon_set_marks/{logo,symbol}/<picture id>.avif. Resumable; verifies each file is AVIF.
 
-    python -I pipeline/fetch_set_marks.py --root "<Pocket Archiveq>"
+    python -I pipeline/fetch_set_marks.py --root "<your data>"
 """
 import argparse, csv, json, pathlib, sys, time, urllib.request
 
@@ -16,7 +16,7 @@ def main():
     want = []
     for cat in ('english', 'japanese'):
         for s in json.loads((cache / 'sets' / f'{cat}.json').read_bytes())['sets']:
-            for kind, w in (('logo', 480), ('symbol', 240)):
+            for kind, w in (('logo', 960), ('symbol', 480)):
                 if s.get(kind):
                     want.append((kind, w, s[kind], s['id']))
     log = (out / 'fetch.csv'); out.mkdir(exist_ok=True)
