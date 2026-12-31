@@ -45,7 +45,7 @@ final class PageTopTests: DemoCase {
         staysAtTop(one, "Pikachu", one.buttons["Have"].firstMatch, [("have", { self.tap(one, "Have") }), ("need", { self.tap(one, "Need") }), ("all", { self.tap(one, "All") })])
 
         tab(one, "pokedex")
-        staysAtTop(one, "Pokédex", one.buttons["All regions"].firstMatch, [("Johto", { self.tap(one, "Johto") }), ("all", { self.tap(one, "All regions") })])
+        staysAtTop(one, "Species", one.buttons["All regions"].firstMatch, [("Johto", { self.tap(one, "Johto") }), ("all", { self.tap(one, "All regions") })])
     }
 
     // MARK: Coming back
@@ -125,7 +125,7 @@ final class PageTopTests: DemoCase {
 
     func testComingBackToPlaces() {
         let app = launch()
-        tab(app, "pokedex"); comesBack(app, "Pokédex", "species-", tab: "pokedex", swipes: 5)
+        tab(app, "pokedex"); comesBack(app, "Species", "species-", tab: "pokedex", swipes: 5)
         tab(app, "artists"); comesBack(app, "Artists", "artist-", tab: "artists", swipes: 4)
         tab(app, "explore"); seek(app, app.buttons["all-sets"]).tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'All '")).firstMatch.waitForExistence(timeout: 8)); settle()
         comesBack(app, "All sets", "set-", tab: "explore", swipes: 5)

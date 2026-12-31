@@ -57,8 +57,8 @@ import UIKit
             await scroll("Most common finish")
         }
 
-        await step("Pokédex") { self.model.selectedTab = .pokedex }
-        await scroll("Pokédex")
+        await step("Species") { self.model.selectedTab = .pokedex }
+        await scroll("Species")
         await page("Pokémon with the most cards", .pokedex) { self.model.open(.species(c.numbers("SELECT dex FROM card_species GROUP BY dex ORDER BY COUNT(*) DESC LIMIT 1").first ?? 25)) }
         await scroll("Pokémon with the most cards")
         await step("Artists") { self.model.selectedTab = .artists }

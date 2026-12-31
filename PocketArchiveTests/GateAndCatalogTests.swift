@@ -22,7 +22,7 @@ final class GateTests: XCTestCase {
     func testBottomBarWithAFullCatalog() {
         let g = FeatureGates(catalogGates: ["catalog", "pokedex", "artists"].map { gate($0, true) })
         XCTAssertEqual(AppTab.visible(g), [.explore, .pokedex, .artists, .binders, .profile])
-        XCTAssertEqual(AppTab.visible(g).map(\.title), ["Home", "Pokédex", "Artists", "Portfolios", "Profile"])
+        XCTAssertEqual(AppTab.visible(g).map(\.title), ["Home", "Species", "Artists", "Portfolios", "Profile"])
     }
 
     func testClosedScannerAndArtistsRemoveEntryPoints() {
@@ -106,7 +106,7 @@ final class FixtureCatalogTests: XCTestCase {
         for scope in LanguageScope.allCases {
             let all = store.masterSets(owned: owned, scope: scope)
             XCTAssertFalse(all.isEmpty)
-            XCTAssertEqual(all.map(\.id), all.map(\.id).sorted(), "in the order of the Pokédex")
+            XCTAssertEqual(all.map(\.id), all.map(\.id).sorted(), "in the order of their numbers")
             for s in all {
                 let cards = Set(store.cards(species: s.id, scope: scope).map(\.id))
                 XCTAssertEqual(s.total, cards.count, s.species.nameEN); XCTAssertEqual(s.have, cards.intersection(owned).count, s.species.nameEN)

@@ -382,7 +382,7 @@ struct CardFacts: View {
         if !species.isEmpty || !artists.isEmpty {
             RowPanel {
                 ForEach(species) { s in
-                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "\(s.nameEN) in the Pokédex", detail: "Its evolutions and all its cards", symbol: s.energy.symbol) }.buttonStyle(.plain)
+                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "More of \(s.nameEN)", detail: "Its evolutions and all its cards", symbol: s.energy.symbol) }.buttonStyle(.plain)
                     if s != species.last || !artists.isEmpty { RowDivider() }
                 }
                 ForEach(artists) { a in

@@ -173,7 +173,7 @@ struct DataStatusView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Image(systemName: open ? "checkmark.circle.fill" : "minus.circle").foregroundStyle(open ? theme.gold : Color.primary.opacity(0.3))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(g.section.replacingOccurrences(of: "_", with: " ").capitalized.replacingOccurrences(of: "Pokedex", with: "Pokédex")).font(.body.weight(.medium))
+                            Text(g.section.replacingOccurrences(of: "_", with: " ").capitalized.replacingOccurrences(of: "Pokedex", with: "Species")).font(.body.weight(.medium))
                             Text(g.reason).font(.footnote).foregroundStyle(.quiet)
                         }
                         Spacer(minLength: 0)

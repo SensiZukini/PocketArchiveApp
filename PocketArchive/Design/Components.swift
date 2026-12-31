@@ -638,6 +638,15 @@ struct Note: View {
     var body: some View { Text(text).font(.footnote).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
 }
 
+/// What the app is and whom it doesn't belong to. The owner's exact words: at the foot of the five main pages, in Settings and in About.
+struct FanNotice: View {
+    static let text = "Pocket Archive is an unofficial, fan-made collection tracker and is not produced, endorsed, supported, or affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company International. All card names, characters, and imagery are trademarks and copyrights of their respective owners."
+    var body: some View {
+        Text(Self.text).font(.caption).foregroundStyle(.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity).padding(.horizontal, 8).padding(.top, 4).accessibilityIdentifier("fan-notice")
+    }
+}
+
 /// Long text shows its first lines and opens on tap.
 struct ExpandableText: View {
     let text: String

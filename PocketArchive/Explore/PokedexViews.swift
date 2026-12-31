@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-// MARK: Pokédex
+// MARK: Species
 
 struct PokedexTab: View {
     @Environment(AppModel.self) private var model
@@ -51,13 +51,14 @@ struct PokedexView: View {
                     .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
             }
             if shown.isEmpty {
-                EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
+                EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of them.", action: "Clear filters") {
                     query = ""; region = 0; type = nil; collectedOnly = false
                 }
             }
+            FanNotice()
         }
         .searchable(text: $query, prompt: "Name, 名前 or number")
-        .navigationTitle("Pokédex").navigationBarTitleDisplayMode(.large)
+        .navigationTitle("Species").navigationBarTitleDisplayMode(.large)
         .toolbar {
             Menu {
                 Toggle("Only collected", systemImage: "checkmark.seal", isOn: $collectedOnly)
@@ -521,7 +522,7 @@ struct AboutView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         PageColumn(spacing: 26) {
-            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is free and has no ads. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast, nor by CardCorpus or any marketplace. Pokémon and the names of cards and Pokémon are trademarks of their owners and are used here only to say which card is meant."])
+            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is free and has no ads.", FanNotice.text, "Neither Wizards of the Coast nor CardCorpus nor any marketplace makes or supports this app. Names of cards and Pokémon are used here only to say which card is meant."])
             block("Sources and credits", [
                 "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
                 "Card pictures: CardCorpus image mirror (img.cardcorpus.com) and its Hugging Face picture dataset. Those your pack doesn't have are loaded one by one while you browse, if you allowed that; the mirror then sees which picture is asked for and your internet address. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",

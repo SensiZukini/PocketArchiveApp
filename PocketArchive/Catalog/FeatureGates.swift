@@ -40,17 +40,18 @@ struct FeatureGates: Equatable {
 
 /// Every navigation entry point is derived here, so tests can prove closed gates remove them.
 enum AppTab: String, CaseIterable, Identifiable {
+    /// `pokedex` is what packs and links call the list of species. On screen it is "Species", with a sign of the system's own.
     case explore, pokedex, artists, binders, profile
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .explore: "Home"; case .pokedex: "Pokédex"; case .artists: "Artists"
+        case .explore: "Home"; case .pokedex: "Species"; case .artists: "Artists"
         case .binders: "Portfolios"; case .profile: "Profile"
         }
     }
     var symbol: String {
         switch self {
-        case .explore: "house"; case .pokedex: "circle.circle"; case .artists: "paintbrush.pointed"
+        case .explore: "house"; case .pokedex: "pawprint"; case .artists: "paintbrush.pointed"
         case .binders: "square.stack"; case .profile: "person.crop.circle"
         }
     }

@@ -101,11 +101,7 @@ struct BottomBar: View {
                     if on { model.popToRoot(tab) } else { withAnimation(.snappy(duration: 0.26)) { model.selectedTab = tab } }
                 } label: {
                     VStack(spacing: 3) {
-                        Group {
-                            if tab == .pokedex { BallGlyph(filled: on).frame(width: 21, height: 21) }
-                            else { Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none) }
-                        }
-                        .frame(height: 23)
+                        Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none).frame(height: 23)
                         Text(tab.title).font(.system(size: 10.5, weight: on ? .bold : .medium)).fits(downTo: 0.8)
                     }
                     .foregroundStyle(on ? theme.accent : Color.primary.opacity(0.55))
@@ -128,29 +124,6 @@ struct BottomBar: View {
         }
         .padding(.horizontal, 14).padding(.bottom, 4)
         .sensoryFeedback(.selection, trigger: model.selectedTab)
-    }
-}
-
-/// The Pokédex tab's ball: a ring, a belt and a button, drawn to the weight of the SF Symbols beside it.
-struct BallGlyph: View {
-    var filled = false
-    var body: some View {
-        Canvas { ctx, size in
-            let line: CGFloat = 1.9
-            let c = CGPoint(x: size.width / 2, y: size.height / 2), r = (min(size.width, size.height) - line) / 2, b = r * 0.32
-            func circle(_ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
-            if filled {
-                var top = Path()
-                top.addArc(center: c, radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-                top.closeSubpath()
-                ctx.fill(top.subtracting(circle(b + line * 1.1)), with: .foreground)
-            }
-            var belt = Path()
-            belt.move(to: CGPoint(x: c.x - r, y: c.y)); belt.addLine(to: CGPoint(x: c.x - b, y: c.y))
-            belt.move(to: CGPoint(x: c.x + b, y: c.y)); belt.addLine(to: CGPoint(x: c.x + r, y: c.y))
-            for p in [circle(r), belt, circle(b)] { ctx.stroke(p, with: .foreground, lineWidth: line) }
-        }
-        .accessibilityHidden(true)
     }
 }
 

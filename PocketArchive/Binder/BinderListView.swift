@@ -151,7 +151,7 @@ struct NewBinderSheet: View {
                     }
                     if template != .blank && template != .wishlist {
                         RowPanel { subject }
-                        if template == .masterSet { Note("Want all of them? Pokédex → Master sets counts every Pokémon for you.") }
+                        if template == .masterSet { Note("Want all of them? Species → Master sets counts every Pokémon for you.") }
                         Note(template == .portfolio && mine.isEmpty ? "There are no cards in it yet. The binder starts empty." : needsSubject ? "Choose one to fill the binder. Without it, the binder starts empty." : "\(plural(previewCount, "pocket")) will be filled.")
                     }
                 }

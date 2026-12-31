@@ -18,13 +18,11 @@ enum Paper: String, CaseIterable, Identifiable {
     func size(landscape: Bool) -> CGSize { landscape ? CGSize(width: sizeMM.h, height: sizeMM.w) : CGSize(width: sizeMM.w, height: sizeMM.h) }
 }
 
+/// Both are words alone. Card pictures aren't printed.
 enum PrintStyle: String, CaseIterable, Identifiable {
-    case color, fadedMissing, grayscale, textOnly, checklist
+    case inserts, checklist
     var id: String { rawValue }
-    var title: String {
-        switch self { case .color: "Color"; case .fadedMissing: "Faded missing"; case .grayscale: "Grayscale"; case .textOnly: "Text only"; case .checklist: "Checklist" }
-    }
-    var hasPictures: Bool { self != .textOnly && self != .checklist }
+    var title: String { switch self { case .inserts: "Inserts"; case .checklist: "Checklist" } }
 }
 
 enum PrintSelection: String, CaseIterable, Identifiable {

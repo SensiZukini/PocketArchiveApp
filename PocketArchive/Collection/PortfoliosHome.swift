@@ -44,6 +44,7 @@ struct PortfoliosHome: View {
                 if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
                 BinderShelf(creating: $creating, drafts: $drafts)
             }
+            FanNotice()
         }
         .navigationTitle("Portfolios").navigationBarTitleDisplayMode(.large)
         .toolbar {

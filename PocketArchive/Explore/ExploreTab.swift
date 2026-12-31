@@ -52,6 +52,7 @@ struct ExploreHome: View {
                     CatalogMissingCard()
                 }
                 CollectorTools(entries: entries.filter { [.printingExplorer, .finishGuide, .cardShow, .museum, .about].contains($0) })
+                FanNotice()
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28).pageWide()
         }

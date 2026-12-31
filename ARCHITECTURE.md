@@ -89,7 +89,7 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
 - `Import/` a collection exported from Collectr: `CollectrFile` reads the file, `CollectrMatcher` finds each row's card and `CollectrVersion` its version
   (both say so when they can't be certain), `CollectrPlan` works out what isn't here yet and saves it, `CollectrView` shows it all first.
-- `Explore/` (Home; the Pokédex; `MasterSetsView`, every
+- `Explore/` (Home; the species; `MasterSetsView`, every
   Pokémon's cards counted in SQL without a binder for each), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
 - `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
 - The Portfolios tab (`PortfoliosHome`; its tab is still called `binders` in the code) holds all your cards, your portfolios and the binders. `CollectionHome`

@@ -115,8 +115,7 @@ struct FoilSwatch: View {
                 for x in stride(from: r.minX + (row % 2 == 0 ? u * 0.6 : u * 2.1), to: r.maxX, by: step) {
                     let b = CGRect(x: x, y: y, width: u * 1.7, height: u * 1.7)
                     if p == .balls {
-                        ctx.stroke(Path(ellipseIn: b), with: white, lineWidth: max(0.5, u * 0.2))
-                        ctx.fill(Path(CGRect(x: b.minX, y: b.midY - u * 0.1, width: b.width, height: u * 0.2)), with: white)
+                        ctx.stroke(Path(ellipseIn: b), with: white, lineWidth: max(0.5, u * 0.2))   // plain rings: no one's sign
                     } else {
                         ctx.draw(ctx.resolve(Text(Image(systemName: p == .stars ? "star.fill" : "bolt.fill")).font(.system(size: u * 1.7)).foregroundStyle(.white.opacity(0.8))), in: b)
                     }

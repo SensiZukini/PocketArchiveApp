@@ -33,7 +33,7 @@ extension CatalogStore {
         }
         return out
     }
-    /// The master set of every Pokémon that has a card, in the order of the Pokédex.
+    /// The master set of every Pokémon that has a card, in the order of their numbers.
     func masterSets(owned: Set<String>, scope: LanguageScope) -> [SpeciesProgress] {
         let all = cardsBySpecies(scope: scope), have = cardsBySpecies(owned: owned, scope: scope)
         return allSpecies().compactMap { s in all[s.dex].map { SpeciesProgress(species: s, have: have[s.dex] ?? 0, total: $0) } }

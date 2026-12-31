@@ -19,7 +19,7 @@ final class ScreenshotTour: TourCase {
         shot(app, "01-home")
 
         tab(app, "pokedex")
-        XCTAssertTrue(app.navigationBars["Pokédex"].waitForExistence(timeout: 5)); settle()
+        XCTAssertTrue(app.navigationBars["Species"].waitForExistence(timeout: 5)); settle()
         shot(app, "04-pokedex")
         app.buttons["species-1"].tap()
         XCTAssertTrue(contains(app, "Bulbasaur").waitForExistence(timeout: 5)); settle(); shot(app, "04b-pokedex-species")
@@ -303,7 +303,7 @@ final class ScreenshotTour: TourCase {
     }
 
     func testAboutAndDataStatus() {
-        var app = launch(["-openRoute", "about"]); XCTAssertTrue(contains(app, "not produced, endorsed or supported").waitForExistence(timeout: 10)); shot(app, "80-about"); app.terminate()
+        var app = launch(["-openRoute", "about"]); XCTAssertTrue(contains(app, "is not produced, endorsed, supported, or affiliated with Nintendo").waitForExistence(timeout: 10)); shot(app, "80-about"); app.terminate()
         app = launch(["-openRoute", "dataStatus"]); shot(app, "81-data-status"); app.terminate()
         app = launch(["-openRoute", "imageHealth"]); shot(app, "82-image-health")
     }

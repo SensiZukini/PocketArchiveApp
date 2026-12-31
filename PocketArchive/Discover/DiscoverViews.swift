@@ -76,6 +76,7 @@ struct ArtistDirectoryView: View {
                 }
             }
             if loaded && shown.isEmpty { EmptyStateView(symbol: "paintbrush.pointed.fill", title: "No illustrator found", message: "Try part of the name, or another language.") }
+            FanNotice()
         }
         .searchable(text: $query, prompt: "Illustrator name")
         .navigationTitle("Artists").navigationBarTitleDisplayMode(.large)

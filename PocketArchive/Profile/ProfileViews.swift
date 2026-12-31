@@ -37,6 +37,7 @@ struct ProfileHome: View {
                     NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: figures, symbol: "chart.bar.fill") }.buttonStyle(.plain).accessibilityIdentifier("open-statistics")
                 }
             }
+            FanNotice()
         }
         .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -279,7 +280,7 @@ struct SettingsView: View {
             }
             group("Card size") {
                 SegmentBar(selection: $density, segments: Density.allCases.map { Segment(value: $0.rawValue, title: $0.title) })
-                RowPanel { toggle("Fade missing Pokémon", "In the Pokédex, until you own a card of them.", $ghostMissing) }
+                RowPanel { toggle("Fade missing Pokémon", "In the list of species, until you own a card of them.", $ghostMissing) }
             }
             group("Defaults") {
                 RowPanel {
@@ -311,6 +312,7 @@ struct SettingsView: View {
                 }
                 Note("What you record is kept on this iPhone, unless you put a backup somewhere else yourself. No accounts.")
             }
+            FanNotice()
         }
         .sensoryFeedback(.selection, trigger: palette)
         .confirmationDialog("Remove all \(cardCount(owned.count))?", isPresented: $emptying, titleVisibility: .visible) {

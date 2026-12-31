@@ -7,7 +7,7 @@ final class AuditTests: DemoCase {
     private static let places: [(name: String, way: [String])] = [
         ("Home", []), ("Eras", ["-openRoute", "page:eras"]), ("Set", ["-openSet", "english/scarlet-violet-151"]), ("Card", ["-openCard", "english/scarlet-violet-151/199"]),
         ("Old card", ["-openCard", "english/base-set/4"]), ("Search", ["-openRoute", "search"]), ("Scenes and colors", ["-openRoute", "page:artwork"]), ("Blind gallery", ["-openRoute", "blind:"]),
-        ("Pokédex", ["-openRoute", "species:25"]), ("Artists", ["-openRoute", "page:artists"]), ("Collection", ["-openRoute", "collection"]), ("Lists", ["-openRoute", "lists"]),
+        ("Species", ["-openRoute", "species:25"]), ("Artists", ["-openRoute", "page:artists"]), ("Collection", ["-openRoute", "collection"]), ("Lists", ["-openRoute", "lists"]),
         ("Wishlist", ["-openRoute", "wishlist"]), ("Portfolios", ["-openRoute", "binders"]), ("Connecting cards", ["-openRoute", "page:connecting"]), ("Panorama", ["-openRoute", "connecting:D1"]), ("Museum", ["-openRoute", "page:museum"]), ("Data status", ["-openRoute", "dataStatus"]), ("Card pictures", ["-openRoute", "settings:pictures"]), ("Privacy and data", ["-openRoute", "settings:privacy"]), ("Licenses", ["-openRoute", "settings:licenses"]),
         ("May it load", ["-demoAsk"]), ("Import", ["-demoImport", DemoCase.export])]
 
