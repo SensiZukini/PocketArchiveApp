@@ -128,7 +128,7 @@ final class ArtworkFlowTests: DemoCase {
         XCTAssertTrue(count.waitForExistence(timeout: 10)); shot(app, "s01-overview", wait: 1.2); pages(app, "s02-overview", 2)
         for _ in 0..<4 { app.swipeDown(velocity: 3000) }
         tap(app, "connecting-panorama"); XCTAssertTrue(app.navigationBars["Panoramas and pairs"].waitForExistence(timeout: 8)); shot(app, "s03-panoramas", wait: 1); back(app)
-        let field = searchField(app); field.tap(); dismissKeyboardTip(app); field.typeText("demo story\n")
+        let field = searchField(app); startTyping(app, in: field); dismissKeyboardTip(app); field.typeText("demo story\n")
         let story = app.buttons["connection-D5"].firstMatch
         XCTAssertTrue(story.waitForExistence(timeout: 8)); shot(app, "s04-found", wait: 0.8); story.tap()
         XCTAssertTrue(app.navigationBars["Demo story"].waitForExistence(timeout: 8) || contains(app, "Demo story").exists); pages(app, "s05-story", 1)

@@ -18,7 +18,7 @@ final class DemoTour: DemoCase {
         app.buttons["explore-search"].tap(); shot(app, "a08-search", wait: 0.9)
         let field = app.searchFields.firstMatch
         if field.waitForExistence(timeout: 5) {
-            field.tap(); field.typeText("char")
+            startTyping(app, in: field); field.typeText("char")
             dismissKeyboardTip(app)
             shot(app, "a09-search-results", wait: 0.9)
             func search(_ text: String) { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24) + text) }
@@ -126,7 +126,7 @@ final class DemoTour: DemoCase {
         seek(app, app.buttons["copy-row"]).tap(); XCTAssertTrue(copy.waitForExistence(timeout: 8))
         choose("copy-condition", "Moderately played"); choose("copy-version", "Not chosen"); shot(app, "g01-copy", wait: 0.6)
         let price = any(app, "copy-price")
-        seek(app, price).tap(); dismissKeyboardTip(app); price.typeText("12"); shot(app, "g02-price", wait: 0.6)
+        startTyping(app, in: seek(app, price)); dismissKeyboardTip(app); price.typeText("12"); shot(app, "g02-price", wait: 0.6)
         back(app)   // straight from the keyboard: what was typed counts
 
         openCollection(app); shot(app, "g03-something-to-do", wait: 0.9)
@@ -153,14 +153,14 @@ final class DemoTour: DemoCase {
         trades.tap(); XCTAssertTrue(wait { trades.isSelected && trades.label != before }, "one card more: \(trades.label), \(before)"); shot(app, "g10-lists", wait: 0.6)
         tap(app, "New list with this card")
         let name = app.alerts.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); dismissKeyboardTip(app); name.typeText("Dragons"); app.alerts.buttons["Create"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); startTyping(app, in: name); dismissKeyboardTip(app); name.typeText("Dragons"); app.alerts.buttons["Create"].tap()
         XCTAssertTrue(list("Dragons").waitForExistence(timeout: 5)); XCTAssertTrue(list("Dragons").isSelected); shot(app, "g11-new-list", wait: 0.6); tap(app, "Done"); settle()
         press(app.buttons["More"].firstMatch); press(app.buttons["Report wrong image"].firstMatch)
         XCTAssertTrue(app.navigationBars["Report wrong image"].waitForExistence(timeout: 8)); settle(); press(contains(app, "Wrong set or number")); shot(app, "g12-report", wait: 0.6); tap(app, "Save"); settle()
 
         tab(app, "profile"); tap(app, "Edit profile"); XCTAssertTrue(app.navigationBars["Edit profile"].waitForExistence(timeout: 8)); shot(app, "g13-edit-profile", wait: 0.6)
         let me = app.textFields["profile-name"]
-        me.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap(); dismissKeyboardTip(app); me.typeText("son"); back(app)
+        me.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap(); XCTAssertTrue(awaitKeyboard(app)); dismissKeyboardTip(app); me.typeText("son"); back(app)
         XCTAssertTrue(contains(app, "Robinson").waitForExistence(timeout: 5), "the new name is on the profile")
         tap(app, "open-settings"); seek(app, app.buttons["open-image-review"]).tap()
         XCTAssertTrue(contains(app, "Wrong set or number").waitForExistence(timeout: 8)); shot(app, "g14-image-review", wait: 0.6)
@@ -179,7 +179,7 @@ final class DemoTour: DemoCase {
         for _ in 0..<3 { app.swipeDown(velocity: 2500) }
         tap(app, "Releases")
         let field = app.textFields["Find a release"], found = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'release-'"))
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); shot(app, "g21-releases", wait: 0.6); field.tap(); dismissKeyboardTip(app); field.typeText("tin mini\n")
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); shot(app, "g21-releases", wait: 0.6); startTyping(app, in: field); dismissKeyboardTip(app); field.typeText("tin mini\n")
         XCTAssertTrue(wait { found.count == 2 }, "both boxes with these words in their name: \(found.count)"); shot(app, "g22-found", wait: 0.6)
         found.firstMatch.tap(); XCTAssertTrue(contains(app, "4 cards from 2023").waitForExistence(timeout: 8), "it says from when its cards are"); shot(app, "g23-release", wait: 0.6)
         tab(app, "explore"); settle()
@@ -209,7 +209,7 @@ final class DemoTour: DemoCase {
         app = launch()
         openCollection(app)
         let find = app.searchFields.firstMatch
-        XCTAssertTrue(find.waitForExistence(timeout: 5)); find.tap(); find.typeText("eevee")
+        XCTAssertTrue(find.waitForExistence(timeout: 5)); startTyping(app, in: find); find.typeText("eevee")
         dismissKeyboardTip(app)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Matches'")).firstMatch.waitForExistence(timeout: 5), "matches show right under the search field")
         shot(app, "e04b-collection-search", wait: 0.9)

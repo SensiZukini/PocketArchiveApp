@@ -30,7 +30,7 @@ final class OwnTouchTests: DemoCase {
         let copy = app.buttons.matching(identifier: "copy-row").firstMatch
         seek(app, copy).tap()
         let line = any(app, "copy-memory")
-        seek(app, line).tap(); dismissKeyboardTip(app); line.typeText("Traded at the market"); shot(app, "o10-memory", wait: 0.6)
+        startTyping(app, in: seek(app, line)); dismissKeyboardTip(app); line.typeText("Traded at the market"); shot(app, "o10-memory", wait: 0.6)
         back(app)
         let note = any(app, "memory-note")
         XCTAssertTrue(wait { note.exists }, "it's on the card's page"); XCTAssertTrue(note.label.contains("Traded at the market"), note.label); shot(app, "o11-note", wait: 0.8)

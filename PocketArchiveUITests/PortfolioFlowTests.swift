@@ -27,7 +27,7 @@ final class PortfolioFlowTests: DemoCase {
     private func make(_ app: XCUIApplication, _ name: String) {
         menu(app, "New portfolio")
         let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); dismissKeyboardTip(app); field.typeText(name); shot(app, "u02-naming", wait: 0.6); app.alerts.buttons["Create"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); XCTAssertTrue(awaitKeyboard(app)); dismissKeyboardTip(app); field.typeText(name); shot(app, "u02-naming", wait: 0.6); app.alerts.buttons["Create"].tap()
         XCTAssertTrue(chip(app, name).waitForExistence(timeout: 8), "\(name) is there"); XCTAssertTrue(wait { self.chip(app, name).isSelected }, "and is shown")
     }
 
@@ -74,7 +74,7 @@ final class PortfolioFlowTests: DemoCase {
         undo.tap(); XCTAssertTrue(wait { self.number(self.figure(app, one)) == vintage }, "taken back")
 
         menu(app, "Rename portfolio"); let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); dismissKeyboardTip(app); field.typeText(" cards"); app.alerts.buttons["Save"].tap(); XCTAssertTrue(chip(app, "Vintage cards").waitForExistence(timeout: 8))
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); XCTAssertTrue(awaitKeyboard(app)); dismissKeyboardTip(app); field.typeText(" cards"); app.alerts.buttons["Save"].tap(); XCTAssertTrue(chip(app, "Vintage cards").waitForExistence(timeout: 8))
         menu(app, "Delete portfolio"); shot(app, "u14-delete", wait: 0.6); pick(app, "Delete it, keep the cards")
         let asked = Date()   // a slow Mac without a graphics chip once took nine seconds; how long an optimised app takes is in the walk's log
         XCTAssertTrue(wait(30) { !self.chip(app, "Vintage cards").exists }, "it is gone from the bar"); print("PORTFOLIO gone after \(Int(Date().timeIntervalSince(asked))) s"); XCTAssertTrue(wait { self.number(self.figure(app, "your collection")) == all }, "its cards are still in the collection"); shot(app, "u15-deleted", wait: 0.6)

@@ -8,7 +8,7 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["pick-done"].waitForExistence(timeout: 8), "the picker opens")
         let field = app.textFields["Name, set or number"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText(name); dismissKeyboardTip(app); field.typeText("\n")
+        startTyping(app, in: field); field.typeText(name); dismissKeyboardTip(app); field.typeText("\n")
         XCTAssertTrue(found(app).firstMatch.waitForExistence(timeout: 8), "\(name) is found"); settle()   // the answer to the whole word, not to its beginning
     }
     private func openLists(_ app: XCUIApplication) { tab(app, "profile"); tap(app, "open-lists"); XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: 8)); settle() }
@@ -20,7 +20,7 @@ final class ListFlowTests: DemoCase {
         openLists(app)
         tap(app, "create-list")
         let name = app.textFields["Trades, favorites, …"]
-        XCTAssertTrue(name.waitForExistence(timeout: 8)); name.tap(); name.typeText("Sunday trades"); dismissKeyboardTip(app)
+        XCTAssertTrue(name.waitForExistence(timeout: 8)); startTyping(app, in: name); name.typeText("Sunday trades"); dismissKeyboardTip(app)
         tap(app, "Create")
         XCTAssertTrue(app.buttons["list-menu"].waitForExistence(timeout: 8), "a new list opens"); shot(app, "s01-new-list", wait: 0.8)
 
@@ -68,7 +68,7 @@ final class ListFlowTests: DemoCase {
         let dragged = order()
         press(app.buttons["list-sort"]); shot(app, "s06-sort", wait: 0.6); press(app.buttons["The other way round"])
         XCTAssertTrue(wait { order() == dragged.reversed() }, "\(order())")
-        let title = app.textFields["list-name"]; title.tap(); title.typeText(" 2")
+        let title = app.textFields["list-name"]; startTyping(app, in: title); title.typeText(" 2")
         tap(app, "list-save"); XCTAssertTrue(wait { onPage() == dragged.reversed() }, "the page follows: \(onPage())")
         XCTAssertTrue(contains(app, "Sunday trades 2").exists, "so does its name")
 
@@ -126,7 +126,7 @@ final class ListFlowTests: DemoCase {
         // The most one would pay counts as it is typed, even when one leaves straight from the keyboard.
         seek(app, row.firstMatch).tap()
         let limit = app.textFields["wish-price"]
-        seek(app, limit).tap(); dismissKeyboardTip(app); limit.typeText("25"); shot(app, "t08-top-price", wait: 0.6); back(app)
+        startTyping(app, in: seek(app, limit)); dismissKeyboardTip(app); limit.typeText("25"); shot(app, "t08-top-price", wait: 0.6); back(app)
         XCTAssertTrue(wait { row.firstMatch.label.contains("$25") }, "the top price is on its row: \(row.firstMatch.label)")
 
         // A wish taken back on its own page.

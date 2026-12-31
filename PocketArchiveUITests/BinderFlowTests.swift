@@ -63,7 +63,7 @@ final class BinderFlowTests: DemoCase {
         func find() {
             tap(app, "Find a card")
             let field = app.textFields["Name, set or number"]
-            XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); dismissKeyboardTip(app); field.typeText("eevee\n")
+            XCTAssertTrue(field.waitForExistence(timeout: 8)); startTyping(app, in: field); dismissKeyboardTip(app); field.typeText("eevee\n")
             settle(); tap(app, "pick-english/legendary-treasures/rc14")
         }
         find(); XCTAssertTrue(app.alerts["Every pocket is taken"].waitForExistence(timeout: 8)); app.alerts.buttons["OK"].tap(); settle()

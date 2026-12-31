@@ -36,7 +36,7 @@ final class ScreenshotTour: TourCase {
         search.tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("Charizard")
+        startTyping(app, in: field); field.typeText("Charizard")
         sleep(1)
         shot(app, "06-search")
         // The keyboard covers the tab bar while you type; Search puts it away, as it would for a person.
@@ -103,7 +103,7 @@ final class ScreenshotTour: TourCase {
         tab(app, "artists")
         XCTAssertTrue(app.navigationBars["Artists"].waitForExistence(timeout: 5)); settle(); shot(app, "71b-artists-tab")
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Sugimori")
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); startTyping(app, in: field); field.typeText("Sugimori")
         dismissKeyboardTip(app)
         let artist = app.buttons["artist-ken-sugimori"]
         XCTAssertTrue(artist.waitForExistence(timeout: 5)); artist.tap()

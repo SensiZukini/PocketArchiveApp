@@ -76,6 +76,16 @@ class TourCase: XCTestCase {
         return true
     }
 
+    /// Whether a keyboard writes somewhere. A slow Mac can take over half a minute to bring up the first one of a freshly started
+    /// simulator, while the cursor is blinking already.
+    func awaitKeyboard(_ app: XCUIApplication, _ seconds: TimeInterval = 60) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.waitForExistence(timeout: seconds)
+    }
+    func startTyping(_ app: XCUIApplication, in field: XCUIElement) {
+        field.tap(); if awaitKeyboard(app) { return }
+        field.tap(); XCTAssertTrue(awaitKeyboard(app), "the keyboard writes in \(field)")
+    }
+
     /// The simulator's own first-keyboard tip.
     func dismissKeyboardTip(_ app: XCUIApplication) { let tip = app.buttons["Continue"]; if tip.waitForExistence(timeout: 2) { tip.tap() } }
 
