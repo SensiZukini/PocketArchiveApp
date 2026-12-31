@@ -23,13 +23,13 @@
     "pipeline/scene_words.npz": "c36bc44258a9ce98d71d94106909a1fb0ccd631135151502400584713eeb965d",
     "docs/audit/summary.json": "a7e59597546ff4678020a4312a8812dc3832fb760db228fcdba3a625623c20f7",
     "docs/images/artwork.webp": "849bc5a7d7b023586f24438bcfaaaac2cb69568f1fb830631eada9c8240c3a7e",
-    "docs/images/collection.webp": "23b1618f66971b60cafe568755b404784b9ac47234757aa68b6911997f16a17c",
-    "docs/images/composer.webp": "08d72bc6d04f520b5247c8c9a7de62fbdc33aaa31f8f4cde15562de91167b7bc",
-    "docs/images/hero.webp": "e2b343a6756a64dcb5f56ca3bb7517ff1555fbcd35fe34efd47eeeb3523b8b24",
-    "docs/images/pokedex.webp": "b369e85a252e1731d4934a7adba97399e117b48123d0dd1866d75b7bb42d7a86",
-    "docs/images/scan.webp": "231f14106089bcc659a6350e5c8bcd42059f561972f877b351ea42685e61cc60",
-    "docs/images/social-preview.jpg": "ee4cc05c1b6f223dcc9946cbbd0b33beb0b9a440270b89798ee6c5d70bd13de4",
-    "docs/images/versions.webp": "c52520484de317cba2d0e72d0110afb01c071050d3b92fadb7b8b18243174ef5"
+    "docs/images/collection.webp": "2763d0c342405e263c1ed5a57659a030269e24c2bfdf9ec521868d2c45fee6ee",
+    "docs/images/composer.webp": "09d1268f677de48855e52cf28c762095251366299c44cda9de8bcbcf68e50a23",
+    "docs/images/hero.webp": "0736deca3adf0e7c7824a2109ebfbeee934b3745a8a199d5b9e9d9903e2daa97",
+    "docs/images/species.webp": "9fcf778c30ac62dcf414214af3249e42bddbeda99af40efa5d7a45e10db2c026",
+    "docs/images/scan.webp": "dc882a4bc0514ff404ab3a5bd634cedcedafbf579f839bfb374571c15878a3c6",
+    "docs/images/social-preview.jpg": "3991c0d99d7bedc8d47ec084deba215da29acc79f577106d289ee557723c7966",
+    "docs/images/versions.webp": "b87d3eb7a98fea122e200301e5442fee851f9344720a2b165fb60fd82cdb2a42"
    },
    "remarks": "The icon and the pictures under docs/images are drawn or show drawn stand-ins (scripts/make_demo_pack.py), no real card. artwork.sqlite, same_drawings.json, scene_labels.json and scene_words.npz hold numbers, words and card ids worked out for this app; no picture can be got back from them. build47.store is a made-up collection."
   },

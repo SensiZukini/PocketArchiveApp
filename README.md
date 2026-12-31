@@ -28,7 +28,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 </tr>
 <tr>
 <td align="center" valign="top"><img src="docs/images/versions.webp" alt="All versions of one card, from Unlimited to 1st Edition and Shadowless" width="230"><br><b>Know every version</b><br>1st Edition, Shadowless, stamps, foils: counted one by one.</td>
-<td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="All species, with the collected ones marked" width="230"><br><b>Go species by species</b><br>With the master set of every Pokémon counted for you.</td>
+<td align="center" valign="top"><img src="docs/images/species.webp" alt="All species, with the collected ones marked" width="230"><br><b>Go species by species</b><br>With the master set of every Pokémon counted for you.</td>
 <td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection to leaf through, one large card at a time" width="230"><br><b>Leaf through your cards</b><br>In portfolios of your own, with condition, grades and what you paid. Imports from Collectr.</td>
 </tr>
 </table>
