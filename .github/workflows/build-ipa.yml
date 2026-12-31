@@ -116,10 +116,10 @@ jobs:
       - uses: ./.github/actions/fetch
         with: {name: build-log}
       - name: May it be published with what it asks for?
-        # On main every server the app asks needs the owner's decision in compliance/rights.json. A preview only says what it asks.
+        # Every server the app asks needs the owner's yes in compliance/rights.json, one for releases and one for previews.
         run: |
           unzip -q PocketArchive-unsigned.ipa -d "$RUNNER_TEMP/ipa"
-          python3 scripts/rights.py --app "$RUNNER_TEMP/ipa/Payload/PocketArchive.app" ${{ github.ref == 'refs/heads/main' && '--release' || '' }} | tee rights.txt
+          python3 scripts/rights.py --app "$RUNNER_TEMP/ipa/Payload/PocketArchive.app" --publish ${{ github.ref == 'refs/heads/main' && 'release' || 'preview' }} | tee rights.txt
           exit "${PIPESTATUS[0]}"
       - name: Publish release
         if: github.ref == 'refs/heads/main'

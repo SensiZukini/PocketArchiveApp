@@ -5,13 +5,15 @@ compliance/rights.json says it by hand. This checks that it is complete:
 
     python3 scripts/rights.py                          the files and the code: nothing unlisted, nothing changed since it was looked at
     python3 scripts/rights.py --app X.app              also a built app: what is in it and which servers it knows
-    python3 scripts/rights.py --app X.app --release    also fails while a server the app asks has no decision by the project's owner
+    python3 scripts/rights.py --app X.app --publish S  also fails while a server the app asks has no yes from the project's owner for S,
+                                                       which is "preview" (builds of a pull request) or "release" (builds of main)
     python3 scripts/rights.py --write                  writes the lists made from it (THIRD_PARTY_NOTICES.md, docs/sbom.json, the app's notices.json)
     python3 scripts/rights.py --accept FILE            records that a listed file was changed on purpose
 
-Nothing is approved by default. An entry under "online" has "release": "undecided" until the owner decides; then it is "approved" or
-"refused", with "decided_on" and "decision" (what was decided and on what grounds). A build made with ONLINE_PRICES=NO or
-ONLINE_PICTURES=NO doesn't have that source, and then needs no decision about it.
+Nothing is approved by default, and a yes to one is no yes to the other: anyone can download a preview too. Under "decisions", an entry
+of "online" has {"status": "undecided"} for each until the owner decides; then it is "approved" or "refused", with "decided_on" and
+"decision" (what was decided and on what grounds). A build made with ONLINE_PRICES=NO or ONLINE_PICTURES=NO doesn't have that source,
+and then needs no decision about it.
 """
 import datetime, hashlib, json, pathlib, plistlib, re, subprocess, sys
 
@@ -22,7 +24,7 @@ TEXTS = 'PocketArchive/Resources/Licenses'
 SOURCE = {'.swift', '.py', '.sh', '.md', '.yml', '.txt', '.plist', '.xcprivacy', ''}
 LICENCES = {'MIT', 'Apache-2.0', 'BSD-3-Clause', 'CC-BY-4.0'}
 TITLES = {'MIT': 'MIT License', 'Apache-2.0': 'Apache License 2.0', 'BSD-3-Clause': 'BSD 3-Clause License', 'CC-BY-4.0': 'Creative Commons Attribution 4.0'}
-ONLINE = {'prices', 'pictures'}
+ONLINE, PUBLISHED = {'prices', 'pictures'}, ('preview', 'release')
 CREDIT = 'CardCorpus Scanner, Copyright 2026 The CardCorpus Authors, Apache License 2.0'
 # Apple wants a reason for these in PrivacyInfo.xcprivacy. What uses them, and Apple's name for the kind.
 REASONS = {'UserDefaults': r'\bUserDefaults\b|@AppStorage',
@@ -50,13 +52,15 @@ def manifest_errors(m):
     if len(set(ids)) != len(ids): bad.append('two works have the same id')
     if {o.get('id') for o in m['online']} != ONLINE: bad.append(f'"online" has to be {sorted(ONLINE)}, the sources App/Online.swift knows')
     for o in m['online']:
-        for k in ('name', 'host', 'operator', 'switch', 'plist', 'release', 'asks', 'sees', 'keeps', 'terms'):
+        for k in ('name', 'host', 'operator', 'switch', 'plist', 'asks', 'sees', 'keeps', 'terms'):
             if not str(o.get(k, '')).strip(): bad.append(f"{o.get('id', '?')}: {k} is missing")
-        if o.get('release') not in ('undecided', 'approved', 'refused'): bad.append(f"{o.get('id')}: \"release\" is undecided, approved or refused")
-        if o.get('release') in ('approved', 'refused'):
-            try: datetime.date.fromisoformat(str(o.get('decided_on')))
-            except ValueError: bad.append(f"{o['id']}: a decision needs its day, decided_on")
-            if len(str(o.get('decision', '')).split()) < 5: bad.append(f"{o['id']}: a decision needs its grounds, in \"decision\"")
+        for s in PUBLISHED:
+            d, name = o.get('decisions', {}).get(s, {}), f"{o.get('id')}, {s}"
+            if d.get('status') not in ('undecided', 'approved', 'refused'): bad.append(f'{name}: "status" is undecided, approved or refused')
+            if d.get('status') in ('approved', 'refused'):
+                try: datetime.date.fromisoformat(str(d.get('decided_on')))
+                except ValueError: bad.append(f'{name}: a decision needs its day, decided_on')
+                if len(str(d.get('decision', '')).split()) < 5: bad.append(f'{name}: a decision needs its grounds, in "decision"')
     return bad
 
 
@@ -126,9 +130,10 @@ def switched_on(m, info):
     return [o for o in m['online'] if info.get(o['plist']) == 'YES']
 
 
-def release_errors(on):
-    return [f"{o['name']} ({o['host']}): " + ('the owner has not decided yet whether published builds may use it' if o['release'] == 'undecided' else 'the owner decided against it')
-            + f". Decide it in {MANIFEST}, or build with {o['switch']}=NO" for o in on if o['release'] != 'approved']
+def publish_errors(on, kind):
+    """Why a build may not be published as a preview or a release."""
+    said = {'undecided': f'the owner has not decided yet whether a {kind} may use it', 'refused': f'the owner decided against it for a {kind}'}
+    return [f"{o['name']} ({o['host']}): {said[s]}. Decide it in {MANIFEST}, or build with {o['switch']}=NO" for o in on if (s := o['decisions'][kind]['status']) != 'approved']
 
 
 # MARK: the lists made from it
@@ -191,8 +196,8 @@ def main(args):
         app = pathlib.Path(args[args.index('--app') + 1])
         bad += app_errors(m, app)
         on = switched_on(m, plistlib.loads((app / 'Info.plist').read_bytes()))
-        print('This build can ask for: ' + (', '.join(f"{o['name'].lower()} ({o['release']})" for o in on) or 'nothing') + '.')
-        if '--release' in args: bad += release_errors(on)
+        print('This build can ask for: ' + (', '.join(o['name'].lower() for o in on) or 'nothing') + '.')
+        if '--publish' in args: bad += publish_errors(on, args[args.index('--publish') + 1])
     if bad:
         for b in bad: print(f'::error::{b}' if '--app' in args else f'  {b}')
         sys.exit('Rights check failed.')

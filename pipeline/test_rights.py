@@ -17,12 +17,12 @@ class Rights(unittest.TestCase):
     def test_the_repository_as_it_is(self): self.assertEqual(rights.everything(M), [])
 
     def test_nothing_is_approved_without_a_day_and_a_reason(self):
-        o = self.m['online'][0]
-        for release, more, ok in [('undecided', {}, True), ('', {}, False), ('yes', {}, False), ('approved', {}, False), ('approved', {'decided_on': '2027-01-02', 'decision': 'ok'}, False),
+        for status, more, ok in [('undecided', {}, True), ('', {}, False), ('yes', {}, False), ('approved', {}, False), ('approved', {'decided_on': '2027-01-02', 'decision': 'ok'}, False),
                                   ('approved', {'decided_on': 'soon', 'decision': 'The owner looked at the terms and agreed'}, False), ('approved', {'decided_on': '2027-01-02', 'decision': 'The owner looked at the terms and agreed'}, True)]:
-            for k in ('decided_on', 'decision'): o.pop(k, None)
-            o.update(release=release, **more)
-            self.assertEqual(not rights.manifest_errors(self.m), ok, (release, more))
+            for kind in rights.PUBLISHED:
+                m = copy.deepcopy(M); m['online'][0]['decisions'][kind] = {'status': status, **more}
+                self.assertEqual(not rights.manifest_errors(m), ok, (kind, status, more))
+        del self.m['online'][1]['decisions']['preview']; self.assertIn('pictures, preview: "status"', '\n'.join(rights.manifest_errors(self.m)))
 
     def test_a_work_needs_a_known_licence_and_its_text(self):
         self.m['works'][1]['licence'] = 'free'; self.m['works'][2]['text'] = 'Nowhere'; del self.m['works'][3]['holder']
@@ -64,12 +64,15 @@ class Rights(unittest.TestCase):
             said = '\n'.join(rights.app_errors(M, a))
         for part in ('charizard.avif, which is not listed', 'connections.json is not the file', 'an old one', 'collect.example.com', 'not in the app: Apache-2.0.txt'): self.assertIn(part, said)
 
-    def test_a_release_waits_for_the_owner_unless_the_build_leaves_the_source_out(self):
-        on = {'OnlinePrices': 'YES', 'OnlinePictures': 'YES'}
-        self.assertEqual(len(rights.release_errors(rights.switched_on(self.m, on))), 2)
-        self.assertEqual(rights.release_errors(rights.switched_on(self.m, {'OnlinePrices': 'NO', 'OnlinePictures': '$(ONLINE_PICTURES)'})), [])
-        self.m['online'][0]['release'] = 'approved'; self.m['online'][1]['release'] = 'refused'
-        said = rights.release_errors(rights.switched_on(self.m, on)); self.assertEqual(len(said), 1); self.assertIn('decided against it', said[0])
+    def test_publishing_waits_for_the_owner_unless_the_build_leaves_the_source_out(self):
+        for o in self.m['online']: o['decisions'] = {k: {'status': 'undecided'} for k in rights.PUBLISHED}
+        on = rights.switched_on(self.m, {'OnlinePrices': 'YES', 'OnlinePictures': 'YES'})
+        for kind in rights.PUBLISHED:
+            self.assertEqual(len(rights.publish_errors(on, kind)), 2)
+            self.assertEqual(rights.publish_errors(rights.switched_on(self.m, {'OnlinePrices': 'NO', 'OnlinePictures': '$(ONLINE_PICTURES)'}), kind), [])
+        on[0]['decisions']['preview'] = {'status': 'approved'}; on[1]['decisions']['preview'] = {'status': 'refused'}
+        said = rights.publish_errors(on, 'preview'); self.assertEqual(len(said), 1); self.assertIn('decided against it', said[0])
+        self.assertEqual(len(rights.publish_errors(on, 'release')), 2, 'a yes to a preview is no yes to a release')
 
     def test_the_inventory_names_every_part_and_server(self):
         b = json.loads(rights.sbom(M, '1'))

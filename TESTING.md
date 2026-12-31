@@ -47,7 +47,7 @@
 | What a price is said to be: whose, from which day, an estimate, how old; charts in words for VoiceOver | `PocketArchiveTests/PrivacyTests.swift` (`PriceNoteTests`) | iOS Simulator (CI); also builds on Linux |
 | Erasing: every kind of record, every personal file and setting, and nothing else | `PocketArchiveTests/PrivacyTests.swift` (`EraserTests`), `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI) |
 | Whole tasks: the question before anything is loaded and taking the answer back, the pages on privacy and licences, erasing everything and starting again | `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI part `binders`) |
-| Origins: every file, licence, server and system part is listed, Apple's privacy manifest matches the code, the built app holds nothing else, and `main` isn't published while a server has no decision | `scripts/rights.py`, `pipeline/test_rights.py` | CI (Linux; the built app on a Mac) |
+| Origins: every file, licence, server and system part is listed, Apple's privacy manifest matches the code, the built app holds nothing else, and neither a release nor a preview is published while a server has no yes for it | `scripts/rights.py`, `pipeline/test_rights.py` | CI (Linux; the built app on a Mac) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 

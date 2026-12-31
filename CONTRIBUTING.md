@@ -73,10 +73,10 @@ pull requests to `main`. On pushes to `main` the first one runs both.
   that commit (`scripts/tested.py`). A part that passed in the pull request counts, and isn't run again, when the merge changed no file: so merge
   a tested pull request that is up to date with `main`. A part that failed, was cancelled or got no Mac holds the build back; **Re-run failed
   jobs** brings it through, and the build is published by itself. The scanner's own check isn't waited for: there is often no Mac for it.
-- It is also published only when the owner has decided about every server the app asks (`"release"` under `online` in `compliance/rights.json`;
-  `scripts/rights.py --release`). A build with `ONLINE_PRICES=NO` or `ONLINE_PICTURES=NO` in `project.yml` doesn't ask that server and needs no decision
-  about it. A preview only says in its notes what it can ask for.
-- A pull request with the `preview` label publishes `pocket-archive-preview-N` from its current commit right away. Its notes say which tests
+- Builds and previews are published only when the owner has said yes to every server the app asks, once for releases and once for previews
+  (`"decisions"` under `online` in `compliance/rights.json`; `scripts/rights.py --publish`). A build with `ONLINE_PRICES=NO` or `ONLINE_PICTURES=NO`
+  in `project.yml` doesn't ask that server and needs no decision about it. Their notes say what a build can ask for.
+- A pull request with the `preview` label publishes `pocket-archive-preview-N` from its current commit, without waiting for its tests. Its notes say which tests
   had passed by then. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
 - A full test run takes eight Macs, so a push should be worth one. Put related fixes into **one pull request** and push them together:
 

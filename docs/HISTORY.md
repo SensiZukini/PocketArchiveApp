@@ -164,5 +164,5 @@ The owner then asked for the app to be gone through for what the law, the shops 
 - Requests carry no cookies, leave no copy on the phone's disk by themselves and can't be sent on to another server.
 - A page with the licences of the data and code by others. The scanner is based on CardCorpus' code, whose licence asks for a notice that was missing.
 - Prices say whose they are, from which day, that they are estimates, and when they are old. Charts can be heard with VoiceOver.
-- `compliance/rights.json` lists where everything comes from. Nothing unlisted gets into a build, and `main` isn't published before the owner has
+- `compliance/rights.json` lists where everything comes from. Nothing unlisted gets into a build, and no build or preview is published before the owner has
   decided about each server the app asks.

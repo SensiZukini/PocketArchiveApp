@@ -108,7 +108,14 @@
    "operator": "CardCorpus",
    "switch": "ONLINE_PRICES",
    "plist": "OnlinePrices",
-   "release": "undecided",
+   "decisions": {
+    "preview": {
+     "status": "undecided"
+    },
+    "release": {
+     "status": "undecided"
+    }
+   },
    "asks": "Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened",
    "sees": "Set and card ids, the internet address",
    "keeps": "On the phone until renewed, switched off or erased",
@@ -121,7 +128,14 @@
    "operator": "CardCorpus",
    "switch": "ONLINE_PICTURES",
    "plist": "OnlinePictures",
-   "release": "undecided",
+   "decisions": {
+    "preview": {
+     "status": "undecided"
+    },
+    "release": {
+     "status": "undecided"
+    }
+   },
    "asks": "One picture at a time, when a page shows a card whose picture the installed pack lacks",
    "sees": "Picture ids, the internet address",
    "keeps": "On the phone, until removed or erased",
