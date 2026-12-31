@@ -147,7 +147,9 @@ jobs:
           grep -E "Executed [0-9]+ tests?" ${{ env.LOG }} | tail -6 || true
           (cd ${{ env.SHOTS }} && zip -qr ../${{ env.SHOTS }}.zip .) || true
       - name: Upload artifacts
+        # Tests that passed don't fail because the Mac loses its connection here, as it did on 2026-12-31. The release below has the same files.
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: screens-and-logs-${{ inputs.part }}
@@ -194,5 +196,15 @@ jobs:
         run: |
           TREE=$(git rev-parse 'HEAD^{tree}')
           echo "$TREE" > passed.txt; echo "tree=$TREE" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - name: Upload the mark
+        id: marked
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, retention-days: 90, overwrite: true}
+      - name: Wait for the connection
+        if: steps.marked.outcome == 'failure'
+        run: sleep 90
+      - name: Upload the mark once more
+        if: steps.marked.outcome == 'failure'
+        uses: actions/upload-artifact@v7
         with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, retention-days: 90, overwrite: true}

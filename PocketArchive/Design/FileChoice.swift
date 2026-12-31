@@ -66,6 +66,8 @@ private struct FilePicker: UIViewControllerRepresentable {
 /// however it was signed, so this is the first way to hand it a file.
 struct FilesHere: View {
     let kind: String
+    /// The spacing of the stack it stands in: an empty list takes no room.
+    let gap: CGFloat
     let take: (URL) -> Void
     @Environment(\.scenePhase) private var scene
     @State private var files: [URL] = []
@@ -90,6 +92,7 @@ struct FilesHere: View {
                 }
             }
         }
+        .padding(.top, files.isEmpty ? -gap : 0)
         .onAppear { files = Self.find(kind) }
         .onChange(of: scene) { withAnimation { files = Self.find(kind) } }   // back from the Files app
     }

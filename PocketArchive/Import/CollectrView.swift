@@ -53,7 +53,7 @@ struct CollectrView: View {
                 NavigationLink(value: Route.dataStatus) { Text("Install catalog pack") }.buttonStyle(.pill)
             }
         } else {
-            FilesHere(kind: "csv") { read($0) }
+            FilesHere(kind: "csv", gap: 28) { read($0) }
             FolderWay(steps: ["In Collectr, export your collection as a CSV file.", "Choose Save to Files, then On My iPhone and Pocket Archive.", "Come back to this page and tap the file."], file: "the file") { choosing = true }
             if let problem { Text(problem).font(.callout.weight(.medium)).accessibilityIdentifier("collectr-problem") }
         }

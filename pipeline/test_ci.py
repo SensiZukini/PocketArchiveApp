@@ -100,6 +100,15 @@ print(json.dumps({'artifacts': [] if missing else [{'name': name, 'workflow_run'
             self.assertEqual(run(MISSING='photos').returncode, 0)                 # a preview only says so
             self.assertNotEqual(run('--all', ANSWER='none').returncode, 0)        # GitHub doesn't answer
 
+    def test_a_part_leaves_its_mark_only_at_the_very_end(self):
+        part = (pathlib.Path(__file__).resolve().parent.parent / '.github/workflows/simulator-part.yml').read_text()
+        steps = part[part.index('- name: Result of every part'):].split('\n      - ')
+        self.assertEqual([s.split('\n')[0].removeprefix('- ') for s in steps],
+                         ['name: ' + n for n in ('Result of every part', 'Leave a mark that this part passed for exactly these files', 'Upload the mark', 'Wait for the connection', 'Upload the mark once more')])
+        self.assertNotIn('continue-on-error', steps[0]); self.assertNotIn('continue-on-error', steps[4])
+        for s in steps[1:]: self.assertNotIn('always()', s); self.assertNotIn('cancelled()', s)
+        self.assertEqual(part.count(mark('${{ inputs.part }}', '${{ steps.mark.outputs.tree }}')), 2)
+
     def test_main_publishes_only_through_it(self):
         flow = (pathlib.Path(__file__).resolve().parent.parent / '.github/workflows/build-ipa.yml').read_text()
         before, publish = flow.split('\n  publish:\n')

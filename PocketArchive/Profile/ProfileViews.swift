@@ -419,7 +419,7 @@ struct BackupView: View {
             WeeklyBackupPanel { saved = BackupService.saved() }
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Restore", subtitle: "Brings back what is missing. Everything you have now stays, and is saved to a file first.")
-                FilesHere(kind: "json") { restore($0) }
+                FilesHere(kind: "json", gap: 14) { restore($0) }
                 FolderWay(file: "the backup") { importing = true }
                 Note("A binder or list you've changed since comes back beside the one you have, marked “(backup)”.")
             }
