@@ -188,8 +188,8 @@ final class ListFlowTests: DemoCase {
 
     /// The way for a phone on which the picker hands no file over: the button goes to the app's own folder in the Files app.
     func testTheFolderOpens() {
-        let app = launch(["-openRoute", "page:collectr"]), files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
-        let open = app.buttons["open-folder"]
+        let app = launch(), files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp"), open = app.buttons["open-folder"]
+        tab(app, "profile"); tap(app, "open-settings"); seek(app, app.buttons["open-collectr"]).tap()
         XCTAssertTrue(open.waitForExistence(timeout: 20)); settle(); shot(app, "t18c-steps"); open.tap()
         let came = files.wait(for: .runningForeground, timeout: 30); settle(); settle(); shot(files, "t18d-folder")
         XCTAssertTrue(came, "the Files app opens")

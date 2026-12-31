@@ -116,7 +116,7 @@ struct FolderWay: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .surface()
+                .frame(maxWidth: .infinity, alignment: .leading).surface()
             }
             Button { Task { stayed = await !Self.open() } } label: { Label("Open the Pocket Archive folder", systemImage: "folder.fill") }
                 .buttonStyle(steps.isEmpty ? .softPill : .pill).accessibilityIdentifier("open-folder")
