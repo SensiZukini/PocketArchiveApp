@@ -457,8 +457,9 @@ struct BackupView: View {
         defer { saved = BackupService.saved() }
         do {
             let r = try BackupService.restore(from: url, context: context)
-            message = r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
-                : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are.")
+            message = (r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
+                : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are."))
+                + (r.lostDesigns == 0 ? "" : " \(plural(r.lostDesigns, "unfinished design")) couldn't be read and \(r.lostDesigns == 1 ? "is" : "are") left out.")
             exportURL = nil
         }
         catch is DecodingError { message = "This isn't a backup made by Pocket Archive." }

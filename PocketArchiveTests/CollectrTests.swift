@@ -170,6 +170,7 @@ final class CollectrTests: XCTestCase {
         XCTAssertEqual(try inside(), ["none": ["4 ×1"], "Main": ["4 ×1"], "Fire": ["2 ×1", "4 ×1"], "Slabs": ["58 ×1"]], "what you have put elsewhere stays there")
         XCTAssertEqual(Set(try all(Holding.self, c).filter { $0.cardID == zard }.map { "\($0.purchasePrice ?? 0) \($0.notes)" }), ["80.0 from a friend"], "what is known about a copy goes with it")
         XCTAssertEqual(try all(Portfolio.self, c).sorted { $0.createdAt < $1.createdAt }.map(\.name).suffix(2), ["Main", "Fire"], "in the order of the file")
+        XCTAssertEqual(Set(try all(Holding.self, c).map(\.id)).count, 5, "each part is a record of its own")
 
         let again = try p.save(in: c, catalog: store); XCTAssertEqual(again.copies + again.sorted + again.records.count, 0)
         s.unsort(); for r in s.records { c.delete(r) }; try c.save()

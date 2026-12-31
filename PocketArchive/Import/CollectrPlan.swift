@@ -198,6 +198,7 @@ struct CollectrPlan {
             let h = holdings[s.have]
             if s.count < h.quantity {   // some of these copies are in another portfolio, or not in the file
                 var part = BackupService.HoldingDTO(h)
+                part.id = nil   // these are other copies than the ones that stay
                 part.quantity = s.count; part.portfolio = p
                 h.quantity -= s.count
                 let x = part.record
