@@ -1,0 +1,162 @@
+{
+ "about": "What in this repository and in the app was made by others or needs a reason to be here, and which servers the app asks. scripts/rights.py checks it against the files, the code and every built app, and writes the lists made from it. See CONTRIBUTING.md.",
+ "works": [
+  {
+   "id": "pocket-archive",
+   "name": "Pocket Archive",
+   "holder": "Pocket Archive contributors",
+   "licence": "MIT",
+   "evidence": "LICENSE",
+   "reviewed": "2026-12-31",
+   "use": "The app itself",
+   "notice": "Copyright (c) 2026 Pocket Archive contributors. The license covers the app's own code. It covers no card picture, name, logo or printed card text.",
+   "link": "https://github.com/SensiZukini/PocketArchiveApp",
+   "text": "MIT-PocketArchive",
+   "files": {
+    "PocketArchive/Assets.xcassets/AppIcon.appiconset/icon.png": "530781287136f39cba6492b7088898733bee20c4f4728baa7b20db101f43fc2a",
+    "PocketArchive/Resources/artwork.sqlite": "7894fc03bcbc4acd5c033a0bb8eabc54ccd46277f72321d3727510618ab10a61",
+    "PocketArchive/Resources/connections.json": "7a44767f484c3d1a62eb5c99a3974e4d2a641a03b5946bec2be62056d5bc4cdf",
+    "PocketArchiveTests/Fixtures/build47.store": "5902bd8fb9fe4632a2d1af7f3651cb875440d4b032781a63bb0d96edad61d733",
+    "pipeline/connections/intake.json": "bad03d69bda64f42e8480455b8290f9e907c8c4d96f8cb980ccc667ea3b6d126",
+    "pipeline/same_drawings.json": "6ad5cfd87ade6c00492243ec01bb9750e2ee9624e256dce0be29b2a880bab738",
+    "pipeline/scene_labels.json": "0400f8bb01509bab91e3038fe9c97a277692acbfc3c53454e3cb6d454c9c08ef",
+    "pipeline/scene_words.npz": "c36bc44258a9ce98d71d94106909a1fb0ccd631135151502400584713eeb965d",
+    "docs/audit/summary.json": "a7e59597546ff4678020a4312a8812dc3832fb760db228fcdba3a625623c20f7",
+    "docs/images/artwork.webp": "849bc5a7d7b023586f24438bcfaaaac2cb69568f1fb830631eada9c8240c3a7e",
+    "docs/images/collection.webp": "23b1618f66971b60cafe568755b404784b9ac47234757aa68b6911997f16a17c",
+    "docs/images/composer.webp": "08d72bc6d04f520b5247c8c9a7de62fbdc33aaa31f8f4cde15562de91167b7bc",
+    "docs/images/hero.webp": "e2b343a6756a64dcb5f56ca3bb7517ff1555fbcd35fe34efd47eeeb3523b8b24",
+    "docs/images/pokedex.webp": "b369e85a252e1731d4934a7adba97399e117b48123d0dd1866d75b7bb42d7a86",
+    "docs/images/scan.webp": "231f14106089bcc659a6350e5c8bcd42059f561972f877b351ea42685e61cc60",
+    "docs/images/social-preview.jpg": "ee4cc05c1b6f223dcc9946cbbd0b33beb0b9a440270b89798ee6c5d70bd13de4",
+    "docs/images/versions.webp": "c52520484de317cba2d0e72d0110afb01c071050d3b92fadb7b8b18243174ef5"
+   },
+   "remarks": "The icon and the pictures under docs/images are drawn or show drawn stand-ins (scripts/make_demo_pack.py), no real card. artwork.sqlite, same_drawings.json, scene_labels.json and scene_words.npz hold numbers, words and card ids worked out for this app; no picture can be got back from them. build47.store is a made-up collection."
+  },
+  {
+   "id": "cardcorpus-data",
+   "name": "CardCorpus card data",
+   "holder": "The CardCorpus Authors",
+   "licence": "CC-BY-4.0",
+   "evidence": "LICENSE and NOTICE of github.com/cardcorpus/pokemon-card-dataset",
+   "reviewed": "2026-12-31",
+   "use": "Cards, sets, versions, artists and their ids",
+   "notice": "Card data from CardCorpus (cardcorpus.com), Copyright 2026 The CardCorpus Authors, used under the Creative Commons Attribution 4.0 International license. Pocket Archive uses parts of it, rearranged for this app. CardCorpus doesn't endorse the app.",
+   "link": "https://cardcorpus.com",
+   "text": "CC-BY-4.0",
+   "files": {
+    "PocketArchive/Resources/Fixture/catalog.sqlite": "c6d017e652600c750bfdc06de3c4623ee7eda8ca862039ebbca036ce158e14ce"
+   },
+   "remarks": "The catalog in the app has the data of five sets and no pictures. It also holds the PokéAPI and TCGdex data named below. The licence covers the CardCorpus Authors' own work and grants no rights in card pictures or printed card text."
+  },
+  {
+   "id": "cardcorpus-scanner",
+   "name": "CardCorpus Scanner",
+   "holder": "The CardCorpus Authors",
+   "licence": "Apache-2.0",
+   "evidence": "LICENSE and NOTICE of github.com/cardcorpus/pokemon-card-scanner",
+   "reviewed": "2026-12-31",
+   "use": "How the scanner works, rewritten in Swift",
+   "notice": "Copyright 2026 The CardCorpus Authors\n\nThis product includes software developed by The CardCorpus Authors, licensed under the Apache License, Version 2.0.\n\nPocket Archive's scanner is a rewrite in Swift of the CardCorpus Scanner (github.com/cardcorpus/pokemon-card-scanner). It was changed to run on an iPhone.",
+   "link": "https://github.com/cardcorpus/pokemon-card-scanner",
+   "text": "Apache-2.0",
+   "files": {},
+   "code": [
+    "PocketArchive/Scanner/CardDetector.swift",
+    "PocketArchive/Scanner/CardScanner.swift",
+    "PocketArchive/Scanner/NumberReader.swift",
+    "PocketArchive/Scanner/ScanFusion.swift",
+    "PocketArchive/Scanner/ScanGeometry.swift",
+    "PocketArchive/Scanner/ScanIndex.swift"
+   ],
+   "remarks": "The models themselves are not here and not in the app. A catalog pack brings them with their own licences, which the app then shows."
+  },
+  {
+   "id": "pokeapi",
+   "name": "PokéAPI",
+   "holder": "Paul Hallett and PokéAPI contributors",
+   "licence": "BSD-3-Clause",
+   "evidence": "LICENSE.md of github.com/PokeAPI/pokeapi",
+   "reviewed": "2026-12-31",
+   "use": "Height, weight and evolution of Pokémon",
+   "notice": "Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors. Pokémon and Pokémon character names are trademarks of Nintendo.",
+   "link": "https://github.com/PokeAPI/pokeapi",
+   "text": "BSD-3-Clause-PokeAPI",
+   "files": {},
+   "remarks": "In the tables of the catalog that is listed under cardcorpus-data."
+  },
+  {
+   "id": "tcgdex",
+   "name": "TCGdex",
+   "holder": "TCGdex",
+   "licence": "MIT",
+   "evidence": "LICENSE of github.com/tcgdex/cards-database",
+   "reviewed": "2026-12-31",
+   "use": "Which other Pokémon a card shows",
+   "notice": "Copyright (c) 2021 TCGdex",
+   "link": "https://github.com/tcgdex/cards-database",
+   "text": "MIT-TCGdex",
+   "files": {},
+   "remarks": "In the tables of the catalog that is listed under cardcorpus-data."
+  }
+ ],
+ "online": [
+  {
+   "id": "prices",
+   "name": "Market prices",
+   "host": "prices.cardcorpus.com",
+   "operator": "CardCorpus",
+   "switch": "ONLINE_PRICES",
+   "plist": "OnlinePrices",
+   "release": "undecided",
+   "asks": "Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened",
+   "sees": "Set and card ids, the internet address",
+   "keeps": "On the phone until renewed, switched off or erased",
+   "terms": "The figures are TCGplayer's and Cardmarket's, as CardCorpus passes them on. No licence covers them here."
+  },
+  {
+   "id": "pictures",
+   "name": "Card pictures",
+   "host": "img.cardcorpus.com",
+   "operator": "CardCorpus",
+   "switch": "ONLINE_PICTURES",
+   "plist": "OnlinePictures",
+   "release": "undecided",
+   "asks": "One picture at a time, when a page shows a card whose picture the installed pack lacks",
+   "sees": "Picture ids, the internet address",
+   "keeps": "On the phone, until removed or erased",
+   "terms": "The dataset's licence doesn't cover the pictures. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists."
+  }
+ ],
+ "links": [
+  "auctions.yahoo.co.jp",
+  "github.com",
+  "jp.mercari.com",
+  "www.cardmarket.com",
+  "www.ebay.com",
+  "www.pokemon-card.com",
+  "www.tcgplayer.com"
+ ],
+ "frameworks": [
+  "AVFoundation",
+  "Accelerate",
+  "Charts",
+  "CoreGraphics",
+  "CoreImage",
+  "CoreML",
+  "CoreMotion",
+  "CoreVideo",
+  "CryptoKit",
+  "Foundation",
+  "ImageIO",
+  "Network",
+  "Observation",
+  "PhotosUI",
+  "QuickLook",
+  "SQLite3",
+  "SwiftData",
+  "SwiftUI",
+  "UIKit",
+  "UniformTypeIdentifiers"
+ ]
+}

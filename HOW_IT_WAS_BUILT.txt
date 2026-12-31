@@ -9,8 +9,8 @@ A plain-language tour for someone who is getting into programming.
 
 Pocket Archive is an iPhone app for physical Pokémon cards. You can scan cards with the camera,
 keep track of the ones you own, plan binder pages, and browse cards by their artwork. It runs
-entirely on the phone: there is no account and no server, and it only goes online to look up
-market prices.
+entirely on the phone: there is no account and no server, and it only goes online for
+market prices and card pictures, if you allow it.
 
 The project, in numbers (December 2026):
 

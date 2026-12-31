@@ -157,3 +157,12 @@ A review of the whole app found three things that could cost a collector somethi
 
 The owner saw a white layer over a card until zooming in. It was the light effect for foil, which lay over the picture as a film. It is gone
 from the card's page and the full-screen view; the card still tilts.
+
+The owner then asked for the app to be gone through for what the law, the shops and the licences want of it. What the code could do about it:
+- The app asks once, before it loads any price or picture, and says what CardCorpus gets to see. The page **Privacy and data** has the switches, what is
+  kept where, and **Erase everything**. Until then the app said that nothing about you was sent. That was wrong: a request for prices names the sets of your cards.
+- Requests carry no cookies, leave no copy on the phone's disk by themselves and can't be sent on to another server.
+- A page with the licences of the data and code by others. The scanner is based on CardCorpus' code, whose licence asks for a notice that was missing.
+- Prices say whose they are, from which day, that they are estimates, and when they are old. Charts can be heard with VoiceOver.
+- `compliance/rights.json` lists where everything comes from. Nothing unlisted gets into a build, and `main` isn't published before the owner has
+  decided about each server the app asks.

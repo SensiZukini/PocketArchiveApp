@@ -1,0 +1,342 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "application",
+   "bom-ref": "pocket-archive",
+   "name": "Pocket Archive",
+   "version": "2.0.0",
+   "licenses": [
+    {
+     "license": {
+      "id": "MIT"
+     }
+    }
+   ]
+  }
+ },
+ "components": [
+  {
+   "type": "data",
+   "bom-ref": "cardcorpus-data",
+   "name": "CardCorpus card data",
+   "supplier": {
+    "name": "The CardCorpus Authors"
+   },
+   "description": "Cards, sets, versions, artists and their ids",
+   "licenses": [
+    {
+     "license": {
+      "id": "CC-BY-4.0"
+     }
+    }
+   ],
+   "copyright": "Copyright 2026 The CardCorpus Authors, used under the Creative Commons Attribution 4",
+   "externalReferences": [
+    {
+     "type": "website",
+     "url": "https://cardcorpus.com"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "cardcorpus-scanner",
+   "name": "CardCorpus Scanner",
+   "supplier": {
+    "name": "The CardCorpus Authors"
+   },
+   "description": "How the scanner works, rewritten in Swift",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ],
+   "copyright": "Copyright 2026 The CardCorpus Authors",
+   "externalReferences": [
+    {
+     "type": "website",
+     "url": "https://github.com/cardcorpus/pokemon-card-scanner"
+    }
+   ]
+  },
+  {
+   "type": "data",
+   "bom-ref": "pokeapi",
+   "name": "PokéAPI",
+   "supplier": {
+    "name": "Paul Hallett and PokéAPI contributors"
+   },
+   "description": "Height, weight and evolution of Pokémon",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ],
+   "copyright": "Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors",
+   "externalReferences": [
+    {
+     "type": "website",
+     "url": "https://github.com/PokeAPI/pokeapi"
+    }
+   ]
+  },
+  {
+   "type": "data",
+   "bom-ref": "tcgdex",
+   "name": "TCGdex",
+   "supplier": {
+    "name": "TCGdex"
+   },
+   "description": "Which other Pokémon a card shows",
+   "licenses": [
+    {
+     "license": {
+      "id": "MIT"
+     }
+    }
+   ],
+   "copyright": "Copyright (c) 2021 TCGdex",
+   "externalReferences": [
+    {
+     "type": "website",
+     "url": "https://github.com/tcgdex/cards-database"
+    }
+   ]
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-AVFoundation",
+   "name": "AVFoundation",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-Accelerate",
+   "name": "Accelerate",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-Charts",
+   "name": "Charts",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-CoreGraphics",
+   "name": "CoreGraphics",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-CoreImage",
+   "name": "CoreImage",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-CoreML",
+   "name": "CoreML",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-CoreMotion",
+   "name": "CoreMotion",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-CoreVideo",
+   "name": "CoreVideo",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-CryptoKit",
+   "name": "CryptoKit",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-Foundation",
+   "name": "Foundation",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-ImageIO",
+   "name": "ImageIO",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-Network",
+   "name": "Network",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-Observation",
+   "name": "Observation",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-PhotosUI",
+   "name": "PhotosUI",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-QuickLook",
+   "name": "QuickLook",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-SQLite3",
+   "name": "SQLite3",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-SwiftData",
+   "name": "SwiftData",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-SwiftUI",
+   "name": "SwiftUI",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-UIKit",
+   "name": "UIKit",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  },
+  {
+   "type": "framework",
+   "bom-ref": "apple-UniformTypeIdentifiers",
+   "name": "UniformTypeIdentifiers",
+   "supplier": {
+    "name": "Apple"
+   },
+   "description": "Part of iOS, not in the app",
+   "scope": "required"
+  }
+ ],
+ "services": [
+  {
+   "bom-ref": "service-prices",
+   "name": "Market prices",
+   "provider": {
+    "name": "CardCorpus"
+   },
+   "endpoints": [
+    "https://prices.cardcorpus.com"
+   ],
+   "authenticated": false,
+   "x-trust-boundary": true,
+   "description": "Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened. The server sees: Set and card ids, the internet address."
+  },
+  {
+   "bom-ref": "service-pictures",
+   "name": "Card pictures",
+   "provider": {
+    "name": "CardCorpus"
+   },
+   "endpoints": [
+    "https://img.cardcorpus.com"
+   ],
+   "authenticated": false,
+   "x-trust-boundary": true,
+   "description": "One picture at a time, when a page shows a card whose picture the installed pack lacks. The server sees: Picture ids, the internet address."
+  }
+ ]
+}

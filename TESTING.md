@@ -36,13 +36,18 @@
 | Covers wear off, a finished page is celebrated once | `PocketArchiveTests/BinderLookTests.swift` | iOS Simulator (CI) |
 | Whole tasks: a list from its name to a binder, the wishlist and a wish that came true, pages of records that were taken out elsewhere | `PocketArchiveUITests/ListFlowTests.swift` | iOS Simulator (CI part `lists`) |
 | Speed: a walk through 60 pages with a catalog of full size (52,000 cards) and a collection of 3,000 copies, next to the same walk with a small one. Prints how long the app didn't answer on each page | `PocketArchive/App/SpeedTour.swift` (debug builds only), `scripts/speed_tour.sh`, `scripts/make_big_catalog.py` | iOS Simulator (CI part `walk`, optimised build) |
-| Apple's accessibility audit on sixteen pages at the usual and at a very large text size. It writes a list of cut words, small targets, missing names and weak contrast into the log and doesn't fail by itself: the list needs a person | `PocketArchiveUITests/AuditTests.swift` | iOS Simulator (CI part `walk`) |
+| Apple's accessibility audit on 23 pages at the usual and at a very large text size. It writes a list of cut words, small targets, missing names and weak contrast into the log and doesn't fail by itself: the list needs a person | `PocketArchiveUITests/AuditTests.swift` | iOS Simulator (CI part `walk`) |
 | Names in the fonts they are drawn in: as many lines as a wall planned for, never cut or shrunk while there is room | `PocketArchiveTests/NameWidthTests.swift` | iOS Simulator (CI) |
 | Prices as people type them, in different countries' signs, and back | `PocketArchiveTests/MoneyTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Pages open at their top, stay there while their rows change, and are where they were left after opening something or another tab (to one point, on nine pages; a search also keeps its words and no keyboard comes up) | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |
 | Whole tasks: the blind gallery, browsing by scene and color, the card page, coming back to a page, dark mode, large text | `PocketArchiveUITests/ArtworkFlowTests.swift` | iOS Simulator (CI part `artwork`) |
 | The zoom viewer: as close as it goes, again and again, other cards, closing and reopening, while the screen is recorded; and the same colors on the card's page, at rest and close up | `PocketArchiveUITests/ViewerTests.swift`, `docs/VIEWER.md` | iOS Simulator (CI part `artwork`) |
 | What a push runs, what lets a build of `main` be published, and which releases stay | `pipeline/test_ci.py` | CI (Linux) |
+| Going online: only two servers, encrypted, no cookies or redirects elsewhere, nothing before a yes, builds without a source | `PocketArchiveTests/PrivacyTests.swift` (`OnlineTests`) | iOS Simulator (CI); also builds on Linux |
+| What a price is said to be: whose, from which day, an estimate, how old; charts in words for VoiceOver | `PocketArchiveTests/PrivacyTests.swift` (`PriceNoteTests`) | iOS Simulator (CI); also builds on Linux |
+| Erasing: every kind of record, every personal file and setting, and nothing else | `PocketArchiveTests/PrivacyTests.swift` (`EraserTests`), `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI) |
+| Whole tasks: the question before anything is loaded and taking the answer back, the pages on privacy and licences, erasing everything and starting again | `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI part `binders`) |
+| Origins: every file, licence, server and system part is listed, Apple's privacy manifest matches the code, the built app holds nothing else, and `main` isn't published while a server has no decision | `scripts/rights.py`, `pipeline/test_rights.py` | CI (Linux; the built app on a Mac) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
@@ -53,6 +58,8 @@ hangs or does not answer before the first test, it tries once more, and never af
 ## What is NOT tested
 
 - The weekly backup into a folder in iCloud Drive: the simulator has none. Tested are the app's own folder and a chosen one that can't be opened. Whether iOS hands a folder to a sideloaded app shows only on a phone.
+- What CardCorpus' servers keep of a request. Nobody here can see that.
+- That erased records can't be brought back from the phone's storage with special tools. SQLite may leave remains until it uses the space again.
 - No real-iPhone testing. The camera, a print measured with a ruler, the zoom viewer during a screen recording on the phone
   (see `docs/VIEWER.md`), decoding speed and importing the real pack on a device can only be checked by the user.
 - The simulator runs the **synthetic fixture** (5 sets, metadata only, no card images). It is not the production catalog.

@@ -17,10 +17,10 @@ OPTIMISED = ('photos', 'walk')          # built as for a phone: such code can be
 PAGES = {'PocketArchive/Binder/': 'binders', 'PocketArchive/Lists/': 'lists', 'PocketArchive/Collection/': 'lists', 'PocketArchive/Import/': 'lists',
          'PocketArchive/Discover/': 'artwork', 'PocketArchive/Card/': 'artwork'}
 FLOWS = {'ListFlowTests': 'lists', 'PortfolioFlowTests': 'lists', 'OwnTouchTests': 'lists', 'BarTests': 'lists', 'BinderFlowTests': 'binders',
-         'PictureFlowTests': 'binders', 'PageTopTests': 'artwork',
+         'PictureFlowTests': 'binders', 'PrivacyFlowTests': 'binders', 'PageTopTests': 'artwork',
          'ArtworkFlowTests': 'artwork', 'ViewerTests': 'artwork', 'DemoTour': 'photos', 'AuditTests': 'walk'}
 # What can't change the app or its tests.
-ELSEWHERE = re.compile(r'.*\.md$|docs/|pipeline/|tools/|\.github/(?!workflows/s(creenshots|imulator-part)|actions/)|scripts/(ci_parts|tested|prune_releases|check_repo)\.py$|LICENSE$')
+ELSEWHERE = re.compile(r'.*\.md$|docs/|pipeline/|tools/|\.github/(?!workflows/s(creenshots|imulator-part)|actions/)|compliance/|scripts/(ci_parts|tested|prune_releases|check_repo|rights)\.py$|LICENSE$')
 
 
 def needed(files):

@@ -35,9 +35,9 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 
 ### What it stands for
 
-- **Your collection stays yours.** There is no account and no tracking. Photos are read on the phone and never leave it. The app goes online
-  for two things: market prices, and card pictures your pack doesn't have, which you can switch off. Neither says anything about you or your
-  cards. A backup is one readable JSON file, and the app can make one every week in a folder you choose.
+- **Your collection stays yours.** There is no account and no tracking. Photos are read on the phone and never leave it. If you allow it, the
+  app asks [CardCorpus](https://cardcorpus.com) for two things: market prices of your cards' sets, and card pictures your pack doesn't have. CardCorpus then sees
+  which ones, and your internet address, but no name. [All that is stored and sent.](docs/DATA_INVENTORY.md) A backup is one readable JSON file, and the app can make one every week in a folder you choose.
 - **It never makes things up.** A missing picture stays missing instead of being replaced by a similar one, a price without a source isn't
   shown, and a scan that isn't certain asks you.
 - **It adapts to you.** Buttons and pictures have VoiceOver labels, pages follow your text size and dark mode, and tests check that words stay
@@ -86,12 +86,12 @@ Help is very welcome, with or without a Mac, and with or without code. Good plac
 ## More to read
 
 [Architecture](ARCHITECTURE.md) · [The scanner](docs/SCANNER_RESEARCH.md) · [Catalog packs](docs/CATALOG_PACK.md) · [Testing](TESTING.md) ·
-[What was checked, feature by feature](docs/FEATURE_VERIFICATION.md) · [Where the data comes from](docs/DATA_PROVENANCE.md) · [Data audit](docs/DATA_AUDIT.md) · [History](docs/HISTORY.md)
+[What was checked, feature by feature](docs/FEATURE_VERIFICATION.md) · [Where the data comes from](docs/DATA_PROVENANCE.md) · [What is stored and sent](docs/DATA_INVENTORY.md) · [Security](SECURITY.md) · [Data audit](docs/DATA_AUDIT.md) · [History](docs/HISTORY.md)
 
 ## License and credits
 
 The code is [MIT licensed](LICENSE). Card data comes from [CardCorpus](https://cardcorpus.com) (CC BY 4.0). All other sources and their terms are
-in [LICENSES.md](LICENSES.md).
+in [LICENSES.md](LICENSES.md), the license texts in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Is something here yours, or a source named wrongly? [Tell us.](https://github.com/SensiZukini/PocketArchiveApp/issues/new/choose)
 
 Pocket Archive is an unofficial fan project. Pokémon is a trademark of Nintendo, Creatures and GAME FREAK, who are not affiliated with it and
 don't endorse it. Card pictures belong to their owners and are not part of this repository or its releases.
