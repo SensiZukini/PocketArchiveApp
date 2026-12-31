@@ -8,7 +8,15 @@ final class ListFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["pick-done"].waitForExistence(timeout: patience), "the picker opens")
         let field = app.textFields["Name, set or number"]
         XCTAssertTrue(field.waitForExistence(timeout: patience))
-        startTyping(app, in: field); field.typeText(name); dismissKeyboardTip(app); field.typeText("\n")
+        // A simulator that stood still has lost its keyboard here, from one picture to the next and with the cursor still in the field. An
+        // app that puts it away while one types does so every time.
+        for once in [true, false] {
+            startTyping(app, in: field); field.typeText(name); dismissKeyboardTip(app)
+            XCTAssertTrue(wait { field.value as? String == name }, "every letter arrived: \(field.value ?? "")")
+            if awaitKeyboard(app, 5) { field.typeText("\n"); break }
+            print("KEYBOARD gone after typing \(name)"); XCTAssertTrue(once, "the keyboard stays while the answers come")
+            tap(app, "Clear")
+        }
         XCTAssertTrue(found(app).firstMatch.waitForExistence(timeout: patience), "\(name) is found"); settle()   // the answer to the whole word, not to its beginning
     }
     private func openLists(_ app: XCUIApplication) { tab(app, "profile"); tap(app, "open-lists"); XCTAssertTrue(app.navigationBars["Lists"].waitForExistence(timeout: patience)); settle() }
@@ -16,7 +24,7 @@ final class ListFlowTests: DemoCase {
     // MARK: A list
 
     func testAList() {
-        let app = launch()
+        let app = launch(["-patient"])
         openLists(app)
         tap(app, "create-list")
         let name = app.textFields["Trades, favorites, …"]
@@ -88,7 +96,7 @@ final class ListFlowTests: DemoCase {
     // MARK: The wishlist
 
     func testTheWishlist() {
-        let app = launch()
+        let app = launch(["-patient"])
         openLists(app); tap(app, "open-wishlist")
         // One wish came true long ago. Nothing happens to it before you say so.
         let yes = app.buttons["wish-found"]

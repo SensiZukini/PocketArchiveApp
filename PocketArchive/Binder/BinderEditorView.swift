@@ -601,7 +601,9 @@ struct CardPickerSheet: View {
     @State private var found: Found?
 
     private struct Search: Equatable { let source: PickSource, query: String, scope: LanguageScope, notOwned: Bool, copies: Int, wishes: Int }
-    private struct Found { let cards: [Card], isAll: Bool }
+    /// `asked` is false for the catalog before a word is typed. What the page says goes by the question that was answered, not by
+    /// the one just typed: that one has no answer yet.
+    private struct Found { let cards: [Card], isAll: Bool, source: PickSource, asked: Bool }
 
     init(onPick: @escaping (PocketRef) -> Void) { target = .pocket(onPick) }
     init(_ target: Target) { self.target = target }
@@ -628,9 +630,9 @@ struct CardPickerSheet: View {
                             Button { notOwned.toggle() } label: { Chip(title: "Only ones I need", selected: notOwned) }.buttonStyle(.pressable)
                         }
                         if list.isEmpty {
-                            if found != nil {
-                                EmptyStateView(symbol: "magnifyingglass", title: source == .catalog && query.isEmpty ? "Find a card" : "Nothing here",
-                                               message: source == .catalog ? "Type a name, a set or the number printed on the card, or some of each: “pikachu 151”." : "No card matches. Try another source or language.")
+                            if let found {
+                                EmptyStateView(symbol: "magnifyingglass", title: found.asked ? "Nothing here" : "Find a card",
+                                               message: found.source == .catalog ? "Type a name, a set or the number printed on the card, or some of each: “pikachu 151”." : "No card matches. Try another source or language.")
                             }
                         } else {
                             LongPanel(items: list) { c in row(c, on: there.contains(c.id)) }
@@ -707,14 +709,15 @@ struct CardPickerSheet: View {
     }
 
     private func results() async -> Found {
-        guard let cat = app.catalog else { return Found(cards: [], isAll: true) }
-        let source = source, query = query, scope = app.scope, own = holdings.map(\.cardID), owned = notOwned ? Set(own) : []   // the latest first
+        let source = source, query = query, asked = source != .catalog || !query.isEmpty
+        guard let cat = app.catalog else { return Found(cards: [], isAll: true, source: source, asked: asked) }
+        let scope = app.scope, own = holdings.map(\.cardID), owned = notOwned ? Set(own) : []   // the latest first
         let wanted = source == .wishlist ? wishes.compactMap(\.cardID) : []
         return await Task.detached(priority: .userInitiated) {
             var list = source == .catalog ? cat.search(query, scope: scope) : cat.cards(ids: source == .owned ? own : wanted).filter { scope.includes($0.language) }
             let isAll = source != .catalog || list.count < CatalogStore.mostFound
             if source != .catalog && !Typed(query).isEmpty { let fits = cat.matching(query, scope: scope); list = list.filter { fits.contains($0.id) } }
-            return Found(cards: owned.isEmpty ? list : list.filter { !owned.contains($0.id) }, isAll: isAll)
+            return Found(cards: owned.isEmpty ? list : list.filter { !owned.contains($0.id) }, isAll: isAll, source: source, asked: asked)
         }.value
     }
 }

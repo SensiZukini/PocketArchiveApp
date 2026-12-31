@@ -15,7 +15,7 @@ final class BarTests: DemoCase {
     }
 
     func testTheBarStaysBelowTheClock() {
-        let app = launch(["-openRoute", "species:25"])
+        let app = launch(["-openRoute", "species:25", "-patient"])
         XCTAssertTrue(app.buttons["create-binder-of-these"].waitForExistence(timeout: patience)); settle()
         press(app.buttons["create-binder-of-these"]); press(app.buttons["Master set"])
         XCTAssertTrue(app.buttons["open-made-list"].waitForExistence(timeout: patience)); app.buttons["open-made-list"].tap()

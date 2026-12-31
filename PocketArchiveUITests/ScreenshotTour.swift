@@ -239,7 +239,7 @@ final class ScreenshotTour: TourCase {
     }
 
     func testSpeciesPageAndBinder() {
-        let app = launch(["-openRoute", "species:6"])
+        let app = launch(["-openRoute", "species:6", "-patient"])
         XCTAssertTrue(contains(app, "リザードン").waitForExistence(timeout: patience))
         shot(app, "60-species")
         press(app.buttons["create-binder-of-these"]); press(app.buttons["Master set"])
@@ -292,7 +292,7 @@ final class ScreenshotTour: TourCase {
             app.buttons[tab].tap(); shot(app, "7\(i + 5)-museum-\(tab.lowercased())")
         }
         app.terminate()
-        let a2 = launch(["-openRoute", "page:artists"])
+        let a2 = launch(["-openRoute", "page:artists", "-patient"])
         let first = a2.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'artist-'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: patience))
         first.tap(); shot(a2, "7b-artist")

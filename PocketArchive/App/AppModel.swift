@@ -21,6 +21,7 @@ struct LaunchOptions {
     var speedTour: String?        // the file `SpeedTour` writes to
     var demoAsk = false           // nobody has said yet whether prices and pictures may be asked for
     var demoPictures: String?     // "online" or "offline": the demo catalog's card pictures are missing, and come from its folder as if from a server
+    var patient = false           // a message that leads somewhere waits a minute for its tap: a busy test Mac needs longer than a finger
     let began = Date()            // about when the app's own code began
     #endif
 
@@ -65,6 +66,7 @@ struct LaunchOptions {
         o.speedTour = value(after: "-speedTour")
         o.demoAsk = args.contains("-demoAsk")
         o.demoPictures = value(after: "-demoPictures")
+        o.patient = args.contains("-patient")
         #endif
         return o
     }

@@ -19,7 +19,7 @@ final class PortfolioFlowTests: DemoCase {
     /// "12 cards", as the page says it.
     private func words(_ e: XCUIElement) -> String { e.label.components(separatedBy: " in ").first ?? "" }
     private func open() -> XCUIApplication {
-        let app = launch(["-openRoute", "collection"])
+        let app = launch(["-openRoute", "collection", "-patient"])
         XCTAssertTrue(app.navigationBars["All cards"].waitForExistence(timeout: patience)); showCards(app); XCTAssertTrue(figure(app, "your collection").waitForExistence(timeout: patience)); settle()
         if app.buttons["Show as pictures"].exists { app.buttons["Show as pictures"].tap(); settle() }   // as another test may have left it
         return app

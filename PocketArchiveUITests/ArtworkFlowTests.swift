@@ -8,7 +8,7 @@ final class ArtworkFlowTests: DemoCase {
     // MARK: Choosing blind
 
     func testBlindGallery() {
-        let app = launch()
+        let app = launch(["-patient"])
         seek(app, app.buttons["explore-blind"]).tap()
         let art = any(app, "blind-artwork")
         XCTAssertTrue(art.waitForExistence(timeout: patience), "an artwork comes up")
@@ -123,7 +123,7 @@ final class ArtworkFlowTests: DemoCase {
     // MARK: Connecting cards
 
     func testConnectingCards() {
-        let app = launch(["-openRoute", "page:connecting"])
+        let app = launch(["-openRoute", "page:connecting", "-patient"])
         XCTAssertTrue(app.navigationBars["Connecting cards"].waitForExistence(timeout: patience)); let count = any(app, "connecting-count")
         XCTAssertTrue(count.waitForExistence(timeout: patience)); shot(app, "s01-overview", wait: 1.2); pages(app, "s02-overview", 2)
         for _ in 0..<4 { app.swipeDown(velocity: 3000) }

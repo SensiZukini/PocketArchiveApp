@@ -1009,10 +1009,16 @@ struct MadeBar: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: made.id) {
                 AccessibilityNotification.Announcement(made.text).post()
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: stay(made))
                 if !Task.isCancelled && !UIAccessibility.isVoiceOverRunning && app.made?.id == made.id { app.made = nil }
             }
         }
+    }
+    private func stay(_ m: Made) -> Duration {
+        #if DEBUG
+        if m.leads && app.launch.patient { return .seconds(60) }
+        #endif
+        return .seconds(8)
     }
     private func open(_ m: Made) {
         app.made = nil

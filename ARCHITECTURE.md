@@ -142,7 +142,7 @@ Routes into closed sections are ignored.
 
 Debug builds only: `-demoCatalog <folder>` opens a folder made by `scripts/make_demo_pack.py` (fixture data with generated
 pictures, in-memory user store), and `-demoCollection` fills it with made-up copies, binders and lists. For screenshots.
-`-withoutPrices` (debug builds) shows the app as a build without prices does. `-demoAsk` asks whether prices and pictures may be loaded, which such runs otherwise take as answered; they never ask a server for pictures. `-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
+`-withoutPrices` (debug builds) shows the app as a build without prices does. `-demoAsk` asks whether prices and pictures may be loaded, which such runs otherwise take as answered; they never ask a server for pictures. `-patient` keeps a message with “Open” or “Undo” for a minute instead of 8 seconds, for a test that taps it on a busy Mac. `-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
 
 ## Not built yet
 
