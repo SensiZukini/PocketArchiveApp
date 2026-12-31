@@ -52,6 +52,8 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
 
 - **No card pictures, logos, card text, model weights or packs** in the repository, not even as test data. They
   belong to others. Demo pictures are drawn by `scripts/make_demo_pack.py`.
+- **No way to take a card picture out of the app.** No saving, sharing, copying or printing of pictures. What leaves is a backup of one's own data
+  and inserts with words on them. `scripts/rights.py` finds the system's usual ways. Pages that show artwork large also say which card it is.
 - **Nothing made up.** The app doesn't show a similar picture in place of a missing one, or a price without its source.
 - **Nobody's collection gets lost.** Saved data only gains fields, each with a default, and older backups must still open.
 - **Nothing leaves the phone without a yes.** The app asks two servers, for prices and for card pictures the pack doesn't have, and only once
@@ -74,8 +76,10 @@ pull requests to `main`. On pushes to `main` the first one runs both.
   a tested pull request that is up to date with `main`. A part that failed, was cancelled or got no Mac holds the build back; **Re-run failed
   jobs** brings it through, and the build is published by itself. The scanner's own check isn't waited for: there is often no Mac for it.
 - Builds and previews are published only when the owner has said yes to every server the app asks, once for releases and once for previews
-  (`"decisions"` under `online` in `compliance/rights.json`; `scripts/rights.py --publish`). A build with `ONLINE_PRICES=NO` or `ONLINE_PICTURES=NO`
-  in `project.yml` doesn't ask that server and needs no decision about it. Their notes say what a build can ask for.
+  (`"decisions"` under `online` in `compliance/rights.json`). What has no yes is left out of the build by its switch, `ENABLE_PRICES` or
+  `ENABLE_CARD_IMAGES` (`scripts/rights.py --switches release`), and `--publish` checks the finished app again. So a decision changed there changes the
+  next build; builds that are out stay as they are. For now, previews have pictures and prices, and builds of `main` have pictures only. The
+  notes of a build say what it can ask for.
 - A pull request with the `preview` label publishes `pocket-archive-preview-N` from its current commit, without waiting for its tests. Its notes say which tests
   had passed by then. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
 - A full test run takes eight Macs, so a push should be worth one. Put related fixes into **one pull request** and push them together:

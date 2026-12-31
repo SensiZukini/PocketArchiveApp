@@ -31,7 +31,6 @@ separate records linked by canonical ids. Nothing is derived from filenames or t
 audit.py             read-only audit -> PocketArchiveWork/audit
 fetch_hf_missing.py  range-read only missing pictures from the pinned HF revision
 build_catalog.py     snapshot -> catalog.sqlite (+ evidence-based gates); --fixture for CI
-fetch_set_marks.py   set logos (960 px) and symbols (480 px)
 build_scanner.py     the scanner's models as Core ML, its index and settings (Linux or macOS)
 train_finish.py      the scanner's finish model (normal, holo, reverse holo), from the pack's own pictures
 enrich_catalog.py    card text, links, distributions, cameos -> catalog.sqlite
@@ -63,8 +62,9 @@ half-installed one until the user discards it.
 A pack that lacks nothing but card pictures (`StagedPack.essential` is empty) can be put to use as it is. Its note, `.pack.json`, keeps the parts
 still missing in `needed`. A part added later starts from the installed files, linked into staging, and goes through the same steps.
 
-**Format 3** adds the table `pack_files`: file, sha256, size and part of everything that isn't a card picture (artwork, logos, the
-scanner), so those too are reused when unchanged and found missing when not. Formats 1 and 2 still install.
+**Format 3** adds the table `pack_files`: file, sha256, size and part of everything that isn't a card picture (artwork, the
+scanner), so those too are reused when unchanged and found missing when not. Formats 1 and 2 still install. Packs built up to 2026-12-31 also
+hold set logos; the app installs those files with the rest and never reads them.
 
 The catalog folder is excluded from iCloud backup. The app works without a pack: Collection, Binders, Lists and
 Profile need no catalog. Catalog sections stay hidden until a pack is installed.
@@ -125,10 +125,11 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   - `OnlinePictures` (in `Catalog/`): every card picture is read through it. The pack comes first, then what was loaded before, then CardCorpus'
     server: 480 px for small sizes, 960 px for large ones, six at a time, the same one never twice at once. A view that is gone takes its request
     with it. Trouble is waited out for all pictures together, 20 seconds at first and up to ten minutes. `PictureSupply` holds the setting and the
-    connection, and tells views that miss a picture when to ask again.
+    connection, and tells views that miss a picture when to ask again. Set logos come through it too, always from the server and never from the
+    app or a pack. `WithLogos` (in `Explore/EraViews.swift`) lays a tile or a heading out with its logo, or with the set's code and name.
 
   - `Online` (in `App/`): the only way to the net. The two servers, a connection without cookies, disk cache or redirects elsewhere, the switches of a
-    build (`OnlinePrices`, `OnlinePictures` in Info.plist) and what was answered to `OnlineQuestion`. `AppModel.gates` closes the prices until then.
+    build (`ENABLE_PRICES`, `ENABLE_CARD_IMAGES`; `OnlinePrices`, `OnlinePictures` in Info.plist) and what was answered to `OnlineQuestion`. `AppModel.gates` closes the prices until then.
   - `Eraser` (in `Model/`): takes out every record, file and setting. Meanwhile `ErasingView` stands in place of all pages, because none may read a
     record that isn't there any more.
   - `Notices` (in `Profile/`): the licences page, from `Resources/notices.json`, which `scripts/rights.py --write` makes from `compliance/rights.json`.
@@ -141,7 +142,7 @@ Routes into closed sections are ignored.
 
 Debug builds only: `-demoCatalog <folder>` opens a folder made by `scripts/make_demo_pack.py` (fixture data with generated
 pictures, in-memory user store), and `-demoCollection` fills it with made-up copies, binders and lists. For screenshots.
-`-demoAsk` asks whether prices and pictures may be loaded, which such runs otherwise take as answered; they never ask a server for pictures. `-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
+`-withoutPrices` (debug builds) shows the app as a build without prices does. `-demoAsk` asks whether prices and pictures may be loaded, which such runs otherwise take as answered; they never ask a server for pictures. `-keepData` leaves the user store as the last launch left it. `-demoScan` opens the scanner on drawn cards with a stand-in for the camera and the models; it also works with `-uiTesting`.
 
 ## Not built yet
 

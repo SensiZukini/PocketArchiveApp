@@ -14,7 +14,7 @@ Reproduce: `python -I pipeline/audit.py --root <your data>`. The output is writt
 | `pokemon_images_hf960/images/` | 14,368 AVIF (960 px) | Added by this rebuild, see below |
 | `PokemonAssets/PokemonArtwork/` | 1,025 official + 1,025 shiny species PNGs (PokéAPI) | Complete for National Dex 1–1025 |
 | `PokemonAssets/PokemonSprites/` | 4,100 sprite PNGs (PokéAPI) | Not used |
-| `PokemonAssets/SetLogos`, `SetSymbols` | 615 / 639 images | 296 EN/JA sets have no logo in the source: **logo category excluded** |
+| `PokemonAssets/SetLogos`, `SetSymbols` | 615 / 639 images | 296 EN/JA sets have no logo in the source: **logo category excluded**. Packs built up to 2026-12-31 held them, later ones don't |
 | `PokemonAssets/BoosterPacks/` | 671 images from third-party GitHub repos | Unverified provenance and licensing: **excluded** |
 | `pokemon_master_checklist.txt` | 45,488-line checklist (species-linked cards only) | Reconciliation input only |
 | `PokemonStrictVerified/` | Empty | The previous strict script certified nothing |

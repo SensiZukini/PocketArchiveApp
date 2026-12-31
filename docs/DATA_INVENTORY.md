@@ -18,7 +18,7 @@ phone makes to iCloud or a computer.
 | Scanned cards that wait, each with a small photo | `Application Support/Scans` | Added, taken off the list, or erased | Yes |
 | Unfinished binder spreads | `Application Support/Spreads` | Saved, thrown away, or erased | Yes |
 | Prices of sets | `Application Support/Prices` | Renewed, prices switched off, or erased | Yes |
-| Loaded card pictures | `Application Support/Pictures` | Removed under Card pictures, or erased | No |
+| Loaded card pictures and set logos | `Application Support/Pictures` | Removed under Card pictures, or erased | No |
 | Catalog pack and scanner models | `Application Support/Catalog` | Replaced, or the app is deleted | No |
 | Backups made in the app: readable JSON. Encrypted while the phone is locked | `Documents/Backups`, and a folder the user chose | Eight weekly ones, others until deleted, or erased with "the backups too" | Yes |
 | Files other apps handed over | `Documents/Inbox` | Imported and deleted, or erased | Yes |
@@ -31,13 +31,14 @@ SQLite may leave remains of deleted records in its file until it uses the space 
 ## Sent
 
 Nothing before the question **Load prices and pictures?** is answered with yes. Both can be switched off later, and a build can leave either out
-(`ONLINE_PRICES=NO`, `ONLINE_PICTURES=NO`).
+(`ENABLE_PRICES=NO`, `ENABLE_CARD_IMAGES=NO`). Builds of `main` come without prices for now and then ask only about pictures.
 
 | To | When | What it says |
 |---|---|---|
 | `prices.cardcorpus.com` | Once a day while the app is used | The sets that owned and wished cards are from, up to 64 to a request |
 | `prices.cardcorpus.com` | A card is opened | Its set, and the card itself for its price history |
 | `img.cardcorpus.com` | A page shows a card whose picture isn't on the phone, or "Load my pictures" is pressed | The picture's id |
+| `img.cardcorpus.com` | A page shows a set or an era whose logo isn't on the phone | The logo's id |
 
 Like every web server, CardCorpus also sees the internet address and the time. The requests carry no name, no identifier, no cookies and always the same
 `User-Agent` and language. They are encrypted, and a redirect to any other server is refused. How long CardCorpus keeps such requests isn't known.

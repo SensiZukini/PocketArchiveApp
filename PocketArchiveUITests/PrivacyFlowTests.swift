@@ -23,6 +23,16 @@ final class PrivacyFlowTests: DemoCase {
         back(app); XCTAssertTrue(off.waitForNonExistence(timeout: 10))
     }
 
+    /// Builds of main come without prices for now: no page may offer, ask about or miss them.
+    func testABuildWithoutPrices() {
+        let app = launch(["-demoAsk", "-withoutPrices", "-openCard", "english/base-set/4"])
+        let yes = app.buttons["online-yes"]; XCTAssertTrue(yes.waitForExistence(timeout: 20)); XCTAssertTrue(contains(app, "Load pictures?").exists); XCTAssertFalse(contains(app, "arket price").exists)
+        shot(app, "x05-question-without-prices", wait: 1); yes.tap(); XCTAssertTrue(yes.waitForNonExistence(timeout: 10)); settle()
+        pages(app, "x06-card", 3); XCTAssertFalse(contains(app, "Prices are switched off").exists); XCTAssertFalse(app.staticTexts["Market price"].exists)
+        tab(app, "explore"); pages(app, "x07-home", 2)
+        openPrivacy(app); XCTAssertTrue(app.buttons["privacy-pictures"].exists); XCTAssertFalse(app.switches["allow-prices"].exists); shot(app, "x08-privacy-without-prices")
+    }
+
     func testPrivacyAndLicenses() {
         let app = launch(); openPrivacy(app); pages(app, "x10-privacy", 3)
         for _ in 0..<4 { app.swipeDown(velocity: 3000) }

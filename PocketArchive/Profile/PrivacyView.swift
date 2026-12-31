@@ -31,7 +31,7 @@ struct PrivacyView: View {
                 Note("The app's makers have no copy of your data, so there is nothing to ask them for. Copies you put somewhere else, files you put into the Pocket Archive folder yourself and your iPhone's own backups are yours to delete.")
             }
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Something wrong?", subtitle: "A price, a card, a picture, or a question about this page.")
+                SectionHeader(title: "Something wrong?", subtitle: OnlineSource.prices.isBuiltIn() ? "A price, a card, a picture, or a question about this page." : "A card, a picture, or a question about this page.")
                 RowPanel { Link(destination: Self.reports) { RowLabel(title: "Tell us on GitHub", detail: "Opens your browser. What you write there is public.", symbol: "exclamationmark.bubble.fill") }.buttonStyle(.plain) }
             }
         }
@@ -52,7 +52,7 @@ struct PrivacyView: View {
 
     @ViewBuilder private var asked: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Asked of CardCorpus", subtitle: "An independent project. Prices and pictures come from its servers.")
+            SectionHeader(title: "Asked of CardCorpus", subtitle: "An independent project. \(OnlineSource.prices.isBuiltIn() && OnlineSource.pictures.isBuiltIn() ? "Prices and pictures come" : OnlineSource.prices.isBuiltIn() ? "Prices come" : "Pictures come") from its servers.")
             RowPanel {
                 if OnlineSource.prices.isBuiltIn() {
                     Toggle(isOn: Binding(get: { app.consent.prices }, set: { app.allowPrices($0) })) {
@@ -65,7 +65,7 @@ struct PrivacyView: View {
                 }
                 if OnlineSource.pictures.isBuiltIn(), app.catalog != nil {
                     if OnlineSource.prices.isBuiltIn() { RowDivider(inset: 16) }
-                    NavigationLink(value: Screen.pictures) { RowLabel(title: "Card pictures", detail: "Those your pack doesn't have, when a page shows them", value: supply.mode.title) }
+                    NavigationLink(value: Screen.pictures) { RowLabel(title: "Card pictures", detail: "Those your pack doesn't have, and set logos, when a page shows them", value: supply.mode.title) }
                         .buttonStyle(.plain).accessibilityIdentifier("privacy-pictures")
                 }
             }
@@ -95,7 +95,7 @@ struct OnlineQuestion: View {
                 PocketFan(symbol: "arrow.down.circle.fill", width: 84).frame(maxWidth: .infinity).padding(.top, 10)
                 VStack(alignment: .leading, spacing: 8) {
                     Lettering("Load \(what)?", .title).accessibilityAddTraits(.isHeader)
-                    Text((prices && pictures ? "Market prices, and card pictures your pack doesn't have, come" : prices ? "Market prices come" : "Card pictures your pack doesn't have come") + " from CardCorpus, an independent project.")
+                    Text((prices && pictures ? "Market prices, card pictures your pack doesn't have, and set logos come" : prices ? "Market prices come" : "Card pictures your pack doesn't have, and set logos, come") + " from CardCorpus, an independent project.")
                         .font(.callout).foregroundStyle(.quiet)
                 }
                 VStack(alignment: .leading, spacing: 16) {

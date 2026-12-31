@@ -168,7 +168,7 @@ final class AppModel {
     var asksOnline: Bool { offered.isOpen(.catalog) && !consent.isAnswered && OnlineSource.allCases.contains { $0.isBuiltIn() } }
 
     func answer(prices: Bool, pictures: Bool) {
-        consent = OnlineConsent(version: OnlineConsent.current, answered: Date(), prices: prices)
+        consent = .given(prices: prices)
         if !launch.isRehearsal { consent.store() }
         let supply = PictureSupply.shared
         supply.choose(!pictures ? .off : supply.mode == .off ? .always : supply.mode)

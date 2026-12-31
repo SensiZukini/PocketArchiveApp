@@ -9,10 +9,16 @@ enum OnlineSource: String, CaseIterable, Sendable {
     case prices = "prices.cardcorpus.com", pictures = "img.cardcorpus.com"
     var host: String { rawValue }
 
-    /// The switch a build has for it, in Info.plist. `xcodebuild ONLINE_PICTURES=NO` makes an app that never asks for pictures.
+    /// The switch a build has for it, in Info.plist. `xcodebuild ENABLE_CARD_IMAGES=NO` makes an app that never asks for pictures.
     var key: String { switch self { case .prices: "OnlinePrices"; case .pictures: "OnlinePictures" } }
     /// Only a clear yes counts.
-    func isBuiltIn(_ info: [String: Any]? = Bundle.main.infoDictionary) -> Bool { info?[key] as? String == "YES" }
+    func isBuiltIn(_ info: [String: Any]? = Self.build) -> Bool { info?[key] as? String == "YES" }
+    private static let build: [String: Any]? = {
+        #if DEBUG   // the build people get may be one without prices: this shows it in a test
+        if ProcessInfo.processInfo.arguments.contains("-withoutPrices") { return Bundle.main.infoDictionary?.filter { $0.key != OnlineSource.prices.key } }
+        #endif
+        return Bundle.main.infoDictionary
+    }()
 
     /// Asks without leaving traces: no cookies, nothing kept on disk by the system, and headers that say nothing about the phone.
     static func session(timeout: TimeInterval, atOnce: Int = 6) -> URLSession {
@@ -63,6 +69,11 @@ struct OnlineConsent: Equatable, Sendable {
     var prices = false
 
     var isAnswered: Bool { version >= Self.current }
+
+    /// What was answered just now. A build without prices doesn't ask about them, so its yes is none to prices in a later build.
+    static func given(prices: Bool, offered: Bool = OnlineSource.prices.isBuiltIn()) -> OnlineConsent {
+        OnlineConsent(version: current, answered: Date(), prices: prices && offered)
+    }
 
     static func stored(in d: UserDefaults = .standard) -> OnlineConsent {
         OnlineConsent(version: d.integer(forKey: versionKey), answered: d.object(forKey: dateKey) as? Date, prices: d.bool(forKey: pricesKey))

@@ -38,7 +38,7 @@ struct WishlistView: View {
                     }
                 }
             }
-            Note("When a card's market price drops to your top price, its row says so. That's for ungraded cards, and it isn't a listing.")
+            if app.gates.isOpen(.prices) { Note("When a card's market price drops to your top price, its row says so. That's for ungraded cards, and it isn't a listing.") }
         }
         .navigationTitle("Wishlist").navigationBarTitleDisplayMode(.inline)
         .toolbar {

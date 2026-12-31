@@ -7,13 +7,14 @@ compliance/rights.json says it by hand. This checks that it is complete:
     python3 scripts/rights.py --app X.app              also a built app: what is in it and which servers it knows
     python3 scripts/rights.py --app X.app --publish S  also fails while a server the app asks has no yes from the project's owner for S,
                                                        which is "preview" (builds of a pull request) or "release" (builds of main)
+    python3 scripts/rights.py --switches S             the build settings for S: whatever has no yes for it is switched off
     python3 scripts/rights.py --write                  writes the lists made from it (THIRD_PARTY_NOTICES.md, docs/sbom.json, the app's notices.json)
     python3 scripts/rights.py --accept FILE            records that a listed file was changed on purpose
 
 Nothing is approved by default, and a yes to one is no yes to the other: anyone can download a preview too. Under "decisions", an entry
 of "online" has {"status": "undecided"} for each until the owner decides; then it is "approved" or "refused", with "decided_on" and
-"decision" (what was decided and on what grounds). A build made with ONLINE_PRICES=NO or ONLINE_PICTURES=NO doesn't have that source,
-and then needs no decision about it.
+"decision" (what was decided and on what grounds). A build made with ENABLE_PRICES=NO or ENABLE_CARD_IMAGES=NO doesn't have that source,
+and then needs no decision about it. build-ipa.yml builds with what --switches says, so a decision changed here changes the next build.
 """
 import datetime, hashlib, json, pathlib, plistlib, re, subprocess, sys
 
@@ -25,6 +26,9 @@ SOURCE = {'.swift', '.py', '.sh', '.md', '.yml', '.txt', '.plist', '.xcprivacy',
 LICENCES = {'MIT', 'Apache-2.0', 'BSD-3-Clause', 'CC-BY-4.0'}
 TITLES = {'MIT': 'MIT License', 'Apache-2.0': 'Apache License 2.0', 'BSD-3-Clause': 'BSD 3-Clause License', 'CC-BY-4.0': 'Creative Commons Attribution 4.0'}
 ONLINE, PUBLISHED = {'prices', 'pictures'}, ('preview', 'release')
+# The same words as in the app (FanNotice in Design/Components.swift).
+DISCLAIMER = ('Pocket Archive is an unofficial, fan-made collection tracker and is not produced, endorsed, supported, or affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company International. '
+              'All card names, characters, and imagery are trademarks and copyrights of their respective owners.')
 CREDIT = 'CardCorpus Scanner, Copyright 2026 The CardCorpus Authors, Apache License 2.0'
 # Apple wants a reason for these in PrivacyInfo.xcprivacy. What uses them, and Apple's name for the kind.
 REASONS = {'UserDefaults': r'\bUserDefaults\b|@AppStorage',
@@ -33,6 +37,12 @@ REASONS = {'UserDefaults': r'\bUserDefaults\b|@AppStorage',
            'ActiveKeyboards': r'\bactiveInputModes\b'}
 # Ways to the net. Only App/Online.swift may open one, so that every request passes the same checks.
 NET = re.compile(r'URLSession\.shared|URLSession\(|\.dataTask\(|NSURLConnection|WKWebView|SFSafariViewController|\bAsyncImage\b|\bNWConnection\b|\bNWListener\b|\bCFStream|\bCFSocket|Data\(contentsOf: URL\(string')
+# Ways to hand something to another app. Nothing may offer a card's picture as a file: what goes out is a backup and a sheet of words.
+OUT = re.compile(r'UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary|PHAsset|UIActivityViewController|UIPasteboard|\.fileExporter\(|\.copyable\(|\.onDrag\b|NSItemProvider|UIPrintInteractionController|ShareLink\([^)]*\)?|\.draggable\([^)]*\)?')
+OUT_FINE = {'PocketArchive/Profile/ProfileViews.swift': {'ShareLink(item: exportURL)'}, 'PocketArchive/Binder/PrintSetupView.swift': {'ShareLink(item: url)'},
+            # Words that name a pocket or a card, for moving it on the same page.
+            'PocketArchive/Binder/BinderEditorView.swift': {'.draggable(DragPayload.encode(a)', '.draggable("tray:\\(i)'},
+            'PocketArchive/Binder/SpreadComposer.swift': {'.draggable(DragPayload.encode(a)', '.draggable(DragPayload.encode(c.ref)'}}
 URL = re.compile(r'https?://([A-Za-z0-9.-]+)')
 SCHEMAS = {'www.apple.com', 'ns.adobe.com', 'www.w3.org'}   # names of file formats, never asked
 
@@ -93,6 +103,8 @@ def code_errors(m, sources, project, privacy):
         for name in re.findall(r'^\s*(?:@\w+ )?import (?:struct |class |func )?(\w+)', text, re.M):
             if name not in m['frameworks']: bad.append(f'{f}: import {name} is not listed')
         if not f.endswith('App/Online.swift') and f.endswith('.swift') and (hit := NET.search(text)): bad.append(f'{f}: {hit.group(0)} goes past App/Online.swift')
+        for way in sorted(set(OUT.findall(text)) - OUT_FINE.get(f, set())): bad.append(f'{f}: {way} could hand a card picture to another app. If it can\'t, list it in OUT_FINE')
+    if DISCLAIMER not in everything: bad.append('the app doesn\'t say that it is unofficial, in the words of DISCLAIMER')
     for h in sorted(hosts):
         if h not in everything: bad.append(f'{h}: listed as asked, but the app doesn\'t name it')
     if re.search(r'^packages:', project, re.M): bad.append('project.yml: a package was added. List its licence and what it does with data')
@@ -130,6 +142,11 @@ def switched_on(m, info):
     return [o for o in m['online'] if info.get(o['plist']) == 'YES']
 
 
+def switches(m, kind):
+    """Build settings for a preview or a release."""
+    return [f"{o['switch']}={'YES' if o['decisions'][kind]['status'] == 'approved' else 'NO'}" for o in m['online']]
+
+
 def publish_errors(on, kind):
     """Why a build may not be published as a preview or a release."""
     said = {'undecided': f'the owner has not decided yet whether a {kind} may use it', 'refused': f'the owner decided against it for a {kind}'}
@@ -150,7 +167,7 @@ def third_party(m):
     out += ['## Asked while the app runs', '', '| What | Server | When | What the server sees |', '|---|---|---|---|', *(f"| {o['name']} | `{o['host']}` ({o['operator']}) | {o['asks']} | {o['sees']} |" for o in m['online']), '',
             'Nothing is asked before the person using the app has agreed. ' + ' '.join(f"{o['name']}: {o['terms']}" for o in m['online']), '',
             '## Not covered by any licence here', '',
-            'Card pictures, set logos, printed card text, and the names and drawings of Pokémon belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. None of the pictures, logos or printed texts are in this repository or in a published build. Card and Pokémon names are used to say which card is meant. This project is not affiliated with, endorsed or sponsored by any of them.']
+            'Card pictures, set logos, printed card text, and the names and drawings of Pokémon belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. None of the pictures, logos or printed texts are in this repository or in a published build. The licence of this project covers its own code and nothing of theirs, nor what CardCorpus\' servers answer. Card and Pokémon names are used to say which card is meant.', '', f'> {DISCLAIMER}']
     return '\n'.join(out) + '\n'
 
 
@@ -183,6 +200,9 @@ def everything(m):
 
 def main(args):
     m = json.loads((ROOT / MANIFEST).read_text(encoding='utf-8'))
+    if '--switches' in args:
+        if bad := manifest_errors(m): sys.exit('\n'.join(bad))
+        return print(' '.join(switches(m, args[args.index('--switches') + 1])))
     if '--accept' in args:
         f = args[args.index('--accept') + 1]
         work = next((w for w in m['works'] if f in w['files']), None)

@@ -28,7 +28,7 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 </tr>
 <tr>
 <td align="center" valign="top"><img src="docs/images/versions.webp" alt="All versions of one card, from Unlimited to 1st Edition and Shadowless" width="230"><br><b>Know every version</b><br>1st Edition, Shadowless, stamps, foils: counted one by one.</td>
-<td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="The Pokédex with collected Pokémon marked" width="230"><br><b>Fill your Pokédex</b><br>With the master set of every Pokémon counted for you.</td>
+<td align="center" valign="top"><img src="docs/images/pokedex.webp" alt="All species, with the collected ones marked" width="230"><br><b>Go species by species</b><br>With the master set of every Pokémon counted for you.</td>
 <td align="center" valign="top"><img src="docs/images/collection.webp" alt="A collection to leaf through, one large card at a time" width="230"><br><b>Leaf through your cards</b><br>In portfolios of your own, with condition, grades and what you paid. Imports from Collectr.</td>
 </tr>
 </table>
@@ -36,8 +36,8 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 ### What it stands for
 
 - **Your collection stays yours.** There is no account and no tracking. Photos are read on the phone and never leave it. If you allow it, the
-  app asks [CardCorpus](https://cardcorpus.com) for two things: market prices of your cards' sets, and card pictures your pack doesn't have. CardCorpus then sees
-  which ones, and your internet address, but no name. [All that is stored and sent.](docs/DATA_INVENTORY.md) A backup is one readable JSON file, and the app can make one every week in a folder you choose.
+  app asks [CardCorpus](https://cardcorpus.com) for card pictures your pack doesn't have and for set logos, and previews also for market prices of your cards' sets.
+  CardCorpus then sees which ones, and your internet address, but no name. [All that is stored and sent.](docs/DATA_INVENTORY.md) A backup is one readable JSON file, and the app can make one every week in a folder you choose.
 - **It never makes things up.** A missing picture stays missing instead of being replaced by a similar one, a price without a source isn't
   shown, and a scan that isn't certain asks you.
 - **It adapts to you.** Buttons and pictures have VoiceOver labels, pages follow your text size and dark mode, and tests check that words stay
@@ -93,5 +93,6 @@ Help is very welcome, with or without a Mac, and with or without code. Good plac
 The code is [MIT licensed](LICENSE). Card data comes from [CardCorpus](https://cardcorpus.com) (CC BY 4.0). All other sources and their terms are
 in [LICENSES.md](LICENSES.md), the license texts in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Is something here yours, or a source named wrongly? [Tell us.](https://github.com/SensiZukini/PocketArchiveApp/issues/new/choose)
 
-Pocket Archive is an unofficial fan project. Pokémon is a trademark of Nintendo, Creatures and GAME FREAK, who are not affiliated with it and
-don't endorse it. Card pictures belong to their owners and are not part of this repository or its releases.
+Pocket Archive is an unofficial, fan-made collection tracker and is not produced, endorsed, supported, or affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company International. All card names, characters, and imagery are trademarks and copyrights of their respective owners.
+
+The license covers this project's own code. Card pictures and set logos are not part of this repository or its releases.

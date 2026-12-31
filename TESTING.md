@@ -3,7 +3,7 @@
 | Layer | Where | Runs on |
 |---|---|---|
 | Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (Linux) |
-| Loading card pictures: which one, once, a few at a time, checked, retried later, off and offline; a pack without some of its pictures. The server is always a stand-in: no test asks the real one, because screenshots are public | `PocketArchiveTests/OnlinePicturesTests.swift`, `PackPartsTests`; through the app `PocketArchiveUITests/PictureFlowTests.swift` | iOS Simulator (CI); the first two also run on Linux |
+| Loading card pictures and set logos: which one, once, a few at a time, checked, retried later, off and offline; a pack without some of its pictures. The server is always a stand-in: no test asks the real one, because screenshots are public | `PocketArchiveTests/OnlinePicturesTests.swift`, `PackPartsTests`; through the app `PocketArchiveUITests/PictureFlowTests.swift` | iOS Simulator (CI); the first two also run on Linux |
 | The bar with the back button stays below the clock, also when something pushes it up | `PocketArchiveTests/BarKeeperTests.swift`, `PocketArchiveUITests/BarTests.swift` | iOS Simulator (CI) |
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
 | Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back the very copy that is missing, doubles nothing, and changes nothing when it fails; files of older builds are read and those of a newer app refused; the weekly one: when it is due, which files it clears away, a folder that can't be reached | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
@@ -46,7 +46,7 @@
 | Going online: only two servers, encrypted, no cookies or redirects elsewhere, nothing before a yes, builds without a source | `PocketArchiveTests/PrivacyTests.swift` (`OnlineTests`) | iOS Simulator (CI); also builds on Linux |
 | What a price is said to be: whose, from which day, an estimate, how old; charts in words for VoiceOver | `PocketArchiveTests/PrivacyTests.swift` (`PriceNoteTests`) | iOS Simulator (CI); also builds on Linux |
 | Erasing: every kind of record, every personal file and setting, and nothing else | `PocketArchiveTests/PrivacyTests.swift` (`EraserTests`), `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI) |
-| Whole tasks: the question before anything is loaded and taking the answer back, the pages on privacy and licences, erasing everything and starting again | `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI part `binders`) |
+| Whole tasks: the question before anything is loaded and taking the answer back, a build without prices, the pages on privacy and licences, erasing everything and starting again | `PocketArchiveUITests/PrivacyFlowTests.swift` | iOS Simulator (CI part `binders`) |
 | Origins: every file, licence, server and system part is listed, Apple's privacy manifest matches the code, the built app holds nothing else, and neither a release nor a preview is published while a server has no yes for it | `scripts/rights.py`, `pipeline/test_rights.py` | CI (Linux; the built app on a Mac) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |

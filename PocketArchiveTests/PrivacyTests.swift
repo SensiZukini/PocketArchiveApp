@@ -32,7 +32,7 @@ final class OnlineTests: XCTestCase {
 
     @MainActor func testABuildCanLeaveASourceOut() {
         XCTAssertTrue(OnlineSource.prices.isBuiltIn(["OnlinePrices": "YES"]))
-        for info in [["OnlinePrices": "NO"], ["OnlinePrices": ""], ["OnlinePrices": "$(ONLINE_PRICES)"], ["OnlinePictures": "YES"], [:]] { XCTAssertFalse(OnlineSource.prices.isBuiltIn(info), "\(info)") }
+        for info in [["OnlinePrices": "NO"], ["OnlinePrices": ""], ["OnlinePrices": "$(ENABLE_PRICES)"], ["OnlinePictures": "YES"], [:]] { XCTAssertFalse(OnlineSource.prices.isBuiltIn(info), "\(info)") }
         XCTAssertFalse(OnlineSource.prices.isBuiltIn(nil), "only a clear yes counts")
         let without = PictureSupply(store: settings(), builtIn: false) { _ in }
         XCTAssertEqual(without.mode, .off, "nothing is loaded, whatever was chosen in another build")
@@ -46,6 +46,12 @@ final class OnlineTests: XCTestCase {
         XCTAssertEqual(OnlineConsent.stored(in: d), OnlineConsent(version: OnlineConsent.current, answered: day, prices: true))
         OnlineConsent(version: OnlineConsent.current - 1, answered: day, prices: true).store(in: d)
         XCTAssertFalse(OnlineConsent.stored(in: d).isAnswered, "a new explanation is asked about again")
+    }
+
+    func testAYesInABuildWithoutPricesIsNoneToPrices() {
+        XCTAssertTrue(OnlineConsent.given(prices: true, offered: true).prices)
+        let without = OnlineConsent.given(prices: true, offered: false)
+        XCTAssertTrue(without.isAnswered); XCTAssertFalse(without.prices, "nobody was asked about prices")
     }
 
     func testAClosedGateAsksForNoPrices() async {

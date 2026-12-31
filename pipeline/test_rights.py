@@ -7,8 +7,8 @@ import rights  # noqa: E402
 
 M = json.loads((ROOT / rights.MANIFEST).read_text(encoding='utf-8'))
 PRIVACY = {'NSPrivacyTracking': False, 'NSPrivacyTrackingDomains': [], 'NSPrivacyAccessedAPITypes': []}
-PROJECT = 'settings:\n  ONLINE_PRICES: "YES"\n  ONLINE_PICTURES: "YES"\n'
-NET = {'PocketArchive/App/Online.swift': 'import Foundation\nlet a = "prices.cardcorpus.com", b = "img.cardcorpus.com"; URLSession(configuration: c)'}
+PROJECT = 'settings:\n  ENABLE_PRICES: "YES"\n  ENABLE_CARD_IMAGES: "YES"\n'
+NET = {'PocketArchive/App/Online.swift': f'import Foundation\n// {rights.DISCLAIMER}\nlet a = "prices.cardcorpus.com", b = "img.cardcorpus.com"; URLSession(configuration: c)'}
 
 
 class Rights(unittest.TestCase):
@@ -41,7 +41,16 @@ class Rights(unittest.TestCase):
         bad = {'PocketArchive/X.swift': 'import Tracker\nlet u = "https://collect.example.com/v1"; URLSession.shared.dataTask(with: r)'}
         said = '\n'.join(rights.code_errors(M, NET | bad, PROJECT + 'packages:\n  X:\n', PRIVACY))
         for part in ('import Tracker', 'collect.example.com', 'URLSession.shared goes past', 'a package was added'): self.assertIn(part, said)
-        self.assertIn('ONLINE_PICTURES is missing', '\n'.join(rights.code_errors(M, NET, 'ONLINE_PRICES: "YES"', PRIVACY)))
+        self.assertIn('ENABLE_CARD_IMAGES is missing', '\n'.join(rights.code_errors(M, NET, 'ENABLE_PRICES: "YES"', PRIVACY)))
+
+    def test_no_picture_can_be_handed_to_another_app(self):
+        fine = {'PocketArchive/Binder/PrintSetupView.swift': 'ShareLink(item: url) { Label("Share or print") }', 'PocketArchive/Binder/SpreadComposer.swift': '.draggable(DragPayload.encode(a))'}
+        self.assertEqual(rights.code_errors(M, NET | fine, PROJECT, PRIVACY), [])
+        for way in ('UIImageWriteToSavedPhotosAlbum(i, nil, nil, nil)', 'PHPhotoLibrary.shared()', 'UIPasteboard.general.image = i', 'ShareLink(item: picture)', '.draggable(Image(uiImage: i))', 'UIActivityViewController(activityItems: [i])', '.fileExporter(isPresented: $x)'):
+            for f in ('PocketArchive/Card/CardViewer.swift', 'PocketArchive/Binder/PrintSetupView.swift'): self.assertIn('could hand a card picture', '\n'.join(rights.code_errors(M, NET | {f: way}, PROJECT, PRIVACY)), (f, way))
+
+    def test_the_app_says_it_is_unofficial(self):
+        self.assertIn('unofficial', '\n'.join(rights.code_errors(M, {f: t.replace('fan-made', '') for f, t in NET.items()}, PROJECT, PRIVACY)))
 
     def test_apples_privacy_manifest_has_to_match_the_code(self):
         said = rights.code_errors(M, NET | {'PocketArchive/Y.swift': 'UserDefaults.standard'}, PROJECT, PRIVACY)
@@ -69,10 +78,19 @@ class Rights(unittest.TestCase):
         on = rights.switched_on(self.m, {'OnlinePrices': 'YES', 'OnlinePictures': 'YES'})
         for kind in rights.PUBLISHED:
             self.assertEqual(len(rights.publish_errors(on, kind)), 2)
-            self.assertEqual(rights.publish_errors(rights.switched_on(self.m, {'OnlinePrices': 'NO', 'OnlinePictures': '$(ONLINE_PICTURES)'}), kind), [])
+            self.assertEqual(rights.publish_errors(rights.switched_on(self.m, {'OnlinePrices': 'NO', 'OnlinePictures': '$(ENABLE_CARD_IMAGES)'}), kind), [])
         on[0]['decisions']['preview'] = {'status': 'approved'}; on[1]['decisions']['preview'] = {'status': 'refused'}
         said = rights.publish_errors(on, 'preview'); self.assertEqual(len(said), 1); self.assertIn('decided against it', said[0])
         self.assertEqual(len(rights.publish_errors(on, 'release')), 2, 'a yes to a preview is no yes to a release')
+
+    def test_a_build_leaves_out_what_has_no_yes(self):
+        for o in self.m['online']: o['decisions'] = {'preview': {'status': 'approved'}, 'release': {'status': 'refused' if o['id'] == 'prices' else 'undecided'}}
+        self.assertEqual(rights.switches(self.m, 'preview'), ['ENABLE_PRICES=YES', 'ENABLE_CARD_IMAGES=YES'])
+        self.assertEqual(rights.switches(self.m, 'release'), ['ENABLE_PRICES=NO', 'ENABLE_CARD_IMAGES=NO'])
+        for kind in rights.PUBLISHED:   # what --switches gives can be published, whatever was decided
+            for m in (M, self.m):
+                info = {o['plist']: s.split('=')[1] for o, s in zip(m['online'], rights.switches(m, kind))}
+                self.assertEqual(rights.publish_errors(rights.switched_on(m, info), kind), [])
 
     def test_the_inventory_names_every_part_and_server(self):
         b = json.loads(rights.sbom(M, '1'))

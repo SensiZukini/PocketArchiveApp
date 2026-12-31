@@ -17,7 +17,8 @@ python -I PocketArchiveApp\pipeline\build_pack.py --root . --catalog PocketArchi
 
 That is the plain catalog. For everything the app can show, do these between `build_catalog.py` and `build_pack.py`:
 
-1. **Pictures at 960 px**: `fetch_hf_missing.py --missing <csv of image_id>` (needs `pip install pyarrow`), then `fetch_set_marks.py` for logos and symbols.
+1. **Pictures at 960 px**: `fetch_hf_missing.py --missing <csv of image_id>` (needs `pip install pyarrow`).
+   Set logos don't go into a pack: the app loads them from CardCorpus when it is allowed to, and shows the set's code and name otherwise.
 2. **Card text, reprint links, distributions, cameos**: `enrich_catalog.py`. It opens a section only when its data passed its checks.
 3. **What the illustrations show**: `find_artwork.py` finds where the picture sits on every card (about half an hour on 4 cores),
    `compute_artwork.py pal` measures its colours and `emb` runs the SigLIP 2 vision model on it (over an hour), `scenes.py learn` recognises

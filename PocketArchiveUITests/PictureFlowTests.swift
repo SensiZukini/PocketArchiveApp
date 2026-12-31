@@ -15,6 +15,8 @@ final class PictureFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 20)); XCTAssertTrue(wait(20) { self.slips(app) == 0 }, "the card's picture came"); shot(app, "p1-card", wait: 1)
         app.buttons["open-viewer"].tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10)); shot(app, "p2-viewer", wait: 1.5); app.buttons["Close"].firstMatch.tap()
         tab(app, "explore"); shot(app, "p3-home", wait: 2); XCTAssertEqual(slips(app), 0)
+        seek(app, app.buttons["all-eras"]).tap(); XCTAssertTrue(app.navigationBars["Eras"].waitForExistence(timeout: 10)); shot(app, "p3b-eras-with-logos", wait: 3)
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'era-'")).firstMatch.tap(); shot(app, "p3c-era-with-logos", wait: 3); back(app); back(app)
 
         openPictures(app); shot(app, "p4-pictures")
         let load = app.buttons["load-mine"]

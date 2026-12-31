@@ -106,14 +106,18 @@
    "name": "Market prices",
    "host": "prices.cardcorpus.com",
    "operator": "CardCorpus",
-   "switch": "ONLINE_PRICES",
+   "switch": "ENABLE_PRICES",
    "plist": "OnlinePrices",
    "decisions": {
     "preview": {
-     "status": "undecided"
+     "status": "approved",
+     "decided_on": "2026-12-31",
+     "decision": "Test builds may show market prices after the person using it agreed."
     },
     "release": {
-     "status": "undecided"
+     "status": "refused",
+     "decided_on": "2026-12-31",
+     "decision": "Official builds come without prices until it is confirmed that the source's terms allow showing them."
     }
    },
    "asks": "Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened",
@@ -123,23 +127,27 @@
   },
   {
    "id": "pictures",
-   "name": "Card pictures",
+   "name": "Card pictures and set logos",
    "host": "img.cardcorpus.com",
    "operator": "CardCorpus",
-   "switch": "ONLINE_PICTURES",
+   "switch": "ENABLE_CARD_IMAGES",
    "plist": "OnlinePictures",
    "decisions": {
     "preview": {
-     "status": "undecided"
+     "status": "approved",
+     "decided_on": "2026-12-31",
+     "decision": "Test builds may load card pictures and set logos while the app runs, after the person using it agreed."
     },
     "release": {
-     "status": "undecided"
+     "status": "approved",
+     "decided_on": "2026-12-31",
+     "decision": "Official builds may load card pictures and set logos while the app runs, after the person using it agreed."
     }
    },
-   "asks": "One picture at a time, when a page shows a card whose picture the installed pack lacks",
+   "asks": "One picture at a time: a card's, when a page shows one the installed pack lacks, and the logo of a set or era that is shown",
    "sees": "Picture ids, the internet address",
    "keeps": "On the phone, until removed or erased",
-   "terms": "The dataset's licence doesn't cover the pictures. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists."
+   "terms": "The dataset's licence doesn't cover the pictures and logos. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists."
   }
  ],
  "links": [

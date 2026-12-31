@@ -25,7 +25,7 @@ struct MarketPanel: View {
             if switchedOff {
                 RowPanel { NavigationLink(value: Screen.privacy) { RowLabel(title: "Prices are switched off", detail: "Turn them on under Privacy and data", symbol: "chart.line.uptrend.xyaxis") }.buttonStyle(.plain) }
             } else if !pricesOpen {
-                Note("This version has no prices. We'd rather show none than guess.")
+                Note("This catalog has no prices. We'd rather show none than guess.")
             } else if let prices {
                 if quotes.isEmpty && points.isEmpty {
                     Note(prices.values.allSatisfy(\.isEmpty) ? "Nobody lists a price for this card today, so there's none here." : "Nobody lists a price for this version today, so there's none here.")

@@ -48,7 +48,7 @@ struct CardDetailView: View {
             } content: { tab in
                 switch tab {
                 case .value:
-                    MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), switchedOff: model.pricesAreOff, prices: prices, history: history)
+                    if OnlineSource.prices.isBuiltIn() { MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), switchedOff: model.pricesAreOff, prices: prices, history: history) }
                     CopiesPanel(variants: variants, holdings: holdings)
                     if variants.count > 1 { VersionTable(variants: variants, holdings: holdings, prices: prices ?? [:], chosen: version?.variantID, choose: { chosen = $0 }, onAdd: { adding = $0 }) }
                     MarketLinks(card: card, version: version, setName: set?.englishName ?? "")

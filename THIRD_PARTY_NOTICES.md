@@ -43,10 +43,12 @@ In the tables of the catalog that is listed under cardcorpus-data.
 | What | Server | When | What the server sees |
 |---|---|---|---|
 | Market prices | `prices.cardcorpus.com` (CardCorpus) | Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened | Set and card ids, the internet address |
-| Card pictures | `img.cardcorpus.com` (CardCorpus) | One picture at a time, when a page shows a card whose picture the installed pack lacks | Picture ids, the internet address |
+| Card pictures and set logos | `img.cardcorpus.com` (CardCorpus) | One picture at a time: a card's, when a page shows one the installed pack lacks, and the logo of a set or era that is shown | Picture ids, the internet address |
 
-Nothing is asked before the person using the app has agreed. Market prices: The figures are TCGplayer's and Cardmarket's, as CardCorpus passes them on. No licence covers them here. Card pictures: The dataset's licence doesn't cover the pictures. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists.
+Nothing is asked before the person using the app has agreed. Market prices: The figures are TCGplayer's and Cardmarket's, as CardCorpus passes them on. No licence covers them here. Card pictures and set logos: The dataset's licence doesn't cover the pictures and logos. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists.
 
 ## Not covered by any licence here
 
-Card pictures, set logos, printed card text, and the names and drawings of Pokémon belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. None of the pictures, logos or printed texts are in this repository or in a published build. Card and Pokémon names are used to say which card is meant. This project is not affiliated with, endorsed or sponsored by any of them.
+Card pictures, set logos, printed card text, and the names and drawings of Pokémon belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. None of the pictures, logos or printed texts are in this repository or in a published build. The licence of this project covers its own code and nothing of theirs, nor what CardCorpus' servers answer. Card and Pokémon names are used to say which card is meant.
+
+> Pocket Archive is an unofficial, fan-made collection tracker and is not produced, endorsed, supported, or affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company International. All card names, characters, and imagery are trademarks and copyrights of their respective owners.

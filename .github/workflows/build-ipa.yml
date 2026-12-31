@@ -50,15 +50,20 @@ jobs:
     if: needs.look.outputs.wanted == 'yes'
     runs-on: macos-15-intel   # any Mac can build for iPhone, and these are easier to get than the arm64 ones
     timeout-minutes: 45
+    env:
+      KIND: ${{ github.ref == 'refs/heads/main' && 'release' || 'preview' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-toolchain
       - name: Build
+        # What the project's owner hasn't approved for this kind of build is left out of it (compliance/rights.json).
         run: |
           set -o pipefail
+          SWITCHES=$(python3 scripts/rights.py --switches "$KIND")
+          echo "$KIND: $SWITCHES"
           xcodebuild -project PocketArchive.xcodeproj -scheme PocketArchive -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" $SWITCHES \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log
       - name: Package IPA
         run: |
@@ -68,7 +73,7 @@ jobs:
           codesign --force --sign - --timestamp=none Payload/PocketArchive.app
           codesign --verify --verbose Payload/PocketArchive.app
           plutil -lint Payload/PocketArchive.app/Info.plist Payload/PocketArchive.app/PrivacyInfo.xcprivacy
-          python3 scripts/rights.py --app Payload/PocketArchive.app
+          python3 scripts/rights.py --app Payload/PocketArchive.app --publish "$KIND"
           echo "Build number: $(plutil -extract CFBundleVersion raw Payload/PocketArchive.app/Info.plist)"
           lipo -info Payload/PocketArchive.app/PocketArchive
           zip -qry PocketArchive-unsigned.ipa Payload

@@ -327,7 +327,7 @@
   },
   {
    "bom-ref": "service-pictures",
-   "name": "Card pictures",
+   "name": "Card pictures and set logos",
    "provider": {
     "name": "CardCorpus"
    },
@@ -336,7 +336,7 @@
    ],
    "authenticated": false,
    "x-trust-boundary": true,
-   "description": "One picture at a time, when a page shows a card whose picture the installed pack lacks. The server sees: Picture ids, the internet address."
+   "description": "One picture at a time: a card's, when a page shows one the installed pack lacks, and the logo of a set or era that is shown. The server sees: Picture ids, the internet address."
   }
  ]
 }

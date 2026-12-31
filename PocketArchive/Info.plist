@@ -26,9 +26,9 @@
 		<string>ja</string>
 	</array>
 	<key>OnlinePrices</key>
-	<string>$(ONLINE_PRICES)</string>
+	<string>$(ENABLE_PRICES)</string>
 	<key>OnlinePictures</key>
-	<string>$(ONLINE_PICTURES)</string>
+	<string>$(ENABLE_CARD_IMAGES)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Pocket Archive uses the camera to recognize your cards. That happens on this iPhone; the app doesn't send the pictures anywhere.</string>
 	<key>LSRequiresIPhoneOS</key>
