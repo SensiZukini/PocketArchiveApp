@@ -123,7 +123,7 @@ struct PicksView: View {
                 } else {
                     Text("Tap one to save it after all, or to let it come up again.").font(.footnote).foregroundStyle(.quiet)
                     ArtWall(arts: Picks.arts(skipped, model.catalog), named: false) { a in
-                        Button { asking = skipped.first { $0.artKey == a.key } } label: { ArtTile(art: a, named: false) }.buttonStyle(.pressable).accessibilityLabel("Skipped artwork")
+                        Button { asking = skipped.first { $0.artKey == a.key } } label: { ArtTile(art: a, named: false) }.buttonStyle(.pressable).accessibilityLabel("Skipped artwork, \(model.catalog?.place(a.card, secret: true) ?? "")")
                     }
                 }
             }

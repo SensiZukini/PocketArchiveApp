@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The card alone in a dark room, in the colors of its picture: nothing lies over it. At rest it tilts under a finger; pinch or
-/// double-tap to come up to six times closer, and drag to move around.
+/// double-tap to come up to six times closer, and drag to move around. Which card it is stands below it, close up too.
 ///
 /// There is one finished bitmap in a scroll view and nothing else, and it tilts only at rest:
 /// a mask, a blend or a shadow is worked out off screen at the size it is shown, and at six times the size each one takes the
@@ -20,13 +20,15 @@ struct CardViewer: View {
     private struct Attempt: Hashable { let imageID: String?; let round: Int }
     @State private var tilt = CardTilt()
     @State private var close = false
+    @State private var foot: CGFloat = 96     // how high the words below the card are
 
     var body: some View {
         let version = versions.first { $0.id == shown } ?? versions.first
         GeometryReader { g in
             let whole = CGSize(width: g.size.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing, height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
             let ratio = image.map { $0.size.height / max($0.size.width, 1) } ?? 88.0 / 63
-            let w = min(whole.width - 52, (whole.height - 260) / ratio), rest = CGSize(width: w, height: w * ratio)
+            let below = max(130, foot + g.safeAreaInsets.bottom + 8)
+            let w = min(whole.width - 52, (whole.height - 2 * below) / ratio), rest = CGSize(width: w, height: w * ratio)
             ZStack {
                 Color(hex: "0B0A12")
                 if let catalog = model.catalog {
@@ -34,7 +36,7 @@ struct CardViewer: View {
                 }
                 if let image {
                     ZoomPicture(image: image, rest: rest, label: [card.title, card.number, versions.count > 1 ? version?.name : nil].compactMap { $0 }.joined(separator: ", "),
-                                margins: UIEdgeInsets(top: g.safeAreaInsets.top + 64, left: 20, bottom: g.safeAreaInsets.bottom + 64, right: 20),
+                                margins: UIEdgeInsets(top: g.safeAreaInsets.top + 64, left: 20, bottom: below, right: 20),
                                 onTilt: { t in
                                     if let t { withAnimation(.interactiveSpring) { tilt.drag(t, in: 320) } }
                                     else { withAnimation(.spring(duration: 0.6, bounce: 0.45)) { tilt.settle() } }
@@ -45,7 +47,7 @@ struct CardViewer: View {
                 } else if missing || version == nil {
                     // Of this version, or the reason why there is none; never the picture of another one.
                     CatalogImage(url: version.flatMap { model.catalog?.imageURL($0.imageID) }, absence: model.catalog?.isFixture == true ? .fixture : .notPublished, maxPixel: 900,
-                                 energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true).frame(width: rest.width)
+                                 card: card, explains: true).frame(width: rest.width)
                 } else {
                     ProgressView().tint(.white)
                 }
@@ -58,7 +60,7 @@ struct CardViewer: View {
             Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44).background(Color(white: 0.22, opacity: 0.92), in: Circle()) }
                 .accessibilityLabel("Close").accessibilityIdentifier("viewer-close").padding(16)
         }
-        .overlay(alignment: .bottom) { footer(version) }
+        .overlay(alignment: .bottom) { footer(version).onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { foot = $0 } }
         .environment(\.colorScheme, .dark)
         .accessibilityAction(.escape) { dismiss() }
         .task(id: Attempt(imageID: version?.imageID, round: PictureSupply.shared.round)) {
@@ -74,6 +76,13 @@ struct CardViewer: View {
 
     @ViewBuilder private func footer(_ version: PicturedVersion?) -> some View {
         VStack(spacing: 10) {
+            VStack(spacing: 1) {
+                Text(card.title).font(.headline).fits(2, downTo: 0.8)
+                Text([model.catalog?.set(card.setID)?.englishName, model.catalog?.set(card.setID)?.code, card.number].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).opacity(0.8).fits(2, downTo: 0.85)
+            }
+            .multilineTextAlignment(.center).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 7)
+            .background(Color(white: 0.16, opacity: 0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.horizontal, 20)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("viewer-card")
             if versions.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -90,9 +99,8 @@ struct CardViewer: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
-            if !close {
-                Text(image == nil ? " " : "Drag to tilt. Pinch or double-tap to come closer.").font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.65))
-            }
+            // Close up it goes, and its room stays: the card would jump back if there were more of it.
+            Text(image == nil ? " " : "Drag to tilt. Pinch or double-tap to come closer.").font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.65)).opacity(close ? 0 : 1)
         }
         .padding(.bottom, 12)
     }

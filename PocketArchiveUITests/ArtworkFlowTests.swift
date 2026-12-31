@@ -18,6 +18,7 @@ final class ArtworkFlowTests: DemoCase {
             settle(); words.insert(art.label); for t in app.staticTexts.allElementsBoundByIndex { words.insert(t.label) }
         }
         at(1); shot(app, "k01-first", wait: 1)
+        XCTAssertTrue(any(app, "blind-source").label.contains(" · "), "its set and number stand under it: \(any(app, "blind-source").label)")
         app.buttons["blind-save"].tap(); at(2); shot(app, "k02-second")
         app.buttons["blind-skip"].tap(); at(3)
         app.buttons["blind-undo"].tap(); at(2)

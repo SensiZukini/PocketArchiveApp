@@ -39,8 +39,7 @@ extension PrintJob {
         for p in chosen where layout.pages.indices.contains(p) {
             for (s, slot) in layout.pages[p].slots.enumerated() {
                 guard let ref = slot.ref, let catalog, let card = catalog.card(ref.cardID) else { continue }
-                let set = catalog.set(card.setID), code = set?.code.flatMap { $0.isEmpty ? nil : $0 }
-                all[SlotAddress(page: p, slot: s)] = Insert(cardID: card.id, name: card.title, native: card.subtitle, place: [code ?? set?.englishName, card.number].compactMap { $0 }.joined(separator: " · "), isOwned: status.isOwned(ref))
+                all[SlotAddress(page: p, slot: s)] = Insert(cardID: card.id, name: card.title, native: card.subtitle, place: catalog.place(card), isOwned: status.isOwned(ref))
             }
         }
         return all

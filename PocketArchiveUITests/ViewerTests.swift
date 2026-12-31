@@ -43,8 +43,11 @@ final class ViewerTests: XCTestCase {
     func testCloseUpAndBack() {
         let app = open("english/scarlet-violet-151/199")
         shot("v01-rest"); XCTAssertGreaterThan(light(), 0.5); XCTAssertEqual(percent(app), 100)
+        let said = app.descendants(matching: .any)["viewer-card"].firstMatch
+        XCTAssertTrue(said.label.contains("199/165"), "which card it is: \(said.label)"); XCTAssertGreaterThanOrEqual(said.frame.minY, picture(app).frame.maxY, "below the card, not on it")
         closest(app)
         XCTAssertEqual(percent(app), 600, "all the way in"); XCTAssertGreaterThan(light(), 0.5, "the card is still there"); shot("v02-closest")
+        XCTAssertTrue(said.isHittable, "close up it still says which card it is")
         let swipes: [() -> Void] = [{ app.swipeLeft() }, { app.swipeUp() }, { app.swipeRight() }, { app.swipeDown() }]
         for (i, swipe) in swipes.enumerated() { swipe(); usleep(500_000); XCTAssertGreaterThan(light(), 0.5, "after moving \(i)"); shot("v03-moved-\(i)") }
         XCTAssertEqual(percent(app), 600, "moving doesn't change the size")

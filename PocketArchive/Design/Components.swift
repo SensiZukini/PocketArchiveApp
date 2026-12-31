@@ -638,6 +638,21 @@ struct Note: View {
     var body: some View { Text(text).font(.footnote).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
 }
 
+/// Which card it is, on one line: its set's code, or name, and its number. The number is never cut off.
+struct SetAndNumber: View {
+    let card: Card
+    /// Its name isn't told yet, and this must not tell it either.
+    var secret = false
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let mark = secret ? model.catalog?.secretMark(card) : model.catalog?.setMark(card.setID)
+        HStack(spacing: 0) {
+            if let mark { Text(mark).lineLimit(1) }
+            if let n = card.number { Text(mark == nil ? n : " · \(n)").monospacedDigit().lineLimit(1).fixedSize() }
+        }
+    }
+}
+
 /// What the app is and whom it doesn't belong to. The owner's exact words: at the foot of the five main pages, in Settings and in About.
 struct FanNotice: View {
     static let text = "Pocket Archive is an unofficial, fan-made collection tracker and is not produced, endorsed, supported, or affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company International. All card names, characters, and imagery are trademarks and copyrights of their respective owners."

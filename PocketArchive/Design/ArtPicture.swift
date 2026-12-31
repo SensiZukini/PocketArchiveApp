@@ -97,7 +97,7 @@ struct PictureTile: View {
 
 // MARK: A wall of artworks
 
-/// One artwork in a gallery. Its name is small: the picture is what you are choosing by.
+/// One artwork in a gallery. Its name is small: the picture is what you are choosing by. Its set and number are always there.
 struct ArtTile: View {
     let art: Art
     var owned = 0
@@ -106,11 +106,13 @@ struct ArtTile: View {
     var named = true
     var lines = CaptionLines()
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     /// What stands under the picture. The name shares its line with the number of printings.
     static func caption(_ art: Art, _ lines: CaptionLines) -> WallPlan.Caption {
         let printings = art.printings > 1 ? 5 + lines.labelSize * (1.4 + 0.62 * CGFloat(String(art.printings).count)) : 0
-        return lines.caption(5 + lines.label, label: art.card.title, beside: 4 + printings)
+        return lines.caption(5 + lines.label + lines.number, label: art.card.title, beside: 4 + printings)
     }
+    static func unnamed(_ lines: CaptionLines) -> WallPlan.Caption { .init(height: 5 + lines.number) }
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Group { if wholeCards || art.crop == nil { CardPicture(card: art.card, maxPixel: 560) } else { ArtFrame(card: art.card, crop: art.crop, maxPixel: 600, radius: 12) } }
@@ -118,18 +120,20 @@ struct ArtTile: View {
                 .overlay(alignment: .topTrailing) {
                     if picked { Image(systemName: "heart.fill").font(.caption2.weight(.bold)).foregroundStyle(.white).padding(5).background(Picks.tint, in: Circle()).padding(6) }
                 }
-            if named {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
+            VStack(alignment: .leading, spacing: 0) {
+                if named { HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(art.card.title).font(.caption.weight(.semibold)).fits(CaptionLines.most, downTo: 0.85)
                     Spacer(minLength: 0)
                     if art.printings > 1 { Label("\(art.printings)", systemImage: "square.on.square").labelStyle(TightLabel()).font(.caption2.monospacedDigit()).foregroundStyle(.quiet).fixedSize() }
                 }
-                .padding(.horizontal, 2).frame(minHeight: lines.label, alignment: .top)
+                .frame(minHeight: lines.label, alignment: .top) }
+                SetAndNumber(card: art.card, secret: !named).font(.caption2).foregroundStyle(.quiet).frame(height: lines.number)
             }
+            .padding(.horizontal, 2)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([art.card.title, art.card.credit.map { "by \($0)" }, plural(art.printings, "printing"), owned > 0 ? "in your collection" : nil, picked ? "saved" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([art.card.title, model.catalog?.place(art.card), art.card.credit.map { "by \($0)" }, plural(art.printings, "printing"), owned > 0 ? "in your collection" : nil, picked ? "saved" : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("card-\(art.card.id)")
     }
@@ -143,7 +147,7 @@ private struct TightLabel: LabelStyle {
 struct ArtWall<Tile: View>: View {
     let arts: [Art]
     var wholeCards = false
-    /// The tiles have a name under them.
+    /// The tiles have a name under them, not only their set and number.
     var named = true
     @ViewBuilder let tile: (Art) -> Tile
     @Environment(\.theme) private var theme
@@ -162,7 +166,7 @@ struct ArtWall<Tile: View>: View {
         let goal = typeSize.isAccessibilitySize ? 1.2 : theme.density == .large ? 1.55 : theme.density == .regular ? 2.35 : 3.1
         let asked = Question(arts: arts, goal: goal, wholeCards: wholeCards, named: named, sizes: lines.sizes)
         Wall(items: arts, plan: plan.to(asked) {
-            let captions = named ? arts.map { ArtTile.caption($0, lines) } : Array(repeating: .init(), count: arts.count), card = 63.0 / 88
+            let captions = named ? arts.map { ArtTile.caption($0, lines) } : Array(repeating: ArtTile.unnamed(lines), count: arts.count), card = 63.0 / 88
             return wholeCards ? .grid(captions, columns: Int((goal / card).rounded()), shape: card, gap: 8, between: 14)
                 : .album(arts.map { $0.crop?.aspect ?? card }, goal: goal, captions: captions, gap: 8, between: 14)
         }, tile: tile)

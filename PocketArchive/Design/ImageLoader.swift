@@ -219,7 +219,7 @@ struct CardPicture: View {
     var body: some View {
         let c = model.catalog
         CatalogImage(url: card.imageExact ? c?.imageURL(card.imageID) : nil, absence: c?.isFixture == true ? .fixture : .notPublished,
-                     maxPixel: maxPixel, energy: c?.energy(of: card) ?? .normal, number: card.number, explains: explains, fills: fills)
+                     maxPixel: maxPixel, card: card, explains: explains, fills: fills)
     }
 }
 
@@ -227,8 +227,8 @@ struct CatalogImage: View {
     let url: URL?
     var absence: ImageAbsence = .notPublished
     var maxPixel: CGFloat = 480
-    var energy: Energy = .normal
-    var number: String? = nil
+    /// The one in the picture: what is known of it stands in for a picture that isn't there.
+    let card: Card
     var explains = false
     var fills = false
     /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
@@ -244,7 +244,7 @@ struct CatalogImage: View {
             } else if url != nil && !shown.failed {
                 CardShape().fill(theme.surface).overlay(CardShape().fill(theme.well))   // solid: in a fan, the cards behind it must not show through
             } else {
-                CardSlip(energy: energy, number: number, reason: shown.failed ? PictureSupply.shared.absence : absence, explains: explains).clipShape(CardShape())
+                CardSlip(card: card, reason: shown.failed ? PictureSupply.shared.absence : absence, explains: explains).clipShape(CardShape())
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
@@ -254,28 +254,36 @@ struct CatalogImage: View {
     }
 }
 
-/// Stand-in for a card without a picture: the type's color, its sign and the collector number.
+/// Stand-in for a card without a picture, laid out as a card is: its name and hit points at the top, its set and number at the
+/// foot, on its type's color. A small one says what can still be read at its size.
 struct CardSlip: View {
-    let energy: Energy
-    let number: String?
+    let card: Card
     let reason: ImageAbsence
     var explains = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
+        let energy = model.catalog?.energy(of: card) ?? .normal, mark = model.catalog?.setMark(card.setID)
         GeometryReader { g in
-            let w = g.size.width
+            let w = g.size.width, small = max(8, w * 0.078)
             ZStack(alignment: .topLeading) {
                 energy.field
                 Image(systemName: energy.symbol).font(.system(size: w * 0.78, weight: .bold)).foregroundStyle(.white.opacity(0.13))
                     .frame(width: w, height: g.size.height).offset(x: w * 0.2, y: g.size.height * 0.10)
                 CardShape(inset: w * 0.045).strokeBorder(.white.opacity(0.22), lineWidth: max(0.5, w * 0.007))
                 VStack(alignment: .leading, spacing: w * 0.02) {
-                    Text(number?.split(separator: "/").first.map(String.init) ?? "–")
-                        .font(.system(size: w * 0.23, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    Spacer(minLength: 0)
                     if w > 70 {
-                        Text(explains ? reason.rawValue : "No picture").font(.system(size: explains ? 13 : max(8, w * 0.078), weight: .semibold))
-                            .opacity(0.85).lineLimit(3).minimumScaleFactor(0.8)
+                        Text(card.title).font(.system(size: max(9.5, w * 0.1), weight: .bold)).lineLimit(3).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                        if let hp = model.catalog?.hp(card) { Text("HP \(hp)").font(.system(size: small, weight: .bold)).monospacedDigit() }
+                        Spacer(minLength: 0)
+                        if w > 150 || explains { Text(explains ? reason.rawValue : "No picture").font(.system(size: explains ? 13 : small, weight: .medium)).lineLimit(3).minimumScaleFactor(0.8).padding(.bottom, w * 0.02) }
+                        if let mark { Text(mark).font(.system(size: small, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading) }
+                    }
+                    Text(w > 70 ? card.number ?? "–" : card.number?.split(separator: "/").first.map(String.init) ?? "–")
+                        .font(.system(size: w * (w > 70 ? 0.13 : 0.23), weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    if w <= 70 {
+                        Spacer(minLength: 0)
+                        if let mark, w > 44 { Text(mark).font(.system(size: 8, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8) }
                     }
                 }
                 .foregroundStyle(.white).padding(w * 0.105)

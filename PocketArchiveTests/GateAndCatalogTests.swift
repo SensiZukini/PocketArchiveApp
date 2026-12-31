@@ -231,6 +231,18 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertTrue(store.similar(to: "english/base-set/4").isEmpty, "similarity is not in the fixture")
     }
 
+    /// What stands under a picture, on a printed insert and on the stand-in for a missing picture.
+    func testEveryCardSaysItsSetAndNumber() throws {
+        XCTAssertEqual(store.setMark("english/base-set"), "BS"); XCTAssertEqual(store.setMark("japanese/expansion-pack-base-set"), "Expansion Pack (Base Set)", "no code: its name")
+        let charizard = try XCTUnwrap(store.card("english/base-set/4"))
+        XCTAssertEqual(store.place(charizard), "BS · 4/102"); XCTAssertEqual(store.place(charizard, secret: true), "BS · 4/102")
+        XCTAssertNil(store.hp(charizard), "the fixture has no printed text, and none is made up")
+        for s in store.sets(language: .en) + store.sets(language: .ja) {
+            XCTAssertFalse(store.setMark(s.id)?.isEmpty ?? true, s.id)
+            for c in store.cards(inSet: s.id) where c.title.count > 3 { XCTAssertFalse(store.place(c, secret: true).contains(c.title), "\(c.id) is told before it is turned over") }
+        }
+    }
+
     func testNoDigitalSets() {
         let all = store.sets(language: .en) + store.sets(language: .ja)
         XCTAssertFalse(all.contains { ["digital", "pocket", "tcg_pocket", "online"].contains($0.type ?? "") })

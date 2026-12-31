@@ -58,6 +58,23 @@ final class CatalogStore: @unchecked Sendable {
         try? db.query("SELECT \(Self.setCols) FROM sets WHERE id=?", [.text(id)], map: mapSet).first
     }
 
+    /// A set in a few letters: its code, or its English name where it has none.
+    func setMark(_ id: String) -> String? {
+        once("set-marks") {
+            Dictionary((try? db.query("SELECT id, COALESCE(NULLIF(code, ''), english_name) FROM sets") { ($0.text(0), $0.text(1)) }) ?? [], uniquingKeysWith: { a, _ in a })
+        }[id]
+    }
+    /// The same for a card whose name is still a secret: a set called "Trainer Kit Pikachu" would tell it, so its era stands in.
+    func secretMark(_ card: Card) -> String? {
+        guard let mark = setMark(card.setID) else { return nil }
+        let words = card.title.components(separatedBy: CharacterSet.letters.inverted).filter { $0.count > 3 }
+        return words.contains { mark.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil } ? set(card.setID)?.eraName : mark
+    }
+    /// Which card it is, short: "BS · 4/102".
+    func place(_ card: Card, secret: Bool = false) -> String {
+        [secret ? secretMark(card) : setMark(card.setID), card.number].compactMap { $0 }.joined(separator: " · ")
+    }
+
     // MARK: Cards
     private static let cardCols = "c.id, c.set_id, c.language, c.name, c.english_name, c.number, c.rarity, c.card_type, c.credit, c.painting_id, c.default_variant, c.image_id, c.image_variant, c.image_exact"
     private func mapCard(_ r: SQLiteDB.Row) -> Card {

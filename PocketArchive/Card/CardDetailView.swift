@@ -215,9 +215,9 @@ struct HeldCard: View {
     var body: some View {
         Button(action: open) {
             Group {
-                if let imageID { CatalogImage(url: model.catalog?.imageURL(imageID), maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
+                if let imageID { CatalogImage(url: model.catalog?.imageURL(imageID), maxPixel: 900, card: card, explains: true, keeps: true) }
                 else { CatalogImage(url: card.imageExact ? model.catalog?.imageURL(card.imageID) : nil, absence: model.catalog?.isFixture == true ? .fixture : .notPublished,
-                                    maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
+                                    maxPixel: 900, card: card, explains: true, keeps: true) }
             }
             .compositingGroup()
             .rotation3DEffect(.degrees(tilt.x * 11), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
