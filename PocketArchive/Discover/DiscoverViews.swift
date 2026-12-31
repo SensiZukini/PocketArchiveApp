@@ -67,7 +67,7 @@ struct ArtistDirectoryView: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {
-                    Text(plural(shown.count, "illustrator")).font(.subheadline.weight(.medium)).foregroundStyle(.quiet).lineLimit(1)
+                    Text(loaded ? plural(shown.count, "illustrator") : " ").font(.subheadline.weight(.medium)).foregroundStyle(.quiet).lineLimit(1)   // not "0" while it counts
                     Spacer(minLength: 0)
                     ScopePicker()
                 }

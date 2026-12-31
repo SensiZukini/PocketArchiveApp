@@ -28,7 +28,7 @@ enum Picks {
     }
 }
 
-/// The heart that keeps an artwork.
+/// The heart that puts an artwork among the picks. It keeps the card, never a picture file, and its words say so.
 struct PickButton: View {
     let card: Card
     @Query private var picks: [ArtPick]
@@ -41,11 +41,11 @@ struct PickButton: View {
     var body: some View {
         let on = !picks.isEmpty
         Button { Picks.toggle(card, in: context) } label: {
-            Label(on ? "Saved" : "Save artwork", systemImage: on ? "heart.fill" : "heart").foregroundStyle(on ? Picks.tint : Color.primary).frame(maxWidth: .infinity)
+            Label(on ? "In your picks" : "Add to picks", systemImage: on ? "heart.fill" : "heart").foregroundStyle(on ? Picks.tint : Color.primary).frame(maxWidth: .infinity)
         }
         .buttonStyle(PillStyle(kind: .soft, fills: true))
         .sensoryFeedback(.selection, trigger: on)
-        .accessibilityLabel(on ? "Saved to your art picks" : "Save to your art picks").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("save-artwork")
+        .accessibilityLabel(on ? "In your picks" : "Add to picks").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("save-artwork")
     }
 }
 extension Picks { static let tint = Color(hex: "E0457B") }
@@ -59,7 +59,7 @@ struct ArtMenu: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var model
     var body: some View {
-        Button(picked ? "Remove from art picks" : "Save to art picks", systemImage: picked ? "heart.slash" : "heart") { Picks.toggle(card, in: context) }
+        Button(picked ? "Remove from art picks" : "Add to art picks", systemImage: picked ? "heart.slash" : "heart") { Picks.toggle(card, in: context) }
         Button("Add to list…", systemImage: "list.bullet.rectangle") { listing = card }
         Button("Add to binder…", systemImage: "book.closed") { pocketing = card }
         if model.gates.isOpen(.visualSimilarity) { Button("Follow look-alikes", systemImage: "sparkle.magnifyingglass") { model.open(.lookalikes(card.id)) } }
@@ -100,7 +100,7 @@ struct PicksView: View {
         let secret = saved.filter(\.isSecret), open = saved.filter { !$0.isSecret }
         PageColumn(spacing: 18) {
             if saved.isEmpty && skipped.isEmpty {
-                EmptyStateView(symbol: "heart.fill", title: "Nothing picked yet", message: "Save artwork with the heart on a card's page, or choose blind: ten pictures, no names, no prices.",
+                EmptyStateView(symbol: "heart.fill", title: "Nothing picked yet", message: "Pick artwork with the heart on a card's page, or choose blind: ten pictures, no names, no prices.",
                                action: model.catalog?.knowsArtwork == true ? "Open the blind gallery" : nil) { model.open(.blind(ArtQuery())) }
             } else {
                 if !skipped.isEmpty {
