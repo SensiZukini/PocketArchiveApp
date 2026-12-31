@@ -149,7 +149,7 @@ struct ScanReview: View {
             Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color(hex: "14121F"))
                 .frame(width: 84, height: 84).background(theme.gold, in: Circle())
             Lettering("\(cardCount(n)) added", .title)
-            Text("They're in \(portfolios.chosen(addTo).map { "“\($0.name)”" } ?? "your collection") now.").font(.subheadline).foregroundStyle(.quiet)
+            Text("\(n == 1 ? "It's" : "They're") in \(portfolios.chosen(addTo).map { "“\($0.name)”" } ?? "your collection") now.").font(.subheadline).foregroundStyle(.quiet)
             CameTrue()
             VStack(spacing: 10) {
                 Button("See my collection") {
@@ -388,7 +388,7 @@ struct ScanItemSheet: View {
     @ViewBuilder private func others(_ cards: [Card], _ catalog: CatalogStore) -> some View {
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Is it one of these?", subtitle: "Check the set and the number at the foot of your card.")
+                SectionHeader(title: cards.count == 1 ? "Is it this one?" : "Is it one of these?", subtitle: "Check the set and the number at the foot of your card.")
                 LongGrid(items: cards, columns: 3, spacing: 12, between: 18, about: 190) { c in
                     Button { withAnimation(.snappy) { session.basket.choose(c.id, for: id, catalog: catalog) } } label: {
                         VStack(alignment: .leading, spacing: 5) {
