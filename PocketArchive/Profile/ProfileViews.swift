@@ -255,7 +255,10 @@ struct SettingsView: View {
                         .buttonStyle(.plain).accessibilityIdentifier("open-collectr")
                     if app.catalog != nil {
                         RowDivider()
-                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill") }.buttonStyle(.plain)
+                        NavigationLink(value: Screen.pictures) { RowLabel(title: "Card pictures", detail: "Load missing ones, or free up space", symbol: "photo.stack.fill") }
+                            .buttonStyle(.plain).accessibilityIdentifier("open-pictures")
+                        RowDivider()
+                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "checkmark.seal.fill") }.buttonStyle(.plain)
                         RowDivider()
                         NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill") }
                             .buttonStyle(.plain).accessibilityIdentifier("open-image-review")
@@ -416,8 +419,8 @@ struct BackupView: View {
             WeeklyBackupPanel { saved = BackupService.saved() }
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Restore", subtitle: "Brings back what is missing. Everything you have now stays, and is saved to a file first.")
-                Button("Choose a backup file") { importing = true }.buttonStyle(.softPill)
                 FilesHere(kind: "json") { restore($0) }
+                FolderWay(file: "the backup") { importing = true }
                 Note("A binder or list you've changed since comes back beside the one you have, marked “(backup)”.")
             }
             if let message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("backup-message") }

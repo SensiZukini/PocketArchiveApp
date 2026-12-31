@@ -53,7 +53,8 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
   belong to others. Demo pictures are drawn by `scripts/make_demo_pack.py`.
 - **Nothing made up.** The app doesn't show a similar picture in place of a missing one, or a price without its source.
 - **Nobody's collection gets lost.** Saved data only gains fields, each with a default, and older backups must still open.
-- **Nothing leaves the phone** except the request for prices.
+- **Nothing about anyone leaves the phone.** The app asks for prices, by the public ids of the sets, and for card pictures the pack doesn't have,
+  which can be switched off. A test never asks the real server for a picture.
 - Words in the app are short and plain.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together.

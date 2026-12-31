@@ -26,8 +26,8 @@ actor ImageLoader {
         let key = PictureRequest(url: url, maxPixel: maxPixel, form: turned ? .piece : card ? .card : .whole).key
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
-        let opts: [CFString: Any] = [kCGImageSourceShouldCache: false]
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, opts as CFDictionary) else { return nil }
+        guard let (src, isSharp) = await source(url, maxPixel) else { return nil }
+        if let hit = cache.object(forKey: key) { return hit }   // another view may have waited for the same one
         let thumbOpts: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixel,
@@ -38,8 +38,15 @@ actor ImageLoader {
         let stood = turned ? Self.upright(raw) ?? raw : raw
         let cg = card ? Self.cut(stood) ?? stood : stood
         let img = UIImage(cgImage: cg)
-        cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
+        if isSharp { cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height) }
         return img
+    }
+
+    /// The picture's file: the pack's, or one that is loaded for this. Not sharp is a smaller one, standing in until the right one can be had.
+    private func source(_ url: URL, _ height: CGFloat) async -> (CGImageSource, isSharp: Bool)? {
+        guard let found = await OnlinePictures.shared.file(for: url, height: height), !Task.isCancelled,
+              let src = CGImageSourceCreateWithURL(found.file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return (src, found.size >= .of(height: height))
     }
 
     /// Only the illustration of a card's picture, as its own small bitmap.
@@ -47,9 +54,11 @@ actor ImageLoader {
         let key = PictureRequest(url: url, maxPixel: maxPixel, form: .artwork(crop)).key
         if let hit = cache.object(forKey: key) { return hit }
         if Task.isCancelled { return nil }
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         let share = max(crop.w * 63 / 88, crop.h)   // the illustration's longer side as a part of the card's height
-        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel / max(share, 0.1),
+        let height = maxPixel / max(share, 0.1)
+        guard let (src, isSharp) = await source(url, height) else { return nil }
+        if let hit = cache.object(forKey: key) { return hit }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: height,
                                      kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
         guard let whole = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let w = CGFloat(whole.width), h = CGFloat(whole.height)
@@ -58,7 +67,7 @@ actor ImageLoader {
         c.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))   // copied, so the rest of the card isn't kept in memory
         guard let cg = c.makeImage() else { return nil }
         let img = UIImage(cgImage: cg)
-        cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
+        if isSharp { cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height) }
         return img
     }
 
@@ -138,6 +147,8 @@ struct LoadedPicture {
     var image: UIImage?
     var of: PictureRequest?
     var failed = false
+    /// A smaller one than asked for, because the right one couldn't be loaded.
+    var isRough = false
 }
 
 /// Loads a view's picture. One that is in memory is there from the first frame on. A page that comes back into view keeps the
@@ -147,17 +158,19 @@ private struct Loads: ViewModifier {
     @Binding var shown: LoadedPicture
     /// Keeps the picture before it until the next one is there: for two versions of the same card, never for two cards.
     let keeps: Bool
+    private struct Attempt: Hashable { let wanted: PictureRequest?; let round: Int }
 
     func body(content: Content) -> some View {
         content
             .onAppear { if shown.of != wanted { atOnce() } }
-            .task(id: wanted) {
-                if shown.of == wanted && (shown.image != nil || wanted == nil) || atOnce() { return }
+            .task(id: Attempt(wanted: wanted, round: PictureSupply.shared.round)) {
+                if shown.of == wanted && (shown.image != nil && !shown.isRough || wanted == nil) || atOnce() { return }
                 guard let wanted else { shown = LoadedPicture(); return }
                 if !keeps && shown.of?.shows(wanted) != true { shown = LoadedPicture() }
                 let loaded = await ImageLoader.shared.picture(wanted)
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.18)) { shown = LoadedPicture(image: loaded, of: wanted, failed: loaded == nil) }
+                let rough = loaded != nil && ImageLoader.shared.ready(wanted) == nil   // only what it should be is kept in memory
+                withAnimation(.easeOut(duration: 0.18)) { shown = LoadedPicture(image: loaded, of: wanted, failed: loaded == nil, isRough: rough) }
             }
     }
     @discardableResult private func atOnce() -> Bool {
@@ -175,6 +188,11 @@ enum ImageAbsence: String {
     case notPublished = "No image published by source"
     case fixture = "Images not included in test data"
     case notInstalled = "Image not in installed pack"
+    // It exists, and isn't on this iPhone (`PictureSupply`).
+    case notLoaded = "This picture didn't load. The app tries again by itself."
+    case offline = "Not on this iPhone yet. It loads once you're online."
+    case waitsForWiFi = "Not on this iPhone yet. It loads on Wi‑Fi."
+    case switchedOff = "Not on this iPhone. Loading pictures is off in Settings."
 }
 
 /// A real card's outline: its corner radius is 3 mm on a 63 mm wide card.
@@ -226,7 +244,7 @@ struct CatalogImage: View {
             } else if url != nil && !shown.failed {
                 CardShape().fill(theme.surface).overlay(CardShape().fill(theme.well))   // solid: in a fan, the cards behind it must not show through
             } else {
-                CardSlip(energy: energy, number: number, reason: shown.failed ? .notInstalled : absence, explains: explains).clipShape(CardShape())
+                CardSlip(energy: energy, number: number, reason: shown.failed ? PictureSupply.shared.absence : absence, explains: explains).clipShape(CardShape())
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
@@ -257,7 +275,7 @@ struct CardSlip: View {
                     Spacer(minLength: 0)
                     if w > 70 {
                         Text(explains ? reason.rawValue : "No picture").font(.system(size: explains ? 13 : max(8, w * 0.078), weight: .semibold))
-                            .opacity(0.85).lineLimit(2).minimumScaleFactor(0.8)
+                            .opacity(0.85).lineLimit(3).minimumScaleFactor(0.8)
                     }
                 }
                 .foregroundStyle(.white).padding(w * 0.105)

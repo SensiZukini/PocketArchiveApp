@@ -2,13 +2,14 @@ import SwiftUI
 import UIKit
 
 /// Keeps the bar with the back button below the clock. Now and then iOS lays it out as if there were no status bar and leaves it
-/// there, at the very top of the screen, until something else moves it. Whenever a bar has moved or a page has come, this looks
-/// where it stands once everything is at rest, and has it laid out again if need be.
+/// there, at the very top of the screen, until something else moves it. Whenever a bar has moved, a page has come or the app is back,
+/// this looks where it stands, at once and again when everything is at rest, and has it laid out again if need be.
 @MainActor final class BarKeeper {
     private static let keepers = NSMapTable<UINavigationController, BarKeeper>.weakToStrongObjects()
     private weak var stack: UINavigationController?
     private var moves: NSKeyValueObservation?
-    private var due = false
+    private var due = false, later = false
+    private var tries = 0   // in a row, without the bar ending up where it belongs
 
     static func keep(_ stack: UINavigationController) {
         let k = keepers.object(forKey: stack) ?? BarKeeper(stack)
@@ -19,45 +20,37 @@ import UIKit
     private init(_ stack: UINavigationController) {
         self.stack = stack
         moves = stack.navigationBar.layer.observe(\.position) { [weak self] _, _ in
-            MainActor.assumeIsolated {
-                #if DEBUG
-                if let self, let s = self.stack { BarLog.moved(s) }
-                #endif
-                self?.look()
-            }
+            MainActor.assumeIsolated { self?.look() }
         }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
     }
 
     private func look() {
         guard !due else { return }
         due = true
         DispatchQueue.main.async { [weak self] in self?.due = false; self?.check() }
+        guard !later else { return }
+        later = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.later = false; self?.check() }
     }
 
     private func check() {
-        guard let stack, isTooHigh(stack) else { return }
+        guard let stack else { return }
+        guard isTooHigh(stack) else { tries = 0; return }
+        guard tries < 3 else { return }
         if let c = stack.transitionCoordinator, c.animate(alongsideTransition: nil, completion: { [weak self] _ in self?.look() }) { return }
-        #if DEBUG
-        BarLog.found(stack)
-        if BarLog.leaves { return }
-        #endif
+        tries += 1
         stack.view.setNeedsLayout(); stack.view.layoutIfNeeded()
-        #if DEBUG
-        BarLog.write("  laid out again: \(BarLog.place(stack))")
-        #endif
         guard isTooHigh(stack) else { return }
         stack.setNavigationBarHidden(true, animated: false); stack.setNavigationBarHidden(false, animated: false)
-        #if DEBUG
-        BarLog.write("  hidden and shown: \(BarLog.place(stack))")
-        #endif
     }
 
     /// Only for a stack that begins at the top of the screen. A sheet's own bar has no clock above it.
     private func isTooHigh(_ stack: UINavigationController) -> Bool {
-        guard let page = stack.viewIfLoaded, let window = page.window, !stack.isNavigationBarHidden,
-              let clock = window.windowScene?.statusBarManager?.statusBarFrame.height, clock > 0,
-              page.convert(page.bounds, to: window).minY < 1 else { return false }
-        return stack.navigationBar.convert(stack.navigationBar.bounds, to: window).minY < clock - 8
+        guard let page = stack.viewIfLoaded, let window = page.window, !stack.isNavigationBarHidden, page.convert(page.bounds, to: window).minY < 1 else { return false }
+        // The clock's height isn't known while something hides it, the room kept for it is. That is up to 8 points more.
+        let clock = max(window.windowScene?.statusBarManager?.statusBarFrame.height ?? 0, window.safeAreaInsets.top - 8)
+        return clock > 0 && stack.navigationBar.convert(stack.navigationBar.bounds, to: window).minY < clock - 8
     }
 
     /// Lies behind every page and finds the stack it belongs to.

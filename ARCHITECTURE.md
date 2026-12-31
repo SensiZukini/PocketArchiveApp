@@ -59,6 +59,9 @@ in, `StagedPack` records them, and step 5 runs when nothing is missing. Pictures
 same sha256 are hard-linked into staging, so a part holding only those is never asked for. A different pack can't replace a
 half-installed one until the user discards it.
 
+A pack that lacks nothing but card pictures (`StagedPack.essential` is empty) can be put to use as it is. Its note, `.pack.json`, keeps the parts
+still missing in `needed`. A part added later starts from the installed files, linked into staging, and goes through the same steps.
+
 **Format 3** adds the table `pack_files`: file, sha256, size and part of everything that isn't a card picture (artwork, logos, the
 scanner), so those too are reused when unchanged and found missing when not. Formats 1 and 2 still install.
 
@@ -117,6 +120,10 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   - `Page`: the frame of a page: its light, its heading, and the bar that repeats the heading once it has scrolled away. `LightTone` keeps a
     card's colours but limits how strong they get behind text.
   - `ImageLoader`: ImageIO downsampling, 96 MB NSCache, and the slip shown when a card has no picture of its own.
+  - `OnlinePictures` (in `Catalog/`): every card picture is read through it. The pack comes first, then what was loaded before, then CardCorpus'
+    server: 480 px for small sizes, 960 px for large ones, six at a time, the same one never twice at once. A view that is gone takes its request
+    with it. Trouble is waited out for all pictures together, 20 seconds at first and up to ten minutes. `PictureSupply` holds the setting and the
+    connection, and tells views that miss a picture when to ask again.
 
 ## Launch arguments (UI tests)
 

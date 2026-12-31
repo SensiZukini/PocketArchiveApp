@@ -36,7 +36,8 @@ Scan them, plan your binders, and find cards by what's painted on them. English 
 ### What it stands for
 
 - **Your collection stays yours.** There is no account and no tracking. Photos are read on the phone and never leave it. The app goes online
-  only for market prices, and a backup is one readable JSON file. It can make one every week, in a folder you choose.
+  for two things: market prices, and card pictures your pack doesn't have, which you can switch off. Neither says anything about you or your
+  cards. A backup is one readable JSON file, and the app can make one every week in a folder you choose.
 - **It never makes things up.** A missing picture stays missing instead of being replaced by a similar one, a price without a source isn't
   shown, and a scan that isn't certain asks you.
 - **It adapts to you.** Buttons and pictures have VoiceOver labels, pages follow your text size and dark mode, and tests check that words stay
@@ -50,8 +51,8 @@ Pocket Archive isn't on the App Store. You need an iPhone with iOS 17 or later a
    `pocket-archive-build-…` and install it with a sideloading tool such as AltStore or Sideloadly. With a free Apple ID it has to be signed again every 7 days.
 2. **Cards.** The app comes without any. You build a catalog pack on your own computer and copy it to the phone:
    [how to build and install one](docs/CATALOG_PACK.md).
-3. **Your collection.** Start scanning, or bring it over from Collectr: export it there as a CSV file, then **Profile → Settings → Import from
-   Collectr**. Your portfolios there become portfolios here. You see what was recognized and where it goes before anything is added.
+3. **Your collection.** Start scanning, or bring it over from Collectr: export it there as a CSV file, save it to
+   **On My iPhone → Pocket Archive**, then **Profile → Settings → Import from Collectr**. Your portfolios there become portfolios here. You see what was recognized and where it goes before anything is added.
 
 Just curious? On a Mac you can [run it in the simulator](CONTRIBUTING.md#run-it) with drawn demo cards, without a pack.
 

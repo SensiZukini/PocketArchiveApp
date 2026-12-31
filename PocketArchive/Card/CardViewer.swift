@@ -15,6 +15,9 @@ struct CardViewer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
     @State private var missing = false
+    @State private var pictured: URL?     // what `image` shows
+    @State private var isRough = false    // a smaller one stands in for it
+    private struct Attempt: Hashable { let imageID: String?; let round: Int }
     @State private var tilt = CardTilt()
     @State private var close = false
 
@@ -46,7 +49,9 @@ struct CardViewer: View {
                     .rotation3DEffect(.degrees(tilt.x * 24), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
                     .rotation3DEffect(.degrees(tilt.y * -20), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
                 } else if missing || version == nil {
-                    CardPicture(card: card, explains: true).frame(width: rest.width)
+                    // Of this version, or the reason why there is none; never the picture of another one.
+                    CatalogImage(url: version.flatMap { model.catalog?.imageURL($0.imageID) }, absence: model.catalog?.isFixture == true ? .fixture : .notPublished, maxPixel: 900,
+                                 energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true).frame(width: rest.width)
                 } else {
                     ProgressView().tint(.white)
                 }
@@ -62,12 +67,14 @@ struct CardViewer: View {
         .overlay(alignment: .bottom) { footer(version) }
         .environment(\.colorScheme, .dark)
         .accessibilityAction(.escape) { dismiss() }
-        .task(id: version?.imageID) {
+        .task(id: Attempt(imageID: version?.imageID, round: PictureSupply.shared.round)) {
             guard let url = version.flatMap({ model.catalog?.imageURL($0.imageID) }) else { missing = true; return }
+            if pictured == url && !isRough { return }
             let loaded = await ImageLoader.shared.image(at: url, maxPixel: 2400, card: true)
             guard !Task.isCancelled else { return }
-            if let loaded { image = loaded }   // the zoom stays where it is, so two versions compare spot by spot
-            missing = loaded == nil
+            if loaded != nil || pictured != url { image = loaded; pictured = loaded == nil ? nil : url }   // the zoom stays where it is, so two versions compare spot by spot
+            isRough = ImageLoader.shared.ready(PictureRequest(url: url, maxPixel: 2400, form: .card)) == nil
+            missing = image == nil
         }
     }
 

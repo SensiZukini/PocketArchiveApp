@@ -158,6 +158,78 @@ final class PackPartsTests: XCTestCase {
         XCTAssertEqual([installed("a"), installed("b"), installed("c")], ["newer a", "large b", nil])
     }
 
+    // MARK: Without its pictures
+
+    /// Part 1 has the catalog, part 2 the scanner and a picture, 3 and 4 only pictures.
+    private func mixed() throws -> (parts: [Int: URL], model: File) {
+        let model = File("scanner/a.bin", Data("weights".utf8)), pictures = [Picture("a", "large a", 1), Picture("b", "large b", 2), Picture("c", "large c", 3), Picture("d", "large d", 4)]
+        let cat = try catalog(pictures, inParts: true, others: [(file: model, part: 2)])
+        var out: [Int: URL] = [:]
+        for n in 1...4 {
+            out[n] = try file((n == 1 ? [File("catalog.sqlite", cat)] : n == 2 ? [model] : []) + pictures.filter { $0.part == n }.map { File($0) }, catalogSHA: sha(cat), part: n, parts: 4)
+        }
+        return (out, model)
+    }
+    private func note() -> [Int]? { PackImporter.installed()?.needed }
+
+    func testAPackIsUsableOnceOnlyPicturesAreMissing() async throws {
+        let (parts, model) = try mixed()
+        try await add(parts[1])
+        XCTAssertEqual(PackImporter.unfinished()?.essential, [2]); XCTAssertEqual(PackImporter.unfinished()?.isUsable, false)
+        XCTAssertNil(try PackImporter.finishWithoutPictures(allowFixture: true), "the scanner is still missing")
+        XCTAssertFalse(CatalogLocation.hasActive); XCTAssertNotNil(PackImporter.unfinished())
+        try await add(parts[2])
+        XCTAssertEqual(PackImporter.unfinished()?.isUsable, true)
+        XCTAssertEqual(try PackImporter.finishWithoutPictures(allowFixture: true), "test")
+        XCTAssertTrue(CatalogLocation.hasActive); XCTAssertNil(PackImporter.unfinished()); XCTAssertEqual(note(), [3, 4])
+        XCTAssertEqual(["a", "b", "c", "d"].map(installed), ["large a", "large b", nil, nil])
+
+        // The others can come later, one by one, and nothing that is there is lost.
+        try await add(parts[4])
+        XCTAssertEqual(PackImporter.unfinished()?.needed, [3]); XCTAssertEqual(installed("a"), "large a")
+        XCTAssertEqual(try PackImporter.finishWithoutPictures(allowFixture: true), "test"); XCTAssertEqual(note(), [3])
+        XCTAssertEqual(["a", "b", "c", "d"].map(installed), ["large a", "large b", nil, "large d"])
+        try await add(parts[1])   // not needed: nothing is copied, and the installed one stays
+        XCTAssertNil(PackImporter.unfinished()); XCTAssertEqual(note(), [3]); XCTAssertEqual(installed("d"), "large d")
+        try await add(parts[3])
+        XCTAssertNil(PackImporter.unfinished()); XCTAssertEqual(note(), [])
+        XCTAssertEqual(["a", "b", "c", "d"].map(installed), ["large a", "large b", "large c", "large d"])
+        XCTAssertEqual(try Data(contentsOf: CatalogLocation.active.appendingPathComponent(model.path)), model.data)
+        do { try await add(parts[3]); XCTFail("complete now") } catch PackError.alreadyInstalled {}
+    }
+
+    func testPicturesCanBeTakenOffAndPutBack() async throws {
+        let (parts, model) = try mixed()
+        for n in 1...4 { try await add(parts[n]) }
+        try PackImporter.removePictures(except: ["b"])
+        XCTAssertEqual(["a", "b", "c", "d"].map(installed), [nil, "large b", nil, nil]); XCTAssertEqual(note(), [1, 3, 4])
+        XCTAssertEqual(try Data(contentsOf: CatalogLocation.active.appendingPathComponent(model.path)), model.data, "only pictures go")
+        XCTAssertNoThrow(try CatalogStore(root: CatalogLocation.active))
+        try PackImporter.removePictures(except: ["b"]); XCTAssertEqual(note(), [1, 3, 4], "a second time changes nothing")
+        try await add(parts[3]); try await add(parts[4])
+        XCTAssertEqual(PackImporter.unfinished()?.needed, [1]); XCTAssertEqual(PackImporter.unfinished()?.isUsable, true, "it lacks only the picture in part 1")
+        try await add(parts[1])
+        XCTAssertNil(PackImporter.unfinished()); XCTAssertEqual(note(), [])
+        XCTAssertEqual(["a", "b", "c", "d"].map(installed), ["large a", "large b", "large c", "large d"])
+        // A pack in one file has no note, and can always be added again.
+        try await add(whole([Picture("z", "z")])); try PackImporter.removePictures(except: [])
+        XCTAssertNil(installed("z")); try await add(whole([Picture("z", "z")])); XCTAssertEqual(installed("z"), "z")
+    }
+
+    /// An update for a phone that has no pictures: the new catalog and scanner are enough.
+    func testAnUpdateGoesOnWithoutPictures() async throws {
+        let (parts, model) = try mixed()
+        for n in 1...4 { try await add(parts[n]) }
+        try PackImporter.removePictures(except: ["b"])
+        let pictures = [Picture("a", "newer a", 1), Picture("b", "large b", 2), Picture("c", "large c", 2)]
+        let cat = try catalog(pictures, inParts: true, others: [(file: model, part: 2)])
+        try await add(file([File("catalog.sqlite", cat), File(pictures[0])], catalogSHA: sha(cat), part: 1, parts: 2))
+        XCTAssertEqual(PackImporter.unfinished()?.needed, [2]); XCTAssertEqual(PackImporter.unfinished()?.isUsable, true, "the scanner is on the phone already")
+        XCTAssertNotNil(try PackImporter.finishWithoutPictures(allowFixture: true))
+        XCTAssertEqual(["a", "b", "c"].map(installed), ["newer a", "large b", nil])
+        XCTAssertEqual(try Data(contentsOf: CatalogLocation.active.appendingPathComponent(model.path)), model.data)
+    }
+
     /// A pack made before the installed one is only taking up space, whichever way the app gets to know when that one was made.
     @MainActor func testPacksOlderThanTheInstalledOneAreKnown() async throws {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

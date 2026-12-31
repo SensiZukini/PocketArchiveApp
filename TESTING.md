@@ -3,6 +3,8 @@
 | Layer | Where | Runs on |
 |---|---|---|
 | Pipeline (fixture catalog invariants, pack round trip) | `pipeline/test_pipeline.py` | Windows locally and CI (Linux) |
+| Loading card pictures: which one, once, a few at a time, checked, retried later, off and offline; a pack without some of its pictures. The server is always a stand-in: no test asks the real one, because screenshots are public | `PocketArchiveTests/OnlinePicturesTests.swift`, `PackPartsTests`; through the app `PocketArchiveUITests/PictureFlowTests.swift` | iOS Simulator (CI); the first two also run on Linux |
+| The bar with the back button stays below the clock, also when something pushes it up | `PocketArchiveTests/BarKeeperTests.swift`, `PocketArchiveUITests/BarTests.swift` | iOS Simulator (CI) |
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
 | Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read; the weekly one: when it is due, which files it clears away, a folder that can't be reached | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
 | Finding cards: words in any order and spelling, by name, set, set code and number, the best answers first; names in every other list | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
@@ -25,7 +27,7 @@
 | Scanner: each model answers in the app as it does in PyTorch (the finish model with stand-in weights; the real ones are only in the pack) | `testEachModelAnswersAsPyTorchDoes`, `tools/scanner-check/expected.py` | the same job |
 | Scanner: accuracy on labelled photos of real cards with the app's own code | `tools/scanner-check/` | Linux or macOS, by hand; results in `docs/SCANNER_RESEARCH.md` |
 | Prices: once a day, many sets to a request, offline | `PocketArchiveTests/PriceRenewalTests.swift` | iOS Simulator (CI) |
-| Installing a pack through the app: a whole one, then a newer one in parts with one part missing at first | `PocketArchiveUITests/PackInstallTests.swift`, `scripts/make_ci_packs.py` | iOS Simulator (CI `checks` job) |
+| Installing a pack through the app: a whole one, then a newer one in parts, used without the part that holds only a picture, which is added afterwards | `PocketArchiveUITests/PackInstallTests.swift`, `scripts/make_ci_packs.py` | iOS Simulator (CI `checks` job) |
 | UI screenshot tour | `PocketArchiveUITests/ScreenshotTour.swift` | iOS Simulator (CI) |
 | Screenshots with artwork: every main screen with generated card pictures and a made-up collection | `PocketArchiveUITests/DemoTour.swift`, `scripts/make_demo_pack.py` | iOS Simulator (CI part `photos`), with the app built optimised like the one for the phone |
 | Whole tasks: composing a spread and saving it, printing it, scanning into a binder | `PocketArchiveUITests/BinderFlowTests.swift` | iOS Simulator (CI part `binders`) |

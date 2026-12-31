@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// A file from elsewhere on the phone, in two ways: the Files app's picker, and the app's own folder there.
+// A file from elsewhere on the phone, in two ways: the app's own folder in the Files app, and the Files app's picker.
 
 extension View {
     /// The Files app's picker, set to hand over a copy of the file.
@@ -63,7 +63,7 @@ private struct FilePicker: UIViewControllerRepresentable {
 }
 
 /// Files of one kind that lie in the app's own folder, "On My iPhone → Pocket Archive" in the Files app. The app may always read those,
-/// however it was signed. The Files app shows that folder only once something is in it, so an empty one gets its folder for backups early.
+/// however it was signed, so this is the first way to hand it a file.
 struct FilesHere: View {
     let kind: String
     let take: (URL) -> Void
@@ -77,14 +77,12 @@ struct FilesHere: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if files.isEmpty {
-                Note("If the file can't be picked, move it to On My iPhone → Pocket Archive in the Files app. It then shows up here.")
-            } else {
+        VStack(alignment: .leading, spacing: 12) {   // there also when it is empty, or it would never look
+            if !files.isEmpty {
                 RowPanel {
                     ForEach(files, id: \.self) { file in
                         Button { take(file) } label: {
-                            RowLabel(title: file.lastPathComponent, detail: "In the Pocket Archive folder", symbol: "doc.fill", chevron: false)
+                            RowLabel(title: file.lastPathComponent, detail: "In the Pocket Archive folder. Tap to open.", symbol: "doc.fill", chevron: false)
                         }
                         .buttonStyle(.plain).accessibilityIdentifier("file-here")
                         if file != files.last { RowDivider() }
@@ -92,12 +90,49 @@ struct FilesHere: View {
                 }
             }
         }
-        .onAppear {
-            if (try? FileManager.default.contentsOfDirectory(atPath: Self.folder.path).isEmpty) == true {
-                try? FileManager.default.createDirectory(at: Self.folder.appendingPathComponent("Backups"), withIntermediateDirectories: false)
+        .onAppear { files = Self.find(kind) }
+        .onChange(of: scene) { withAnimation { files = Self.find(kind) } }   // back from the Files app
+    }
+}
+
+/// How a file gets into the app's own folder: the steps, a button that goes there, and the picker for those it works for.
+struct FolderWay: View {
+    var steps: [String] = []
+    /// What is looked for, as in "Pick the backup from somewhere else".
+    let file: String
+    let pick: () -> Void
+    @Environment(\.theme) private var theme
+    @State private var stayed = false   // the Files app didn't open
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !steps.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { n, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text("\(n + 1)").font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(theme.accent).frame(minWidth: 14)
+                            Text(step).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .surface()
             }
-            files = Self.find(kind)
+            Button { Task { stayed = await !Self.open() } } label: { Label("Open the Pocket Archive folder", systemImage: "folder.fill") }
+                .buttonStyle(steps.isEmpty ? .softPill : .pill).accessibilityIdentifier("open-folder")
+            if stayed { Note("Open the Files app yourself: Browse, On My iPhone, Pocket Archive.") }
+            Button("Pick \(file) from somewhere else", action: pick)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()).buttonStyle(.plain).accessibilityIdentifier("pick-file")
         }
-        .onChange(of: scene) { files = Self.find(kind) }   // back from the Files app
+    }
+
+    /// The folder's place in the Files app. False when that didn't open.
+    static func open(_ folder: URL = FilesHere.folder) async -> Bool {
+        guard let url = address(folder) else { return false }
+        return await UIApplication.shared.open(url)
+    }
+    static func address(_ folder: URL) -> URL? {
+        var c = URLComponents(); c.scheme = "shareddocuments"; c.host = ""; c.path = folder.path
+        return c.url
     }
 }

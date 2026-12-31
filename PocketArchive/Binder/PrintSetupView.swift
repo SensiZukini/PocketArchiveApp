@@ -37,7 +37,7 @@ struct PrintSetupView: View {
     @ScaledMetric(relativeTo: .caption) private var wayHeight = 176.0
 
     enum Part: Hashable { case pages, paper, look }
-    enum Making: Equatable { case no, working(Int), ready(URL), failed }
+    enum Making: Equatable { case no, loading(Int, of: Int), lacking(Int), working(Int), ready(URL), failed }
 
     init(binder: Binder, layout: BinderLayout, preselected: [Int] = []) {
         self.binder = binder; self.layout = layout; self.preselected = preselected
@@ -326,6 +326,18 @@ struct PrintSetupView: View {
                         Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
                     }
                     Text("Writing page \(min(n + 1, plan.sheets.count)) of \(plan.sheets.count)").font(.footnote).foregroundStyle(.quiet).monospacedDigit()
+                case .loading(let n, let all):
+                    HStack(spacing: 12) {
+                        ProgressView(value: Double(n), total: Double(max(all, 1))).tint(theme.accent)
+                        Button("Cancel") { stop() }.font(.subheadline.weight(.semibold)).hitTarget()
+                    }
+                    Text("Loading picture \(min(n + 1, all)) of \(all)").font(.footnote).foregroundStyle(.quiet).monospacedDigit()
+                case .lacking(let n):
+                    HStack(spacing: 10) {
+                        Button { make(plan, lacking: true) } label: { Text("Print without").frame(minWidth: 56) }.buttonStyle(PillStyle(kind: .soft, fills: false))
+                        Button("Try again") { make(plan) }.buttonStyle(.pill)
+                    }
+                    Text("\(plural(n, "picture isn't", "pictures aren't")) on this iPhone and couldn't be loaded.").font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.center).accessibilityIdentifier("pictures-lacking")
                 case .no, .failed:
                     Button { make(plan) } label: { Text("Create PDF") }.buttonStyle(.pill).disabled(plan.sheets.isEmpty).opacity(plan.sheets.isEmpty ? 0.45 : 1).accessibilityIdentifier("create-pdf")
                     Text(making == .failed ? "The PDF could not be written. Is there room left on your phone?" : plan.summary).font(.footnote).foregroundStyle(.quiet).multilineTextAlignment(.center)
@@ -336,10 +348,18 @@ struct PrintSetupView: View {
         .sensoryFeedback(trigger: making) { _, m -> SensoryFeedback? in if case .ready = m { .success } else { nil } }
     }
 
-    private func make(_ plan: PrintSetup) {
-        making = .working(0)
+    /// `lacking`: also when some pictures can't be had.
+    private func make(_ plan: PrintSetup, lacking: Bool = false) {
         let sheets = plan.sheets, job = plan.job, url = InsertPDF.url(binder.name)
+        let toLoad = lacking ? [] : job.pictures(on: sheets).filter { OnlinePictures.shared.here($0)?.size != .large }
+        making = toLoad.isEmpty ? .working(0) : .loading(0, of: toLoad.count)
         work = Task {
+            if !toLoad.isEmpty {
+                let left = await OnlinePictures.shared.collect(toLoad) { n in Task { @MainActor in if case .loading(let old, let all) = making, n > old { making = .loading(n, of: all) } } }
+                if Task.isCancelled { return }
+                if left > 0 { making = .lacking(left); return }
+                making = .working(0)
+            }
             let writing = Task.detached(priority: .userInitiated) {
                 try InsertPDF.write(sheets, job, to: url) { n in Task { @MainActor in if case .working(let old) = making, n > old { making = .working(n) } } }
             }
@@ -459,10 +479,10 @@ private struct SheetPicture: View {
     let job: PrintJob
     var longSide: CGFloat = 1000
     @State private var image: UIImage?
-    private struct Key: Hashable { let sheet: PrintSheet; let job: PrintJob }
+    private struct Key: Hashable { let sheet: PrintSheet; let job: PrintJob; let round: Int }
     var body: some View {
         ZStack { Color.white; if let image { Image(uiImage: image).resizable() } }
-            .task(id: Key(sheet: sheet, job: job)) {
+            .task(id: Key(sheet: sheet, job: job, round: PictureSupply.shared.round)) {
                 let i = await SheetPainter.shared.image(sheet, job, longSide: longSide)
                 if !Task.isCancelled, let i { image = i }
             }

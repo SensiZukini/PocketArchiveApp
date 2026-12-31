@@ -524,7 +524,7 @@ struct AboutView: View {
             block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast."])
             block("Sources and credits", [
                 "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
-                "Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
+                "Card pictures: CardCorpus image mirror (img.cardcorpus.com) and its Hugging Face picture dataset. Those your pack doesn't have are loaded one by one while you browse, unless you switch that off in Settings; the mirror then sees which picture is asked for and your internet address. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
                 "Species height, weight and evolution: PokéAPI (BSD 3-Clause data).",
                 "Official Japanese card database (pokemon-card.com): reference search links only.",
                 "Cameos: TCGdex cards-database (MIT), community-documented.",

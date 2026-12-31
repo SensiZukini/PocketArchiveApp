@@ -36,16 +36,26 @@ says how many of them an app with that pack needs; `--only-new` writes just thos
 
 ## Install it
 
-Copy the `.papack` file, or its parts, to the iPhone using any of:
+The `.papack` file, or its parts, has to get into the app's own folder on the iPhone: **On My iPhone → Pocket Archive** in the Files app. Any of
+these does it:
 
-- **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone tap the file once so it downloads.
-- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files. Data status then shows an **Install** button, no file picker needed (for a pack older than the installed one it only offers to delete the files).
-- **USB drive** attached to the iPhone.
+- **OneDrive or iCloud Drive**: put it in a synced folder, then in the Files app on the iPhone move it to On My iPhone → Pocket Archive.
+- **Apple Devices app / iTunes file sharing** (USB): drag it into Pocket Archive's files.
+- **USB drive** attached to the iPhone: move it over in the Files app.
 
-Then in the app: **Profile → Settings (the gear) → Data status → Choose pack files.** You can pick several at once. The import checks free
+Then in the app: **Profile → Settings (the gear) → Catalog pack → Install.** (For a pack older than the installed one it only offers to delete the
+files.) Files can also be picked from elsewhere there, but on some phones, depending on how the app was signed, the picker hands nothing over.
+The import checks free
 space, verifies every file's checksum, resumes if interrupted (choose the same file again), and switches catalogs only
 after everything verifies. No server or account is needed.
 
 A pack in parts can go in one part at a time, in any order; the catalog you have stays in use until the last one is in.
 Start with part 1: it lets the app work out which pictures you already have and which parts you can skip. Once Data
 status says a part is in, its file can be deleted.
+
+### Without all of its pictures
+
+Most parts of a big pack hold nothing but card pictures. The app says which parts it can't do without, and once those are in it offers to
+**use the pack without the others**. Pictures it lacks then load from CardCorpus when a page shows them, each one once (**Settings → Card
+pictures**, where that can be limited to Wi‑Fi or switched off). The other parts can still be added at any time. On the same page the pack's
+pictures can be taken off the phone again; those of your own cards stay.

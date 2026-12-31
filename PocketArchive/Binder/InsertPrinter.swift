@@ -29,6 +29,13 @@ struct PrintJob: Sendable, Hashable {
         p.inserts = inserts.filter { on.contains($0.key) }
         return p
     }
+
+    /// The pictures these sheets need, each once.
+    func pictures(on sheets: [PrintSheet]) -> [URL] {
+        guard style.hasPictures else { return [] }
+        var seen = Set<URL>()
+        return sheets.flatMap(\.cells).compactMap { inserts[$0.address]?.picture }.filter { seen.insert($0).inserted }
+    }
 }
 
 extension PrintJob {
@@ -184,7 +191,7 @@ extension PrintJob {
 
     private static func load(_ url: URL, gray: Bool, _ p: Pictures) -> UIImage? {
         guard let long = p.longSide else {
-            guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
+            guard let file = OnlinePictures.shared.here(url)?.file, let src = CGImageSourceCreateWithURL(file as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
             let img = UIImage(cgImage: gray ? without(cg) ?? cg : cg)
             // JPEG goes into a PDF as it is, so a whole binder stays small enough to send.
             return img.jpegData(compressionQuality: 0.92).flatMap(UIImage.init(data:)) ?? img
@@ -192,7 +199,7 @@ extension PrintJob {
         let key = "\(url.path)@\(Int(long))\(gray ? "g" : "")" as NSString
         if let hit = small.object(forKey: key) { return hit }
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: long, kCGImageSourceShouldCacheImmediately: true]
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary) else { return nil }
+        guard let file = OnlinePictures.shared.here(url)?.file, let src = CGImageSourceCreateWithURL(file as CFURL, nil), let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary) else { return nil }
         let img = UIImage(cgImage: gray ? without(cg) ?? cg : cg)
         small.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
@@ -232,24 +239,26 @@ enum InsertPDF {
     }
 }
 
-/// Draws sheets for the screen, one after the other, away from the main thread.
+/// Draws sheets for the screen, one after the other, away from the main thread. Pictures that aren't on this iPhone are loaded first.
 actor SheetPainter {
     static let shared = SheetPainter()
     private let cache: NSCache<NSNumber, UIImage> = { let c = NSCache<NSNumber, UIImage>(); c.totalCostLimit = 48 * 1024 * 1024; return c }()
 
-    func image(_ s: PrintSheet, _ job: PrintJob, longSide: CGFloat) -> UIImage? {
+    func image(_ s: PrintSheet, _ job: PrintJob, longSide: CGFloat) async -> UIImage? {
         var h = Hasher(); h.combine(s); h.combine(job); h.combine(longSide)
         let key = NSNumber(value: h.finalize())
         if let hit = cache.object(forKey: key) { return hit }
-        if Task.isCancelled { return nil }
         let size = PrintJob.points(s.size), scale = longSide / max(size.width, size.height)
-        let format = UIGraphicsImageRendererFormat(); format.scale = scale; format.opaque = true
         let card = PrintJob.points(CGRect(x: 0, y: 0, width: 0, height: PrintPlanner.cardH * s.scale)).height * scale
+        let wanted = job.pictures(on: [s])
+        await withTaskGroup(of: Void.self) { g in for p in wanted where OnlinePictures.shared.here(p) == nil { g.addTask { _ = await OnlinePictures.shared.file(for: p, height: card) } } }
+        if Task.isCancelled { return nil }
+        let format = UIGraphicsImageRendererFormat(); format.scale = scale; format.opaque = true
         let img = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             UIColor.white.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
             job.draw(s, PrintJob.Pictures(longSide: (card / 100).rounded(.up) * 100))
         }
-        cache.setObject(img, forKey: key, cost: Int(size.width * scale * size.height * scale * 4))
+        if wanted.allSatisfy({ OnlinePictures.shared.here($0) != nil }) { cache.setObject(img, forKey: key, cost: Int(size.width * scale * size.height * scale * 4)) }
         return img
     }
 }

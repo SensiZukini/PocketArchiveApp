@@ -23,6 +23,7 @@ struct Backdrop: View {
     @State private var shown: Shown?
     private let overscroll: CGFloat = 500   // pulled down past the top, the page keeps its color
     private struct Wanted: Hashable { let url: URL?; let tone: LightTone; let height: CGFloat }
+    private struct Attempt: Hashable { let wanted: Wanted; let round: Int }
     private struct Shown { let of: Wanted; let image: UIImage }
 
     var body: some View {
@@ -36,7 +37,8 @@ struct Backdrop: View {
                                      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
         .padding(.top, -overscroll)
         .allowsHitTesting(false).accessibilityHidden(true)
-        .task(id: wanted) {
+        .task(id: Attempt(wanted: wanted, round: PictureSupply.shared.round)) {
+            if let shown, shown.of == wanted { return }
             guard let url = light.url else { withAnimation { shown = nil }; return }
             let image = await ImageLoader.shared.light(at: url, tone: tone, height: total)
             guard !Task.isCancelled else { return }

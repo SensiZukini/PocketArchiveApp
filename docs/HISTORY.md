@@ -137,3 +137,13 @@ of a first start is slow on a Mac that has just begun. It now waits up to thirty
 pages it looks at, so those are only partly covered by it.
 
 Not checked: real card pictures inside the app. The halves of Suicune & Entei and of Palkia & Dialga were put together outside it.
+
+## 2026-12-31 checkpoint 9
+
+Pull request 1 was merged, and `main` publishes builds again. The owner chose three changes.
+
+Done:
+- Card pictures the pack doesn't have load from CardCorpus while browsing, onto that phone only. There is no server of our own.
+- A pack can be used without the parts that hold only card pictures. Of the pack of 2026-12-24 that leaves parts 1, 2 and 5.
+- Collectr exports, backups and packs go through the app's own folder first. On some phones the picker hands no file over.
+- The bar that sometimes slid under the clock: iOS never did it in a test, so the safeguard is now tested by pushing the bar up on purpose.

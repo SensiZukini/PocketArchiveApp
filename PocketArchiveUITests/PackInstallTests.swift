@@ -3,9 +3,12 @@ import XCTest
 /// Production-mode install of a catalog pack, the way a user does it over USB: CI copies a pack into the
 /// app's Documents, then this test taps Install on Data status. Runs only in the CI install job.
 final class PackInstallTests: TourCase {
+    /// The real app, but for loading pictures: these packs lack some of real cards, and the screenshots of this test are public.
+    private static let quiet = ["-cardPictures", "off"]
+
     func testInstallPackFromDocuments() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
-        let app = XCUIApplication()   // no -uiTesting: real store, real importer, no bundled fixture
+        let app = XCUIApplication(); app.launchArguments = Self.quiet   // no -uiTesting: real store, real importer, no bundled fixture
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         shot("90-first-launch-no-catalog")
@@ -32,10 +35,11 @@ final class PackInstallTests: TourCase {
     }
 
     /// A newer pack in three parts. Parts 1 and 3 are on the phone; part 3 holds only a picture the first pack installed.
-    /// CI copies part 2 in when this test asks for it (scripts/make_ci_packs.py, screenshots.yml).
+    /// Part 2 holds only a picture too, so the pack can be used without it, and it is added afterwards. CI copies it in when this
+    /// test asks for it (scripts/make_ci_packs.py, screenshots.yml).
     func testInstallPackInParts() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
-        let app = XCUIApplication()
+        let app = XCUIApplication(); app.launchArguments = Self.quiet
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func openDataStatus() {   // from Profile, or from Settings when coming back
@@ -59,9 +63,13 @@ final class PackInstallTests: TourCase {
         tab(app, "explore")
         oldestEra(app, "the installed catalog stays in use")
 
+        profile.tap(); let use = app.buttons["use-pack"], message = app.staticTexts["import-message"]
+        XCTAssertTrue(use.waitForExistence(timeout: 10), "all it lacks is a picture"); reach(app, use).tap()
+        XCTAssertTrue(use.waitForNonExistence(timeout: 60)); XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(message.label.hasPrefix("Installed catalog pack"), message.label); XCTAssertFalse(needed.exists); shot("94b-used-without-part-2")
+
         try Data().write(to: URL(fileURLWithPath: "/tmp/cipack/want-part-2"))
-        profile.tap()
-        let last = NSPredicate(format: "label CONTAINS 'Install 1 part'")
+        let last = NSPredicate(format: "label CONTAINS 'Add 1 part with pictures'")
         for _ in 0..<15 {
             app.navigationBars["Data status"].buttons.firstMatch.tap()   // back to Settings, then look again
             openDataStatus()
@@ -70,8 +78,7 @@ final class PackInstallTests: TourCase {
         XCTAssertTrue(last.evaluate(with: install), install.label)
         shot("95-part-2-found")
         install.tap()
-        let message = app.staticTexts["import-message"]
-        XCTAssertTrue(message.waitForExistence(timeout: 60))
+        XCTAssertTrue(install.waitForNonExistence(timeout: 60)); XCTAssertTrue(message.waitForExistence(timeout: 10))
         XCTAssertTrue(message.label.hasPrefix("Installed catalog pack"), message.label)
         XCTAssertFalse(needed.exists, "nothing is missing any more")
 

@@ -187,6 +187,22 @@ final class CatalogStore: @unchecked Sendable {
         guard let rel = try? db.query("SELECT file FROM images WHERE image_id=?", [.text(id)], map: { $0.text(0) }).first else { return nil }
         return rootURL.appendingPathComponent(rel)
     }
+    func pictureChecksum(_ id: String) -> String? { (try? db.query("SELECT sha256 FROM images WHERE image_id=?", [.text(id)]) { $0.text(0) })?.first }
+    /// Every picture the catalog has a file for, with its size.
+    func pictureSizes() -> [String: Int] {
+        Dictionary((try? db.query("SELECT image_id, bytes FROM images") { ($0.text(0), $0.int(1) ?? 0) }) ?? [], uniquingKeysWith: { a, _ in a })
+    }
+    /// The pictures of these cards, each version's own among them.
+    func pictures(ofCards ids: Set<String>) -> Set<String> {
+        var out = Set<String>(), all = Array(ids)[...]
+        while !all.isEmpty {
+            let some = all.prefix(400).map { SQLiteDB.Value.text($0) }, marks = Array(repeating: "?", count: some.count).joined(separator: ",")
+            all = all.dropFirst(400)
+            let sql = "SELECT image_id FROM cards WHERE image_exact=1 AND id IN (\(marks)) UNION SELECT image_id FROM variants WHERE image_exact=1 AND card_id IN (\(marks))"
+            out.formUnion(((try? db.query(sql, some + some) { $0.string(0) }) ?? []).compactMap { $0 })
+        }
+        return out
+    }
     func speciesArtURL(_ s: Species) -> URL? {
         guard let a = s.artwork, !isFixture else { return nil }
         return rootURL.appendingPathComponent(a)

@@ -18,6 +18,7 @@ struct LaunchOptions {
     var demoImport: String?       // a file with a made-up Collectr export, taken in like one shared to the app
     var demoFile: String?         // a file that is put into the app's own folder, as someone does in the Files app
     var speedTour: String?        // the file `SpeedTour` writes to
+    var demoPictures: String?     // "online" or "offline": the demo catalog's card pictures are missing, and come from its folder as if from a server
     let began = Date()            // about when the app's own code began
     #endif
 
@@ -50,6 +51,7 @@ struct LaunchOptions {
         o.demoImport = value(after: "-demoImport")
         o.demoFile = value(after: "-demoFile")
         o.speedTour = value(after: "-speedTour")
+        o.demoPictures = value(after: "-demoPictures")
         #endif
         return o
     }
@@ -100,7 +102,8 @@ final class AppModel {
         do {
             #if DEBUG
             if let demo = launch.demoCatalog {
-                let store = try CatalogStore(root: URL(fileURLWithPath: demo, isDirectory: true))
+                let folder = URL(fileURLWithPath: demo, isDirectory: true)
+                let store = try CatalogStore(root: launch.demoPictures.map { DemoPictures.start(folder, online: $0 == "online") } ?? folder)
                 catalog = store
                 gates = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture)
                 if launch.demoScan { gates = gates.opening(.scanner) }
@@ -115,6 +118,7 @@ final class AppModel {
                 let store = try CatalogStore(root: CatalogLocation.active)
                 guard !store.isFixture else { catalogError = "Installed pack is a test fixture; ignored."; return }
                 catalog = store
+                Task { await OnlinePictures.shared.serve { store.pictureChecksum($0) }; PictureSupply.shared.start() }
                 gates = FeatureGates(catalogGates: store.gates(), isFixture: false)
             }
         } catch {

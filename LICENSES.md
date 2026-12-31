@@ -2,7 +2,7 @@
 
 - **App source code**: MIT (see `LICENSE`). The code licence does not cover any card image.
 - **CardCorpus dataset** (cards, sets, ids, relationships): CC BY 4.0, © 2026 The CardCorpus Authors. Credit: "Card data from CardCorpus (cardcorpus.com)". The fixture catalog in this repo is a subset of that data.
-- **Card pictures**: © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the illustrators. CardCorpus grants no licence to them. They are not in this repository or in any GitHub release. They exist only in the owner's locally built asset pack, for personal use on their own device.
+- **Card pictures**: © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the illustrators. CardCorpus grants no licence to them. They are not in this repository or in any GitHub release. They exist only in the owner's locally built asset pack, for personal use on their own device, and in what the app loads one by one from CardCorpus' picture server while someone browses, onto that phone only.
 - **PokéAPI data** (height, weight, evolution): BSD 3-Clause. Species artwork is © Nintendo/Creatures/GAME FREAK and is kept out of the repo.
 - **TCGdex** (cameo data): MIT.
 - **Prices**: fetched at run time from prices.cardcorpus.com (TCGplayer and Cardmarket figures) and kept on the phone until they are renewed. They are not stored in the repo or the pack.
