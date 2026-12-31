@@ -7,9 +7,10 @@ on:
     types: [opened, synchronize, reopened, labeled]   # adding the "preview" label publishes the current commit
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read        # only "publish" and the tests' own pictures may write
 concurrency:
-  # main builds queue (each publishes a release); a newer push to a pull request cancels its older build.
+  # On main one run waits while another is under way, and only the newest waits: it contains the ones before it. A newer push to a
+  # pull request cancels its older build.
   group: build-ipa-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 jobs:
@@ -78,31 +79,58 @@ jobs:
           path: build.log
           if-no-files-found: ignore
           retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with: {name: ipa, path: PocketArchive-unsigned.ipa, retention-days: 30, overwrite: true}
+
+  tests:
+    # A build of main is published only after the simulator tests of exactly its files. What passed for them in the pull request counts.
+    needs: look
+    if: github.ref == 'refs/heads/main'
+    permissions: {contents: write, actions: read}
+    uses: ./.github/workflows/screenshots.yml
+
+  publish:
+    # Runs even when tests failed, to say so: scripts/tested.py is what lets a build of main through. A pull request with the label
+    # "preview" gets an installable build right away, and its notes say how far the tests are. One from a fork gets none.
+    needs: [build, tests]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'preview') && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {contents: write, actions: read}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Did the simulator tests pass for these files?
+        run: |
+          python3 scripts/tested.py ${{ github.ref == 'refs/heads/main' && '--all' || '' }} | tee tested.txt
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/download-artifact@v8
+        with: {name: ipa}
+      - uses: actions/download-artifact@v8
+        with: {name: build-log}
       - name: Publish release
         if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="pocket-archive-build-${{ github.run_number }}"
-          gh release create "$TAG" PocketArchive-unsigned.ipa build.log \
-            --title "Pocket Archive build ${{ github.run_number }}" \
-            --notes "Build ${{ github.run_number }} (Profile → Settings → Data status → App version shows ${{ github.run_number }}). IPA from ${{ github.sha }}, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Simulator-tested in CI, not on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)." \
-            --prerelease
+          TAG="pocket-archive-build-$BUILD"
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG is published already"; exit; fi
+          gh release create "$TAG" PocketArchive-unsigned.ipa build.log --target "$GITHUB_SHA" --prerelease \
+            --title "Pocket Archive build $BUILD" \
+            --notes "Build $BUILD (Profile → Settings → Data status → App version shows $BUILD). IPA from $GITHUB_SHA, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. $(cat tested.txt) Not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README)."
       - name: Publish preview release
-        # A pull request with the "preview" label also gets an installable build. A PR from a fork can't: its token is read-only.
-        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preview')
+        if: github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          TAG="pocket-archive-preview-${{ github.run_number }}"
+          TAG="pocket-archive-preview-$BUILD"
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG is published already"; exit; fi
           gh release create "$TAG" PocketArchive-unsigned.ipa build.log --target "$HEAD" --prerelease \
-            --title "Pocket Archive preview ${{ github.run_number }} (PR #$PR)" \
-            --notes "Preview of pull request #$PR, not merged yet. Build ${{ github.run_number }} (Profile → Settings → Data status → App version shows ${{ github.run_number }}). IPA from $HEAD, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. Not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README). It installs over the current app, so make a backup first (Profile → Settings → Backup)."
+            --title "Pocket Archive preview $BUILD (PR #$PR)" \
+            --notes "Preview of pull request #$PR, not merged yet. Build $BUILD (Profile → Settings → Data status → App version shows $BUILD). IPA from $HEAD, ad-hoc signed: sign it with your Apple ID (e.g. Sideloadly) to install. Requires iOS 17+. When this was published: $(cat tested.txt) Not tested on a real iPhone. Contains no card images or catalog; install a locally built asset pack (see README). It installs over the current app, so make a backup first (Profile → Settings → Backup)."
       - name: Remove outdated releases
         # Only after a new one is there. Keeps the newest three builds and five previews (scripts/prune_releases.py).
-        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preview') && github.event.pull_request.head.repo.full_name == github.repository)
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/prune_releases.py --delete

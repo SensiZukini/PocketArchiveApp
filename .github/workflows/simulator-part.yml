@@ -188,3 +188,11 @@ jobs:
               echo "Unit + UI tests: ${{ steps.tests.outcome }}"
               [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ] ;;
           esac
+      - name: Leave a mark that this part passed for exactly these files
+        # scripts/tested.py looks for it. Not reached when anything above failed.
+        id: mark
+        run: |
+          TREE=$(git rev-parse 'HEAD^{tree}')
+          echo "$TREE" > passed.txt; echo "tree=$TREE" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, retention-days: 90, overwrite: true}

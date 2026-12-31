@@ -62,10 +62,14 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
 ## How builds work
 
 `project.yml` generates the Xcode project; the project itself isn't in the repository. **Build unsigned IPA** and **Simulator screenshots** run on
-pushes to `main` and on pull requests to it.
+pull requests to `main`. On pushes to `main` the first one runs both.
 
-- Only `main` publishes builds (`pocket-archive-build-N`). A pull request with the `preview` label publishes `pocket-archive-preview-N` from its
-  current commit. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
+- Only `main` publishes builds (`pocket-archive-build-N`), and only after every part of the simulator tests has passed for exactly the files of
+  that commit (`scripts/tested.py`). A part that passed in the pull request counts, and isn't run again, when the merge changed no file: so merge
+  a tested pull request that is up to date with `main`. A part that failed, was cancelled or got no Mac holds the build back; **Re-run failed
+  jobs** brings it through, and the build is published by itself. The scanner's own check isn't waited for: there is often no Mac for it.
+- A pull request with the `preview` label publishes `pocket-archive-preview-N` from its current commit right away. Its notes say which tests
+  had passed by then. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
 - A full test run takes eight Macs, so a push should be worth one. Put related fixes into **one pull request** and push them together:
 
   | Commit message says | What runs |
