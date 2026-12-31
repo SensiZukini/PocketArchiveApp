@@ -123,7 +123,7 @@
    "asks": "Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened",
    "sees": "Set and card ids, the internet address",
    "keeps": "On the phone until renewed, switched off or erased",
-   "terms": "The figures are TCGplayer's and Cardmarket's, as CardCorpus passes them on. No licence covers them here."
+   "terms": "The figures are TCGplayer's and Cardmarket's. CardCorpus offers them for use in other apps (cardcorpus.com/docs/prices), but its license page names only its dataset and image files, so no licence is known to cover the prices."
   },
   {
    "id": "pictures",
@@ -147,7 +147,7 @@
    "asks": "One picture at a time: a card's, when a page shows one the installed pack lacks, and the logo of a set or era that is shown",
    "sees": "Picture ids, the internet address",
    "keeps": "On the phone, until removed or erased",
-   "terms": "The dataset's licence doesn't cover the pictures and logos. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists."
+   "terms": "CardCorpus lets anyone link to, copy and keep its image files, but can't give permission for what they show (cardcorpus.com/docs/license, read on 2026-12-31). The pictures and logos belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists."
   }
  ],
  "links": [

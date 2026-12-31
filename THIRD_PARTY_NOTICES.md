@@ -45,7 +45,7 @@ In the tables of the catalog that is listed under cardcorpus-data.
 | Market prices | `prices.cardcorpus.com` (CardCorpus) | Once a day the prices of the sets that owned and wished cards are from, and prices and price history of a card that is opened | Set and card ids, the internet address |
 | Card pictures and set logos | `img.cardcorpus.com` (CardCorpus) | One picture at a time: a card's, when a page shows one the installed pack lacks, and the logo of a set or era that is shown | Picture ids, the internet address |
 
-Nothing is asked before the person using the app has agreed. Market prices: The figures are TCGplayer's and Cardmarket's, as CardCorpus passes them on. No licence covers them here. Card pictures and set logos: The dataset's licence doesn't cover the pictures and logos. They belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists.
+Nothing is asked before the person using the app has agreed. Market prices: The figures are TCGplayer's and Cardmarket's. CardCorpus offers them for use in other apps (cardcorpus.com/docs/prices), but its license page names only its dataset and image files, so no licence is known to cover the prices. Card pictures and set logos: CardCorpus lets anyone link to, copy and keep its image files, but can't give permission for what they show (cardcorpus.com/docs/license, read on 2026-12-31). The pictures and logos belong to The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists.
 
 ## Not covered by any licence here
 
