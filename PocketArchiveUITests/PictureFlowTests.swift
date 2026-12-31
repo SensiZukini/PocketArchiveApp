@@ -19,8 +19,11 @@ final class PictureFlowTests: DemoCase {
         openPictures(app); shot(app, "p4-pictures")
         let load = app.buttons["load-mine"]
         seek(app, load); shot(app, "p5-mine"); load.tap()
-        XCTAssertTrue(load.waitForNonExistence(timeout: 90), "all of them are loaded"); shot(app, "p6-loaded", wait: 1)
-        let remove = seek(app, app.buttons["remove-loaded"]); shot(app, "p7-space"); remove.tap()
+        // The button gives way to "Loading 1 of 610" at once. A slow Mac takes a minute and more for them all.
+        let stop = app.buttons["stop-loading"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "one sees that they load"); shot(app, "p6-loading")
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 240), "it comes to an end"); XCTAssertFalse(load.exists, "all of them are loaded"); shot(app, "p6b-loaded", wait: 1)
+        let remove = seek(app, app.buttons["remove-loaded"]); XCTAssertTrue(wait(20) { remove.isEnabled }); shot(app, "p7-space"); remove.tap()
         press(app.buttons["Remove"]); XCTAssertTrue(remove.waitForNonExistence(timeout: 20), "none are left"); shot(app, "p8-removed", wait: 1)
 
         // Off: what isn't here says why, and nothing is asked for.
@@ -34,7 +37,7 @@ final class PictureFlowTests: DemoCase {
         XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 20)); XCTAssertTrue(contains(app, "It loads once you're online").waitForExistence(timeout: 10), "the card says why"); shot(app, "q1-card", wait: 1)
         app.buttons["open-viewer"].tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10)); shot(app, "q2-viewer", wait: 1.5); app.buttons["Close"].firstMatch.tap(); settle()
         tab(app, "explore"); pages(app, "q3-home", 2)
-        openBinder(app, "Favorites"); shot(app, "q4-binder", wait: 1)
+        openBinder(app, "Base Set holos"); shot(app, "q4-binder", wait: 1)
         openCollection(app); showCards(app); shot(app, "q4b-collection", wait: 1)
         openPictures(app); shot(app, "q5-pictures"); seek(app, app.buttons["load-mine"]); XCTAssertFalse(app.buttons["load-mine"].isEnabled); shot(app, "q6-mine")
     }

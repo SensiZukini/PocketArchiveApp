@@ -60,10 +60,10 @@ struct PicturesView: View {
                     HStack(spacing: 12) {
                         Text("Loading \(min(loading.done + 1, loading.all).formatted()) of \(loading.all.formatted())").font(.subheadline.weight(.medium)).monospacedDigit()
                         Spacer(minLength: 0)
-                        Button("Stop") { work?.cancel() }.font(.subheadline.weight(.semibold)).hitTarget()
+                        Button("Stop") { work?.cancel() }.font(.subheadline.weight(.semibold)).hitTarget().accessibilityIdentifier("stop-loading")
                     }
                 } else if !s.missing.isEmpty {
-                    Button("Load \(plural(s.missing.count, "picture")) · \(size(s.missingBytes))") { load(s.missing) }.buttonStyle(.softPill).disabled(!supply.isOpen).accessibilityIdentifier("load-mine")
+                    Button("Load \(plural(s.missing.count, "picture"))\(s.missingBytes > 0 ? " · " + size(s.missingBytes) : "")") { load(s.missing) }.buttonStyle(.softPill).disabled(!supply.isOpen).accessibilityIdentifier("load-mine")
                     Note(supply.isOpen ? "Then they're also there without a connection." : supply.absence == .switchedOff ? "Loading is switched off above." : supply.absence == .waitsForWiFi ? "You're not on Wi‑Fi." : "You're offline.")
                 }
                 if lacking > 0, loading == nil { Note("\(plural(lacking, "picture")) couldn't be loaded. Try again later.") }
@@ -76,9 +76,9 @@ struct PicturesView: View {
         lacking = 0; loading = (0, urls.count)
         work = Task {
             let left = await OnlinePictures.shared.collect(urls) { n in Task { @MainActor in if let l = loading, n > l.done { loading = (n, l.all) } } }
+            await count()   // before it says that it's done, or the button for the pictures that just came is back for a moment
             loading = nil
             if !Task.isCancelled { lacking = left }
-            await count()
         }
     }
 
