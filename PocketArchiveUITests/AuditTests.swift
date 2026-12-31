@@ -18,7 +18,7 @@ final class AuditTests: DemoCase {
         for p in Self.places {
             let app = launch(size + p.way)
             Thread.sleep(forTimeInterval: 1.5)
-            if let route = p.way.last, route.hasPrefix("settings:") { XCTAssertTrue(app.navigationBars[p.name].waitForExistence(timeout: 10), "\(p.name) is what is looked at") }
+            if let route = p.way.last, route.hasPrefix("settings:") { XCTAssertTrue(app.navigationBars[p.name].waitForExistence(timeout: patience), "\(p.name) is what is looked at") }
             look(app, [.textClipped, .hitRegion, .sufficientElementDescription], size, "\(p.name), top")
             if size.isEmpty { look(app, .contrast, size, "\(p.name), contrast") }
             app.swipeUp(velocity: 900); settle()

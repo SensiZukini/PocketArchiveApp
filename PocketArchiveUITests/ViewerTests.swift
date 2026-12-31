@@ -14,13 +14,13 @@ final class ViewerTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demoCatalog", folder, "-demoCollection", "-openCard", card]
         app.launch()
-        XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: patience))
         look(app)
         return app
     }
     private func look(_ app: XCUIApplication) {
         app.buttons["open-viewer"].tap()
-        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10)); usleep(900_000)
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: patience)); usleep(900_000)
     }
     private func picture(_ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)["zoom-picture"].firstMatch }
     private func percent(_ app: XCUIApplication) -> Int { Int((picture(app).value as? String ?? "").filter(\.isNumber)) ?? 0 }
@@ -75,7 +75,7 @@ final class ViewerTests: XCTestCase {
             let app = open(card), f = picture(app).frame, rest = color(app, at: f); shot("v20-rest-\(card.suffix(3).replacingOccurrences(of: "/", with: "-"))")
             app.doubleTap(); usleep(900_000); XCTAssertEqual(percent(app), 260)
             let near = color(app, at: f.insetBy(dx: f.width * -0.8, dy: f.height * -0.8)); shot("v21-near-\(card.suffix(3).replacingOccurrences(of: "/", with: "-"))")
-            app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 8)); usleep(900_000)
+            app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: patience)); usleep(900_000)
             let page = color(app, at: app.buttons["open-viewer"].frame)
             for (a, b) in zip(rest, near) { XCTAssertEqual(a, b, accuracy: 9, "\(card) at rest \(rest), close up \(near)") }
             for (a, b) in zip(page, near) { XCTAssertEqual(a, b, accuracy: 9, "\(card) on its page \(page), close up \(near)") }
@@ -91,7 +91,7 @@ final class ViewerTests: XCTestCase {
         for round in 0..<8 {
             closest(app)
             app.buttons["Close"].firstMatch.tap()
-            XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: 8), "closed, round \(round)"); look(app)
+            XCTAssertTrue(app.buttons["open-viewer"].waitForExistence(timeout: patience), "closed, round \(round)"); look(app)
             XCTAssertEqual(percent(app), 100, "opens at its normal size"); XCTAssertGreaterThan(light(), 0.5, "opened again, round \(round)")
         }
         XCTAssertEqual(app.state, .runningForeground)

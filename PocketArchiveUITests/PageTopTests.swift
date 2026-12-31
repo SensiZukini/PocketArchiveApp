@@ -4,7 +4,7 @@ import XCTest
 final class PageTopTests: DemoCase {
     /// `mark` is something near the top of the page. Where it is after a pull on the page is where it has to be all the time.
     private func staysAtTop(_ app: XCUIApplication, _ page: String, _ mark: XCUIElement, _ changes: [(String, () -> Void)]) {
-        XCTAssertTrue(mark.waitForExistence(timeout: 20), page); Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(mark.waitForExistence(timeout: patience), page); Thread.sleep(forTimeInterval: 2)
         let opened = mark.frame.minY
         app.swipeDown(velocity: 1500); Thread.sleep(forTimeInterval: 1.5)
         let top = mark.frame.minY
@@ -65,7 +65,7 @@ final class PageTopTests: DemoCase {
     /// Far down a page: something there is opened and left again, then another tab. Each time what was in the middle of the
     /// screen has to be where it was.
     private func comesBack(_ app: XCUIApplication, _ page: String, _ id: String, tab home: String, swipes: Int = 3) {
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", id)).firstMatch.waitForExistence(timeout: 20), page)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", id)).firstMatch.waitForExistence(timeout: patience), page)
         for _ in 0..<swipes { app.swipeUp(velocity: 1200) }
         Thread.sleep(forTimeInterval: 2)
         let before = middle(app, id)
@@ -111,7 +111,7 @@ final class PageTopTests: DemoCase {
         let app = launch()
         tap(app, "explore-search")
         let field = searchField(app)
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); startTyping(app, in: field); dismissKeyboardTip(app); field.typeText("151\n")
+        XCTAssertTrue(field.waitForExistence(timeout: patience)); startTyping(app, in: field); dismissKeyboardTip(app); field.typeText("151\n")
         comesBack(app, "Search", "card-", tab: "explore", swipes: 4)
         shot(app, "t02-back-to-search")
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away"); XCTAssertEqual(field.value as? String, "151")
@@ -120,14 +120,14 @@ final class PageTopTests: DemoCase {
         startsOver(app, "Search", "farfetchd", app.buttons["card-english/base-set/27"])
         tap(app, "card-english/base-set/27"); settle(); back(app)
         startTyping(app, in: field); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
-        XCTAssertTrue(app.buttons["farfetchd"].waitForExistence(timeout: 8) && app.buttons["151"].exists, "both are among the recent searches"); shot(app, "t03-recent-searches", wait: 0.6)
+        XCTAssertTrue(app.buttons["farfetchd"].waitForExistence(timeout: patience) && app.buttons["151"].exists, "both are among the recent searches"); shot(app, "t03-recent-searches", wait: 0.6)
     }
 
     func testComingBackToPlaces() {
         let app = launch()
         tab(app, "pokedex"); comesBack(app, "Species", "species-", tab: "pokedex", swipes: 5)
         tab(app, "artists"); comesBack(app, "Artists", "artist-", tab: "artists", swipes: 4)
-        tab(app, "explore"); seek(app, app.buttons["all-sets"]).tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'All '")).firstMatch.waitForExistence(timeout: 8)); settle()
+        tab(app, "explore"); seek(app, app.buttons["all-sets"]).tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'All '")).firstMatch.waitForExistence(timeout: patience)); settle()
         comesBack(app, "All sets", "set-", tab: "explore", swipes: 5)
         startsOver(app, "All sets", "151", app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'set-' AND identifier ENDSWITH '151'")).firstMatch); shot(app, "t05-found-set")
     }

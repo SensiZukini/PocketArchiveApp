@@ -1,5 +1,10 @@
 import XCTest
 
+/// How long a test waits for something that has to come. A brand-new simulator on a busy Mac stands still now and then, app and all: a
+/// tap has taken 32 seconds to reach the page, and the first keyboard longer. How fast the app is, SpeedTour measures. A wait ends
+/// the moment the thing is there, so this costs time only where a test fails.
+let patience: TimeInterval = 60
+
 /// What every tour through the app needs: finding things the way a person does, and photographs.
 class TourCase: XCTestCase {
     func shot(_ app: XCUIApplication, _ name: String, wait: TimeInterval = 0) {
@@ -13,16 +18,16 @@ class TourCase: XCTestCase {
 
     func tab(_ app: XCUIApplication, _ id: String) {
         let b = app.buttons["tab-\(id)"]
-        XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(id) exists")
+        XCTAssertTrue(b.waitForExistence(timeout: patience), "tab \(id) exists")
         // A slow test Mac draws the first page seconds before it answers to taps.
-        let end = Date().addingTimeInterval(30)
+        let end = Date().addingTimeInterval(patience)
         while !b.isHittable && Date() < end { settle() }
         b.tap()
     }
 
     /// Scrolls until something can be tapped where it is, clear of the bottom bar.
     @discardableResult func reach(_ app: XCUIApplication, _ e: XCUIElement, down: Bool = true) -> XCUIElement {
-        XCTAssertTrue(e.waitForExistence(timeout: 8), "\(e) exists")
+        XCTAssertTrue(e.waitForExistence(timeout: patience), "\(e) exists")
         let bar = app.buttons["tab-explore"], floor = bar.exists ? bar.frame.minY - 20 : app.frame.maxY
         // Leaves at the first yes: on a slow Mac every look at a page takes seconds.
         for _ in 0..<14 {
@@ -41,14 +46,14 @@ class TourCase: XCTestCase {
         return reach(app, e, down: down)
     }
 
-    func tap(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 10) {
+    func tap(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = patience) {
         let all = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", id, id))
         XCTAssertTrue(all.firstMatch.waitForExistence(timeout: timeout), "\(id) is on screen")
         // The pages of the other tabs stay in the tree, and some places can be reached from more than one of them.
         (all.count > 1 ? all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch : all.firstMatch).tap()
     }
     /// By position: XCTest can't bring a menu in the navigation bar "into view".
-    func press(_ e: XCUIElement, timeout: TimeInterval = 8) {
+    func press(_ e: XCUIElement, timeout: TimeInterval = patience) {
         XCTAssertTrue(e.waitForExistence(timeout: timeout), "\(e) is on screen")
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
@@ -70,15 +75,15 @@ class TourCase: XCTestCase {
         return all.count > 1 ? all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch : all.firstMatch
     }
 
-    @discardableResult func wait(_ seconds: TimeInterval = 8, until done: () -> Bool) -> Bool {
+    @discardableResult func wait(_ seconds: TimeInterval = patience, until done: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while !done() { if Date() > end { return false }; usleep(200_000) }
         return true
     }
 
-    /// Whether a keyboard writes somewhere. A slow Mac can take over half a minute to bring up the first one of a freshly started
-    /// simulator, while the cursor is blinking already.
-    func awaitKeyboard(_ app: XCUIApplication, _ seconds: TimeInterval = 60) -> Bool {
+    /// Whether a keyboard writes somewhere. The first one of a freshly started simulator can come long after the cursor
+    /// is blinking already.
+    func awaitKeyboard(_ app: XCUIApplication, _ seconds: TimeInterval = patience) -> Bool {
         app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.waitForExistence(timeout: seconds)
     }
     func startTyping(_ app: XCUIApplication, in field: XCUIElement) {
@@ -94,9 +99,9 @@ class TourCase: XCTestCase {
         if !app.buttons["collection-menu"].exists {   // a tab keeps the page it was left on
             let all = app.buttons["open-all-cards"]
             if !all.waitForExistence(timeout: 3) { tab(app, "binders") }   // the tab you are on goes back to its first page
-            XCTAssertTrue(all.waitForExistence(timeout: 8)); seek(app, all, down: false).tap()
+            XCTAssertTrue(all.waitForExistence(timeout: patience)); seek(app, all, down: false).tap()
         }
-        XCTAssertTrue(app.buttons["collection-menu"].waitForExistence(timeout: 8)); settle()
+        XCTAssertTrue(app.buttons["collection-menu"].waitForExistence(timeout: patience)); settle()
     }
     /// All your cards as a grid or list, beside the pages to look through them.
     func showCards(_ app: XCUIApplication) { tap(app, "Cards"); settle() }
@@ -133,7 +138,7 @@ class DemoCase: TourCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demoCatalog", folder, "-demoCollection"] + extra
         app.launch()
-        XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["tab-explore"].waitForExistence(timeout: patience))
         return app
     }
 
@@ -141,7 +146,7 @@ class DemoCase: TourCase {
         tab(app, "binders")
         let b = app.buttons.matching(NSPredicate(format: "identifier == 'open-binder' AND label CONTAINS %@", name)).firstMatch
         seek(app, b).tap()
-        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: 10), "\(name) opens"); settle()
+        XCTAssertTrue(app.buttons["binder-menu"].waitForExistence(timeout: patience), "\(name) opens"); settle()
     }
 
     /// The page, then the same page scrolled `more` times.
