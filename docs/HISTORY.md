@@ -147,3 +147,10 @@ Done:
 - A pack can be used without the parts that hold only card pictures. Of the pack of 2026-12-24 that leaves parts 1, 2 and 5.
 - Collectr exports, backups and packs go through the app's own folder first. On some phones the picker hands no file over.
 - The bar that sometimes slid under the clock: iOS never did it in a test, so the safeguard is now tested by pushing the bar up on purpose.
+
+A review of the whole app found three things that could cost a collector something. They are fixed:
+- Scans join the collection all together or not at all, each once, also when the app is closed in between. A scan whose card the catalog doesn't
+  have is no longer dropped: it waits with its photo until the card is found. Copies that differ in version, condition or language have their own rows.
+- A restore brings back the very copy that is missing. Before, when two versions of a card were added in the same second and one was gone, it
+  could bring back the other one a second time. Everything is read before the first change, so a restore that fails changes nothing.
+- A build of `main` is published only after the simulator tests of exactly its files. Build 104 and earlier were published while they ran.

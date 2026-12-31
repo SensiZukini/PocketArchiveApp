@@ -6,7 +6,7 @@
 | Loading card pictures: which one, once, a few at a time, checked, retried later, off and offline; a pack without some of its pictures. The server is always a stand-in: no test asks the real one, because screenshots are public | `PocketArchiveTests/OnlinePicturesTests.swift`, `PackPartsTests`; through the app `PocketArchiveUITests/PictureFlowTests.swift` | iOS Simulator (CI); the first two also run on Linux |
 | The bar with the back button stays below the clock, also when something pushes it up | `PocketArchiveTests/BarKeeperTests.swift`, `PocketArchiveUITests/BarTests.swift` | iOS Simulator (CI) |
 | Unit: BinderEngine, gates and entry points, fixture catalog, pack format, packs in parts, card text, collector level | `PocketArchiveTests/` | iOS Simulator (CI) |
-| Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back what is missing and doubles nothing, files of older builds are read; the weekly one: when it is due, which files it clears away, a folder that can't be reached | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
+| Updates: a store written by build 47 opens with everything in it, one made in the test and one that build itself wrote (`Fixtures/build47.store`); backups: everything is in them, restoring brings back the very copy that is missing, doubles nothing, and changes nothing when it fails; files of older builds are read and those of a newer app refused; the weekly one: when it is due, which files it clears away, a folder that can't be reached | `PocketArchiveTests/PersistenceTests.swift` | iOS Simulator (CI) |
 | Finding cards: words in any order and spelling, by name, set, set code and number, the best answers first; names in every other list | `PocketArchiveTests/SearchTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Whole lists: every card of a finish, every release and what is known of it, everything paid, whatever its length | `PocketArchiveTests/WholeListTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Lists and wishes: which wishes came true, what a wishlist binder lacks, the order of a list, currencies | `PocketArchiveTests/WishTests.swift` | iOS Simulator (CI); also builds on Linux |
@@ -22,6 +22,7 @@
 | Scanner: which pocket a scanned card gets, duplicates, full binders | `PocketArchiveTests/ScanPlanTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: following cards in the live picture, taking each once | `PocketArchiveTests/ScanTrackerTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: the cards waiting, for the collection and for each binder; outlines on screen | `PocketArchiveTests/ScanBasketTests.swift` | iOS Simulator (CI) |
+| Scanner: saving. A failed save adds nothing and keeps every scan, trying again counts none twice, neither does closing the app in between, a card the catalog doesn't have waits; the same for a binder and its undo | `PocketArchiveTests/ScanSavingTests.swift` | iOS Simulator (CI) |
 | Scanner: which of a card's versions its finish points to, and when to ask | `PocketArchiveTests/ScanVersionTests.swift` | iOS Simulator (CI); also builds on Linux |
 | Scanner: the real Core ML models on 48 labelled cards, as photos and live | `tools/scanner-check/ScannerModelsTests.swift`, `mac-tests.sh` | Straight on a Mac (CI job `scanner`, label `scanner`) |
 | Scanner: each model answers in the app as it does in PyTorch (the finish model with stand-in weights; the real ones are only in the pack) | `testEachModelAnswersAsPyTorchDoes`, `tools/scanner-check/expected.py` | the same job |
@@ -41,11 +42,11 @@
 | Pages open at their top, stay there while their rows change, and are where they were left after opening something or another tab (to one point, on nine pages; a search also keeps its words and no keyboard comes up) | `PocketArchiveUITests/PageTopTests.swift` | iOS Simulator (CI part `artwork`) |
 | Whole tasks: the blind gallery, browsing by scene and color, the card page, coming back to a page, dark mode, large text | `PocketArchiveUITests/ArtworkFlowTests.swift` | iOS Simulator (CI part `artwork`) |
 | The zoom viewer: as close as it goes, again and again, other cards, closing and reopening, while the screen is recorded | `PocketArchiveUITests/ViewerTests.swift`, `docs/VIEWER.md` | iOS Simulator (CI part `artwork`) |
-| What a push runs, and which releases stay | `pipeline/test_ci.py` | CI (Linux) |
+| What a push runs, what lets a build of `main` be published, and which releases stay | `pipeline/test_ci.py` | CI (Linux) |
 | Repo hygiene | `scripts/check_repo.py` | CI and pre-push hook |
 | Python lint (pyflakes) | `pipeline/`, `scripts/` | CI (Build unsigned IPA) |
 
-Tests fail the workflow. The app is built once and the demo catalog drawn once for all parts; which parts a push runs is in
+Tests fail the workflow, and nothing of `main` is published before every part has passed for exactly its files. The app is built once and the demo catalog drawn once for all parts; which parts a push runs is in
 [CONTRIBUTING.md](CONTRIBUTING.md#how-builds-work). Logs and screenshots are uploaded even on failure. `scripts/ui_tests.sh` starts them; when a simulator
 hangs or does not answer before the first test, it tries once more, and never after a test has begun; when a test has nothing to report for 45 seconds, it keeps what the app was doing (`standstill-….txt`, with the pictures). The lines `SCANNER_PHOTOS` and `SCANNER_LIVE` in the scanner job's log also give the time per page and per frame (optimised build, on the Intel Mac on its processor only).
 

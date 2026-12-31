@@ -16,8 +16,9 @@
   If a store fails to open, it is moved aside, never deleted. Two things live in files beside the store: scans that wait
   (`Scans/`) and spreads being designed (`Spreads/`, one file each).
   A backup (`Model/BackupService.swift`) is one JSON file with all of it except waiting scans. Restoring adds what is missing here and
-  changes nothing that is: a record is known by its card and the moment it was made, and a binder or list that looks different
-  comes back beside the present one as “… (backup)”.
+  changes nothing that is: a copy or a wish is known by its id (files of builds up to 104 have none: there by its card, the moment it was
+  made and what it says), and a binder or list that looks different comes back beside the present one as “… (backup)”. Everything is read
+  before the first change, and all of it is saved in one piece or not at all (`ModelContext.inOnePiece`).
   `Model/WeeklyBackup` writes the same file every seven days, when the app is opened, into Documents/Backups or a folder chosen in Files
   (kept as a bookmark). It is off until it is turned on, keeps the latest eight and never deletes a file it didn't name.
 
@@ -82,7 +83,8 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   by name follow the same rules.
 - `Scanner/` the card scanner and its screens; which file does what is in `docs/SCANNER_RESEARCH.md`. It covers the whole screen
   (`AppModel.isScanning`) and is opened from Home and the collection, not from a tab. Scanned cards wait in `ScanBasket`
-  (Application Support/Scans) until they are added.
+  (Application Support/Scans) until they are added. `ScanSaving` records them all or none, each under the id of its scan, so none is
+  counted twice; a scan whose card the catalog doesn't have stays in the basket with its photo.
 - `Market/` prices. `PriceService` keeps the newest prices in Application Support/Prices. Once a day, when the app is opened or come
   back to, `AppModel.renewPrices` asks for those of every set in the collection, 64 sets to a request.
 - `Import/` a collection exported from Collectr: `CollectrFile` reads the file, `CollectrMatcher` finds each row's card and `CollectrVersion` its version
