@@ -9,12 +9,12 @@ final class PackInstallTests: TourCase {
 
     func testInstallPackFromDocuments() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PACK_INSTALL_TEST"] == "1", "CI install job only")
+        untilPressesArrive()
         let app = XCUIApplication(); app.launchArguments = Self.quiet   // no -uiTesting: real store, real importer, no bundled fixture
         app.launch()
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         shot("90-first-launch-no-catalog")
-        // The very first start on a Mac that has just begun: the page can take longer than usual to be drawn.
-        tab(app, "profile")
+        tab(app, "profile")   // one press: if it gets lost now, the app lost it
         tap(app, "catalog-notice")   // only there while something is missing
         let install = app.buttons["install-local-pack"]
         XCTAssertTrue(install.waitForExistence(timeout: patience), "pack copied into Documents is listed")
@@ -31,6 +31,22 @@ final class PackInstallTests: TourCase {
         XCTAssertTrue(app.buttons["all-eras"].waitForExistence(timeout: patience), "the eras are on the home page after install")
         shot("93-explore-after-install")
         oldestEra(app)
+    }
+
+    /// A brand-new simulator now and then loses the first press of all: the page is drawn, nothing on it moves, and a minute later it is
+    /// still there. Apple's own Settings app takes the first ones, until it answers. This never fails; the log says how many were lost.
+    private func untilPressesArrive() {
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences"); settings.launch()
+        func row(_ name: String) -> XCUIElement { settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch }
+        var presses = 0
+        if row("General").waitForExistence(timeout: patience) {
+            while presses < 6, !row("About").exists {
+                guard row("General").exists, row("General").isHittable else { break }
+                row("General").tap(); presses += 1; _ = row("About").waitForExistence(timeout: 10)
+            }
+        }
+        print("PRESSES", row("About").exists ? "Settings answered number \(presses)" : "Settings answered none of \(presses)")
+        settings.terminate()
     }
 
     private func oldestEra(_ app: XCUIApplication, _ why: String = "every era can be browsed") {
