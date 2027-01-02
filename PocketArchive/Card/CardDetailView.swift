@@ -16,7 +16,7 @@ struct CardDetailView: View {
     @State private var adding: CardVariant?
     @State private var reportOpen = false
     @State private var compareOpen = false
-    @State private var offerFulfil: WishlistEntry?
+    @State private var question: Question?
     @State private var cameTrue: WishlistEntry?
     @State private var prices: [String: [MarketPrice]]?
     @State private var history: PriceHistory?
@@ -82,7 +82,7 @@ struct CardDetailView: View {
             .fullScreenCover(isPresented: $viewing) {
                 CardViewer(card: card, versions: PicturedVersion.all(of: card, variants), shown: PicturedVersion.shown(for: version, of: card, variants))
             }
-            .sheet(item: $adding, onDismiss: { offerFulfil = cameTrue; cameTrue = nil }) { v in   // asked while the sheet still closes, the question would get lost
+            .sheet(item: $adding, onDismiss: { question = cameTrue.map(found); cameTrue = nil }) { v in
                 AddHoldingSheet(card: card, variant: v, variants: variants) { holding in
                     added += 1
                     cameTrue = WishMatcher.match(holding, in: wishes, catalog: catalog) { (try? context.fetch(FetchDescriptor<Holding>())) ?? [] }
@@ -90,15 +90,15 @@ struct CardDetailView: View {
             }
             .sheet(isPresented: $reportOpen) { ReportImageSheet(card: card) }
             .sheet(isPresented: $compareOpen) { PaperNavigationStack { CompareView(left: card).routeDestinations() } }
-            .alert(item: $offerFulfil) { w in
-                Alert(title: Text("Mark as found?"),
-                      message: Text("“\(w.displayName)” is on your wishlist, and the copy you just added is what you were looking for."),
-                      primaryButton: .default(Text("Mark as found")) { w.setState(.fulfilled, note: "Matched an added copy") },
-                      secondaryButton: .cancel(Text("Not now")))
-            }
+            .asks($question)
         } else {
             EmptyStateView(symbol: "questionmark", title: "Card not found", message: cardID)
         }
+    }
+
+    private func found(_ wish: WishlistEntry) -> Question {
+        Question(title: "Mark as found?", message: "“\(wish.displayName)” is on your wishlist, and the copy you just added is what you were looking for.",
+                 yes: "Mark as found", no: "Not now") { wish.setState(.fulfilled, note: "Matched an added copy") }
     }
 }
 

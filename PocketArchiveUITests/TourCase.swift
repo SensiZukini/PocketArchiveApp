@@ -58,7 +58,7 @@ class TourCase: XCTestCase {
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    /// Answers a question once it has come up all the way. While it still moves, XCTest takes it for something in the way of its own
+    /// Answers a question once its button can be tapped. Otherwise XCTest takes the question for something in the way of its own
     /// button, answers it by itself, and then finds nothing to tap.
     func answer(_ app: XCUIApplication, _ button: String) {
         let b = app.alerts.buttons[button]

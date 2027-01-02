@@ -142,6 +142,13 @@ final class ListFlowTests: DemoCase {
         let remove = app.buttons["Remove from wishlist"]
         seek(app, remove).tap(); press(app.buttons["Remove"])
         XCTAssertTrue(app.buttons["wish-menu"].waitForExistence(timeout: patience), "back on the wishlist"); XCTAssertTrue(wait { row.count == 0 }, "and it's gone")
+
+        // Wished for once more, and found with the next copy.
+        tap(app, "wish-add"); look(app, for: "eevee"); app.buttons[ids[1]].tap(); XCTAssertTrue(wait { app.buttons[ids[1]].isSelected }); tap(app, "pick-done")
+        XCTAssertTrue(wait { row.count == 1 }, "wished for again")
+        seek(app, row.firstMatch).tap(); tap(app, "Open card"); tap(app, "add-to-collection"); tap(app, "confirm-add")
+        XCTAssertTrue(app.alerts["Mark as found?"].waitForExistence(timeout: patience)); answer(app, "Mark as found"); settle()
+        back(app); back(app); XCTAssertTrue(wait { row.count == 0 }, "no longer wanted")
     }
 
     // MARK: From Collectr
