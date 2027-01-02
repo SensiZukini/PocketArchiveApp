@@ -75,7 +75,8 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
 - `Shell/` RootView: a floating tab bar over the pages. Every tab stays alive, and `barInset` tells each page how much room
   the bar needs. `Screen` lists the pages reached with one of the user's own records; `Route` lists the ones that can be deep-linked.
   Such records are taken out with `AppModel.remove`, and their pages stand in a `RecordPage`: it closes when its record is gone, so no page
-  that waits behind another one or on another tab reads a record that no longer exists. `AppModel.made` tells what was just made of some cards.
+  that waits behind another one or on another tab reads a record that no longer exists. For lists of records there is `@Kept` in place of
+  SwiftData's `@Query`, which can go on handing out deleted ones as empty shells that all have the same id. `AppModel.made` tells what was just made of some cards.
   `CountsCollection` works out what you own and want once, when it changes, and every page reads that (`\.owned`, `\.wanted`, `\.pocketStatus`;
   `Model/Owned.swift`). Only pages that show the copies themselves ask the store for them.
 - `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter. `Typed`: what is typed into a search

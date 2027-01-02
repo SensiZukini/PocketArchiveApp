@@ -92,7 +92,7 @@ extension CatalogStore {
     func cardsWhere(_ sqlTail: String, _ params: [SQLiteDB.Value]) -> [Card] {
         (try? db.query("SELECT \(Self.discoveryCols) FROM cards c JOIN sets s ON s.id=c.set_id \(sqlTail)", params) { r in
             Card(id: r.text(0), setID: r.text(1), language: CatalogLanguage(rawValue: r.text(2)) ?? .en, name: r.text(3), englishName: r.text(4),
-                 number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: r.string(8), paintingID: r.string(9),
+                 number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: Self.credit(r.string(8)), paintingID: r.string(9),
                  defaultVariant: r.string(10), imageID: r.string(11), imageVariant: r.string(12), imageExact: r.int(13) == 1)
         }) ?? []
     }
@@ -129,7 +129,7 @@ extension CatalogStore {
                    (SELECT c2.id FROM card_artists x JOIN cards c2 ON c2.id=x.card_id JOIN sets s2 ON s2.id=c2.set_id
                     WHERE x.artist_id=a.id AND c2.image_exact=1 AND s2.language IN (\(langsSQL(scope))) ORDER BY c2.released_sort DESC LIMIT 1)
             FROM artists a JOIN card_artists ca ON ca.artist_id=a.id JOIN cards c ON c.id=ca.card_id JOIN sets s ON s.id=c.set_id
-            WHERE s.language IN (\(langsSQL(scope))) GROUP BY a.id ORDER BY COUNT(*) DESC
+            WHERE s.language IN (\(langsSQL(scope))) AND a.name NOT IN (\(Self.notIllustratorsSQL)) GROUP BY a.id ORDER BY COUNT(*) DESC
             """) { ArtistInfo(id: $0.text(0), name: $0.text(1), cardCount: $0.int(2) ?? 0, firstYear: $0.string(3).map { String($0.prefix(4)) },
                               lastYear: $0.string(4).map { String($0.prefix(4)) }, coverCardID: $0.string(5)) }) ?? [] }
     }
@@ -140,7 +140,7 @@ extension CatalogStore {
         })?.first
     }
     func artists(ofCard id: String) -> [ArtistInfo] {
-        (try? db.query("SELECT a.id, a.name FROM card_artists ca JOIN artists a ON a.id=ca.artist_id WHERE ca.card_id=?", [.text(id)]) {
+        (try? db.query("SELECT a.id, a.name FROM card_artists ca JOIN artists a ON a.id=ca.artist_id WHERE ca.card_id=? AND a.name NOT IN (\(Self.notIllustratorsSQL))", [.text(id)]) {
             ArtistInfo(id: $0.text(0), name: $0.text(1), cardCount: 0, firstYear: nil, lastYear: nil, coverCardID: nil)
         }) ?? []
     }

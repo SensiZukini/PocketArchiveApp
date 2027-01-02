@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 import CryptoKit
 @testable import PocketArchive
@@ -139,6 +140,27 @@ final class FixtureCatalogTests: XCTestCase {
     func testSpeciesAndArtwork() {
         XCTAssertEqual(store.allSpecies().count, 1025)
         XCTAssertFalse(store.cards(species: 6, scope: .both).isEmpty)
+    }
+
+    /// Four names the owner doesn't want among the illustrators. Their cards stay.
+    func testSomeCreditsAreNoIllustrators() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("credits-\(UUID().uuidString)"), file = folder.appendingPathComponent("catalog.sqlite")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.copyItem(at: store.rootURL.appendingPathComponent("catalog.sqlite"), to: file)
+        let all = store.artistDirectory(scope: .both), out = try XCTUnwrap(all.last), cards = store.cards(artist: out.id, scope: .both).map(\.id)
+        XCTAssertFalse(cards.isEmpty)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "UPDATE artists SET name='nijimaarc' WHERE id='\(out.id)'; UPDATE cards SET credit='nijimaarc' WHERE id='\(cards[0])'", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        let changed = try CatalogStore(root: folder)
+        XCTAssertEqual(changed.artistDirectory(scope: .both).map(\.id).sorted(), all.map(\.id).filter { $0 != out.id }.sorted())
+        XCTAssertFalse(changed.artists(scope: .both).contains { $0.id == out.id })
+        XCTAssertFalse(changed.artists(ofCard: cards[0]).contains { $0.id == out.id })
+        let card = try XCTUnwrap(changed.card(cards[0]))
+        XCTAssertNil(card.credit); XCTAssertFalse(card.title.isEmpty)
+        XCTAssertEqual(["11_natto", "konoha_miqo", "nijimaarc", "yuta2924", "Ken Sugimori", nil].map(CatalogStore.credit), [nil, nil, nil, nil, "Ken Sugimori", nil])
     }
 
     func testSetProgressFollowsTheCollection() throws {

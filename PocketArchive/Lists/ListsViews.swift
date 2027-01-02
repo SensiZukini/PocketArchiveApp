@@ -5,9 +5,9 @@ import SwiftData
 struct ListsHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Query(sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
-    @Query(sort: WishlistEntry.order) private var wishes: [WishlistEntry]
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
+    @Kept(sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
+    @Kept(sort: WishlistEntry.order) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
     @Environment(\.owned) private var owned
     @State private var creating = false
     @State private var editing: UserList?
@@ -314,7 +314,7 @@ struct AddToListSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
-    @Query(filter: #Predicate<UserList> { $0.kindRaw == "manual" }, sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
+    @Kept(filter: #Predicate<UserList> { $0.kindRaw == "manual" }, sort: \UserList.createdAt, order: .reverse) private var lists: [UserList]
     @State private var naming = false
     @State private var name = ""
     @State private var changes = 0

@@ -17,7 +17,7 @@ struct BinderShelf: View {
     @Binding var creating: Bool
     @Binding var drafts: [SpreadDraft]
     @Environment(AppModel.self) private var model
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @Environment(\.pocketStatus) private var status
     @State private var deleting: Binder?
     @State private var renaming: Binder?
@@ -123,7 +123,7 @@ struct NewBinderSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.owned) private var owned
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     @State private var name = "My binder"
     @State private var template = BinderTemplate.blank
     @State private var mode = BinderMode.custom
@@ -133,7 +133,7 @@ struct NewBinderSheet: View {
     @State private var param = ""
     @State private var portfolio: UUID?
     @Environment(\.portfolios) private var portfolios
-    @Query private var holdings: [Holding]
+    @Kept private var holdings: [Holding]
 
     var body: some View {
         PaperNavigationStack {
@@ -364,7 +364,7 @@ struct AddToBinderSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var naming = false
     @State private var name = ""
     @State private var done: Done?

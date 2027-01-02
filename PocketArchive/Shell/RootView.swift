@@ -101,7 +101,11 @@ struct BottomBar: View {
                     if on { model.popToRoot(tab) } else { withAnimation(.snappy(duration: 0.26)) { model.selectedTab = tab } }
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none).frame(height: 23)
+                        Group {
+                            if tab == .pokedex { MasterBall().frame(width: 23, height: 23) }
+                            else { Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none) }
+                        }
+                        .frame(height: 23)
                         Text(tab.title).font(.system(size: 10.5, weight: on ? .bold : .medium)).fits(downTo: 0.8)
                     }
                     .foregroundStyle(on ? theme.accent : Color.primary.opacity(0.55))
@@ -124,6 +128,29 @@ struct BottomBar: View {
         }
         .padding(.horizontal, 14).padding(.bottom, 4)
         .sensoryFeedback(.selection, trigger: model.selectedTab)
+    }
+}
+
+/// The Pokédex tab's sign: a Master Ball in outline, drawn to the weight of the symbols beside it.
+struct MasterBall: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let side = min(size.width, size.height), line = side * 0.07, thin = line * 0.82, r = (side - line) / 2, button = r * 0.235
+            let c = CGPoint(x: size.width / 2, y: size.height / 2), belt = c.y + r * 0.13, half = (r * r - (belt - c.y) * (belt - c.y)).squareRoot()
+            func ring(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)) }
+            var inside = ctx
+            inside.clip(to: ring(c.x, c.y, r))
+            for s in [-1.0, 1.0] { inside.stroke(ring(c.x + s * r * 0.9, c.y - r * 0.47, r * 0.4), with: .foreground, lineWidth: thin) }
+            var m = Path()
+            m.move(to: CGPoint(x: c.x - r * 0.25, y: c.y - r * 0.27))
+            for (x, y) in [(-0.25, -0.7), (0, -0.45), (0.25, -0.7), (0.25, -0.27)] { m.addLine(to: CGPoint(x: c.x + r * x, y: c.y + r * y)) }
+            ctx.stroke(m, with: .foreground, style: StrokeStyle(lineWidth: thin, lineCap: .round, lineJoin: .round))
+            var sides = Path()
+            sides.move(to: CGPoint(x: c.x - half, y: belt)); sides.addLine(to: CGPoint(x: c.x - button, y: belt))
+            sides.move(to: CGPoint(x: c.x + button, y: belt)); sides.addLine(to: CGPoint(x: c.x + half, y: belt))
+            for p in [ring(c.x, c.y, r), sides, ring(c.x, belt, button)] { ctx.stroke(p, with: .foreground, lineWidth: line) }
+        }
+        .accessibilityHidden(true)
     }
 }
 

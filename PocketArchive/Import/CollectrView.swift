@@ -6,8 +6,8 @@ struct CollectrView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
-    @Query private var holdings: [Holding]
-    @Query private var wishes: [WishlistEntry]
+    @Kept private var holdings: [Holding]
+    @Kept private var wishes: [WishlistEntry]
     @Environment(\.portfolios) private var portfolios
     @State private var plan: CollectrPlan?
     @State private var choosing = false

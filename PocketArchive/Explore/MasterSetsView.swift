@@ -45,7 +45,7 @@ struct MasterSetsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Environment(\.owned) private var owned
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var query = ""
     @State private var show = Show.all
     @State private var asking = false
@@ -121,6 +121,6 @@ struct MasterSetsView: View {
             b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: catalog.cards(species: s.dex, scope: model.scope), mode: .printing, binder: b, catalog: catalog, owned: owned))
             context.insert(b); names.append(b.name); new.append(b)
         }
-        model.made = Made(text: "Made \(plural(new.count, "binder"))", undo: { for b in new { context.delete(b) } })
+        model.made = Made(text: "Made \(plural(new.count, "binder"))", undo: { [model] in for b in new { model.remove(b) } })
     }
 }

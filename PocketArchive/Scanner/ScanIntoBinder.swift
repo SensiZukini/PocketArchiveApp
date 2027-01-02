@@ -88,7 +88,7 @@ struct ScanDestinationSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var creating = false
     @State private var created: Binder?
     @State private var moving: Move?
@@ -199,7 +199,7 @@ struct PocketSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var page: UUID?
     @State private var replacing: SlotAddress?
 
@@ -322,7 +322,7 @@ struct ScanBinderReview: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @Environment(\.owned) private var owned
     @State private var editing: ScanItem?
     @State private var pocketing: ScanPlan.Copy?
@@ -450,7 +450,8 @@ struct ScanBinderReview: View {
         }
     }
     private func undo(_ d: ScanBasket.Placed) {
-        change("The cards are still in the binder.") { try session.basket.undo(d, in: context); done = nil; recording = false }
+        let copies = d.records.holdings.map(\.persistentModelID)
+        change("The cards are still in the binder.") { try session.basket.undo(d, in: context); model.gone.formUnion(copies); done = nil; recording = false }
     }
     /// The copies the collection doesn't have, kept in this binder.
     private func record(_ d: ScanBasket.Placed) {

@@ -354,7 +354,7 @@ private struct GroupPanel: View {
     @Environment(\.modelContext) private var context
     @Environment(\.owned) private var owned
     @Environment(\.wanted) private var wanted
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
 
     var body: some View {
         let n = connected.cards.count, have = connected.have(owned)
@@ -370,7 +370,7 @@ private struct GroupPanel: View {
             .accessibilityElement(children: .combine)
             SideBySide(spacing: 10) {
                 Menu {
-                    IntoBinderChoices(binders: binders.filter { !model.gone.contains($0.persistentModelID) }, new: make, into: add)
+                    IntoBinderChoices(binders: binders, new: make, into: add)
                 } label: { PillLabel(title: "Binder page", soft: true) }.accessibilityLabel("Put on a binder page").accessibilityIdentifier("connecting-binder")
                 if have < n {
                     Button(missing.isEmpty ? "On your wishlist" : "Wish for \(missing.count == n ? "all" : "the other \(missing.count)")") {

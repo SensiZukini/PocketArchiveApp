@@ -31,12 +31,12 @@ enum Picks {
 /// The heart that puts an artwork among the picks. It keeps the card, never a picture file, and its words say so.
 struct PickButton: View {
     let card: Card
-    @Query private var picks: [ArtPick]
+    @Kept private var picks: [ArtPick]
     @Environment(\.modelContext) private var context
     init(card: Card) {
         self.card = card
         let key = CatalogStore.artKey(card)
-        _picks = Query(filter: #Predicate<ArtPick> { $0.artKey == key && $0.stateRaw == "saved" })
+        _picks = Kept(filter: #Predicate<ArtPick> { $0.artKey == key && $0.stateRaw == "saved" })
     }
     var body: some View {
         let on = !picks.isEmpty
@@ -87,7 +87,7 @@ struct PicksView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
-    @Query(sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
+    @Kept(sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
     @Environment(\.ownedCopies) private var copies
     @State private var showing = ArtPickState.saved
     @State private var composing: BinderSeed?
@@ -142,7 +142,7 @@ struct PicksView: View {
         }
         .confirmationDialog("Skipped artwork", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .hidden, presenting: asking) { p in
             Button("Save after all") { withAnimation { p.state = .saved; p.decidedAt = Date() } }
-            Button("Let it come up again") { withAnimation { context.delete(p) } }
+            Button("Let it come up again") { model.remove(p) }
             Button("Open its card") { model.open(.card(p.cardID)) }
         }
         .artSheets(listing: $listing, pocketing: $pocketing)

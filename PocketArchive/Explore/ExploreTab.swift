@@ -30,7 +30,7 @@ struct ExploreTab: View {
 struct ExploreHome: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
     @AppStorage("browseLanguage") private var browse = ""
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }

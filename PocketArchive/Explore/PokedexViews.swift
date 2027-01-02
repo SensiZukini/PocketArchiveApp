@@ -463,7 +463,7 @@ struct FinishCardsView: View {
 
 /// The wishlist, sized to be read at arm's length across a dealer's table.
 struct CardShowView: View {
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wants: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wants: [WishlistEntry]
     @Environment(AppModel.self) private var model
 
     /// "Shadowless · EN · LP or better": the version by its name, not its catalog code.

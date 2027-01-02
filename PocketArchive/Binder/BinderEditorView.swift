@@ -587,8 +587,8 @@ struct CardPickerSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wishes: [WishlistEntry]
+    @Kept(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wishes: [WishlistEntry]
     @State private var source = PickSource.catalog
     @State private var query = ""
     @State private var notOwned = false

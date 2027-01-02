@@ -14,7 +14,7 @@ struct ScanScreen: View {
     @State private var editing: ScanItem?
     @State private var aiming = false                 // choosing where scans go
     @State private var pocketing: ScanPlan.Copy?      // choosing a pocket
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var picks: [PhotosPickerItem] = []
     @State private var tray: CGFloat = 170
     @AppStorage("scanLanguages") private var languages = LanguageScope.both.rawValue

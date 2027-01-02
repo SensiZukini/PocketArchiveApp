@@ -9,10 +9,9 @@ extension EnvironmentValues {
 
 /// Tells every page which portfolios there are.
 struct CountsPortfolios: ViewModifier {
-    @Environment(AppModel.self) private var app
-    @Query(sort: \Portfolio.createdAt) private var portfolios: [Portfolio]
+    @Kept(sort: \Portfolio.createdAt) private var portfolios: [Portfolio]
     func body(content: Content) -> some View {
-        content.environment(\.portfolios, portfolios.filter { !app.gone.contains($0.persistentModelID) }.map { PortfolioName(id: $0.id, name: $0.name) })
+        content.environment(\.portfolios, portfolios.map { PortfolioName(id: $0.id, name: $0.name) })
     }
 }
 
@@ -44,7 +43,8 @@ extension AppModel {
 
     /// Removes copies from the collection, all at once, and a portfolio with them if it goes too. Before that, everything there is now
     /// is saved to a file. If that fails, nothing is removed.
-    func remove(_ copies: [Holding], and portfolio: PortfolioName? = nil, in context: ModelContext) {
+    /// `named`: what they are called, when they aren't cards.
+    func remove(_ copies: [Holding], and portfolio: PortfolioName? = nil, named: String? = nil, in context: ModelContext) {
         let shelf = portfolio.flatMap { record($0, context) }
         guard !copies.isEmpty || shelf != nil else { return }
         do {
@@ -52,7 +52,7 @@ extension AppModel {
             if !copies.isEmpty { _ = try BackupService.write(BackupService.snapshot(context), prefix: BackupService.beforeRemoving) }
         } catch { made = Made(text: "Nothing was removed, because no backup could be saved: \(error.localizedDescription)"); return }
         let old = copies.map(BackupService.HoldingDTO.init), oldShelf = shelf.map(BackupService.PortfolioDTO.init)
-        let n = cardCount(copies.reduce(0) { $0 + $1.quantity })
+        let n = named ?? cardCount(copies.reduce(0) { $0 + $1.quantity })
         let told = copies.isEmpty ? "Deleted “\(portfolio?.name ?? "")”" : "Removed \(n)" + (portfolio.map { " and “\($0.name)”" } ?? "")
         // Pages let go of them first: none may read a record that isn't there any more.
         withAnimation { gone.formUnion(copies.map(\.persistentModelID)); if let shelf { gone.insert(shelf.persistentModelID) } }
@@ -71,6 +71,12 @@ extension AppModel {
                 try? context.save()
             }
         }
+    }
+
+    /// Removes what is saved as a copy but names no card. The store itself says which those are, not the records pages hold.
+    func removeEmptyEntries(in context: ModelContext) {
+        let empty = (try? context.fetch(FetchDescriptor<Holding>(predicate: #Predicate<Holding> { $0.cardID == "" }))) ?? []
+        remove(empty, named: plural(empty.count, "empty entry", "empty entries"), in: context)
     }
 
     /// Deletes a portfolio. Its cards stay in the collection.

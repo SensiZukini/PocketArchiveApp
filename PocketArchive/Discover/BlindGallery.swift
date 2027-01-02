@@ -11,7 +11,7 @@ struct BlindGallery: View {
     @Environment(\.barInset) private var barInset
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query private var picks: [ArtPick]
+    @Kept private var picks: [ArtPick]
     @State private var round: [Art]?
     /// The mix this round was drawn from.
     @State private var drawnFrom: String?
@@ -200,7 +200,7 @@ private struct RoundEnd: View {
     let more: Bool
     let next: () -> Void
     @Environment(AppModel.self) private var model
-    @Query private var picks: [ArtPick]
+    @Kept private var picks: [ArtPick]
     @State private var composing: BinderSeed?
 
     var body: some View {

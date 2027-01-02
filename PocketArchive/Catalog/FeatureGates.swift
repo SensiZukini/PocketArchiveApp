@@ -40,7 +40,6 @@ struct FeatureGates: Equatable {
 
 /// Every navigation entry point is derived here, so tests can prove closed gates remove them.
 enum AppTab: String, CaseIterable, Identifiable {
-    /// The Pokédex has a sign of the system's own, not a ball.
     case explore, pokedex, artists, binders, profile
     var id: String { rawValue }
     var title: String {
@@ -49,9 +48,10 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .binders: "Portfolios"; case .profile: "Profile"
         }
     }
+    /// The Pokédex shows `MasterBall` in the bar. What stands here for it is what the system enlarges on a long press.
     var symbol: String {
         switch self {
-        case .explore: "house"; case .pokedex: "pawprint"; case .artists: "paintbrush.pointed"
+        case .explore: "house"; case .pokedex: "circle.circle"; case .artists: "paintbrush.pointed"
         case .binders: "square.stack"; case .profile: "person.crop.circle"
         }
     }

@@ -76,10 +76,17 @@ final class CatalogStore: @unchecked Sendable {
     }
 
     // MARK: Cards
+    /// Credits in the catalog that aren't to count as illustrators (the owner's decision of January 2, 2027): four handles, each with
+    /// one promotional card. The cards stay.
+    static let notIllustrators: Set<String> = ["11_natto", "konoha_miqo", "nijimaarc", "yuta2924"]
+    static let notIllustratorsSQL = notIllustrators.sorted().map { "'\($0)'" }.joined(separator: ",")
+    /// Who a card says painted it.
+    static func credit(_ name: String?) -> String? { name.flatMap { notIllustrators.contains($0) ? nil : $0 } }
+
     private static let cardCols = "c.id, c.set_id, c.language, c.name, c.english_name, c.number, c.rarity, c.card_type, c.credit, c.painting_id, c.default_variant, c.image_id, c.image_variant, c.image_exact"
     private func mapCard(_ r: SQLiteDB.Row) -> Card {
         Card(id: r.text(0), setID: r.text(1), language: CatalogLanguage(rawValue: r.text(2)) ?? .en, name: r.text(3), englishName: r.text(4),
-             number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: r.string(8), paintingID: r.string(9),
+             number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: Self.credit(r.string(8)), paintingID: r.string(9),
              defaultVariant: r.string(10), imageID: r.string(11), imageVariant: r.string(12), imageExact: r.int(13) == 1)
     }
 
@@ -194,7 +201,7 @@ final class CatalogStore: @unchecked Sendable {
         let langs = scope.languages.map { "'\($0.rawValue)'" }.joined(separator: ",")
         return (try? db.query("""
             SELECT a.id, a.name, COUNT(*) n FROM artists a JOIN card_artists ca ON ca.artist_id=a.id JOIN cards c ON c.id=ca.card_id
-            JOIN sets s ON s.id=c.set_id WHERE s.language IN (\(langs)) GROUP BY a.id ORDER BY a.name COLLATE NOCASE
+            JOIN sets s ON s.id=c.set_id WHERE s.language IN (\(langs)) AND a.name NOT IN (\(Self.notIllustratorsSQL)) GROUP BY a.id ORDER BY a.name COLLATE NOCASE
             """) { Artist(id: $0.text(0), name: $0.text(1), cardCount: $0.int(2) ?? 0) }) ?? []
     }
 

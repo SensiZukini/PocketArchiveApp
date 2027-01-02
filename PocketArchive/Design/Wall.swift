@@ -68,7 +68,21 @@ private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
     @ViewBuilder let tile: (Item) -> Tile
     @State private var spot: Spot?
 
-    private struct Placed: Identifiable { let place: Int, item: Item; var id: Item.ID { item.id } }
+    /// `nth`: how many with the same id stand before it. Without that, SwiftUI draws the first of them over and over in one place,
+    /// and the page stays blank where the others belong.
+    private struct Placed: Identifiable {
+        struct ID: Hashable { let item: Item.ID, nth: Int }
+        let place: Int, item: Item, nth: Int
+        var id: ID { ID(item: item.id, nth: nth) }
+    }
+    private func placed(_ range: Range<Int>) -> [Placed] {
+        var before: [Item.ID: Int] = [:]
+        return range.map { i in
+            let id = items[i].id, nth = before[id, default: 0]
+            before[id] = nth + 1
+            return Placed(place: i, item: items[i], nth: nth)
+        }
+    }
 
     /// Until this knows where it is, one row will do: it may be far down the page.
     private var near: Range<Int> {
@@ -80,7 +94,7 @@ private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
 
     var body: some View {
         arrangement {
-            ForEach(near.map { Placed(place: $0, item: items[$0]) }) { p in tile(p.item).layoutValue(key: Place.self, value: p.place) }
+            ForEach(placed(near)) { p in tile(p.item).layoutValue(key: Place.self, value: p.place) }
         }
         .onGeometryChange(for: Spot?.self) { [long = items.count > few] g in
             guard long else { return nil }

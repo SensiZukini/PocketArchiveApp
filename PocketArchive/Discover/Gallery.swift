@@ -203,7 +203,7 @@ struct GalleryWall: View {
     @AppStorage("galleryOrder") private var orderRaw = ArtOrder.varied.rawValue
     @AppStorage("galleryShows") private var showsRaw = Shows.artwork.rawValue
     @Environment(\.ownedCopies) private var copies
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     @State private var owned = OwnershipFilter.all
     @State private var found: [Art]?
     @State private var foundFor: ArtQuery?

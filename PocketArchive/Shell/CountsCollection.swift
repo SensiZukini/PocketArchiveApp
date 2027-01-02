@@ -2,10 +2,10 @@ import SwiftData
 import SwiftUI
 
 /// Keeps what you own and what you want up to date for every page. The collection is read from the store here, once after every
-/// change: with thousands of copies that takes a third of a second on a slow machine, and pages reading it again for themselves doubled it.
+/// change, and without what was taken out (`Kept`): with thousands of copies that takes a third of a second on a slow machine, and pages reading it again for themselves doubled it.
 struct CountsCollection: ViewModifier {
     @Environment(AppModel.self) private var app
-    @Query(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
+    @Kept(sort: \Holding.updatedAt, order: .reverse) private var holdings: [Holding]
     @State private var last = LastOwned()
     func body(content: Content) -> some View {
         let all = holdings
@@ -13,7 +13,7 @@ struct CountsCollection: ViewModifier {
     }
 }
 private struct CountsWishes: ViewModifier {
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     func body(content: Content) -> some View { content.environment(\.wanted, Wanted(wishes)) }
 }
 

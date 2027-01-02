@@ -18,11 +18,11 @@ struct ProfileHome: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
-    @Query private var profiles: [UserProfile]
+    @Kept private var profiles: [UserProfile]
     @Environment(\.owned) private var owned
-    @Query private var lists: [UserList]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
+    @Kept private var lists: [UserList]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
 
     var body: some View {
         PageColumn(spacing: 16) {
@@ -384,7 +384,7 @@ struct ImageHealthView: View {
 struct ImageReviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var app
-    @Query(sort: \ImageReport.date, order: .reverse) private var reports: [ImageReport]
+    @Kept(sort: \ImageReport.date, order: .reverse) private var reports: [ImageReport]
     var body: some View {
         PageColumn(spacing: 18) {
             if reports.isEmpty {
@@ -397,7 +397,7 @@ struct ImageReviewView: View {
                             if let card = app.catalog?.card(r.cardID) {
                                 NavigationLink(value: Route.card(card.id)) { CardRow(card: card, detail: "\(r.reason). \(r.date.formatted(date: .abbreviated, time: .omitted))") { EmptyView() } }.buttonStyle(.plain)
                             } else { RowLabel(title: r.cardID, detail: r.reason, chevron: false) }
-                            Button { withAnimation { context.delete(r) } } label: { Image(systemName: "trash").foregroundStyle(.quiet).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
+                            Button { app.remove(r) } label: { Image(systemName: "trash").foregroundStyle(.quiet).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
                         }
                         if r != reports.last { RowDivider(inset: 74) }
                     }

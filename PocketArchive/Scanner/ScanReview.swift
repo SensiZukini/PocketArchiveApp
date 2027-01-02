@@ -308,7 +308,7 @@ struct ScanItemSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var searching = false
     @State private var pocketing: ScanPlan.Copy?
 

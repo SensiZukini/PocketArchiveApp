@@ -8,8 +8,8 @@ struct CardDetailView: View {
     let cardID: String
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Query private var holdings: [Holding]
-    @Query private var wishes: [WishlistEntry]
+    @Kept private var holdings: [Holding]
+    @Kept private var wishes: [WishlistEntry]
     @State private var chosen: String?
     @State private var tab = CardTab.value
     @State private var viewing = false
@@ -25,7 +25,7 @@ struct CardDetailView: View {
 
     init(cardID: String) {
         self.cardID = cardID
-        _holdings = Query(filter: #Predicate<Holding> { $0.cardID == cardID }, sort: \Holding.createdAt)
+        _holdings = Kept(filter: #Predicate<Holding> { $0.cardID == cardID }, sort: \Holding.createdAt)
     }
 
     enum CardTab: String, CaseIterable {
@@ -312,7 +312,7 @@ struct CardActions: View {
     let onAdd: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
     @State private var listPicker = false
     @State private var binderPicker = false
 

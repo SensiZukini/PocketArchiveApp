@@ -28,7 +28,7 @@ struct SpreadStart: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var name = ""
     @State private var columns = 3
     @State private var rows = 3
@@ -144,7 +144,7 @@ struct SpreadStart: View {
 struct UnfinishedSpreads: View {
     @Binding var drafts: [SpreadDraft]
     @Environment(AppModel.self) private var app
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var opened: SpreadDraft?
     @State private var dropping: SpreadDraft?
 
@@ -292,7 +292,7 @@ struct SpreadReview: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     @State private var after = true
     @State private var wishing = false
 
@@ -442,9 +442,9 @@ struct SpreadSourceSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.owned) private var owned
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
-    @Query(sort: \UserList.createdAt) private var lists: [UserList]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
+    @Kept(sort: \UserList.createdAt) private var lists: [UserList]
     @State private var query = ArtQuery()
     @State private var begun = false
     @State private var dex = ""
