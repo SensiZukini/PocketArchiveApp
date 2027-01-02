@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-// MARK: Species
+// MARK: Pokédex
 
 struct PokedexTab: View {
     @Environment(AppModel.self) private var model
@@ -58,7 +58,7 @@ struct PokedexView: View {
             FanNotice()
         }
         .searchable(text: $query, prompt: "Name, 名前 or number")
-        .navigationTitle("Species").navigationBarTitleDisplayMode(.large)
+        .navigationTitle("Pokédex").navigationBarTitleDisplayMode(.large)
         .toolbar {
             Menu {
                 Toggle("Only collected", systemImage: "checkmark.seal", isOn: $collectedOnly)

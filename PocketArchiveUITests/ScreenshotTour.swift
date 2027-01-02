@@ -19,7 +19,7 @@ final class ScreenshotTour: TourCase {
         shot(app, "01-home")
 
         tab(app, "pokedex")
-        XCTAssertTrue(app.navigationBars["Species"].waitForExistence(timeout: patience)); settle()
+        XCTAssertTrue(app.navigationBars["Pokédex"].waitForExistence(timeout: patience)); settle()
         shot(app, "04-pokedex")
         app.buttons["species-1"].tap()
         XCTAssertTrue(contains(app, "Bulbasaur").waitForExistence(timeout: patience)); settle(); shot(app, "04b-pokedex-species")
