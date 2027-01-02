@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-// Choosing by the picture alone. Ten illustrations at a time, cut out of their cards; name, set, rarity and price stay
-// hidden until you turn a card over. Every choice is kept at once, so nothing is lost by leaving halfway.
+// Choosing by the picture. Ten illustrations at a time, cut out of their cards. Under each stand its set, its number and its
+// illustrator, so that it is always clear what the picture is from; name, rarity and price stay hidden until you turn a card over. Every choice is kept at once, so nothing is lost by leaving halfway.
 
 struct BlindGallery: View {
     @State var query: ArtQuery
@@ -11,7 +11,7 @@ struct BlindGallery: View {
     @Environment(\.barInset) private var barInset
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query private var picks: [ArtPick]
+    @Kept private var picks: [ArtPick]
     @State private var round: [Art]?
     /// The mix this round was drawn from.
     @State private var drawnFrom: String?
@@ -65,7 +65,12 @@ struct BlindGallery: View {
                     .accessibilityAction(named: "Save") { decide(true) }.accessibilityAction(named: "Skip") { decide(false) }
                     .accessibilityIdentifier("blind-artwork")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, 18).padding(.bottom, 14)
+            VStack(spacing: 1) {
+                Text(model.catalog?.place(art.card, secret: true) ?? "").font(.footnote.weight(.semibold)).fits(2, downTo: 0.85)
+                if let c = art.card.credit { Text("Art by \(c)").font(.caption).foregroundStyle(.quiet).fits(downTo: 0.85) }
+            }
+            .multilineTextAlignment(.center).padding(.bottom, 14).id(art.key).accessibilityElement(children: .combine).accessibilityIdentifier("blind-source")
             HStack(alignment: .top, spacing: 30) {
                 control(symbol: "arrow.uturn.backward", title: "Undo", size: 50, id: "blind-undo") { undo() }.disabled(at == 0).opacity(at == 0 ? 0.35 : 1).padding(.top, 9)
                 control(symbol: "xmark", title: "Skip", size: 68, id: "blind-skip") { decide(false) }
@@ -195,7 +200,7 @@ private struct RoundEnd: View {
     let more: Bool
     let next: () -> Void
     @Environment(AppModel.self) private var model
-    @Query private var picks: [ArtPick]
+    @Kept private var picks: [ArtPick]
     @State private var composing: BinderSeed?
 
     var body: some View {
@@ -272,7 +277,11 @@ struct RevealTile: View {
                     }
                     .transition(.opacity)
                 } else {
-                    Label("Tap to reveal", systemImage: "eye.slash").font(.caption.weight(.semibold)).foregroundStyle(.quiet).frame(maxWidth: .infinity)
+                    VStack(spacing: 2) {
+                        SetAndNumber(card: art.card, secret: true).font(.caption).foregroundStyle(.quiet)
+                        Label("Tap to reveal", systemImage: "eye.slash").font(.caption.weight(.semibold)).foregroundStyle(.quiet)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .contentShape(Rectangle())
@@ -282,7 +291,7 @@ struct RevealTile: View {
             guard open, model.gates.isOpen(.prices), let v = art.card.defaultVariant else { return }
             if let p = await PriceService.shared.price(card: art.card.id, variant: v), let n = p.price { withAnimation { price = n.formatted(.currency(code: p.currency)) } }
         }
-        .accessibilityLabel(open ? art.card.title : "Secret artwork").accessibilityHint(open ? "Opens the card" : "Reveals the card").accessibilityIdentifier(open ? "card-\(art.card.id)" : "secret-artwork")
+        .accessibilityLabel(open ? art.card.title : "Secret artwork, \(model.catalog?.place(art.card, secret: true) ?? "")").accessibilityHint(open ? "Opens the card" : "Reveals the card").accessibilityIdentifier(open ? "card-\(art.card.id)" : "secret-artwork")
     }
 
     private var front: some View {

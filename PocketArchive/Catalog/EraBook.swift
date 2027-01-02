@@ -1,5 +1,5 @@
 /// What the catalog doesn't say about its own eras: whose official logo carries the era's branding, and the English name
-/// of the eras it names in Japanese only. No pictures here; logos come from the installed pack. Every choice was made by
+/// of the eras it names in Japanese only. No pictures here; logos are loaded from CardCorpus. Every choice was made by
 /// looking at the logos of CardCorpus 2026-12-16. An era that is missing here still shows, under its first expansion's logo.
 enum EraBook {
     /// The logo with the era's own name on it where one was published, else that of the set that opened the era.

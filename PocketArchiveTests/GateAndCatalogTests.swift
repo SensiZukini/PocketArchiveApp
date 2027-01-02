@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 import CryptoKit
 @testable import PocketArchive
@@ -102,14 +103,15 @@ final class FixtureCatalogTests: XCTestCase {
     }
 
     func testMasterSetsCountWhatTheirPagesShow() throws {
-        let owned: Set = ["english/base-set/4", "japanese/expansion-pack-base-set/no-006", "not/a/card"]
+        let owned = Owned([Holding(cardID: "english/base-set/4", variantID: "unlimited-holo"), Holding(cardID: "japanese/expansion-pack-base-set/no-006", variantID: nil), Holding(cardID: "not/a/card", variantID: nil)], catalog: store)
+        let mine = Collected(owned: owned, catalog: store)
         for scope in LanguageScope.allCases {
-            let all = store.masterSets(owned: owned, scope: scope)
+            let all = store.masterSets(owned, Counting(), scope: scope)
             XCTAssertFalse(all.isEmpty)
-            XCTAssertEqual(all.map(\.id), all.map(\.id).sorted(), "in the order of the Pokédex")
+            XCTAssertEqual(all.map(\.id), all.map(\.id).sorted(), "in the order of their numbers")
             for s in all {
-                let cards = Set(store.cards(species: s.id, scope: scope).map(\.id))
-                XCTAssertEqual(s.total, cards.count, s.species.nameEN); XCTAssertEqual(s.have, cards.intersection(owned).count, s.species.nameEN)
+                let page = mine.tally(store.cards(species: s.id, scope: scope))
+                XCTAssertEqual(s.total, page.total, s.species.nameEN); XCTAssertEqual(s.have, page.have, s.species.nameEN)
             }
         }
     }
@@ -141,14 +143,38 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertFalse(store.cards(species: 6, scope: .both).isEmpty)
     }
 
+    /// Four names the owner doesn't want among the illustrators. Their cards stay.
+    func testSomeCreditsAreNoIllustrators() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("credits-\(UUID().uuidString)"), file = folder.appendingPathComponent("catalog.sqlite")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.copyItem(at: store.rootURL.appendingPathComponent("catalog.sqlite"), to: file)
+        let all = store.artistDirectory(scope: .both), out = try XCTUnwrap(all.last), cards = store.cards(artist: out.id, scope: .both).map(\.id)
+        XCTAssertFalse(cards.isEmpty)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "UPDATE artists SET name='nijimaarc' WHERE id='\(out.id)'; UPDATE cards SET credit='nijimaarc' WHERE id='\(cards[0])'", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        let changed = try CatalogStore(root: folder)
+        XCTAssertEqual(changed.artistDirectory(scope: .both).map(\.id).sorted(), all.map(\.id).filter { $0 != out.id }.sorted())
+        XCTAssertFalse(changed.artists(scope: .both).contains { $0.id == out.id })
+        XCTAssertFalse(changed.artists(ofCard: cards[0]).contains { $0.id == out.id })
+        let card = try XCTUnwrap(changed.card(cards[0]))
+        XCTAssertNil(card.credit); XCTAssertFalse(card.title.isEmpty)
+        XCTAssertEqual(["11_natto", "konoha_miqo", "nijimaarc", "yuta2924", "Ken Sugimori", nil].map(CatalogStore.credit), [nil, nil, nil, nil, "Ken Sugimori", nil])
+    }
+
     func testSetProgressFollowsTheCollection() throws {
         let base = store.cards(inSet: "english/base-set").map(\.id)
-        let one = try XCTUnwrap(store.progress(owned: [base[0]]).first)
-        XCTAssertEqual(one.have, 1)
-        XCTAssertEqual(one.total, store.cardCount(set: "english/base-set"))
-        XCTAssertEqual(store.progress(owned: [base[0], base[1]]).first?.have, 2, "a kept answer must not outlive the collection it was for")
-        XCTAssertEqual(store.progress(owned: [base[0]]).first?.have, 1)
-        XCTAssertTrue(store.progress(owned: []).isEmpty)
+        func progress(_ cards: [String]) -> [SetProgress] {
+            store.progress(Owned(cards.map { Holding(cardID: $0, variantID: store.variants(card: $0).first?.variantID) }, catalog: store), Counting())
+        }
+        let one = try XCTUnwrap(progress([base[0]]).first)
+        XCTAssertEqual(one.have, 1); XCTAssertEqual(one.cards, 1)
+        XCTAssertEqual(one.total, base.reduce(0) { $0 + store.variants(card: $1).count })
+        XCTAssertEqual(progress([base[0], base[1]]).first?.have, 2, "a kept answer must not outlive the collection it was for")
+        XCTAssertEqual(progress([base[0]]).first?.have, 1)
+        XCTAssertTrue(progress([]).isEmpty)
     }
 
     func testKeptAnswersStaySeparatePerScope() {
@@ -184,7 +210,7 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertEqual(sv.title, "Scarlet & Violet")
         XCTAssertEqual(sv.subtitle, "スカーレット＆バイオレット")
         XCTAssertEqual(sv.years, "2023")
-        XCTAssertNil(store.eraLogoURLs(sv.id).first, "fixture never points at image files")
+        XCTAssertNil(store.eraLogoURLs(sv.id).first, "the fixture asks for no logos")
         XCTAssertNotNil(store.eraCard(sv.id))
         // A logo is only ever borrowed from a set of the same language.
         for (era, sets) in EraBook.logoSets {
@@ -227,8 +253,20 @@ final class FixtureCatalogTests: XCTestCase {
         XCTAssertFalse(store.curatedCollections().isEmpty)
         XCTAssertFalse(store.timeline(scope: .both).isEmpty)
         XCTAssertFalse(store.vocabulary("finish").isEmpty)
-        XCTAssertNil(store.setLogoURL("english/base-set"), "fixture never points at image files")
+        XCTAssertNil(store.setLogoURL("english/base-set"), "the fixture asks for no logos")
         XCTAssertTrue(store.similar(to: "english/base-set/4").isEmpty, "similarity is not in the fixture")
+    }
+
+    /// What stands under a picture, on a printed insert and on the stand-in for a missing picture.
+    func testEveryCardSaysItsSetAndNumber() throws {
+        XCTAssertEqual(store.setMark("english/base-set"), "BS"); XCTAssertEqual(store.setMark("japanese/expansion-pack-base-set"), "Expansion Pack (Base Set)", "no code: its name")
+        let charizard = try XCTUnwrap(store.card("english/base-set/4"))
+        XCTAssertEqual(store.place(charizard), "BS · 4/102"); XCTAssertEqual(store.place(charizard, secret: true), "BS · 4/102")
+        XCTAssertNil(store.hp(charizard), "the fixture has no printed text, and none is made up")
+        for s in store.sets(language: .en) + store.sets(language: .ja) {
+            XCTAssertFalse(store.setMark(s.id)?.isEmpty ?? true, s.id)
+            for c in store.cards(inSet: s.id) where c.title.count > 3 { XCTAssertFalse(store.place(c, secret: true).contains(c.title), "\(c.id) is told before it is turned over") }
+        }
     }
 
     func testNoDigitalSets() {

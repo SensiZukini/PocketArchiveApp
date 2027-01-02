@@ -1,28 +1,29 @@
-import CoreImage
-import ImageIO
 import UIKit
 
 /// What goes on the sheets, read from the catalog once, so that drawing can happen away from the main thread. The preview and
 /// the PDF are drawn by the same code: what you see is what comes out.
+///
+/// Paper only ever gets words: a card's name, its set's code and its number. No card picture can be printed.
 struct PrintJob: Sendable, Hashable {
     struct Insert: Sendable, Hashable {
         let cardID: String
-        let picture: URL?
-        /// Name, name in the other script, number and set, version, in the collection or not.
-        let lines: [String]
+        /// The card's name, and the printed one of a Japanese card.
+        let name: String
+        var native: String? = nil
+        /// The set's code, or its name where it has none, and the card's number.
+        let place: String
         let isOwned: Bool
     }
     var title: String
     var pageNames: [String]
     var inserts: [SlotAddress: Insert]
     var planner: PrintPlanner
-    var style = PrintStyle.color
-    var labels = true
+    var style = PrintStyle.inserts
     var cutGuides = true
     /// Cards of several pages share a sheet, so each says where it belongs.
     var packed = false
 
-    /// Only what one sheet shows: its picture changes when this does.
+    /// Only what one sheet shows: its preview changes when this does.
     func part(for s: PrintSheet) -> PrintJob {
         var p = self
         let on = Set(s.cells.map(\.address)).union(s.list.compactMap(\.address))
@@ -38,11 +39,7 @@ extension PrintJob {
         for p in chosen where layout.pages.indices.contains(p) {
             for (s, slot) in layout.pages[p].slots.enumerated() {
                 guard let ref = slot.ref, let catalog, let card = catalog.card(ref.cardID) else { continue }
-                let version = ref.variantID.flatMap { v in catalog.variants(card: card.id).first { $0.variantID == v }?.name }
-                let owned = status.isOwned(ref)
-                let place = [card.number, catalog.set(card.setID)?.englishName, card.language.short].compactMap { $0 }.joined(separator: " · ")
-                all[SlotAddress(page: p, slot: s)] = Insert(cardID: card.id, picture: card.imageExact ? catalog.imageURL(card.imageID) : nil,
-                                                            lines: [card.title, card.subtitle, place, version, owned ? "✓ in collection" : "○ not in collection"].compactMap { $0 }.filter { !$0.isEmpty }, isOwned: owned)
+                all[SlotAddress(page: p, slot: s)] = Insert(cardID: card.id, name: card.title, native: card.subtitle, place: catalog.place(card), isOwned: status.isOwned(ref))
             }
         }
         return all
@@ -58,14 +55,11 @@ extension PrintJob {
 // MARK: Drawing, in points from the paper's top left corner
 
 extension PrintJob {
-    /// Where the pictures come from: full size for the PDF, small for a preview.
-    struct Pictures: Sendable { var longSide: CGFloat? = nil }
-
     private static func pt(_ mm: Double) -> CGFloat { PrintPlanner.mmToPt(mm) }
     static func points(_ r: CGRect) -> CGRect { CGRect(x: pt(r.minX), y: pt(r.minY), width: pt(r.width), height: pt(r.height)) }
     static func points(_ s: CGSize) -> CGSize { CGSize(width: pt(s.width), height: pt(s.height)) }
 
-    func draw(_ s: PrintSheet, _ pictures: Pictures = Pictures()) {
+    func draw(_ s: PrintSheet) {
         if s.isCalibration { drawCalibration(s); return }
         drawName(s)
         if !s.list.isEmpty { drawList(s); return }
@@ -79,12 +73,12 @@ extension PrintJob {
             UIColor.black.setFill(); UIRectFill(Self.points(bar))
             text("SCALED OVERVIEW — NOT ACTUAL SIZE (\(Int((s.scale * 100).rounded(.down)))%)", in: Self.points(bar.insetBy(dx: 2, dy: 1.2)), size: 10, bold: true, color: .white)
         }
-        for c in s.cells { autoreleasepool { draw(c, Self.points(planner.rect(c, on: s)), s, pictures) } }
+        for c in s.cells { autoreleasepool { draw(c, Self.points(planner.rect(c, on: s)), s) } }
     }
 
     private func text(_ s: String, in r: CGRect, size: CGFloat, bold: Bool = false, color: UIColor = .black, lines: CGFloat = 1) {
         let p = NSMutableParagraphStyle(); p.lineBreakMode = lines > 1 ? .byWordWrapping : .byTruncatingTail
-        (s as NSString).draw(with: CGRect(x: r.minX, y: r.minY, width: r.width, height: max(r.height, size * 1.3 * lines)), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+        (s as NSString).draw(with: CGRect(x: r.minX, y: r.minY, width: r.width, height: lines > 1 ? r.height : max(r.height, size * 1.3)), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                              attributes: [.font: bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size), .foregroundColor: color, .paragraphStyle: p], context: nil)
     }
 
@@ -113,25 +107,31 @@ extension PrintJob {
         UIColor(white: light ? 0.8 : 0.5, alpha: 1).setStroke(); p.stroke()
     }
 
-    private func draw(_ cell: PrintSheet.Cell, _ rect: CGRect, _ s: PrintSheet, _ pictures: Pictures) {
+    /// How high a text gets in so much width, up to a number of lines.
+    private func height(_ s: String, width: CGFloat, size: CGFloat, bold: Bool = false, lines: CGFloat) -> CGFloat {
+        let font = bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size)
+        let r = (s as NSString).boundingRect(with: CGSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin], attributes: [.font: font], context: nil)
+        return min(r.height, font.lineHeight * lines).rounded(.up)
+    }
+
+    /// A pocket's insert: the name at the top, where it shows above a card that is only pushed in halfway; code and number at the foot, as on a card.
+    private func draw(_ cell: PrintSheet.Cell, _ rect: CGRect, _ s: PrintSheet) {
         if cutGuides { outline(rect) }
         guard let i = inserts[cell.address] else { return }
-        let inside = rect.insetBy(dx: 2 * s.scale, dy: 2 * s.scale), size = 7 * s.scale, line = 9 * s.scale
-        if style.hasPictures {
-            if let u = i.picture, let img = Self.load(u, gray: style == .grayscale, pictures) { img.draw(in: inside, blendMode: .normal, alpha: style == .fadedMissing && !i.isOwned ? 0.3 : 1) }
-            else { text("Image not available", in: CGRect(x: inside.minX + 4, y: inside.midY - 20, width: inside.width - 8, height: size * 2), size: size) }
+        let k = s.scale, r = rect.insetBy(dx: 13 * k, dy: 15 * k)
+        let head = height(i.name, width: r.width, size: 16 * k, bold: true, lines: 4)
+        text(i.name, in: CGRect(x: r.minX, y: r.minY, width: r.width, height: head), size: 16 * k, bold: true, lines: 4)
+        if let native = i.native {
+            text(native, in: CGRect(x: r.minX, y: r.minY + head + 4 * k, width: r.width, height: height(native, width: r.width, size: 11 * k, lines: 2)), size: 11 * k, color: UIColor(white: 0.3, alpha: 1), lines: 2)
         }
-        var lines = labels || !style.hasPictures ? i.lines : []
-        if packed { lines.append("\(pageNames.indices.contains(cell.address.page) ? pageNames[cell.address.page] : "Page \(cell.address.page + 1)"), pocket \(cell.address.slot + 1)") }
-        guard !lines.isEmpty else { return }
-        let y = style.hasPictures ? rect.maxY - CGFloat(lines.count) * line - 4 * s.scale : rect.minY + 6 * s.scale
-        if style.hasPictures {
-            UIColor.white.withAlphaComponent(0.85).setFill()
-            UIRectFillUsingBlendMode(CGRect(x: inside.minX, y: y - 2 * s.scale, width: inside.width, height: inside.maxY - y + 2 * s.scale), .normal)
+        var foot = r.maxY
+        if packed {
+            let pocket = "\(pageNames.indices.contains(cell.address.page) ? pageNames[cell.address.page] : "Page \(cell.address.page + 1)"), pocket \(cell.address.slot + 1)", h = height(pocket, width: r.width, size: 8 * k, lines: 2)
+            text(pocket, in: CGRect(x: r.minX, y: foot - h, width: r.width, height: h), size: 8 * k, color: UIColor(white: 0.3, alpha: 1), lines: 2)
+            foot -= h + 5 * k
         }
-        for (n, l) in lines.enumerated() {
-            text(l, in: CGRect(x: rect.minX + 4 * s.scale, y: y + CGFloat(n) * line, width: rect.width - 8 * s.scale, height: line), size: size, bold: n == 0 && lines.count > 1)
-        }
+        let h = height(i.place, width: r.width, size: 13 * k, bold: true, lines: 3)
+        text(i.place, in: CGRect(x: r.minX, y: foot - h, width: r.width, height: h), size: 13 * k, bold: true, lines: 3)
     }
 
     // MARK: A list to tick off
@@ -154,8 +154,8 @@ extension PrintJob {
                 }
                 text("\(a.slot + 1)", in: Self.points(CGRect(x: r.minX + 4.6, y: r.minY + 2, width: 5, height: 3.4)), size: 8, color: UIColor(white: 0.35, alpha: 1))
                 let x = r.minX + 10, wide = w - 10
-                text(i.lines.first ?? "", in: Self.points(CGRect(x: x, y: r.minY + 0.9, width: wide, height: 3.6)), size: 8.5, bold: true)
-                text(i.lines.dropFirst().dropLast().joined(separator: " · "), in: Self.points(CGRect(x: x, y: r.minY + 4.3, width: wide, height: 3)), size: 6.5, color: UIColor(white: 0.25, alpha: 1))
+                text(i.name, in: Self.points(CGRect(x: x, y: r.minY + 0.9, width: wide, height: 3.6)), size: 8.5, bold: true)
+                text([i.native, i.place].compactMap { $0 }.joined(separator: " · "), in: Self.points(CGRect(x: x, y: r.minY + 4.3, width: wide, height: 3)), size: 6.5, color: UIColor(white: 0.25, alpha: 1))
             }
         }
     }
@@ -176,34 +176,6 @@ extension PrintJob {
         let card = Self.points(CGRect(x: 15, y: 130, width: PrintPlanner.cardW, height: PrintPlanner.cardH))
         outline(card)
         text("A card is this size, 63 × 88 mm. Lay one on it.", in: card.insetBy(dx: 10, dy: 90), size: 9, lines: 3)
-    }
-
-    // MARK: Pictures
-
-    private static let small: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 24 * 1024 * 1024; return c }()
-
-    private static func load(_ url: URL, gray: Bool, _ p: Pictures) -> UIImage? {
-        guard let long = p.longSide else {
-            guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
-            let img = UIImage(cgImage: gray ? without(cg) ?? cg : cg)
-            // JPEG goes into a PDF as it is, so a whole binder stays small enough to send.
-            return img.jpegData(compressionQuality: 0.92).flatMap(UIImage.init(data:)) ?? img
-        }
-        let key = "\(url.path)@\(Int(long))\(gray ? "g" : "")" as NSString
-        if let hit = small.object(forKey: key) { return hit }
-        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: long, kCGImageSourceShouldCacheImmediately: true]
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary) else { return nil }
-        let img = UIImage(cgImage: gray ? without(cg) ?? cg : cg)
-        small.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
-        return img
-    }
-    /// The same picture without its colors.
-    private static func without(_ cg: CGImage) -> CGImage? {
-        guard let space = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2),
-              let c = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        let r = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
-        c.setFillColor(gray: 1, alpha: 1); c.fill(r); c.draw(cg, in: r)
-        return c.makeImage()
     }
 }
 
@@ -237,17 +209,16 @@ actor SheetPainter {
     static let shared = SheetPainter()
     private let cache: NSCache<NSNumber, UIImage> = { let c = NSCache<NSNumber, UIImage>(); c.totalCostLimit = 48 * 1024 * 1024; return c }()
 
-    func image(_ s: PrintSheet, _ job: PrintJob, longSide: CGFloat) -> UIImage? {
+    func image(_ s: PrintSheet, _ job: PrintJob, longSide: CGFloat) async -> UIImage? {
         var h = Hasher(); h.combine(s); h.combine(job); h.combine(longSide)
         let key = NSNumber(value: h.finalize())
         if let hit = cache.object(forKey: key) { return hit }
-        if Task.isCancelled { return nil }
         let size = PrintJob.points(s.size), scale = longSide / max(size.width, size.height)
+        if Task.isCancelled { return nil }
         let format = UIGraphicsImageRendererFormat(); format.scale = scale; format.opaque = true
-        let card = PrintJob.points(CGRect(x: 0, y: 0, width: 0, height: PrintPlanner.cardH * s.scale)).height * scale
         let img = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             UIColor.white.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
-            job.draw(s, PrintJob.Pictures(longSide: (card / 100).rounded(.up) * 100))
+            job.draw(s)
         }
         cache.setObject(img, forKey: key, cost: Int(size.width * scale * size.height * scale * 4))
         return img

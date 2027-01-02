@@ -89,9 +89,8 @@ def main():
         p = root / 'PokemonAssets' / 'PokemonArtwork' / 'shared' / f'{dex:04d}' / 'official.png'
         base.append((art, p, sha256(p)))
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='set_info'").fetchone():
-        for (rel,) in db.execute('SELECT logo_file FROM set_info WHERE logo_file IS NOT NULL UNION SELECT symbol_file FROM set_info WHERE symbol_file IS NOT NULL'):
-            p = root / 'pokemon_set_marks' / rel.removeprefix('marks/')
-            base.append((rel, p, sha256(p)))
+        if db.execute('SELECT 1 FROM set_info WHERE logo_file IS NOT NULL OR symbol_file IS NOT NULL').fetchone():
+            raise SystemExit(f'{a.catalog}: made for packs with set logos in them, which are no longer built. Run enrich_catalog.py again.')
     if a.scanner:
         if not (a.scanner / 'config.json').exists() or not (a.scanner / 'LICENSE-DINOv3.md').exists():
             raise SystemExit(f'{a.scanner}: not a build_scanner.py folder')

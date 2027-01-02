@@ -14,10 +14,10 @@ struct CardShelf: Identifiable, Hashable {
     let key: String
     let title: String
     let cards: [Card]
-    /// How many cards there are of it, for a set.
-    var total: Int? = nil
+    /// How far along it is, for a set: in versions that count.
+    var tally: Tally? = nil
     var id: String { "\(kind.rawValue) \(key)" }
-    var detail: String { total.map { cards.count >= $0 ? "Complete, \(cardCount($0))" : "\(cards.count) of \($0)" } ?? cardCount(cards.count) }
+    var detail: String { tally.map { $0.isComplete ? "Complete, \(plural($0.total, "version"))" : "\($0.have) of \($0.total)" } ?? cardCount(cards.count) }
 }
 
 /// Where a shelf's own page finds it again, though cards may have come or gone.
@@ -37,7 +37,7 @@ extension CatalogStore {
     }
 
     /// Cards on shelves, the fullest first, cards without a Pokémon last; years with the latest first. On each they stay in the order they come in.
-    func shelves(_ cards: [Card], by kind: ShelfKind) -> [CardShelf] {
+    func shelves(_ cards: [Card], by kind: ShelfKind, _ mine: Collected) -> [CardShelf] {
         var order: [String] = [], names: [String: String] = [:], on: [String: [Card]] = [:]
         func put(_ c: Card, _ key: String, _ name: @autoclosure () -> String) {
             if names[key] == nil { names[key] = name(); order.append(key) }
@@ -61,7 +61,13 @@ extension CatalogStore {
                 else if let t = shown[0].types.first { put(c, t, t.capitalized) } else { other(c) }
             }
         }
-        let out = order.map { CardShelf(kind: kind, key: $0, title: names[$0] ?? $0, cards: on[$0] ?? [], total: kind == .set ? cardCount(set: $0) : nil) }
+        let totals = kind == .set ? versionTotals(sets: order, mine.counting) : [:]
+        let out = order.map { key in
+            let some = on[key] ?? []
+            var tally = kind == .set ? mine.tally(some) : nil
+            tally?.total = totals[key] ?? 0   // of the whole set, not only of the cards you have
+            return CardShelf(kind: kind, key: key, title: names[key] ?? key, cards: some, tally: tally)
+        }
         if kind == .year { return out.sorted { $0.key > $1.key } }
         let last: Set = ["trainer", "energy", "other", ""]
         return out.sorted { a, b in

@@ -39,6 +39,7 @@ to the run, so you can see your change. (For your first pull request, the mainta
 
 ```sh
 python3 scripts/check_repo.py                             # nothing private or oversized is tracked
+python3 scripts/rights.py                                 # everything has a listed origin, and only listed servers are asked
 python3 -m unittest discover -s pipeline -p "test_*.py"   # the data build
 ```
 
@@ -51,9 +52,16 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
 
 - **No card pictures, logos, card text, model weights or packs** in the repository, not even as test data. They
   belong to others. Demo pictures are drawn by `scripts/make_demo_pack.py`.
+- **No way to take a card picture out of the app.** No saving, sharing, copying or printing of pictures. What leaves is a backup of one's own data
+  and inserts with words on them. `scripts/rights.py` finds the system's usual ways. Pages that show artwork large also say which card it is.
 - **Nothing made up.** The app doesn't show a similar picture in place of a missing one, or a price without its source.
 - **Nobody's collection gets lost.** Saved data only gains fields, each with a default, and older backups must still open.
-- **Nothing leaves the phone** except the request for prices.
+- **Nothing leaves the phone without a yes.** The app asks two servers, for prices and for card pictures the pack doesn't have, and only once
+  somebody has allowed it. That tells the server which sets and cards it is about, so say so where the app explains it. Every request goes through
+  `App/Online.swift`. A new server, package or kind of data needs an entry in `compliance/rights.json` and `docs/DATA_INVENTORY.md`. A test never asks the
+  real server for a picture.
+- **Everything has an origin.** A file that isn't source text, a licence and a server have to be listed in `compliance/rights.json`, with
+  where the licence is written. `python3 scripts/rights.py` finds what isn't. Nobody approves a source but the project's owner.
 - Words in the app are short and plain.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together.
@@ -61,10 +69,19 @@ If you fix a bug, please add a test that fails without the fix. If you change a 
 ## How builds work
 
 `project.yml` generates the Xcode project; the project itself isn't in the repository. **Build unsigned IPA** and **Simulator screenshots** run on
-pushes to `main` and on pull requests to it.
+pull requests to `main`. On pushes to `main` the first one runs both.
 
-- Only `main` publishes builds (`pocket-archive-build-N`). A pull request with the `preview` label publishes `pocket-archive-preview-N` from its
-  current commit. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
+- Only `main` publishes builds (`pocket-archive-build-N`), and only after every part of the simulator tests has passed for exactly the files of
+  that commit (`scripts/tested.py`). A part that passed in the pull request counts, and isn't run again, when the merge changed no file: so merge
+  a tested pull request that is up to date with `main`. A part that failed, was cancelled or got no Mac holds the build back; **Re-run failed
+  jobs** brings it through, and the build is published by itself. The scanner's own check isn't waited for: there is often no Mac for it.
+- Builds and previews are published only when the owner has said yes to every server the app asks, once for releases and once for previews
+  (`"decisions"` under `online` in `compliance/rights.json`). What has no yes is left out of the build by its switch, `ENABLE_PRICES` or
+  `ENABLE_CARD_IMAGES` (`scripts/rights.py --switches release`), and `--publish` checks the finished app again. So a decision changed there changes the
+  next build; builds that are out stay as they are. For now, previews have pictures and prices, and builds of `main` have pictures only. The
+  notes of a build say what it can ask for.
+- A pull request with the `preview` label publishes `pocket-archive-preview-N` from its current commit, without waiting for its tests. Its notes say which tests
+  had passed by then. The newest three builds and five previews stay; screenshots are in `main-screens` and `pr-<number>-screens`, replaced by every run.
 - A full test run takes eight Macs, so a push should be worth one. Put related fixes into **one pull request** and push them together:
 
   | Commit message says | What runs |

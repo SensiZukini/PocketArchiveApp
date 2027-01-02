@@ -17,6 +17,27 @@ extension AppModel {
         if made?.binder === record || made?.list === record { made = nil }
         withAnimation { context.delete(record) }
     }
+
+    /// Those of these records that pages may show. SwiftData can go on handing out a record after it was deleted, with every value
+    /// back at what a new one has: a copy of no card, all of them under one id. And a copy of no card is none.
+    func kept<Record: PersistentModel>(_ all: [Record]) -> [Record] {
+        let gone = gone, copies = Record.self == Holding.self
+        return all.filter {
+            $0.modelContext != nil && !$0.isDeleted && (gone.isEmpty || !gone.contains($0.persistentModelID)) && !(copies && ($0 as? Holding)?.cardID.isEmpty == true)
+        }
+    }
+}
+
+/// The user's records as they are in the store, always up to date, without the ones that were taken out. Pages use
+/// this and not SwiftData's own live query.
+@propertyWrapper struct Kept<Record: PersistentModel>: DynamicProperty {
+    private var all: Query<Record, [Record]>
+    @Environment(AppModel.self) private var app
+    init() { all = Query() }
+    init(filter: Predicate<Record>? = nil, sort: [SortDescriptor<Record>] = []) { all = Query(filter: filter, sort: sort) }
+    init<V: Comparable>(filter: Predicate<Record>? = nil, sort: KeyPath<Record, V>, order: SortOrder = .forward) { all = Query(filter: filter, sort: sort, order: order) }
+    init<V: Comparable>(filter: Predicate<Record>? = nil, sort: KeyPath<Record, V?>, order: SortOrder = .forward) { all = Query(filter: filter, sort: sort, order: order) }
+    @MainActor var wrappedValue: [Record] { app.kept(all.wrappedValue) }
 }
 
 /// The page of one of the user's records. The record can be taken out while this page waits behind another one, such as a wish

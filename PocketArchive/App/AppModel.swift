@@ -12,12 +12,16 @@ struct LaunchOptions {
     #if DEBUG
     var demoCatalog: String?      // folder made by scripts/make_demo_pack.py (screenshots only)
     var demoCollection = false
+    var demoLostScan = false      // a scan waits whose card the catalog doesn't have
     var demoScan = false          // the scanner on drawn cards, with a stand-in for the camera and the models
     var keepData = false          // a demo run that writes to the simulator's real store, to see that it's all there next time
     var demoPile = false          // as much as someone may have after many years, on top of the demo collection
     var demoImport: String?       // a file with a made-up Collectr export, taken in like one shared to the app
     var demoFile: String?         // a file that is put into the app's own folder, as someone does in the Files app
     var speedTour: String?        // the file `SpeedTour` writes to
+    var demoAsk = false           // nobody has said yet whether prices and pictures may be asked for
+    var demoPictures: String?     // "online" or "offline": the demo catalog's card pictures are missing, and come from its folder as if from a server
+    var patient = false           // a message that leads somewhere waits a minute for its tap: a busy test Mac needs longer than a finger
     let began = Date()            // about when the app's own code began
     #endif
 
@@ -25,6 +29,15 @@ struct LaunchOptions {
     var inMemory: Bool {
         #if DEBUG
         return uiTesting || (demoCatalog != nil && !keepData)
+        #else
+        return uiTesting
+        #endif
+    }
+
+    /// A test or a demo. It stands for someone who has said yes to prices and pictures, and what it says isn't kept.
+    var isRehearsal: Bool {
+        #if DEBUG
+        return uiTesting || demoCatalog != nil
         #else
         return uiTesting
         #endif
@@ -45,11 +58,15 @@ struct LaunchOptions {
         o.demoCatalog = value(after: "-demoCatalog")
         o.demoCollection = args.contains("-demoCollection")
         o.demoScan = args.contains("-demoScan")
+        o.demoLostScan = args.contains("-demoLostScan")
         o.keepData = args.contains("-keepData")
         o.demoPile = args.contains("-demoPile")
         o.demoImport = value(after: "-demoImport")
         o.demoFile = value(after: "-demoFile")
         o.speedTour = value(after: "-speedTour")
+        o.demoAsk = args.contains("-demoAsk")
+        o.demoPictures = value(after: "-demoPictures")
+        o.patient = args.contains("-patient")
         #endif
         return o
     }
@@ -58,7 +75,12 @@ struct LaunchOptions {
 @Observable @MainActor
 final class AppModel {
     var catalog: CatalogStore?
-    var gates: FeatureGates = .closed
+    /// What there is to see: all that the catalog has. Prices only once someone has allowed them to be asked for.
+    var gates: FeatureGates { mayPrice ? offered : offered.closing(.prices) }
+    private var offered: FeatureGates = .closed { didSet { OnlineGate.prices.isOpen = gates.isOpen(.prices) } }
+    /// What was said about prices and pictures from CardCorpus.
+    private(set) var consent: OnlineConsent { didSet { OnlineGate.prices.isOpen = gates.isOpen(.prices) } }
+    var mayPrice: Bool { consent.isAnswered && consent.prices && OnlineSource.prices.isBuiltIn() }
     var catalogError: String?
     var pendingPacks: [URL] = []   // packs handed over by Files / Share; Data status imports them in turn
     var waitingImport: URL?        // a collection from Collectr handed over the same way; its page reads it
@@ -77,54 +99,96 @@ final class AppModel {
     var profilePath = NavigationPath()
     var portfolio: UUID?           // the one the collection shows; nil is all of it
     var appraisal: Appraisal?      // what the cards you own sell for, once looked up
+    var isErasing = false          // everything recorded is being taken out: no page is there meanwhile
+    @ObservationIgnored var hasBegun = false
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
+    }
+    /// Which versions count toward a collection. What you leave out changes what is asked for, never what you have recorded.
+    var counting = Counting() {
+        didSet { if !launch.isRehearsal { UserDefaults.standard.set(counting.leftOut.rawValue, forKey: Counting.key) } }
     }
     let launch: LaunchOptions
 
     init(launch: LaunchOptions = .parse()) {
         self.launch = launch
+        consent = launch.isRehearsal ? OnlineConsent(version: OnlineConsent.current, prices: true) : .stored()
+        #if DEBUG
+        if launch.demoAsk { consent = OnlineConsent() }
+        #endif
         scope = LanguageScope(rawValue: UserDefaults.standard.string(forKey: "languageScope") ?? "") ?? .both
+        if !launch.isRehearsal { counting = Counting(leftOut: VersionKinds(rawValue: UserDefaults.standard.integer(forKey: Counting.key))) }
         #if DEBUG
         if launch.keepData && launch.resetData { DemoCollection.wipe() }   // before anything is read
         #endif
         if launch.inMemory { SpreadDrafts.standard = SpreadDrafts(folder: FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)")) }
+        #if DEBUG
+        basket = launch.demoLostScan ? DemoScanFeed.basketWithALostScan() : ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
+        #else
         basket = ScanBasket(folder: launch.inMemory ? nil : ScanBasket.defaultFolder)
+        #endif
         installer.onInstalled = { [weak self] in self?.reloadCatalog() }
         reloadCatalog()
     }
 
     /// Production: the installed pack. UI tests: the bundled synthetic fixture (metadata only, no scans).
     func reloadCatalog() {
-        catalog = nil; gates = .closed; catalogError = nil
+        catalog = nil; offered = .closed; catalogError = nil
         do {
             #if DEBUG
             if let demo = launch.demoCatalog {
-                let store = try CatalogStore(root: URL(fileURLWithPath: demo, isDirectory: true))
+                let folder = URL(fileURLWithPath: demo, isDirectory: true)
+                let store = try CatalogStore(root: launch.demoPictures.map { DemoPictures.start(folder, online: $0 == "online") } ?? folder)
                 catalog = store
-                gates = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture)
-                if launch.demoScan { gates = gates.opening(.scanner) }
+                offered = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture)
+                if launch.demoScan { offered = offered.opening(.scanner) }
                 return
             }
             #endif
             if launch.uiTesting, let fixture = Bundle.main.url(forResource: "catalog", withExtension: "sqlite") {
                 let store = try CatalogStore(root: fixture.deletingLastPathComponent())
                 catalog = store
-                gates = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture, uiTestingFixturePreview: true)
+                offered = FeatureGates(catalogGates: store.gates(), isFixture: store.isFixture, uiTestingFixturePreview: true)
             } else if CatalogLocation.hasActive {
                 let store = try CatalogStore(root: CatalogLocation.active)
                 guard !store.isFixture else { catalogError = "Installed pack is a test fixture; ignored."; return }
                 catalog = store
-                gates = FeatureGates(catalogGates: store.gates(), isFixture: false)
+                Task { await OnlinePictures.shared.serve { store.pictureChecksum($0) }; servePictures() }
+                offered = FeatureGates(catalogGates: store.gates(), isFixture: false)
             }
         } catch {
             catalogError = error.localizedDescription
         }
         #if DEBUG
-        if launch.demoScan { gates = gates.opening(.scanner) }
+        if launch.demoScan { offered = offered.opening(.scanner) }
         #endif
         if !AppTab.visible(gates).contains(selectedTab) { selectedTab = .explore }
         Task { await ScannerHolder.shared.drop() }   // it belongs to the catalog that was in use
+    }
+
+    // MARK: What may be asked for
+
+    /// The catalog has prices, and they were switched off.
+    var pricesAreOff: Bool { offered.isOpen(.prices) && !mayPrice && OnlineSource.prices.isBuiltIn() }
+
+    /// There is something to ask for, and nobody has said yet whether it may be. `OnlineQuestion` asks once.
+    var asksOnline: Bool { offered.isOpen(.catalog) && !consent.isAnswered && OnlineSource.allCases.contains { $0.isBuiltIn() } }
+
+    func answer(prices: Bool, pictures: Bool) {
+        consent = .given(prices: prices)
+        if !launch.isRehearsal { consent.store() }
+        let supply = PictureSupply.shared
+        supply.choose(!pictures ? .off : supply.mode == .off ? .always : supply.mode)
+        servePictures()
+    }
+    func allowPrices(_ yes: Bool) {
+        consent = OnlineConsent(version: consent.version, answered: Date(), prices: yes)
+        if !launch.isRehearsal { consent.store() }
+        if !yes { appraisal = nil; Task { await PriceService.shared.forget() } }   // off means off: the kept ones go too
+    }
+    private func servePictures() {
+        guard consent.isAnswered, catalog != nil, !launch.isRehearsal, OnlineSource.pictures.isBuiltIn() else { return }
+        PictureSupply.shared.start()
     }
 
     /// Once a day the prices of everything in the collection are renewed, when the app is opened or come back to.
@@ -197,6 +261,10 @@ final class AppModel {
 
     /// Applies -openCard / -openSet / -openRoute after launch. Closed sections are ignored (no dead ends).
     func applyLaunchRoutes() {
+        #if DEBUG
+        let settings: [String: Screen] = ["settings:pictures": .pictures, "settings:privacy": .privacy, "settings:licenses": .licenses, "settings:backup": .backup]
+        if let page = launch.openRoute.flatMap({ settings[$0] }) { selectedTab = .profile; profilePath.append(Screen.settings); profilePath.append(page) }
+        #endif
         if let c = launch.openCard, gates.isOpen(.catalog) { selectedTab = .explore; explorePath.append(Route.card(c)) }
         if let s = launch.openSet, gates.isOpen(.catalog) { selectedTab = .explore; explorePath.append(Route.set(s)) }
         if let r = launch.openRoute, let route = Route.parse(r), route.allowed(gates) {

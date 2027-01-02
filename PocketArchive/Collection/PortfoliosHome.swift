@@ -9,14 +9,14 @@ struct PortfoliosHome: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var drafts: [SpreadDraft] = []
     @State private var naming: PortfolioNaming?
     @State private var deleting: PortfolioName?
     @State private var creating = false
 
     var body: some View {
-        let mine = records.all.filter { !model.gone.contains($0.persistentModelID) }, inside = Dictionary(grouping: mine) { $0.portfolioID }
+        let mine = records.all, inside = Dictionary(grouping: mine) { $0.portfolioID }
         PageColumn(spacing: 30) {
             Button { show(nil) } label: { hero(mine) }.buttonStyle(.pressable).accessibilityIdentifier("open-all-cards")
             VStack(alignment: .leading, spacing: 14) {
@@ -44,6 +44,7 @@ struct PortfoliosHome: View {
                 if !drafts.isEmpty { UnfinishedSpreads(drafts: $drafts) }
                 BinderShelf(creating: $creating, drafts: $drafts)
             }
+            FanNotice()
         }
         .navigationTitle("Portfolios").navigationBarTitleDisplayMode(.large)
         .toolbar {

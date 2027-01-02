@@ -16,11 +16,11 @@ final class PageWidthTests: XCTestCase {
         (Text(name) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold))).font(.footnote.weight(.semibold)).fits(3, downTo: 0.85).multilineTextAlignment(.leading)
     }
     /// Laid out on a screen, as often as it takes to come to rest. Gives back the page.
-    private func page(_ v: some View) throws -> UIScrollView {
+    private func page(_ v: some View, resting: TimeInterval = 0.05) throws -> UIScrollView {
         let window = UIWindow(frame: CGRect(origin: .zero, size: screen)), host = UIHostingController(rootView: v)
         window.rootViewController = host; window.isHidden = false
         defer { window.isHidden = true }
-        window.layoutIfNeeded(); RunLoop.main.run(until: Date() + 0.05); window.layoutIfNeeded()
+        window.layoutIfNeeded(); RunLoop.main.run(until: Date() + resting); window.layoutIfNeeded()
         func first(_ v: UIView) -> UIScrollView? { (v as? UIScrollView) ?? v.subviews.lazy.compactMap(first).first }
         return try XCTUnwrap(first(host.view))
     }
@@ -58,6 +58,24 @@ final class PageWidthTests: XCTestCase {
                 let rows = (0..<count).reduce(0.0) { $0 + ($1 % 3 == 0 ? 80 : 50) }, lines = Double((count + 1) / 2)
                 XCTAssertEqual(p.contentSize.height, 8 + rows + 28 + lines * 60 + (lines - 1) * 10 + 28, accuracy: Double(count) + 1, "\(count) rows, and the lines between them")
             } else { XCTAssertGreaterThan(p.contentSize.height, 50 * Double(count) + 30 * Double(count)) }
+        }
+    }
+
+    /// Records can come with one id for all of them. Each still has a place of its own, and the page has no blank stretch.
+    func testEntriesWithOneIdDoNotLieOnEachOther() throws {
+        struct Row: Identifiable { let n: Int; var id: Int { n == 0 ? 0 : 7 } }
+        struct Mark: UIViewRepresentable {
+            let n: Int
+            func makeUIView(context: Context) -> UIView { UIView() }
+            func updateUIView(_ v: UIView, context: Context) { v.tag = 1_000 + n }
+        }
+        for count in [5, 40] {
+            let p = try page(PageColumn { LongGrid(items: (0..<count).map(Row.init), about: 60) { r in Mark(n: r.n).frame(height: 60) } }, resting: 1)
+            func marks(_ v: UIView) -> [UIView] { (v.tag >= 1_000 ? [v] : []) + v.subviews.flatMap(marks) }
+            let all = marks(p).sorted { $0.tag < $1.tag }, top = all.first.map { $0.convert($0.bounds, to: p).minY } ?? 0
+            XCTAssertEqual(all.map(\.tag), (1_000..<1_000 + all.count).map { $0 }, "each of them once")
+            XCTAssertTrue(count > 12 ? all.count > 12 : all.count == count, "\(all.count) of \(count) are there")
+            for v in all { XCTAssertEqual(v.convert(v.bounds, to: p).minY - top, 60 * CGFloat(v.tag - 1_000), accuracy: 1, "\(v.tag - 1_000) of \(count)") }
         }
     }
 }

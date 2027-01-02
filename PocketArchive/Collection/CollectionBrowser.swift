@@ -24,6 +24,7 @@ struct CollectionBrowser: View {
     /// The card in front, once it has come to rest. The page takes its light from it.
     @Binding var front: String?
     @Environment(AppModel.self) private var model
+    @Environment(\.versionBook) private var book
     @AppStorage("collectionShelves") private var kindRaw = ShelfKind.set.rawValue
     @State private var shelves: [CardShelf] = []
     @State private var loaded = false
@@ -47,14 +48,15 @@ struct CollectionBrowser: View {
                 if !loaded { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
             }
         }
-        .task(id: Asked(kind: kindRaw, cards: owned.map(\.id))) {
+        .task(id: Asked(kind: kindRaw, copies: Owned(owned.flatMap(\.holdings), catalog: nil), book: book)) {
             guard let c = model.catalog else { return }
             let cards = owned.map(\.card), kind = self.kind
-            let all = await Task.detached(priority: .userInitiated) { c.shelves(cards, by: kind) }.value
+            let mine = Collected(owned: Owned(owned.flatMap(\.holdings), catalog: c), counting: book.counting, catalog: c)   // of what the page shows
+            let all = await Task.detached(priority: .userInitiated) { c.shelves(cards, by: kind, mine) }.value
             if !Task.isCancelled { shelves = all; loaded = true }
         }
     }
-    private struct Asked: Equatable { let kind: String, cards: [String] }
+    private struct Asked: Equatable { let kind: String, copies: Owned, book: VersionBook }
 }
 
 /// Your cards one by one, large, with a glare that runs over them as they turn. Below it all of them as a strip, to jump ahead.
@@ -210,12 +212,12 @@ private struct ShelfRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Lettering(shelf.title, .row).lineLimit(2).multilineTextAlignment(.leading)
                 HStack(spacing: 10) {
-                    if let total = shelf.total, total > 0 { ProgressTrack(value: Double(shelf.cards.count) / Double(total), height: 6).frame(maxWidth: 130) }
+                    if let t = shelf.tally, t.total > 0 { ProgressTrack(value: t.fraction, height: 6).frame(maxWidth: 130) }
                     Text(shelf.detail).font(.footnote.monospacedDigit()).foregroundStyle(.quiet).lineLimit(1)
                 }
             }
             Spacer(minLength: 6)
-            if shelf.kind == .set, let set = model.catalog?.set(shelf.key), model.hasLogo(set) { SetLogo(set: set, height: 34, maxPixel: 240).frame(width: 70) }
+            if shelf.kind == .set, let set = model.catalog?.set(shelf.key) { SetMark(set: set, height: 34).frame(width: 70) }
             ChevronMark()
         }
         .contentShape(Rectangle()).accessibilityElement(children: .combine)
@@ -227,27 +229,28 @@ struct ShelfPage: View {
     let place: ShelfPlace
     @Environment(AppModel.self) private var model
     @Environment(\.collection) private var records
+    @Environment(\.versionBook) private var book
     @State private var shelf: CardShelf?
     @State private var loaded = false
 
     var body: some View {
-        let ids = records.all.filter { place.portfolio == nil || $0.portfolioID == place.portfolio }.map(\.cardID)
+        let mine = Owned(records.all.filter { place.portfolio == nil || $0.portfolioID == place.portfolio }, catalog: model.catalog)
         PageColumn(light: shelf?.cards.first.flatMap { c in model.catalog.map { PageLight.card(c, $0, height: 400) } }) {
             if let shelf {
                 VStack(alignment: .leading, spacing: 14) {
                     CardFan(cards: shelf.cards, width: 92).frame(maxWidth: .infinity).padding(.top, 6)
                     Lettering(shelf.title, .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
-                    if let total = shelf.total { ProgressRow(title: "In your collection", have: shelf.cards.count, total: total) } else { Text(shelf.detail).foregroundStyle(.quiet) }
+                    if let t = shelf.tally { ProgressRow(title: place.portfolio == nil ? "In your collection" : "In this portfolio", have: t.have, total: t.total) } else { Text(shelf.detail).foregroundStyle(.quiet) }
                     if let (route, label) = whole { NavigationLink(value: route) { RowLabel(title: label).surface(padding: 0) }.buttonStyle(.pressable).accessibilityIdentifier("shelf-whole") }
                 }
-                CardGrid(cards: shelf.cards)
+                CardGrid(cards: shelf.cards, copies: mine.copies)
             } else if loaded { EmptyStateView(symbol: "square.stack.fill", title: "Nothing here now", message: "None of your cards belong here any more.") }
         }
         .pageTitle(place.title)
-        .task(id: ids) {
+        .task(id: Collected(owned: mine, counting: book.counting, catalog: book.catalog)) {
             guard let c = model.catalog else { return }
-            let place = self.place
-            shelf = await Task.detached(priority: .userInitiated) { c.shelves(c.cards(ids: ids), by: place.kind).first { $0.key == place.key } }.value
+            let place = self.place, mine = Collected(owned: mine, counting: book.counting, catalog: c)
+            shelf = await Task.detached(priority: .userInitiated) { c.shelves(c.cards(ids: mine.owned.cards), by: place.kind, mine).first { $0.key == place.key } }.value
             loaded = true
         }
     }

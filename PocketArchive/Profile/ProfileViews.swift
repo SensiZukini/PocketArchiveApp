@@ -18,11 +18,11 @@ struct ProfileHome: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
-    @Query private var profiles: [UserProfile]
+    @Kept private var profiles: [UserProfile]
     @Environment(\.owned) private var owned
-    @Query private var lists: [UserList]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
+    @Kept private var lists: [UserList]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
 
     var body: some View {
         PageColumn(spacing: 16) {
@@ -37,6 +37,7 @@ struct ProfileHome: View {
                     NavigationLink(value: Route.page(.stats)) { RowLabel(title: "Statistics", detail: figures, symbol: "chart.bar.fill") }.buttonStyle(.plain).accessibilityIdentifier("open-statistics")
                 }
             }
+            FanNotice()
         }
         .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -255,7 +256,10 @@ struct SettingsView: View {
                         .buttonStyle(.plain).accessibilityIdentifier("open-collectr")
                     if app.catalog != nil {
                         RowDivider()
-                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "photo.fill") }.buttonStyle(.plain)
+                        NavigationLink(value: Screen.pictures) { RowLabel(title: "Card pictures", detail: "Load missing ones, or free up space", symbol: "photo.stack.fill") }
+                            .buttonStyle(.plain).accessibilityIdentifier("open-pictures")
+                        RowDivider()
+                        NavigationLink(value: Route.imageHealth) { RowLabel(title: "Image health", detail: "Which cards have their own picture", symbol: "checkmark.seal.fill") }.buttonStyle(.plain)
                         RowDivider()
                         NavigationLink(value: Screen.imageReview) { RowLabel(title: "Image review", detail: "Pictures you reported", symbol: "exclamationmark.bubble.fill") }
                             .buttonStyle(.plain).accessibilityIdentifier("open-image-review")
@@ -276,11 +280,13 @@ struct SettingsView: View {
             }
             group("Card size") {
                 SegmentBar(selection: $density, segments: Density.allCases.map { Segment(value: $0.rawValue, title: $0.title) })
-                RowPanel { toggle("Fade missing Pokémon", "In the Pokédex, until you own a card of them.", $ghostMissing) }
+                RowPanel { toggle("Fade missing Pokémon", "In the list of species, until you own a card of them.", $ghostMissing) }
             }
             group("Defaults") {
                 RowPanel {
                     choice("Card language", $app.scope, ProfileEditor.languages)
+                    RowDivider(inset: 16)
+                    NavigationLink(value: Screen.counting) { RowLabel(title: "What counts", detail: "Which versions a complete collection has") }.buttonStyle(.plain).accessibilityIdentifier("what-counts")
                     RowDivider(inset: 16)
                     choice("Condition of new copies", $defaultCondition, CardCondition.choices)
                     RowDivider(inset: 16)
@@ -295,8 +301,20 @@ struct SettingsView: View {
                         .buttonStyle(.plain).accessibilityIdentifier("remove-all")
                 }
             }
-            RowPanel { NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "Where the data comes from", symbol: "info") }.buttonStyle(.plain) }
-            Note("What you record stays on this iPhone, unless you put a backup somewhere else yourself. No accounts.")
+            group("Privacy and legal") {
+                RowPanel {
+                    NavigationLink(value: Screen.privacy) { RowLabel(title: "Privacy and data", detail: "What goes online, and erasing everything", symbol: "hand.raised.fill") }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-privacy")
+                    RowDivider()
+                    NavigationLink(value: Screen.licenses) { RowLabel(title: "Licenses", detail: "Data and code by others", symbol: "doc.text.fill") }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-licenses")
+                    RowDivider()
+                    NavigationLink(value: Route.about) { RowLabel(title: "About and sources", detail: "An unofficial fan project, and where its data comes from", symbol: "info") }
+                        .buttonStyle(.plain).accessibilityIdentifier("open-about")
+                }
+                Note("What you record is kept on this iPhone, unless you put a backup somewhere else yourself. No accounts.")
+            }
+            FanNotice()
         }
         .sensoryFeedback(.selection, trigger: palette)
         .confirmationDialog("Remove all \(cardCount(owned.count))?", isPresented: $emptying, titleVisibility: .visible) {
@@ -368,7 +386,7 @@ struct ImageHealthView: View {
 struct ImageReviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var app
-    @Query(sort: \ImageReport.date, order: .reverse) private var reports: [ImageReport]
+    @Kept(sort: \ImageReport.date, order: .reverse) private var reports: [ImageReport]
     var body: some View {
         PageColumn(spacing: 18) {
             if reports.isEmpty {
@@ -381,7 +399,7 @@ struct ImageReviewView: View {
                             if let card = app.catalog?.card(r.cardID) {
                                 NavigationLink(value: Route.card(card.id)) { CardRow(card: card, detail: "\(r.reason). \(r.date.formatted(date: .abbreviated, time: .omitted))") { EmptyView() } }.buttonStyle(.plain)
                             } else { RowLabel(title: r.cardID, detail: r.reason, chevron: false) }
-                            Button { withAnimation { context.delete(r) } } label: { Image(systemName: "trash").foregroundStyle(.quiet).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
+                            Button { app.remove(r) } label: { Image(systemName: "trash").foregroundStyle(.quiet).hitTarget() }.accessibilityLabel("Delete report").padding(.trailing, 8)
                         }
                         if r != reports.last { RowDivider(inset: 74) }
                     }
@@ -416,8 +434,8 @@ struct BackupView: View {
             WeeklyBackupPanel { saved = BackupService.saved() }
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "Restore", subtitle: "Brings back what is missing. Everything you have now stays, and is saved to a file first.")
-                Button("Choose a backup file") { importing = true }.buttonStyle(.softPill)
-                FilesHere(kind: "json") { restore($0) }
+                FilesHere(kind: "json", gap: 14) { restore($0) }
+                FolderWay(file: "the backup") { importing = true }
                 Note("A binder or list you've changed since comes back beside the one you have, marked “(backup)”.")
             }
             if let message { Text(message).font(.callout.weight(.medium)).accessibilityIdentifier("backup-message") }
@@ -454,8 +472,9 @@ struct BackupView: View {
         defer { saved = BackupService.saved() }
         do {
             let r = try BackupService.restore(from: url, context: context)
-            message = r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
-                : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are.")
+            message = (r.added == 0 ? "Everything in this backup is here already. Nothing was changed."
+                : "\(plural(r.added, "item")) came back." + (r.kept == 0 ? "" : r.kept == 1 ? " One was here already and stays as it is." : " \(r.kept) were here already and stay as they are."))
+                + (r.lostDesigns == 0 ? "" : " \(plural(r.lostDesigns, "unfinished design")) couldn't be read and \(r.lostDesigns == 1 ? "is" : "are") left out.")
             exportURL = nil
         }
         catch is DecodingError { message = "This isn't a backup made by Pocket Archive." }

@@ -87,6 +87,12 @@ struct PrintedText: Identifiable, Equatable {
 }
 
 extension CatalogStore {
+    /// The hit points on a card, where the pack knows them.
+    func hp(_ card: Card) -> Int? {
+        guard once("has-card-text", { hasTable("card_text") }) else { return nil }
+        return (try? db.query("SELECT hp FROM card_text WHERE card_id=?", [.text(card.id)]) { $0.int(0) })?.first ?? nil
+    }
+
     /// The card's text, English first. A Japanese card adds the text of the same card's English print, where there is one.
     /// Whether anything is known about what the card prints, without reading it.
     func hasText(_ card: Card) -> Bool {

@@ -8,24 +8,27 @@ struct CardDetailView: View {
     let cardID: String
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Query private var holdings: [Holding]
-    @Query private var wishes: [WishlistEntry]
+    @Kept private var holdings: [Holding]
+    @Kept private var wishes: [WishlistEntry]
     @State private var chosen: String?
     @State private var tab = CardTab.value
     @State private var viewing = false
     @State private var adding: CardVariant?
     @State private var reportOpen = false
     @State private var compareOpen = false
-    @State private var offerFulfil: WishlistEntry?
+    @State private var question: Question?
     @State private var cameTrue: WishlistEntry?
     @State private var prices: [String: [MarketPrice]]?
     @State private var history: PriceHistory?
     @State private var added = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.owned) private var owned
 
-    init(cardID: String) {
+    /// - Parameter version: the one to begin with. Without it, the one the catalog begins with.
+    init(cardID: String, version: String? = nil) {
         self.cardID = cardID
-        _holdings = Query(filter: #Predicate<Holding> { $0.cardID == cardID }, sort: \Holding.createdAt)
+        _chosen = State(initialValue: version)
+        _holdings = Kept(filter: #Predicate<Holding> { $0.cardID == cardID }, sort: \Holding.createdAt)
     }
 
     enum CardTab: String, CaseIterable {
@@ -44,11 +47,11 @@ struct CardDetailView: View {
                 CardPlate(card: card, set: set, version: version, pictured: pictured, versions: variants.count, prices: prices, still: viewing) { viewing = true }
                 if !typeSize.isAccessibilitySize { CardHeading(card: card) }   // with large text it comes right under the picture
                 VersionPicker(card: card, variants: variants, holdings: holdings, chosen: version?.variantID) { chosen = $0 }
-                CardActions(card: card, version: version, variants: variants, owned: holdings.reduce(0) { $0 + $1.quantity }) { adding = version }
+                CardActions(card: card, version: version, variants: variants, owned: owned.versions[Holding.key(cardID, version?.variantID)] ?? 0) { adding = version }
             } content: { tab in
                 switch tab {
                 case .value:
-                    MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), prices: prices, history: history)
+                    if OnlineSource.prices.isBuiltIn() { MarketPanel(version: version, single: variants.count < 2, pricesOpen: model.gates.isOpen(.prices), switchedOff: model.pricesAreOff, prices: prices, history: history) }
                     CopiesPanel(variants: variants, holdings: holdings)
                     if variants.count > 1 { VersionTable(variants: variants, holdings: holdings, prices: prices ?? [:], chosen: version?.variantID, choose: { chosen = $0 }, onAdd: { adding = $0 }) }
                     MarketLinks(card: card, version: version, setName: set?.englishName ?? "")
@@ -71,15 +74,15 @@ struct CardDetailView: View {
             }
             .sensoryFeedback(.success, trigger: added)
             .sensoryFeedback(.selection, trigger: chosen)
-            .task(id: cardID) {
-                guard model.gates.isOpen(.prices) else { return }
+            .task(id: "\(cardID) \(model.gates.isOpen(.prices))") {
+                guard model.gates.isOpen(.prices) else { prices = nil; history = nil; return }
                 prices = await PriceService.shared.prices(card: cardID)
                 history = await PriceService.shared.history(card: cardID)
             }
             .fullScreenCover(isPresented: $viewing) {
                 CardViewer(card: card, versions: PicturedVersion.all(of: card, variants), shown: PicturedVersion.shown(for: version, of: card, variants))
             }
-            .sheet(item: $adding, onDismiss: { offerFulfil = cameTrue; cameTrue = nil }) { v in   // asked while the sheet still closes, the question would get lost
+            .sheet(item: $adding, onDismiss: { question = cameTrue.map(found); cameTrue = nil }) { v in
                 AddHoldingSheet(card: card, variant: v, variants: variants) { holding in
                     added += 1
                     cameTrue = WishMatcher.match(holding, in: wishes, catalog: catalog) { (try? context.fetch(FetchDescriptor<Holding>())) ?? [] }
@@ -87,15 +90,15 @@ struct CardDetailView: View {
             }
             .sheet(isPresented: $reportOpen) { ReportImageSheet(card: card) }
             .sheet(isPresented: $compareOpen) { PaperNavigationStack { CompareView(left: card).routeDestinations() } }
-            .alert(item: $offerFulfil) { w in
-                Alert(title: Text("Mark as found?"),
-                      message: Text("“\(w.displayName)” is on your wishlist, and the copy you just added is what you were looking for."),
-                      primaryButton: .default(Text("Mark as found")) { w.setState(.fulfilled, note: "Matched an added copy") },
-                      secondaryButton: .cancel(Text("Not now")))
-            }
+            .asks($question)
         } else {
             EmptyStateView(symbol: "questionmark", title: "Card not found", message: cardID)
         }
+    }
+
+    private func found(_ wish: WishlistEntry) -> Question {
+        Question(title: "Mark as found?", message: "“\(wish.displayName)” is on your wishlist, and the copy you just added is what you were looking for.",
+                 yes: "Mark as found", no: "Not now") { wish.setState(.fulfilled, note: "Matched an added copy") }
     }
 }
 
@@ -116,7 +119,7 @@ private struct CardPlate: View {
     var body: some View {
         // A version with a picture of its own shows it. Another version's picture is only ever shown under its own name.
         let own = version.flatMap { $0.imageExact ? $0.imageID : nil }
-        let held = HeldCard(card: card, imageID: own, foil: Foil(finish: (own == nil ? pictured : version)?.finish), still: still, open: open)
+        let held = HeldCard(card: card, imageID: own, still: still, open: open)
         let label = CardLabel(card: card, set: set, version: version, versions: versions, prices: prices,
                               shows: own == nil && card.imageExact && version != pictured ? pictured?.name : nil)
         if typeSize.isAccessibilitySize {
@@ -146,7 +149,7 @@ private struct CardLabel: View {
             if let set {
                 NavigationLink(value: Route.set(set.id)) {
                     VStack(alignment: .leading, spacing: 6) {
-                        if model.hasLogo(set) { SetLogo(set: set, height: 48, alignment: .leading).padding(.trailing, 6) }
+                        SetMark(set: set, height: 48, alignment: .leading).padding(.trailing, 6)
                         (Text(set.englishName) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption2.weight(.bold)).foregroundStyle(.quiet))
                             .font(.footnote.weight(.semibold)).fits(3, downTo: 0.85).multilineTextAlignment(.leading)
                     }
@@ -199,12 +202,11 @@ private struct CardLabel: View {
     }
 }
 
-/// The card at the top of its page. It leans as the phone leans, and foil finishes catch the light. Tap to pick it up.
+/// The card at the top of its page. It leans as the phone leans, and nothing lies over its picture. Tap to pick it up.
 struct HeldCard: View {
     let card: Card
     /// The chosen version's own picture; the card's main one without it.
     var imageID: String? = nil
-    let foil: Foil
     /// Something covers it: nobody sees it lean.
     var still = false
     let open: () -> Void
@@ -216,11 +218,10 @@ struct HeldCard: View {
     var body: some View {
         Button(action: open) {
             Group {
-                if let imageID { CatalogImage(url: model.catalog?.imageURL(imageID), maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
+                if let imageID { CatalogImage(url: model.catalog?.imageURL(imageID), maxPixel: 900, card: card, explains: true, keeps: true) }
                 else { CatalogImage(url: card.imageExact ? model.catalog?.imageURL(card.imageID) : nil, absence: model.catalog?.isFixture == true ? .fixture : .notPublished,
-                                    maxPixel: 900, energy: model.catalog?.energy(of: card) ?? .normal, number: card.number, explains: true, keeps: true) }
+                                    maxPixel: 900, card: card, explains: true, keeps: true) }
             }
-            .overlay { FoilSheen(foil: foil, fullArt: card.isFullArt, x: tilt.x, y: tilt.y).clipShape(CardShape()) }
             .compositingGroup()
             .rotation3DEffect(.degrees(tilt.x * 11), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .rotation3DEffect(.degrees(tilt.y * -9), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
@@ -269,6 +270,7 @@ struct VersionPicker: View {
                     }
                 }
                 .onChange(of: chosen) { _, now in withAnimation(.snappy) { proxy.scrollTo(now, anchor: .center) } }
+                .task { if chosen != variants.first?.variantID { proxy.scrollTo(chosen, anchor: .center) } }   // the page may begin with any of them
             }
             .accessibilityElement(children: .contain).accessibilityLabel("Version")
         } else if let v = variants.first {
@@ -310,11 +312,12 @@ struct CardActions: View {
     let card: Card
     let version: CardVariant?
     let variants: [CardVariant]
+    /// Copies of the chosen version.
     let owned: Int
     let onAdd: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wanted: [WishlistEntry]
     @State private var listPicker = false
     @State private var binderPicker = false
 
@@ -328,7 +331,7 @@ struct CardActions: View {
                     .overlay(alignment: .top) { if owned > 0 { OwnedSeal(count: owned).offset(x: 20, y: -4) } }
             }
             .disabled(version == nil)
-            .accessibilityLabel(owned > 0 ? "Add another copy, \(owned) in your collection" : "Add to collection").accessibilityIdentifier("add-to-collection")
+            .accessibilityLabel(owned > 0 ? "Add another copy of this version, \(owned) in your collection" : "Add to collection").accessibilityIdentifier("add-to-collection")
             Menu {
                 if let w = printingWish { Button("Remove this card", systemImage: "star.slash", role: .destructive) { app.remove(w) } }
                 else {
@@ -384,7 +387,7 @@ struct CardFacts: View {
         if !species.isEmpty || !artists.isEmpty {
             RowPanel {
                 ForEach(species) { s in
-                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "\(s.nameEN) in the Pokédex", detail: "Its evolutions and all its cards", symbol: s.energy.symbol) }.buttonStyle(.plain)
+                    NavigationLink(value: Route.species(s.dex)) { RowLabel(title: "More of \(s.nameEN)", detail: "Its evolutions and all its cards", symbol: s.energy.symbol) }.buttonStyle(.plain)
                     if s != species.last || !artists.isEmpty { RowDivider() }
                 }
                 ForEach(artists) { a in

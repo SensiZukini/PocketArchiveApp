@@ -5,8 +5,10 @@ import Foundation
 struct SetProgress: Identifiable, Hashable {
     var id: String { self.set.id }
     let set: CardSet
-    let have: Int
-    let total: Int
+    /// Versions that count (`Collected`).
+    let have: Int, total: Int
+    /// How many of its cards you have, in whatever version.
+    let cards: Int
     var fraction: Double { total > 0 ? Double(have) / Double(total) : 0 }
 }
 
@@ -21,18 +23,6 @@ extension CatalogStore {
                 WHEN c.rarity LIKE '%Ultra%' OR c.rarity LIKE '%Super%' OR c.rarity LIKE '%Hyper%' THEN 3
                 WHEN c.rarity LIKE '%Uncommon%' OR c.rarity LIKE '%Common%' OR c.rarity IS NULL THEN 5 ELSE 4 END, c.sort LIMIT ?
             """, [.text(id), .int(limit)])
-    }
-
-    /// Every set you have a card of, furthest along first.
-    func progress(owned: Set<String>) -> [SetProgress] {
-        progressLock.lock(); let last = lastProgress; progressLock.unlock()
-        if let last, last.owned == owned { return last.sets }   // several screens ask this on every keystroke of a search
-        let sets = Dictionary(grouping: cards(ids: Array(owned)), by: \.setID).compactMap { id, cards in
-            set(id).map { SetProgress(set: $0, have: cards.count, total: cardCount(set: id)) }
-        }
-        .sorted { ($0.fraction, $0.have, $1.set.englishName) > ($1.fraction, $1.have, $0.set.englishName) }
-        progressLock.lock(); lastProgress = (owned, sets); progressLock.unlock()
-        return sets
     }
 
     /// Where cards stand on a collector's shelf: sets by their release, in each the cards as on the set's page. Places compare as text.

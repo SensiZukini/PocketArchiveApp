@@ -29,9 +29,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
-      - uses: actions/download-artifact@v8
+      - uses: ./.github/actions/fetch
         with: {name: "${{ inputs.app }}", path: "${{ runner.temp }}/ready"}
-      - uses: actions/download-artifact@v8
+      - uses: ./.github/actions/fetch
         with: {name: demo-catalog, path: "${{ runner.temp }}/ready"}
       - name: Unpack them and wait for the simulator
         run: |
@@ -127,8 +127,8 @@ jobs:
         run: |
           case "${{ inputs.part }}" in
             photos) TESTS="DemoTour" ;;
-            lists) TESTS="ListFlowTests PortfolioFlowTests OwnTouchTests" ;;
-            binders) TESTS="BinderFlowTests" ;;
+            lists) TESTS="ListFlowTests PortfolioFlowTests OwnTouchTests BarTests" ;;
+            binders) TESTS="BinderFlowTests PictureFlowTests PrivacyFlowTests" ;;
             artwork) TESTS="PageTopTests ArtworkFlowTests ViewerTests" ;;
             walk) TESTS="AuditTests" ;;
           esac
@@ -147,7 +147,9 @@ jobs:
           grep -E "Executed [0-9]+ tests?" ${{ env.LOG }} | tail -6 || true
           (cd ${{ env.SHOTS }} && zip -qr ../${{ env.SHOTS }}.zip .) || true
       - name: Upload artifacts
+        # Tests that passed don't fail because the Mac loses its connection here, as it did on 2026-12-31. The release below has the same files.
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: screens-and-logs-${{ inputs.part }}
@@ -188,3 +190,12 @@ jobs:
               echo "Unit + UI tests: ${{ steps.tests.outcome }}"
               [ "${{ steps.install.outcome }} ${{ steps.pack.outcome }} ${{ steps.tests.outcome }}" = "success success success" ] ;;
           esac
+      - name: Leave a mark that this part passed for exactly these files
+        # scripts/tested.py looks for it. Not reached when anything above failed.
+        id: mark
+        run: |
+          TREE=$(git rev-parse 'HEAD^{tree}')
+          echo "$TREE" > passed.txt; echo "tree=$TREE" >> "$GITHUB_OUTPUT"
+      - name: Upload the mark
+        uses: ./.github/actions/keep
+        with: {name: "passed-${{ inputs.part }}-${{ steps.mark.outputs.tree }}", path: passed.txt, days: 90}

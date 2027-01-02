@@ -55,7 +55,8 @@ private struct TimelineSection: View {
                     .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(theme.hairline); AxisValueLabel() } }
                     .frame(height: 170)
                     .sensoryFeedback(.selection, trigger: picked)
-                    .accessibilityLabel("Cards released per year")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Cards released per year").accessibilityValue("From \(years.first?.year ?? "") to \(years.last?.year ?? ""). The list below has the number for every year.")
                 }
             }
             .surface()

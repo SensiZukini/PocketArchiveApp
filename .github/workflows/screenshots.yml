@@ -1,7 +1,6 @@
 name: Simulator screenshots
 on:
-  push:
-    branches: [main]
+  workflow_call:        # main: "Build unsigned IPA" runs these tests and waits for them before it publishes
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +9,8 @@ on:
         description: "Parts to run: all, or some of checks lists binders artwork photos walk"
         default: all
 permissions:
-  contents: write
+  contents: read
+  actions: read         # what has passed for the same files already
 concurrency:
   # A newer push to a pull request cancels the tests of the older one. With the label "finish tests" it waits for them instead, for a
   # push that changes nothing the tests look at.
@@ -58,8 +58,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" scripts/make_demo_pack.py --out /tmp/demo --sets "$RUNNER_TEMP/sets"
           python3 scripts/make_big_catalog.py --demo /tmp/demo --out /tmp/big   # its pictures are a link to /tmp/demo
           tar czf demo.tgz -C /tmp demo big
-      - uses: actions/upload-artifact@v7
-        with: {name: demo-catalog, path: demo.tgz, retention-days: 3, compression-level: 0}
+      - uses: ./.github/actions/keep
+        with: {name: demo-catalog, path: demo.tgz, days: 3, packed: true}
 
   # The app is built once for each kind of test instead of once on every machine.
   app:
@@ -91,6 +91,7 @@ jobs:
       max-parallel: 2
       matrix:
         part: ${{ fromJSON(needs.prepare.outputs.usual) }}
+    permissions: {contents: write}   # for the release with the pictures
     uses: ./.github/workflows/simulator-part.yml
     with: {part: "${{ matrix.part }}", app: app}
   optimised:
@@ -101,5 +102,6 @@ jobs:
       max-parallel: 1   # with the two above that is three Macs
       matrix:
         part: ${{ fromJSON(needs.prepare.outputs.optimised) }}
+    permissions: {contents: write}
     uses: ./.github/workflows/simulator-part.yml
     with: {part: "${{ matrix.part }}", app: app-optimised}

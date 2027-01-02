@@ -37,7 +37,7 @@ struct PokedexView: View {
                 if typed.isEmpty {   // while searching, the matches come first
                     ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
                                 have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
-                    RowPanel { NavigationLink(value: Route.page(.masterSets)) { RowLabel(title: "Master sets", detail: "Every card of every Pokémon, counted for you") }.buttonStyle(.plain).accessibilityIdentifier("open-master-sets") }
+                    RowPanel { NavigationLink(value: Route.page(.masterSets)) { RowLabel(title: "Master sets", detail: "Every version of every card, counted for you") }.buttonStyle(.plain).accessibilityIdentifier("open-master-sets") }
                 }
                 Carousel(spacing: 8) {
                     Button { region = 0 } label: { Chip(title: "All regions", selected: region == 0) }.buttonStyle(.pressable)
@@ -51,10 +51,11 @@ struct PokedexView: View {
                     .buttonStyle(.pressable).accessibilityIdentifier("species-\(s.dex)")
             }
             if shown.isEmpty {
-                EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of the Pokédex.", action: "Clear filters") {
+                EmptyStateView(symbol: "magnifyingglass", title: "No Pokémon match", message: "Clear a filter to see more of them.", action: "Clear filters") {
                     query = ""; region = 0; type = nil; collectedOnly = false
                 }
             }
+            FanNotice()
         }
         .searchable(text: $query, prompt: "Name, 名前 or number")
         .navigationTitle("Pokédex").navigationBarTitleDisplayMode(.large)
@@ -167,7 +168,7 @@ struct SpeciesView: View {
                         .buttonStyle(.pressable).accessibilityIdentifier("open-cameos")
                     }
                 }
-                FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
+                FilteredCards(cards: cards)
             }
             .pageTitle(s.nameEN)
             .toolbar { GridMenu() }
@@ -420,7 +421,7 @@ private struct FinishColumn: View {
                     .padding(.horizontal, 14).frame(minHeight: 44).background(Color.primary.opacity(0.07), in: Capsule())
             }
             if let t = f?.entry.tell { Text(t).font(.footnote).foregroundStyle(.quiet) }
-            ForEach(examples) { c in CardButton(card: c) }
+            ForEach(examples) { c in CardButton(entry: CardEntry(card: c)) }
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .surface(padding: 14)
@@ -452,7 +453,11 @@ struct FinishCardsView: View {
         .task(id: model.scope) {
             guard found?.scope != model.scope, let catalog = model.catalog else { return }
             let scope = model.scope, id = id
-            let cards = await Task.detached(priority: .userInitiated) { catalog.cards(finish: id, scope: scope) }.value
+            let cards = await Task.detached(priority: .userInitiated) {
+                let all = catalog.cards(finish: id, scope: scope)
+                catalog.learnVersions(of: all.map(\.id))
+                return all
+            }.value
             if !Task.isCancelled { found = Found(scope: scope, cards: cards) }
         }
     }
@@ -462,7 +467,7 @@ struct FinishCardsView: View {
 
 /// The wishlist, sized to be read at arm's length across a dealer's table.
 struct CardShowView: View {
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wants: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wants: [WishlistEntry]
     @Environment(AppModel.self) private var model
 
     /// "Shadowless · EN · LP or better": the version by its name, not its catalog code.
@@ -521,22 +526,25 @@ struct AboutView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         PageColumn(spacing: 26) {
-            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is not produced, endorsed or supported by The Pokémon Company, Nintendo, Creatures, GAME FREAK or Wizards of the Coast."])
-            block("Sources and credits", [
-                "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
-                "Card pictures: CardCorpus image mirror and its Hugging Face picture dataset. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
-                "Species height, weight and evolution: PokéAPI (BSD 3-Clause data).",
-                "Official Japanese card database (pokemon-card.com): reference search links only.",
-                "Cameos: TCGdex cards-database (MIT), community-documented.",
-                "Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day with only the public ids of the sets; nothing about you is sent.",
-                "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. They are not official connections. Colors are measured on the illustration alone, never on the frame, and two printings of one artwork are not matched to each other.",
-                "Same artwork: CardCorpus records which cards share a painting. English names of Japanese cards come from its reviewed mapping.",
-            ])
+            block("What this is", ["Pocket Archive is an unofficial fan project for collectors of physical Pokémon cards in English and Japanese. It is free and has no ads.", FanNotice.text, "Neither Wizards of the Coast nor CardCorpus nor any marketplace makes or supports this app. Names of cards and Pokémon are used here only to say which card is meant."])
+            block("Sources and credits", sources)
             block("Why Pokémon TCG Pocket is excluded", ["Pocket is a digital game. This archive covers physical cards only, and digital sets are excluded by their series and set metadata, never by the word “Pocket”. The Japanese physical game is ポケモンカードゲーム."])
             block("Scope", ["The catalog reflects a pinned CardCorpus snapshot. That is a verified inventory of that snapshot, not proof that every card ever printed is included. Sections whose complete scope could not be verified are left out of this build entirely."])
         }
         .navigationTitle("About").navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("about")
+    }
+    private var sources: [String] {
+        [
+            "Card data: CardCorpus (cardcorpus.com), CC BY 4.0. Version \(model.catalog?.meta["source_version"] ?? "–").",
+            "Card pictures and set logos: CardCorpus image mirror (img.cardcorpus.com) and its Hugging Face picture dataset. Logos, and pictures your pack doesn't have, are loaded one by one while you browse, if you allowed that; the mirror then sees which picture is asked for and your internet address. No license to the pictures is granted; they are © The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast and the artists. Used on your device only for identifying cards.",
+            "Species height, weight and evolution: PokéAPI (BSD 3-Clause).",
+            "Official Japanese card database (pokemon-card.com): reference search links only.",
+            "Cameos: TCGdex cards-database (MIT), community-documented.",
+            "Card scanner: based on the CardCorpus Scanner (Apache 2.0). Its models come with the catalog pack. Built with DINOv3.",
+            "Scenes and similar artwork: worked out from the card pictures with the SigLIP 2 So400m image model (Apache 2.0), then checked on samples. They are not official connections. Colors are measured on the illustration alone, never on the frame, and two printings of one artwork are not matched to each other.",
+            "Same artwork: CardCorpus records which cards share a painting. English names of Japanese cards come from its reviewed mapping.",
+        ] + (OnlineSource.prices.isBuiltIn() ? ["Market prices: prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR), renewed once a day if you allowed that. The app then names the sets of the cards you own or want, so CardCorpus could tell which sets those are. Prices are estimates: they come from sales and listings of ungraded copies."] : [])
     }
 
     func block(_ title: String, _ paragraphs: [String]) -> some View {

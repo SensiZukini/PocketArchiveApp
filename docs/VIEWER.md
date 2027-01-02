@@ -71,8 +71,9 @@ To repeat the measurement: `tools/viewer-check/watch.py`, `ViewerTests.testMeasu
 
 - One finished bitmap in a `UIScrollView`, the way Photos does it, and nothing else while zoomed. The system only has to draw the
   part of it that is on screen, so the cost is the same at every zoom.
-- Foil, tilt and glow belong to the card at rest. They fade out as soon as it comes closer, and the backdrop is a plain gradient
-  instead of a blur.
+- The tilt belongs to the card at rest, and the backdrop is a plain gradient instead of a blur. The foil effect is gone since
+  2026-12-31: clipped to the card's shape, it no longer blended with the picture but lay over it as a pale film, up to 35 of 255
+  steps, until one came closer.
 - Corners are part of the bitmap, so nothing has to be masked.
 - Six times is still the closest. Above 1.5 times an enlarged copy with twice the pixels takes over, so edges stay clean.
 - `ImageLoader` decodes the picture once at the size it is needed. The comparison of two printings uses the same view.
@@ -80,5 +81,6 @@ To repeat the measurement: `tools/viewer-check/watch.py`, `ViewerTests.testMeasu
 ## Tests
 
 `PocketArchiveUITests/ViewerTests.swift` runs in the simulator: all the way in and out, moving in every direction, ten quick
-rounds of zooming, eight rounds of closing and opening while zoomed, four different cards. At every stop it looks at a screenshot and fails when
+rounds of zooming, eight rounds of closing and opening while zoomed, four different cards, and the same colors on the card's page,
+at rest and close up. At every stop it looks at a screenshot and fails when
 the card isn't in it. A simulator can't show what a phone's memory limit does, so the phone has to be tried by hand.

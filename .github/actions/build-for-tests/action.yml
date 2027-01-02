@@ -19,8 +19,8 @@ runs:
         # Packed, because an artifact forgets which files can be run.
         tar czf products.tgz build/Build/Products
         ls -lh products.tgz
-    - uses: actions/upload-artifact@v7
-      with: {name: "${{ inputs.name }}", path: products.tgz, retention-days: 3, compression-level: 0}
+    - uses: ./.github/actions/keep
+      with: {name: "${{ inputs.name }}", path: products.tgz, days: 3, packed: true}
     - uses: actions/upload-artifact@v7
       if: failure()
       with: {name: "${{ inputs.name }}-log", path: build.log, retention-days: 14}

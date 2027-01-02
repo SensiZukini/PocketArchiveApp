@@ -115,8 +115,7 @@ struct FoilSwatch: View {
                 for x in stride(from: r.minX + (row % 2 == 0 ? u * 0.6 : u * 2.1), to: r.maxX, by: step) {
                     let b = CGRect(x: x, y: y, width: u * 1.7, height: u * 1.7)
                     if p == .balls {
-                        ctx.stroke(Path(ellipseIn: b), with: white, lineWidth: max(0.5, u * 0.2))
-                        ctx.fill(Path(CGRect(x: b.minX, y: b.midY - u * 0.1, width: b.width, height: u * 0.2)), with: white)
+                        ctx.stroke(Path(ellipseIn: b), with: white, lineWidth: max(0.5, u * 0.2))   // plain rings: no one's sign
                     } else {
                         ctx.draw(ctx.resolve(Text(Image(systemName: p == .stars ? "star.fill" : "bolt.fill")).font(.system(size: u * 1.7)).foregroundStyle(.white.opacity(0.8))), in: b)
                     }
@@ -169,35 +168,6 @@ final class CardTilt {
         x = max(-1, min(1, t.width / size * 2)); y = max(-1, min(1, t.height / size * 2))
     }
     func settle() { x = 0; y = 0 }
-}
-
-/// Light on a card: a soft gloss everywhere, and the spectrum where the finish has foil. Drawn over the picture, moved by the tilt.
-struct FoilSheen: View {
-    let foil: Foil
-    /// Cards whose illustration covers the whole front shine across all of it.
-    var fullArt = false
-    var x: Double
-    var y: Double
-    var body: some View {
-        GeometryReader { g in
-            let r = CGRect(origin: .zero, size: g.size)
-            ZStack {
-                if foil.region != .none {
-                    LinearGradient(colors: Foil.spectrum + Foil.spectrum, startPoint: UnitPoint(x: -0.6 + x * 0.7, y: -0.2 + y * 0.4),
-                                   endPoint: UnitPoint(x: 1.5 + x * 0.7, y: 1.2 + y * 0.4))
-                        .mask {
-                            (fullArt ? Foil(region: .whole, pattern: .plain) : foil).path(in: r).fill(style: FillStyle(eoFill: true)).blur(radius: g.size.width * 0.012)
-                        }
-                        .opacity(0.16 + 0.26 * min(1, abs(x) + abs(y)))
-                        .blendMode(.colorDodge)
-                }
-                RadialGradient(colors: [.white.opacity(0.34), .clear], center: UnitPoint(x: 0.5 + x * 0.6, y: 0.18 + y * 0.6), startRadius: 0, endRadius: g.size.width * 0.85)
-                    .blendMode(.softLight)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 }
 
 extension Card {

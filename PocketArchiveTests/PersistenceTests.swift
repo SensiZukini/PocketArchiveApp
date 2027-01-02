@@ -103,6 +103,31 @@ final class PersistenceTests: XCTestCase {
         }
     }
 
+    /// Collections are counted by version since build 116. Nothing is rewritten for it: every record stays as it was saved, no version is
+    /// taken for yours that isn't written down, and the figures are the same after the app was closed and opened again.
+    func testAnOldCollectionIsCountedByVersionAndStaysAsItIs() throws {
+        try writeAsBuild47(layout)
+        let catalog = try CatalogStore(root: try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite")).deletingLastPathComponent())
+        let charizard = "english/base-set/4", pikachu = "english/base-set/58"
+        func look() throws -> (records: [String], counted: Collected) {
+            let container = try open(UserSchema.models), c = ModelContext(container), all = try c.fetch(FetchDescriptor<Holding>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]))
+            defer { withExtendedLifetime(container) {} }
+            return (all.map { "\($0.id) \($0.cardID) \($0.variantID ?? "-") \($0.quantity) \($0.updatedAt.timeIntervalSince1970)" }.sorted(), Collected(owned: Owned(all, catalog: catalog), catalog: catalog))
+        }
+        var container: ModelContainer? = try open(UserSchema.models)
+        do { let c = ModelContext(container!); c.insert(Holding(cardID: pikachu, variantID: nil, quantity: 2)); try c.save() }
+        container = nil
+        let first = try look(), cards = catalog.cards(ids: [charizard, pikachu])
+        XCTAssertEqual(first.records.count, 3)
+        for _ in 0..<2 {
+            let again = try look()
+            XCTAssertEqual(again.records, first.records, "nothing is rewritten"); XCTAssertEqual(again.counted, first.counted)
+            let one = again.counted.standing(charizard); XCTAssertEqual(zip(one.versions, one.copies).filter { $1 > 0 }.map(\.0.variantID), ["unlimited-holo"]); XCTAssertEqual(one.copies.reduce(0, +), 3); XCTAssertGreaterThan(one.total, 1)
+            let other = again.counted.standing(pikachu); XCTAssertEqual(other.have, 0, "nobody said which version they are"); XCTAssertEqual(other.loose, 2); XCTAssertEqual(Set(other.marks), [.unclear])
+            XCTAssertEqual(again.counted.look(at: cards, for: .need).entries.count, one.total - 1 + other.total); XCTAssertEqual(again.counted.look(at: cards, for: .have).entries.map(\.id), [charizard, pikachu])
+        }
+    }
+
     /// The update once more, then a session with the new things, then the app is opened again.
     func testWhatIsNewIsKeptBesideWhatIsOld() throws {
         try writeAsBuild47(layout)
@@ -270,7 +295,93 @@ final class BackupTests: XCTestCase {
         var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         json["spreads"] = [Data("{}".utf8).base64EncodedString()] + (json["spreads"] as? [String] ?? [])
         try JSONSerialization.data(withJSONObject: json).write(to: file)
-        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 8, kept: 0)); XCTAssertEqual(new.all().count, 1)
+        XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 8, kept: 0, lostDesigns: 1), "and it is told")
+        XCTAssertEqual(new.all().count, 1)
+    }
+
+    // MARK: The very copy, or nothing
+
+    /// A file as builds up to 104 wrote them, without ids, in the order of `first`.
+    private func saved(_ c: ModelContext, ids: Bool, first: String) throws -> URL {
+        var b = try BackupService.snapshot(c, spreads: old)
+        b.holdings.sort { x, _ in x.variantID == first }; b.wishes.sort { x, _ in x.variantID == first }
+        if !ids { for i in b.holdings.indices { b.holdings[i].id = nil }; for i in b.wishes.indices { b.wishes[i].id = nil } }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("copy-\(UUID().uuidString).json")
+        try BackupService.encoded(b).write(to: url)
+        return url
+    }
+
+    /// The normal and the reverse holo of a card, scanned together, are made in the same second. The one that is gone comes back.
+    func testTheVeryCopyComesBack() throws {
+        for ids in [true, false] { for first in ["normal", "reverse"] { for gone in ["normal", "reverse"] {
+            let box = try empty(), c = box.mainContext, say = "\(ids ? "with" : "without") ids, \(first) first, \(gone) gone"
+            for (n, v) in ["normal", "reverse"].enumerated() {
+                let h = Holding(cardID: "english/base-set/4", variantID: v, quantity: n + 1); h.createdAt = day.addingTimeInterval(0.002 * Double(n)); h.notes = "In the \(v) box"; c.insert(h)
+                let w = WishlistEntry(printing: "english/base-set/5", variantID: v, name: "Clefairy"); w.createdAt = h.createdAt; c.insert(w)
+            }
+            try c.save()
+            let file = try saved(c, ids: ids, first: first); defer { try? FileManager.default.removeItem(at: file) }
+            let before = Dictionary(uniqueKeysWithValues: try c.fetch(FetchDescriptor<Holding>()).map { ($0.variantID ?? "", $0.id) })
+            for h in try c.fetch(FetchDescriptor<Holding>()) { if h.variantID == gone { c.delete(h) } else { h.notes = "Moved"; h.quantity = 7 } }   // the other one was changed since
+            for w in try c.fetch(FetchDescriptor<WishlistEntry>()) where w.variantID == gone { c.delete(w) }
+            XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: old), .init(added: 2, kept: 2), say)
+            let now = try c.fetch(FetchDescriptor<Holding>())
+            XCTAssertEqual(now.map { "\($0.variantID ?? "") \($0.quantity) \($0.notes)" }.sorted(), ["normal \(gone == "normal" ? "1 In the normal box" : "7 Moved")", "reverse \(gone == "reverse" ? "2 In the reverse box" : "7 Moved")"], say)
+            XCTAssertEqual(try c.fetch(FetchDescriptor<WishlistEntry>()).compactMap(\.variantID).sorted(), ["normal", "reverse"], say)
+            if ids { XCTAssertEqual(now.first { $0.variantID == gone }?.id, before[gone], "it is the same record again") }
+            XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: old), .init(added: 0, kept: 4), say)
+        } } }
+    }
+
+    /// Everything about a copy can have changed since: its id still tells which one it is.
+    func testAChangedCopyIsKnownByItsId() throws {
+        let box = try empty(), c = box.mainContext
+        for v in ["normal", "reverse"] { let h = Holding(cardID: "english/base-set/4", variantID: v); h.createdAt = day; c.insert(h) }
+        try c.save()
+        let file = try saved(c, ids: true, first: "normal"); defer { try? FileManager.default.removeItem(at: file) }
+        for h in try c.fetch(FetchDescriptor<Holding>()) { if h.variantID == "normal" { c.delete(h) } else { h.cardID = "english/base-set/9"; h.variantID = "normal"; h.condition = .hp } }
+        XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: old), .init(added: 1, kept: 1))
+        XCTAssertEqual(try c.fetch(FetchDescriptor<Holding>()).map { $0.cardID + " " + ($0.variantID ?? "") }.sorted(), ["english/base-set/4 normal", "english/base-set/9 normal"])
+    }
+
+    /// Two copies never share an id, whatever a file says.
+    func testAnIdThatIsThereTwiceIsGivenOnce() throws {
+        let a = try empty(), b = try empty(), c = b.mainContext, h = Holding(cardID: "english/base-set/4", variantID: "normal"); a.mainContext.insert(h); try a.mainContext.save()
+        var s = try BackupService.snapshot(a.mainContext, spreads: old); s.holdings.append(s.holdings[0]); s.holdings[1].cardID = "english/base-set/5"
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("twice-\(UUID().uuidString).json"); defer { try? FileManager.default.removeItem(at: file) }
+        try BackupService.encoded(s).write(to: file)
+        XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: new).added, 2)
+        XCTAssertEqual(Set(try c.fetch(FetchDescriptor<Holding>()).map(\.id)).count, 2)
+    }
+
+    func testARestoreThatCannotBeSavedChangesNothing() throws {
+        struct Full: Error {}
+        let a = try empty(), b = try empty(), c = b.mainContext
+        try fill(a.mainContext)
+        let shelf = Portfolio(name: "Trades"), lone = Holding(cardID: "english/base-set/8", variantID: nil); lone.portfolioID = shelf.id; lone.createdAt = day
+        a.mainContext.insert(shelf); a.mainContext.insert(lone); try a.mainContext.save()
+        let file = try BackupService.export(context: a.mainContext, spreads: old)
+        // Here the same copy is in no portfolio, and the profile is half empty: the restore would change both.
+        let mine = Holding(cardID: "english/base-set/8", variantID: nil); mine.createdAt = day; mine.id = lone.id; c.insert(mine)
+        let me = UserProfile(); me.name = "Sam"; c.insert(me); try c.save()
+        let was = try contents(c, new)
+        XCTAssertThrowsError(try BackupService.restore(from: file, context: c, spreads: new) { _ in throw Full() })
+        XCTAssertTrue(try contents(c, new) == was)
+        try c.save()   // as the app does by itself a moment later
+        XCTAssertTrue(try contents(c, new) == was, "nothing was left behind to be stored"); XCTAssertNil(mine.portfolioID); XCTAssertEqual(me.bio, "")
+        XCTAssertTrue(new.all().isEmpty)
+        XCTAssertEqual(try BackupService.restore(from: file, context: c, spreads: new).kept, 1); XCTAssertEqual(mine.portfolioID, shelf.id); XCTAssertEqual([me.name, me.bio], ["Sam", "Holos"])
+    }
+
+    func testABackupOfANewerAppIsRefused() throws {
+        let a = try empty(), b = try empty()
+        try fill(a.mainContext)
+        let file = try BackupService.export(context: a.mainContext, spreads: old), there = files()
+        try Data(#"{"format": 2, "copies": "in some other way"}"#.utf8).write(to: file)
+        XCTAssertThrowsError(try BackupService.restore(from: file, context: b.mainContext, spreads: new)) { XCTAssertTrue($0.localizedDescription.contains("newer version"), $0.localizedDescription) }
+        try Data("Not a backup".utf8).write(to: file)
+        XCTAssertThrowsError(try BackupService.restore(from: file, context: b.mainContext, spreads: new)) { XCTAssertTrue($0 is DecodingError) }
+        XCTAssertEqual(try b.mainContext.fetchCount(FetchDescriptor<Holding>()), 0); XCTAssertEqual(files(), there, "and no copy was saved for nothing")
     }
 
     /// Files of builds up to 47 know neither art picks nor the side of page 1.
@@ -281,7 +392,8 @@ final class BackupTests: XCTestCase {
         var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         for new in ["picks", "profile", "activity", "reports", "spreads", "portfolios"] { XCTAssertNotNil(json[new], new); json[new] = nil }
         json["binders"] = (json["binders"] as? [[String: Any]])?.map { b in var b = b; b["firstPageLeft"] = nil; b["id"] = nil; b["cover"] = nil; b["sticker"] = nil; return b }
-        json["holdings"] = (json["holdings"] as? [[String: Any]])?.map { h in var h = h; h["updatedAt"] = nil; h["portfolio"] = nil; for k in ["memory", "memoryDate", "memoryPhoto"] { h[k] = nil }; return h }
+        json["holdings"] = (json["holdings"] as? [[String: Any]])?.map { h in var h = h; h["updatedAt"] = nil; h["portfolio"] = nil; for k in ["id", "memory", "memoryDate", "memoryPhoto"] { h[k] = nil }; return h }
+        json["wishes"] = (json["wishes"] as? [[String: Any]])?.map { w in var w = w; XCTAssertNotNil(w["id"]); w["id"] = nil; return w }
         try JSONSerialization.data(withJSONObject: json).write(to: file)
         XCTAssertEqual(try BackupService.restore(from: file, context: b.mainContext, spreads: new), .init(added: 4, kept: 0))
         XCTAssertEqual(try b.mainContext.fetch(FetchDescriptor<Binder>()).map(\.firstPageLeft), [false])

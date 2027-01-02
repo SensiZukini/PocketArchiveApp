@@ -16,7 +16,7 @@ struct ScanPlacing {
     init?(_ basket: ScanBasket, _ binders: [Binder], catalog: CatalogStore?, owned: Set<String> = []) {
         guard let target = basket.target, let catalog, let binder = binders.first(where: { $0.id == target.binder }) else { return nil }
         self.binder = binder; self.target = target; before = binder.layout
-        plan = ScanPlan(before, basket.current.reversed().flatMap { Self.copies(of: $0, mode: binder.mode, painting: catalog.card($0.cardID)?.paintingID, owned: owned) }, target)
+        plan = ScanPlan(before, basket.sorted(catalog).known.reversed().flatMap { Self.copies(of: $0, mode: binder.mode, painting: catalog.card($0.cardID)?.paintingID, owned: owned) }, target)
     }
 
     /// One entry for every copy. A binder with one pocket for each artwork takes any printing of it; others want the very version.
@@ -88,7 +88,7 @@ struct ScanDestinationSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var creating = false
     @State private var created: Binder?
     @State private var moving: Move?
@@ -199,7 +199,7 @@ struct PocketSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var page: UUID?
     @State private var replacing: SlotAddress?
 
@@ -322,7 +322,7 @@ struct ScanBinderReview: View {
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @Environment(\.owned) private var owned
     @State private var editing: ScanItem?
     @State private var pocketing: ScanPlan.Copy?
@@ -331,22 +331,20 @@ struct ScanBinderReview: View {
     @Environment(\.portfolios) private var portfolios
     @State private var asking = false
     @State private var clearing = false
-    @State private var done: Done?
-
-    private struct Done {
-        let binder: Binder, before: BinderLayout, plan: ScanPlan, taken: ScanBasket.Taking
-        let missing: [(item: ScanItem, count: Int)]
-        var recorded: [Holding] = []
-        var noted: [ActivityEvent] = []
-    }
+    @State private var done: ScanBasket.Placed?
+    @State private var problem: String?
 
     var body: some View {
         let basket = session.basket
         let placing = done == nil ? ScanPlacing(basket, binders, catalog: model.catalog, owned: Set(owned.cards)) : nil
+        let (known, unknown) = basket.sorted(model.catalog), doubtful = known.filter { $0.check || $0.askVersion == true }
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 if let done { finished(done) }
-                else if let placing, !placing.plan.steps.isEmpty { review(placing) }
+                else if let placing, !basket.current.isEmpty {
+                    if !placing.plan.steps.isEmpty { review(placing, doubtful) }
+                    ScansUnknown(items: unknown, basket: basket) { editing = $0 }
+                }
                 else { EmptyStateView(symbol: "viewfinder", title: "Nothing scanned", message: "Go back and hold a card in front of the camera.", action: "Scan cards") { dismiss() } }
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 8).padding(.bottom, 28).pageWide()
@@ -356,7 +354,7 @@ struct ScanBinderReview: View {
         .safeAreaInset(edge: .bottom) {
             if let placing, !placing.plan.steps.isEmpty {
                 ActionBar {
-                    Button { if basket.unchecked.isEmpty { place() } else { asking = true } } label: { Text(action(placing)) }
+                    Button { if doubtful.isEmpty { place() } else { asking = true } } label: { Text(action(placing)) }
                         .buttonStyle(.pill).accessibilityIdentifier("scan-place")
                 }
             }
@@ -372,8 +370,8 @@ struct ScanBinderReview: View {
                 .accessibilityLabel("More")
             }
         }
-        .confirmationDialog(basket.stillToCheck, isPresented: $asking, titleVisibility: .visible) {
-            Button(basket.unchecked.count == 1 ? "Look at it first" : "Look at them first") { editing = basket.unchecked.first }
+        .confirmationDialog(ScanBasket.stillToCheck(doubtful.count), isPresented: $asking, titleVisibility: .visible) {
+            Button(doubtful.count == 1 ? "Look at it first" : "Look at them first") { editing = doubtful.first }
             Button("Place all anyway") { place() }
         }
         .confirmationDialog("Remove all scans?", isPresented: $clearing, titleVisibility: .visible) {
@@ -381,6 +379,7 @@ struct ScanBinderReview: View {
         }
         .sheet(item: $editing) { ScanItemSheet(session: session, id: $0.id) }
         .sheet(item: $pocketing) { PocketSheet(session: session, copy: $0) }
+        .notSaved("Nothing was changed", $problem)
         .sensoryFeedback(.success, trigger: done != nil)
     }
 
@@ -390,19 +389,19 @@ struct ScanBinderReview: View {
         return add > 0 ? "Place \(cardCount(n)), add \(add)" : "Place \(cardCount(n))"
     }
     private var missing: [(item: ScanItem, count: Int)] {
-        ScanPlacing.missing(session.basket.current.reversed(), have: owned.versions)
+        ScanPlacing.missing(session.basket.sorted(model.catalog).known.reversed(), have: owned.versions)
     }
 
     // MARK: Before
 
-    @ViewBuilder private func review(_ p: ScanPlacing) -> some View {
+    @ViewBuilder private func review(_ p: ScanPlacing, _ doubtful: [ScanItem]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Lettering("Into \(p.binder.name)", .title).fits(2, downTo: 0.7)
             Text(summary(p)).font(.subheadline).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-placing-summary")
         ScanPages(plan: p.plan, firstLeft: p.binder.firstPageLeft)
-        let doubtful = session.basket.unchecked, ids = Set(doubtful.map(\.id))
+        let ids = Set(doubtful.map(\.id))
         if !doubtful.isEmpty { list("Have a look", "The scanner wasn't certain about \(doubtful.count == 1 ? "this one" : "these").", p.plan.steps.filter { ids.contains($0.copy.item) }, p) }
         let sure = p.plan.steps.filter { !ids.contains($0.copy.item) }
         if !sure.isEmpty { list(doubtful.isEmpty ? "Your scans" : "The rest", "Tap a pocket to choose another one.", sure, p) }
@@ -434,7 +433,7 @@ struct ScanBinderReview: View {
         let items = Dictionary(session.basket.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: title, subtitle: note)
-            LongPanel(items: steps.filter { s in items[s.copy.item].map { model.catalog?.card($0.cardID) != nil } ?? false }, inset: 16) { s in
+            LongPanel(items: steps, inset: 16) { s in
                 if let item = items[s.copy.item], let card = model.catalog?.card(item.cardID) {
                     ScanCopyRow(item: item, step: s, card: card, words: p.words(s, model.catalog), basket: session.basket, onOpen: { editing = item }, onPocket: { pocketing = s.copy })
                 }
@@ -445,42 +444,33 @@ struct ScanBinderReview: View {
     // MARK: Placing
 
     private func place() {
-        guard let p = ScanPlacing(session.basket, binders, catalog: model.catalog, owned: Set(owned.cards)) else { return }
-        withAnimation(.snappy) {   // all of it in one step, or the page shows what is true in between
-            var d = Done(binder: p.binder, before: p.before, plan: p.plan, taken: ScanBasket.Taking(items: [], photos: [:]), missing: missing)
-            if p.plan.layout != p.before { p.binder.layout = p.plan.layout }
-            if recording { record(&d) }
-            do { try context.save() } catch { p.binder.layout = p.before; d.recorded.forEach(context.delete); d.noted.forEach(context.delete); return }   // the scans stay where they are
-            let taken = session.basket.takeCurrent()
-            done = Done(binder: d.binder, before: d.before, plan: d.plan, taken: taken, missing: d.missing, recorded: d.recorded, noted: d.noted)
+        guard let catalog = model.catalog, let p = ScanPlacing(session.basket, binders, catalog: catalog, owned: Set(owned.cards)) else { return }
+        change("Your scans are still here.") {
+            done = try session.basket.place(p, missing: missing, record: recording, portfolio: portfolios.chosen(addTo)?.id, catalog: catalog, in: context)
         }
+    }
+    private func undo(_ d: ScanBasket.Placed) {
+        let copies = d.records.holdings.map(\.persistentModelID)
+        change("The cards are still in the binder.") { try session.basket.undo(d, in: context); model.gone.formUnion(copies); done = nil; recording = false }
     }
     /// The copies the collection doesn't have, kept in this binder.
-    private func record(_ d: inout Done) {
-        for (item, n) in d.missing {
-            guard let card = model.catalog?.card(item.cardID) else { continue }
-            let h = Holding(cardID: item.cardID, variantID: item.variantID, condition: item.condition, quantity: n)
-            h.storageLocation = d.binder.name
-            h.portfolioID = portfolios.chosen(addTo)?.id
-            if let l = item.otherLanguage, let name = CardLanguage.names[l] { h.notes = "Printed in \(name)" }
-            context.insert(h)
-            let version = model.catalog?.variants(card: item.cardID).first { $0.variantID == item.variantID }?.name
-            let note = ActivityEvent(kind: "add", summary: "Added \(n)× \(card.title)\(version.map { " (\($0))" } ?? "")", cardID: card.id)
-            context.insert(note)
-            d.recorded.append(h); d.noted.append(note)
+    private func record(_ d: ScanBasket.Placed) {
+        guard let catalog = model.catalog else { return }
+        change("The cards are in the binder, but not in your collection.") {
+            var d = d
+            d.records = try context.inOnePiece { try ScanRecords.make(d.missing, place: d.binder.name, portfolio: portfolios.chosen(addTo)?.id, catalog: catalog, in: context) }
+            done = d
         }
     }
-    private func undo(_ d: Done) {
-        if d.binder.layout == d.plan.layout { d.binder.layout = d.before }
-        d.recorded.forEach(context.delete); d.noted.forEach(context.delete)
-        try? context.save()
-        withAnimation(.snappy) { session.basket.putBack(d.taken); done = nil; recording = false }
+    /// All of it in one step, or the page shows what is true in between.
+    private func change(_ otherwise: String, _ body: () throws -> Void) {
+        do { try withAnimation(.snappy, body) } catch { problem = "\(error.localizedDescription) \(otherwise)" }
     }
 
     // MARK: After
 
-    @ViewBuilder private func finished(_ d: Done) -> some View {
-        let n = d.plan.placed + d.plan.toTray, added = d.recorded.reduce(0) { $0 + $1.quantity }, left = d.missing.reduce(0) { $0 + $1.count }
+    @ViewBuilder private func finished(_ d: ScanBasket.Placed) -> some View {
+        let n = d.plan.placed + d.plan.toTray, added = d.records.holdings.reduce(0) { $0 + $1.quantity }, left = d.missing.reduce(0) { $0 + $1.count }
         VStack(alignment: .leading, spacing: 3) {
             Lettering(n == 0 ? "All in place" : "\(cardCount(n)) placed", .hero)
             Text("In \(d.binder.name). " + (added > 0 ? "\(cardCount(added)) joined your collection." : "Your collection hasn't changed\(left == 0 ? "" : left == 1 ? "; one of the scanned cards isn't in it" : "; \(left) of the scanned cards aren't in it").")).font(.subheadline).foregroundStyle(.quiet)
@@ -498,16 +488,16 @@ struct ScanBinderReview: View {
             HStack(spacing: 4) {
                 Button("Undo") { undo(d) }.frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("scan-undo")
                 if added == 0 && left > 0 {
-                    Button("Add \(left) to my collection") {
-                        var d = d
-                        record(&d)
-                        guard (try? context.save()) != nil else { d.recorded.forEach(context.delete); d.noted.forEach(context.delete); return }
-                        withAnimation(.snappy) { done = d }
-                    }
+                    Button("Add \(left) to my collection") { record(d) }
                     .frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("scan-record-after")
                 }
             }
             .font(.subheadline.weight(.semibold))
+            let waiting = session.basket.current.count
+            if waiting > 0 {
+                Button(waiting == 1 ? "One scan still waits for its card" : "\(waiting) scans still wait for their cards") { withAnimation(.snappy) { done = nil } }
+                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+            }
         }
     }
 }

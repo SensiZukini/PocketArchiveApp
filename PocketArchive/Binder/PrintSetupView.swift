@@ -20,12 +20,11 @@ struct PrintSetupView: View {
     @AppStorage("printMargin") private var marginKept = 0.0      // 0: whatever suits the paper
     @AppStorage("printGap") private var gap = 2.0
     @AppStorage("printCalibration") private var calibration = true
-    @State private var style = PrintStyle.color
+    @State private var style = PrintStyle.inserts
     @State private var selection = PrintSelection.all
     @State private var choice = OversizeChoice.split
     @State private var chosen: Set<Int>
     @State private var packed = false
-    @State private var labels = true
     @State private var cutGuides = true
     @State private var part = Part.pages
     @State private var at: Int?
@@ -84,7 +83,7 @@ struct PrintSetupView: View {
         let pages = chosen.sorted()
         let all = inserts.to(Reading(pages: pages, owned: status.owned, catalog: app.catalog.map(ObjectIdentifier.init))) { PrintJob.inserts(layout, chosen: pages, catalog: app.catalog, status: status) }
         var j = PrintJob(title: binder.name, pageNames: layout.pages.indices.map(layout.title), inserts: all, planner: planner)
-        j.style = style; j.labels = labels; j.cutGuides = cutGuides; j.packed = packed && style != .checklist
+        j.style = style; j.cutGuides = cutGuides; j.packed = packed && style != .checklist
         return j
     }
 
@@ -240,26 +239,31 @@ struct PrintSetupView: View {
     // MARK: Look
 
     @ViewBuilder private func look(_ plan: PrintSetup) -> some View {
-        Carousel(spacing: 12) {
+        HStack(alignment: .top, spacing: 14) {
             ForEach(PrintStyle.allCases) { s in
                 let on = s == style
                 Button { withAnimation(.snappy) { style = s } } label: {
-                    VStack(spacing: 6) {
-                        StyleSample(style: s, card: plan.sample.flatMap { app.catalog?.card($0) }).frame(width: 62)
-                            .overlay { CardShape(inset: -3).strokeBorder(on ? theme.accent : .clear, lineWidth: 2.5) }
-                        Text(s.title).font(.caption.weight(on ? .semibold : .regular)).lineLimit(2).multilineTextAlignment(.center).frame(width: 74, height: 32, alignment: .top)
+                    HStack(spacing: 12) {
+                        StyleSample(style: s).frame(width: 46).overlay { CardShape(inset: -3).strokeBorder(on ? theme.accent : .clear, lineWidth: 2.5) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.title).font(.subheadline.weight(.semibold))
+                            Text(s == .inserts ? "One per pocket" : "To tick off").font(.caption).foregroundStyle(.quiet)
+                        }
+                        .fits(2, downTo: 0.8).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
                     }
-                    .padding(.top, 5)
+                    .padding(12).background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? theme.accent : theme.hairline, lineWidth: on ? 2 : 0.5) }
                 }
                 .buttonStyle(.pressable).accessibilityElement(children: .ignore).accessibilityLabel(s.title).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("style-\(s.rawValue)")
             }
         }
         VStack(spacing: 0) {
-            if style.hasPictures { option("Labels", "Name, set, number and version on each card", $labels); RowDivider(inset: 16) }
             if style != .checklist { option("Cut guides", "Dashed lines at the exact edge of a card", $cutGuides); RowDivider(inset: 16) }
             option("Calibration page", "A ruler and a 50 mm square to check your printer with", $calibration)
         }
         .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radius, style: .continuous))
+        Note("Each card's name, set code and number are printed, and no pictures. A set without a code is printed by its name.")
     }
     private func option(_ title: String, _ detail: String, _ on: Binding<Bool>) -> some View {
         Toggle(isOn: on) { VStack(alignment: .leading, spacing: 0) { Text(title); Text(detail).font(.footnote).foregroundStyle(.quiet) } }.padding(.horizontal, 16).padding(.vertical, 10)
@@ -337,8 +341,8 @@ struct PrintSetupView: View {
     }
 
     private func make(_ plan: PrintSetup) {
-        making = .working(0)
         let sheets = plan.sheets, job = plan.job, url = InsertPDF.url(binder.name)
+        making = .working(0)
         work = Task {
             let writing = Task.detached(priority: .userInitiated) {
                 try InsertPDF.write(sheets, job, to: url) { n in Task { @MainActor in if case .working(let old) = making, n > old { making = .working(n) } } }
@@ -420,7 +424,6 @@ struct PrintSetup: Equatable {
 
     /// The cards that would be printed under a choice.
     func count(_ s: PrintSelection) -> Int { job.inserts.values.lazy.filter { PrintJob.wants($0, s) }.count }
-    var sample: String? { job.inserts.min { ($0.key.page, $0.key.slot) < ($1.key.page, $1.key.slot) }?.value.cardID }
 
     var emptiness: String {
         if chosen.isEmpty { return "Choose at least one page." }
@@ -543,27 +546,22 @@ private struct MiniPage: View {
     }
 }
 
-/// One card in each of the looks.
+/// What each of the two looks like, in miniature.
 private struct StyleSample: View {
     let style: PrintStyle
-    let card: Card?
     var body: some View {
         ZStack {
             Color.white
             switch style {
-            case .color: picture
-            case .fadedMissing: picture.opacity(0.3)
-            case .grayscale: picture.grayscale(1)
-            case .textOnly:
+            case .inserts:
                 VStack(alignment: .leading, spacing: 4) { ForEach([0.9, 0.6, 0.75, 0.5], id: \.self) { w in GeometryReader { g in Capsule().fill(.black.opacity(w == 0.9 ? 0.75 : 0.35)).frame(width: g.size.width * w) }.frame(height: w == 0.9 ? 4 : 3) }; Spacer() }.padding(8)
             case .checklist:
-                VStack(spacing: 6) { ForEach(0..<5, id: \.self) { i in HStack(spacing: 5) { Image(systemName: i < 2 ? "checkmark.square" : "square").font(.system(size: 8, weight: .semibold)).foregroundStyle(.black.opacity(0.75)); Capsule().fill(.black.opacity(0.4)).frame(height: 3) } } }.padding(8)
+                VStack(spacing: 4) { ForEach(0..<4, id: \.self) { i in HStack(spacing: 4) { Image(systemName: i < 2 ? "checkmark.square" : "square").font(.system(size: 8, weight: .semibold)).foregroundStyle(.black.opacity(0.75)); Capsule().fill(.black.opacity(0.4)).frame(height: 3) } } }.padding(8)
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit).clipShape(CardShape()).overlay(CardShape().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
         .accessibilityHidden(true)
     }
-    @ViewBuilder private var picture: some View { if let card { CardPicture(card: card, maxPixel: 200) } else { Color(white: 0.75) } }
 }
 
 /// A sheet large, to read its small print before any paper is used.

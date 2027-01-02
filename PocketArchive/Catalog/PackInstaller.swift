@@ -75,7 +75,9 @@ final class PackInstaller {
                     if let u = PackImporter.unfinished() {
                         unfinished = u
                         let part = m.part ?? 1
-                        message = u.done?.contains(part) == true ? "Part \(part) of \(u.parts ?? 1) is in." : "Part \(part) isn't needed: this iPhone already has its pictures."
+                        message = u.done?.contains(part) == true ? "Part \(part) of \(u.parts ?? 1) is in." : "Part \(part) isn't needed: this iPhone already has what's in it."
+                    } else if let part = m.part, PackImporter.installed()?.needed?.isEmpty == false {   // installed without some pictures, and this part has none of those
+                        message = "Part \(part) isn't needed: this iPhone already has what's in it."
                     } else {
                         message = "Installed catalog pack \(m.pack_version)."
                         onInstalled()
@@ -87,13 +89,41 @@ final class PackInstaller {
             } catch {
                 message = error.localizedDescription
             }
-            await look()
-            UIApplication.shared.isIdleTimerDisabled = false
-            busy = false
-            let next = queue
-            queue = []
-            start(next)
+            await rest()
         }
+    }
+    private func rest() async {
+        await look()
+        UIApplication.shared.isIdleTimerDisabled = false
+        busy = false
+        let next = queue
+        queue = []
+        start(next)
+    }
+
+    /// Uses the unfinished pack as it is. All it lacks is card pictures.
+    func finish() {
+        guard !busy else { return }
+        busy = true; message = nil; progress = nil
+        task = Task {
+            do {
+                if let version = try await Task.detached(priority: .userInitiated, operation: { try PackImporter.finishWithoutPictures() }).value {
+                    message = "Installed catalog pack \(version). You can add its other parts at any time."
+                    onInstalled()
+                } else { message = "This pack still needs other parts first." }
+            } catch { message = error.localizedDescription }
+            await rest()
+        }
+    }
+
+    /// Takes the pack's card pictures off this iPhone, but for these. Gives back what went wrong, if anything did.
+    func removePictures(except keep: Set<String>) async -> String? {
+        guard !busy else { return "A pack is being installed. Try again when it's done." }
+        busy = true
+        var problem: String?
+        do { try await Task.detached(priority: .userInitiated) { try PackImporter.removePictures(except: keep) }.value } catch { problem = error.localizedDescription }
+        await rest()
+        return problem
     }
 
     func cancel() { task?.cancel() }

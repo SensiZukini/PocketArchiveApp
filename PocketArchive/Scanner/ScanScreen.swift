@@ -14,7 +14,7 @@ struct ScanScreen: View {
     @State private var editing: ScanItem?
     @State private var aiming = false                 // choosing where scans go
     @State private var pocketing: ScanPlan.Copy?      // choosing a pocket
-    @Query private var binders: [Binder]
+    @Kept private var binders: [Binder]
     @State private var picks: [PhotosPickerItem] = []
     @State private var tray: CGFloat = 170
     @AppStorage("scanLanguages") private var languages = LanguageScope.both.rawValue
@@ -298,7 +298,7 @@ private struct ScanTray: View {
     var body: some View {
         let items = session.basket.current
         VStack(alignment: .leading, spacing: 14) {
-            if let latest = items.first(where: { $0.id == session.news?.item }) ?? items.first, let card = model.catalog?.card(latest.cardID) {
+            if let latest = items.first(where: { $0.id == session.news?.item }) ?? items.first(where: { model.catalog?.card($0.cardID) != nil }), let card = model.catalog?.card(latest.cardID) {
                 row(latest, card)
                 // On a page the cards need the room: only when the user has to say.
                 if let c = model.catalog, !session.page || latest.askVersion == true, ScanVersions.choices(latest, c).count > 1 {

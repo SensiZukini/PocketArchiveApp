@@ -60,13 +60,15 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { model.isScanning }, set: { model.isScanning = $0 })) {
             if let c = model.catalog { ScanScreen(catalog: c, basket: model.basket, demo: model.isScanDemo) }
         }
+        .sheet(isPresented: Binding(get: { model.asksOnline && !model.isScanning }, set: { _ in })) { OnlineQuestion() }
         .environment(\.theme, theme)
         .tint(theme.ink)   // bars and back buttons sit on artwork light of any color, where only ink always reads; pages tint their own links
         .preferredColorScheme(mode.scheme)
         .onAppear { opened.insert(model.selectedTab) }
         .onChange(of: model.selectedTab) { old, new in opened.formUnion([old, new]) }
-        .task(id: scene) {
+        .task(id: "\(scene) \(model.gates.isOpen(.prices))") {
             guard scene == .active, let owned = try? context.fetch(FetchDescriptor<Holding>()) else { return }
+            model.basket.forget(saved: Set(owned.map(\.id)))
             if !model.launch.inMemory { await WeeklyBackup.runIfDue(context) }
             let wished = ((try? context.fetch(FetchDescriptor<WishlistEntry>())) ?? []).filter { $0.state == .wanted }.compactMap(\.cardID)
             await model.renewPrices(cards: Set(owned.map(\.cardID) + wished))
@@ -100,7 +102,7 @@ struct BottomBar: View {
                 } label: {
                     VStack(spacing: 3) {
                         Group {
-                            if tab == .pokedex { BallGlyph(filled: on).frame(width: 21, height: 21) }
+                            if tab == .pokedex { MasterBall().frame(width: 23, height: 23) }
                             else { Image(systemName: tab.symbol).font(.system(size: 19, weight: .semibold)).symbolVariant(on ? .fill : .none) }
                         }
                         .frame(height: 23)
@@ -129,24 +131,24 @@ struct BottomBar: View {
     }
 }
 
-/// The Pokédex tab's ball: a ring, a belt and a button, drawn to the weight of the SF Symbols beside it.
-struct BallGlyph: View {
-    var filled = false
+/// The Pokédex tab's sign: a Master Ball in outline, drawn to the weight of the symbols beside it.
+struct MasterBall: View {
     var body: some View {
         Canvas { ctx, size in
-            let line: CGFloat = 1.9
-            let c = CGPoint(x: size.width / 2, y: size.height / 2), r = (min(size.width, size.height) - line) / 2, b = r * 0.32
-            func circle(_ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
-            if filled {
-                var top = Path()
-                top.addArc(center: c, radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-                top.closeSubpath()
-                ctx.fill(top.subtracting(circle(b + line * 1.1)), with: .foreground)
-            }
-            var belt = Path()
-            belt.move(to: CGPoint(x: c.x - r, y: c.y)); belt.addLine(to: CGPoint(x: c.x - b, y: c.y))
-            belt.move(to: CGPoint(x: c.x + b, y: c.y)); belt.addLine(to: CGPoint(x: c.x + r, y: c.y))
-            for p in [circle(r), belt, circle(b)] { ctx.stroke(p, with: .foreground, lineWidth: line) }
+            let side = min(size.width, size.height), line = side * 0.07, thin = line * 0.82, r = (side - line) / 2, button = r * 0.235
+            let c = CGPoint(x: size.width / 2, y: size.height / 2), belt = c.y + r * 0.13, half = (r * r - (belt - c.y) * (belt - c.y)).squareRoot()
+            func ring(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)) }
+            var inside = ctx
+            inside.clip(to: ring(c.x, c.y, r))
+            for s in [-1.0, 1.0] { inside.stroke(ring(c.x + s * r * 0.9, c.y - r * 0.47, r * 0.4), with: .foreground, lineWidth: thin) }
+            var m = Path()
+            m.move(to: CGPoint(x: c.x - r * 0.25, y: c.y - r * 0.27))
+            for (x, y) in [(-0.25, -0.7), (0, -0.45), (0.25, -0.7), (0.25, -0.27)] { m.addLine(to: CGPoint(x: c.x + r * x, y: c.y + r * y)) }
+            ctx.stroke(m, with: .foreground, style: StrokeStyle(lineWidth: thin, lineCap: .round, lineJoin: .round))
+            var sides = Path()
+            sides.move(to: CGPoint(x: c.x - half, y: belt)); sides.addLine(to: CGPoint(x: c.x - button, y: belt))
+            sides.move(to: CGPoint(x: c.x + button, y: belt)); sides.addLine(to: CGPoint(x: c.x + half, y: belt))
+            for p in [ring(c.x, c.y, r), sides, ring(c.x, belt, button)] { ctx.stroke(p, with: .foreground, lineWidth: line) }
         }
         .accessibilityHidden(true)
     }
@@ -164,6 +166,7 @@ struct RouteDestinations: ViewModifier {
                 Group {
                     switch route {
                     case .card(let id), .era(let id): RouteView(route: route).screenBackground().modifier(CardZoomTarget(id: id, ns: cards))
+                    case .version(let c, let v): RouteView(route: route).screenBackground().modifier(CardZoomTarget(id: Holding.key(c, v), ns: cards))
                     default: RouteView(route: route).screenBackground()
                     }
                 }
@@ -183,6 +186,7 @@ struct RouteView: View {
         } else {
             switch route {
             case .card(let id): CardDetailView(cardID: id)
+            case .version(let id, let v): CardDetailView(cardID: id, version: v)
             case .set(let id): SetGridView(setID: id)
             case .era(let id): EraView(eraID: id)
             case .search: SearchView()

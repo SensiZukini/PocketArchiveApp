@@ -7,7 +7,6 @@ Sources (all pinned, nothing fabricated):
                  (reprints / counterparts / parallels), distributions + series, collections, eras, vocabulary,
                  marketplace product ids, ids/tcgdex.json, and text/ (what each card prints)
   --tcgdex       TCGdex cards-database checkout (MIT): community-documented `cameoDexIds`
-  --marks        pokemon_set_marks/ from fetch_set_marks.py: set logos and symbols
   --scanner      the folder build_scanner.py wrote; the same one build_pack.py packs
 
     python -I pipeline/enrich_catalog.py --catalog X.sqlite --cardcorpus ... --tcgdex ... [--fixture]
@@ -53,7 +52,6 @@ def main():
     ap.add_argument('--cardcorpus', required=True, type=pathlib.Path, help='checkout root (contains v1/)')
     ap.add_argument('--sets-cache', required=True, type=pathlib.Path, help='PokemonStrictWork/cache (same snapshot; holds sets/)')
     ap.add_argument('--tcgdex', type=pathlib.Path)
-    ap.add_argument('--marks', type=pathlib.Path)
     ap.add_argument('--scanner', type=pathlib.Path, help='build_scanner.py output; the scanner stays closed without it')
     ap.add_argument('--release', required=True, help='CardCorpus dataset tag of the checkout, e.g. 2026-12-22.2')
     a = ap.parse_args()
@@ -75,22 +73,9 @@ def main():
         for k, x in voc.get(kind, {}).items():
             db.execute('INSERT OR REPLACE INTO vocab VALUES (?,?,?,?)', (kind, k, x['label'], x.get('tell')))
 
-    # Eras order and set descriptions/marks.
+    # Eras order. No set logos: the app loads them from CardCorpus by the id in sets.logo. (Older apps read the two file columns.)
     era_pos = {e['id']: e['position'] for e in load(v1 / 'eras.json')['eras']}
-    marks_missing = 0
-    for sid, era_id, logo, symbol in db.execute('SELECT id, era_id, logo, symbol FROM sets').fetchall():
-        lf = sf = None
-        for kind, pid in (('logo', logo), ('symbol', symbol)):
-            if not pid or not a.marks: continue
-            p = a.marks / kind / f'{pid}.avif'
-            if p.exists():
-                rel = f'marks/{kind}/{pid}.avif'
-                if kind == 'logo': lf = rel
-                else: sf = rel   # build_pack.py packs set_info files from <root>/pokemon_set_marks
-            else:
-                marks_missing += 1
-        db.execute('INSERT OR REPLACE INTO set_info VALUES (?,?,?,?,?)', (sid, None, era_pos.get(era_id), None if fixture else lf, None if fixture else sf))
-    ev['set_marks_missing'] = marks_missing
+    db.executemany('INSERT OR REPLACE INTO set_info VALUES (?,NULL,?,NULL,NULL)', [(sid, era_pos.get(era_id)) for sid, era_id in db.execute('SELECT id, era_id FROM sets').fetchall()])
 
     # Per-card extras from the set files the catalog was built from (descriptions, error states, distributions).
     for sid in sorted(sets):
@@ -221,7 +206,6 @@ def main():
         'family_tree': (n_links > 0 and snapshot_ok, f"{n_links} reprint, counterpart and parallel links from CardCorpus paintings at the catalog's own snapshot."),
         'history_museum': (ev['distributions'] > 0, f"{ev['distributions']} documented distributions, their series and CardCorpus curated collections."),
         'prices': (True, 'Live from prices.cardcorpus.com (TCGplayer USD, Cardmarket EUR) with the date of each price; nothing shown when unavailable.'),
-        'set_logos': (marks_missing == 0 and a.marks is not None, 'Every logo and symbol the source publishes for EN/JA sets is present; sets without one use their name.'),
         # Opened by what tools/scanner-check measured with the app's own code on real photos (docs/SCANNER_RESEARCH.md).
         'scanner': (scanned > 0, f'CardCorpus Scanner, run by the app itself: the exact printing first for 97.2% of 1,290 labelled photos. It knows {scanned:,} of the {n_cards:,} cards; the others share a known card\'s artwork or can be picked by hand.'
                     if scanned else 'This catalog was built without the scanner files.'),

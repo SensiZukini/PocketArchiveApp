@@ -129,6 +129,7 @@ final class ScanSession {
     @ObservationIgnored private let catalog: CatalogStore
     @ObservationIgnored private var takes = 0
     @ObservationIgnored private var placed: [Int: ScanPlan.Copy] = [:]   // the scans of the cards in view
+    @ObservationIgnored private var seenAgain: (item: UUID, seen: ScanWorker.Seen)?   // the last card that was here already
     @ObservationIgnored private var watch: PageWatch            // which binder page is in view, and each card's pocket on it
     #if DEBUG
     let demo: DemoScanFeed?
@@ -209,16 +210,16 @@ final class ScanSession {
         if let old { basket.join(now.shot, into: old.shot); watch.recognize(old.shot) }
     }
 
-    private func take(_ seen: [ScanWorker.Seen]) {
+    private func take(_ seen: [ScanWorker.Seen], another: Bool = false) {
         let condition = CardCondition(rawValue: UserDefaults.standard.string(forKey: "defaultCondition") ?? "") ?? .nm
         for s in seen {
-            guard let t = basket.take(s.reading, check: s.check, another: s.another, condition: condition, photo: s.photo, catalog: catalog) else { continue }
+            guard let t = basket.take(s.reading, check: s.check, another: another || s.another, condition: condition, photo: s.photo, catalog: catalog) else { continue }
             takes += 1
             let copy = ScanPlan.Copy(item: t.id, number: max(0, (basket.items.first { $0.id == t.id }?.quantity ?? 1) - 1))
             if s.place >= 0 { placed[s.place] = copy; lay(t, place: s.place) }
             else if let cell = s.cell { basket.lay(copy, ScanSpot(shot: watch.shot, column: cell.column, row: cell.row)) }
             var again = false
-            if case .again = t { again = true }
+            if case .again(let id) = t { again = true; seenAgain = (id, s) }
             news = News(item: t.id, isAgain: again, number: takes)
         }
     }
@@ -227,8 +228,9 @@ final class ScanSession {
         for l in looks { if let c = placed[l.place] { basket.look(c.item, l.finish, catalog: catalog) } }
     }
 
-    /// One more of a card that was seen again.
+    /// One more of a card that was seen again. It is recorded as it was seen, not as the first copy was: that one may be damaged.
     func addCopy(of id: UUID) {
+        if let s = seenAgain, s.item == id { seenAgain = nil; return take([s.seen], another: true) }
         guard var item = basket.items.first(where: { $0.id == id }) else { return }
         item.quantity += 1; basket.update(item)
         takes += 1; news = News(item: id, isAgain: false, number: takes)

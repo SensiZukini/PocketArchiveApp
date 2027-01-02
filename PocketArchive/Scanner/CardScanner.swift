@@ -1,3 +1,6 @@
+// Based on the CardCorpus Scanner, Copyright 2026 The CardCorpus Authors, Apache License 2.0 (Resources/Licenses/Apache-2.0.txt).
+// Changed for Pocket Archive: rewritten in Swift, to run on an iPhone.
+
 import Foundation
 
 /// The models, however they run (each on one thread at a time, but several of them at once): Core ML on the iPhone, anything else in a test. Pictures go in as 0...1.

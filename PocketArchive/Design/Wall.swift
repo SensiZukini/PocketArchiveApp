@@ -68,7 +68,21 @@ private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
     @ViewBuilder let tile: (Item) -> Tile
     @State private var spot: Spot?
 
-    private struct Placed: Identifiable { let place: Int, item: Item; var id: Item.ID { item.id } }
+    /// `nth`: how many with the same id stand before it. Without that, SwiftUI draws the first of them over and over in one place,
+    /// and the page stays blank where the others belong.
+    private struct Placed: Identifiable {
+        struct ID: Hashable { let item: Item.ID, nth: Int }
+        let place: Int, item: Item, nth: Int
+        var id: ID { ID(item: item.id, nth: nth) }
+    }
+    private func placed(_ range: Range<Int>) -> [Placed] {
+        var before: [Item.ID: Int] = [:]
+        return range.map { i in
+            let id = items[i].id, nth = before[id, default: 0]
+            before[id] = nth + 1
+            return Placed(place: i, item: items[i], nth: nth)
+        }
+    }
 
     /// Until this knows where it is, one row will do: it may be far down the page.
     private var near: Range<Int> {
@@ -80,7 +94,7 @@ private struct Near<Item: Identifiable, Tile: View, Arrangement: Layout>: View {
 
     var body: some View {
         arrangement {
-            ForEach(near.map { Placed(place: $0, item: items[$0]) }) { p in tile(p.item).layoutValue(key: Place.self, value: p.place) }
+            ForEach(placed(near)) { p in tile(p.item).layoutValue(key: Place.self, value: p.place) }
         }
         .onGeometryChange(for: Spot?.self) { [long = items.count > few] g in
             guard long else { return nil }
@@ -172,16 +186,23 @@ struct CaptionLines: DynamicProperty {
     /// How large the letters of both kinds of names are.
     @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = LetteringStyle.card.size
     @ScaledMetric(relativeTo: .caption) var labelSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .caption2) var secondSize: CGFloat = 11
 
     /// How many lines a name may take. In three columns one card in eight needs two, and one in a hundred needs three.
     static let most = 3
     /// What all of this depends on: at another text size, a wall is planned anew.
-    var sizes: [CGFloat] { [name, label, second, number, nameSize, labelSize] }
+    var sizes: [CGFloat] { [name, label, second, number, nameSize, labelSize, secondSize] }
 
     /// Lines as high as `height`, under a picture that may be too narrow for this name in the lettering of cards.
     @MainActor func caption(_ height: CGFloat, name title: String) -> WallPlan.Caption {
         let needs = LetterWidths.names(nameSize).needs(title)
         return .init(height: height, line: name, one: needs.one, two: needs.two)
+    }
+    /// One more text below it, such as a version's name, in lines as high as `second`.
+    @MainActor func add(_ text: String, to caption: inout WallPlan.Caption) {
+        let needs = LetterWidths.labels(secondSize).needs(text)
+        caption.height += 1 + second
+        caption.line2 = second; caption.one2 = needs.one; caption.two2 = needs.two
     }
     /// The same for a name in a gallery, with something as wide as `beside` on its line.
     @MainActor func caption(_ height: CGFloat, label title: String, beside: CGFloat) -> WallPlan.Caption {

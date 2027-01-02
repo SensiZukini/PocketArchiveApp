@@ -1,0 +1,21 @@
+name: Rights, sources or privacy
+description: Something here is yours, a source or license is named wrongly, or a question about data
+labels: [rights]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Please leave out addresses, phone numbers and documents. If you need to send any, say so and the maintainer will tell you how. The app's makers have no copy of anybody's collection."
+  - type: dropdown
+    id: about
+    attributes:
+      label: What is it about?
+      options: [Something here belongs to me or to someone I speak for, A source or license is missing or wrong, A price or card fact is wrong, What the app does with data]
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where is it, and what should change?
+      description: A link to the file or release, or the page in the app.
+    validations:
+      required: true

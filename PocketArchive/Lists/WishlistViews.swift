@@ -5,8 +5,8 @@ import SwiftData
 struct WishlistView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var app
-    @Query(sort: WishlistEntry.order) private var entries: [WishlistEntry]
-    @Query(sort: \Binder.createdAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: WishlistEntry.order) private var entries: [WishlistEntry]
+    @Kept(sort: \Binder.createdAt, order: .reverse) private var binders: [Binder]
     @State private var stateFilter = "wanted"
     @State private var language = "all"
     @State private var kind = "all"
@@ -38,7 +38,7 @@ struct WishlistView: View {
                     }
                 }
             }
-            Note("When a card's market price drops to your top price, its row says so. That's for ungraded cards, and it isn't a listing.")
+            if app.gates.isOpen(.prices) { Note("When a card's market price drops to your top price, its row says so. That's for ungraded cards, and it isn't a listing.") }
         }
         .navigationTitle("Wishlist").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -101,8 +101,8 @@ struct WishlistView: View {
 /// Wishes that came true, with the two things there are to say about them. Nothing at all while there are none.
 struct CameTrue: View {
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
-    @Query(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }, sort: WishlistEntry.order) private var wanted: [WishlistEntry]
+    @Kept(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var landed = false
     var body: some View {

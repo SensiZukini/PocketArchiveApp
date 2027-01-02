@@ -6,8 +6,8 @@ struct CollectrView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.theme) private var theme
-    @Query private var holdings: [Holding]
-    @Query private var wishes: [WishlistEntry]
+    @Kept private var holdings: [Holding]
+    @Kept private var wishes: [WishlistEntry]
     @Environment(\.portfolios) private var portfolios
     @State private var plan: CollectrPlan?
     @State private var choosing = false
@@ -45,7 +45,7 @@ struct CollectrView: View {
     @ViewBuilder private var start: some View {
         VStack(alignment: .leading, spacing: 10) {
             Lettering("Bring your cards over", .title)
-            Text("Export your collection in Collectr as a CSV file. Then choose that file here, or share it from Collectr straight to Pocket Archive.").foregroundStyle(.quiet)
+            Text("Collectr writes your collection into one file. Put that file into the Pocket Archive folder on your iPhone, and it shows up here.").foregroundStyle(.quiet)
         }
         if app.catalog == nil {
             VStack(alignment: .leading, spacing: 12) {
@@ -53,9 +53,9 @@ struct CollectrView: View {
                 NavigationLink(value: Route.dataStatus) { Text("Install catalog pack") }.buttonStyle(.pill)
             }
         } else {
-            Button("Choose the file") { choosing = true }.buttonStyle(.pill).accessibilityIdentifier("collectr-choose")
+            FilesHere(kind: "csv", gap: 28) { read($0) }
+            FolderWay(steps: ["In Collectr, export your collection as a CSV file.", "Choose Save to Files, then On My iPhone and Pocket Archive.", "Come back to this page and tap the file."], file: "the file") { choosing = true }
             if let problem { Text(problem).font(.callout.weight(.medium)).accessibilityIdentifier("collectr-problem") }
-            FilesHere(kind: "csv") { read($0) }
         }
         Note("You see everything before it is added. What you have here stays as it is, and the file stays on this iPhone.")
     }

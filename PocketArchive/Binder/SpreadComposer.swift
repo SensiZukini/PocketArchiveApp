@@ -117,10 +117,10 @@ struct SpreadComposer: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
-    @Query(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
-    @Query(sort: \UserList.createdAt) private var lists: [UserList]
+    @Kept(sort: \Holding.createdAt, order: .reverse) private var holdings: [Holding]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
+    @Kept(sort: \UserList.createdAt) private var lists: [UserList]
     @AppStorage("spreadOnlyMine") private var onlyMine = false
     @Environment(\.pocketStatus) private var status
     @State private var panel = Panel.cards

@@ -23,6 +23,7 @@ struct Backdrop: View {
     @State private var shown: Shown?
     private let overscroll: CGFloat = 500   // pulled down past the top, the page keeps its color
     private struct Wanted: Hashable { let url: URL?; let tone: LightTone; let height: CGFloat }
+    private struct Attempt: Hashable { let wanted: Wanted; let round: Int }
     private struct Shown { let of: Wanted; let image: UIImage }
 
     var body: some View {
@@ -36,7 +37,8 @@ struct Backdrop: View {
                                      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
         .padding(.top, -overscroll)
         .allowsHitTesting(false).accessibilityHidden(true)
-        .task(id: wanted) {
+        .task(id: Attempt(wanted: wanted, round: PictureSupply.shared.round)) {
+            if let shown, shown.of == wanted { return }
             guard let url = light.url else { withAnimation { shown = nil }; return }
             let image = await ImageLoader.shared.light(at: url, tone: tone, height: total)
             guard !Task.isCancelled else { return }
@@ -272,56 +274,136 @@ struct StatusLabel: View {
 
 // MARK: Card tiles and grids
 
-/// The card, then its name and number. It looks the same whether you own it or not; the ones you have carry a seal.
+/// The mark of a version you don't have: an open circle that shows on light and on dark pictures. It is solid, because it lies half on
+/// the picture and half on the page.
+struct MissingSeal: View {
+    var size: CGFloat = 22
+    var unclear = false
+    @Environment(\.theme) private var theme
+    var body: some View {
+        Circle().fill(Color(hex: "3B3A42"))
+            .overlay(Circle().strokeBorder(.white.opacity(0.88), lineWidth: max(1, size * 0.075)))
+            .overlay { if unclear { Text("?").font(.system(size: size * 0.62, weight: .heavy, design: .rounded)).foregroundStyle(.white) } }
+            .frame(width: size, height: size)
+            .overlay(Circle().strokeBorder(theme.paper, lineWidth: max(1, size * 0.09)).padding(-max(1, size * 0.09)))
+            .accessibilityLabel(unclear ? "Version not chosen" : "Not in collection")
+    }
+}
+
+/// One mark for every version of a card that counts, in the order of its version picker. They stand at the lower right of its picture,
+/// and however many there are, none is left out.
+struct VersionSeals: View {
+    let marks: [VersionMark]
+    @Environment(\.theme) private var theme
+    var body: some View {
+        GeometryReader { g in
+            let plan = BubblePlan(count: marks.count, width: g.size.width)
+            VStack(alignment: .trailing, spacing: plan.gap) {
+                ForEach(0..<plan.rows, id: \.self) { r in
+                    HStack(spacing: plan.gap) { ForEach(plan.row(r, of: marks.count), id: \.self) { seal(marks[$0], plan) } }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        }
+        .accessibilityHidden(true)   // the tile says it in words
+    }
+    @ViewBuilder private func seal(_ m: VersionMark, _ plan: BubblePlan) -> some View {
+        if m == .owned {
+            Image(systemName: "checkmark").font(.system(size: plan.size * 0.5, weight: .black)).foregroundStyle(Color(hex: "2A1C00"))
+                .frame(width: plan.size, height: plan.size).background(theme.gold, in: Circle())
+                .overlay(Circle().strokeBorder(theme.paper, lineWidth: plan.rim).padding(-plan.rim))
+        } else { MissingSeal(size: plan.size, unclear: m == .unclear) }
+    }
+}
+
+/// The card, then its name and number. It looks the same whether you own it or not; its marks say which versions you have.
 struct CardTile: View {
-    let card: Card
-    var owned = 0
+    let entry: CardEntry
+    /// What you have of it. Without it, the tile says nothing about your collection.
+    var standing: CardStanding? = nil
+    /// How many copies of the card there are in what the page shows.
+    var copies = 0
     var showsName = true
     var maxPixel: CGFloat = 420
     var lines = CaptionLines()
     @Environment(\.theme) private var theme
 
-    /// What stands under the picture. A name that is too long for one line takes another.
-    static func caption(_ card: Card, named: Bool, _ lines: CaptionLines) -> WallPlan.Caption {
-        guard named else { return .init(height: 5 + lines.number) }
-        return lines.caption(7 + lines.name + (card.subtitle == nil ? 0 : 1 + lines.second) + 1 + lines.number, name: card.title)
+    /// What stands under the picture. A name that is too long for one line takes another, and so does a version's.
+    static func caption(_ entry: CardEntry, named: Bool, _ lines: CaptionLines) -> WallPlan.Caption {
+        let card = entry.card, foot = 1 + lines.number + (entry.pictured == nil ? 0 : 1 + lines.second)
+        var all = named ? lines.caption(7 + lines.name + (card.subtitle == nil ? 0 : 1 + lines.second) + foot, name: card.title) : .init(height: 4 + foot)
+        if let label = entry.label { lines.add(label, to: &all) }
+        return all
     }
 
     var body: some View {
+        let card = entry.card
         VStack(alignment: .leading, spacing: showsName ? 7 : 5) {
-            CardPicture(card: card, maxPixel: maxPixel)
+            CardPicture(card: card, imageID: entry.version?.imageID, maxPixel: maxPixel)
                 .shadow(color: theme.shadow, radius: 5, y: 3)
-                .overlay(alignment: .bottomTrailing) { if owned > 0 { OwnedSeal(count: owned).offset(x: 5, y: 5) } }
+                .overlay { seals.offset(x: 5, y: 5) }
             VStack(alignment: .leading, spacing: 1) {
                 if showsName {
                     Lettering(card.title, .card).fits(CaptionLines.most, downTo: 0.8).frame(minHeight: lines.name, alignment: .top)
                     if let second = card.subtitle { Text(second).font(.caption2).foregroundStyle(.quiet).lineLimit(1).frame(height: lines.second) }
                 }
+                if let label = entry.label {
+                    Text(label).font(.system(size: lines.secondSize, weight: .semibold)).foregroundStyle(entry.version == nil ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
+                        .fits(CaptionLines.most, downTo: 0.85).frame(minHeight: lines.second, alignment: .top)
+                }
                 HStack(spacing: 4) {
                     if let r = card.rarity { RarityMark(rarity: r) }
                     Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.quiet).lineLimit(1)
                     Spacer(minLength: 0)
+                    if let more { Text("×\(more)").font(.caption2.weight(.bold).monospacedDigit()).lineLimit(1).fixedSize() }
                     if card.language == .ja && showsName { LanguageBadge(language: .ja) }
                 }
                 .frame(height: lines.number)
+                if let p = entry.pictured { Text("Picture: \(p)").font(.caption2).foregroundStyle(.quiet).fits(downTo: 0.8).frame(height: lines.second) }
             }
         }
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel([card.title, card.subtitle, card.number, card.rarity, card.language.label, owned > 0 ? "In collection" : nil].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityIdentifier("card-\(card.id)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(words)
+        .accessibilityIdentifier("card-\(entry.id)")
+    }
+
+    /// How many copies there are, if the marks don't say so already: one of each of two versions are no doubles.
+    private var more: Int? { entry.version == nil && copies > max(1, standing?.have ?? 1) ? copies : nil }
+
+    /// Copies of the version this tile stands for.
+    private var own: Int { entry.version.flatMap { v in standing.flatMap { s in s.versions.firstIndex { $0.id == v.id }.map { s.copies[$0] } } } ?? 0 }
+
+    @ViewBuilder private var seals: some View {
+        if let standing {
+            if entry.version == nil { if !standing.marks.isEmpty { VersionSeals(marks: standing.marks) } }
+            else if own > 1 { OwnedSeal(count: own).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
+            else { VersionSeals(marks: [own > 0 ? .owned : .missing]) }
+        }
+    }
+
+    private var words: String {
+        let c = entry.card
+        var all = [c.title, c.subtitle, c.number, c.rarity, c.language.label]
+        if let v = entry.version {
+            all += [v.name, standing == nil ? nil : own > 1 ? "In collection, \(own) copies" : own == 1 ? "In collection" : "Not in collection", entry.pictured.map { "Picture: \($0)" }]
+        } else {
+            all += [standing?.words, more.map { plural($0, "copy", "copies") }]
+        }
+        return all.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
-/// A tile that opens the card; on iOS 18 and later the page grows out of it.
+/// A tile that opens the card, or the version it stands for; on iOS 18 and later the page grows out of it.
 struct CardButton: View {
-    let card: Card
-    var owned = 0
+    let entry: CardEntry
+    var standing: CardStanding? = nil
+    var copies = 0
     var showsName = true
     var maxPixel: CGFloat = 420
     var body: some View {
-        NavigationLink(value: Route.card(card.id)) {
-            CardTile(card: card, owned: owned, showsName: showsName, maxPixel: maxPixel).modifier(CardZoomSource(id: card.id))
+        NavigationLink(value: entry.version.map { Route.version($0.cardID, $0.variantID) } ?? .card(entry.card.id)) {
+            CardTile(entry: entry, standing: standing, copies: copies, showsName: showsName, maxPixel: maxPixel).modifier(CardZoomSource(id: entry.id))
         }
         .buttonStyle(.pressable)
     }
@@ -355,34 +437,42 @@ struct PickMark: View {
 
 /// Every grid of catalog cards. Knows what you own.
 struct CardGrid: View {
-    let cards: [Card]
+    let entries: [CardEntry]
     /// While cards are chosen instead of opened: whether one is, and what a tap on it does.
     var picks: (on: (Card) -> Bool, tap: (Card) -> Void)?
+    /// Copies by card in what the page shows, if that isn't the whole collection. Which versions you have is always said of all of it.
+    var copies: [String: Int]?
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.ownedCopies) private var owned
+    @Environment(\.collected) private var collected
     private var lines = CaptionLines()
     @State private var plan = LastAnswer<Question, WallPlan>()
 
-    private struct Question: Equatable { let cards: [Card], columns: Int, density: Density, sizes: [CGFloat] }
+    private struct Question: Equatable { let entries: [CardEntry], columns: Int, density: Density, sizes: [CGFloat] }
 
-    init(cards: [Card], picks: (on: (Card) -> Bool, tap: (Card) -> Void)? = nil) { self.cards = cards; self.picks = picks }
+    init(entries: [CardEntry]) { self.entries = entries }
+    init(cards: [Card], picks: (on: (Card) -> Bool, tap: (Card) -> Void)? = nil, copies: [String: Int]? = nil) {
+        entries = cards.map { CardEntry(card: $0) }; self.picks = picks; self.copies = copies
+    }
 
     var body: some View {
         let density = theme.density, columns = typeSize.isAccessibilitySize ? max(1, density.columns - 1) : density.columns
-        let asked = Question(cards: cards, columns: columns, density: density, sizes: lines.sizes)
-        Wall(items: cards, plan: plan.to(asked) {
-            .grid(cards.map { CardTile.caption($0, named: density.showsNames, lines) }, columns: columns, shape: 63.0 / 88, gap: density.spacing, between: density.spacing + 6)
-        }) { c in
+        let mine = collected, count = copies ?? mine.owned.copies, pixels: CGFloat = density == .large ? 620 : 420
+        let asked = Question(entries: entries, columns: columns, density: density, sizes: lines.sizes)
+        Wall(items: entries, plan: plan.to(asked) {
+            mine.catalog?.learnVersions(of: entries.map(\.card.id))   // all at once, before each tile asks for its own
+            return .grid(entries.map { CardTile.caption($0, named: density.showsNames, lines) }, columns: columns, shape: 63.0 / 88, gap: density.spacing, between: density.spacing + 6)
+        }) { e in
+            let standing = mine.standing(e.card.id), n = count[e.card.id] ?? 0
             if let picks {
-                let on = picks.on(c)
-                Button { picks.tap(c) } label: {
-                    CardTile(card: c, owned: owned[c.id] ?? 0, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
+                let on = picks.on(e.card)
+                Button { picks.tap(e.card) } label: {
+                    CardTile(entry: e, standing: standing, copies: n, showsName: density.showsNames, maxPixel: pixels)
                         .opacity(on ? 1 : 0.62).overlay(alignment: .topLeading) { PickMark(on: on).padding(6) }
                 }
-                .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("card-\(c.id)")
+                .buttonStyle(.pressable).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("card-\(e.id)")
             } else {
-                CardButton(card: c, owned: owned[c.id] ?? 0, showsName: density.showsNames, maxPixel: density == .large ? 620 : 420)
+                CardButton(entry: e, standing: standing, copies: n, showsName: density.showsNames, maxPixel: pixels)
             }
         }
         .animation(.snappy, value: density)
@@ -636,6 +726,30 @@ struct Note: View {
     var body: some View { Text(text).font(.footnote).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
 }
 
+/// Which card it is, on one line: its set's code, or name, and its number. The number is never cut off.
+struct SetAndNumber: View {
+    let card: Card
+    /// Its name isn't told yet, and this must not tell it either.
+    var secret = false
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let mark = secret ? model.catalog?.secretMark(card) : model.catalog?.setMark(card.setID)
+        HStack(spacing: 0) {
+            if let mark { Text(mark).lineLimit(1) }
+            if let n = card.number { Text(mark == nil ? n : " · \(n)").monospacedDigit().lineLimit(1).fixedSize() }
+        }
+    }
+}
+
+/// What the app is and whom it doesn't belong to. The owner's exact words: at the foot of the five main pages, in Settings and in About.
+struct FanNotice: View {
+    static let text = "Pocket Archive is an unofficial, fan-made collection tracker and is not produced, endorsed, supported, or affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company International. All card names, characters, and imagery are trademarks and copyrights of their respective owners."
+    var body: some View {
+        Text(Self.text).font(.caption).foregroundStyle(.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity).padding(.horizontal, 8).padding(.top, 4).accessibilityIdentifier("fan-notice")
+    }
+}
+
 /// Long text shows its first lines and opens on tap.
 struct ExpandableText: View {
     let text: String
@@ -664,7 +778,10 @@ struct ProgressTrack: View {
         GeometryReader { g in
             Capsule().fill(theme.well)
                 .overlay(alignment: .leading) {
-                    if value > 0 { Capsule().fill(theme.gold).frame(width: max(height, g.size.width * min(1, value))) }
+                    if value > 0 {
+                        // While something is missing, there is a gap to be seen, however small it is.
+                        Capsule().fill(theme.gold).frame(width: max(height, value < 1 ? min(g.size.width * value, g.size.width - max(3, height * 0.6)) : g.size.width))
+                    }
                 }
         }
         .frame(height: height)
@@ -698,10 +815,14 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle().stroke(theme.well, lineWidth: line)
-            Circle().trim(from: 0, to: min(1, max(value > 0 ? 0.02 : 0, value))).stroke(theme.gold, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
+            Circle().trim(from: 0, to: Self.arc(value, size: size, line: line)).stroke(theme.gold, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
         }
         .padding(line / 2).frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+    /// How much of the ring is gold. Its round ends would close the last bit of it: as long as something is missing, a gap stays open.
+    static func arc(_ value: Double, size: CGFloat, line: CGFloat) -> Double {
+        value >= 1 ? 1 : value <= 0 ? 0 : min(max(0.02, value), 1 - line * 1.8 / (.pi * (size - line)))
     }
 }
 
@@ -869,42 +990,63 @@ struct GridMenu: View {
     }
 }
 
-/// Have / need, for any page that lists cards.
-enum OwnershipFilter: String, CaseIterable, Identifiable {
-    case all, have, need, dupes
-    var id: String { rawValue }
-    var title: String { switch self { case .all: "All"; case .have: "Have"; case .need: "Need"; case .dupes: "Doubles" } }
-    func matches(_ copies: Int) -> Bool {
-        switch self { case .all: true; case .have: copies > 0; case .need: copies == 0; case .dupes: copies > 1 }
-    }
-}
-
 /// The body of a page that is a set of cards: filter, language, grid, and a way out when the filter leaves nothing.
 struct FilteredCards: View {
     let cards: [Card]
     var scoped = true
-    var filters: [OwnershipFilter] = [.all, .have, .need]
     @State private var filter = OwnershipFilter.all
-    @Environment(\.ownedCopies) private var owned
+    @State private var last = LastAnswer<Question, (entries: [CardEntry], tally: Tally)>()
+    @Environment(\.collected) private var collected
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private struct Question: Equatable { let cards: [Card], collected: Collected, filter: OwnershipFilter }
+
     var body: some View {
-        let shown = filter == .all ? cards : cards.filter { filter.matches(owned[$0.id] ?? 0) }
+        let (shown, tally) = last.to(Question(cards: cards, collected: collected, filter: filter)) { collected.look(at: cards, for: filter) }
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 8) {
-                SegmentBar(selection: $filter, segments: filters.map { Segment(value: $0, title: $0.title) })
-                if scoped { ScopePicker() }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    SegmentBar(selection: $filter, segments: OwnershipFilter.allCases.map { Segment(value: $0, title: $0.title) })
+                    if scoped { ScopePicker() }
+                }
+                if !cards.isEmpty { line(shown, tally) }
+            }
+            if tally.loose > 0 {
+                NavigationLink(value: Screen.quality) {
+                    RowLabel(title: "\(plural(tally.loose, "copy", "copies")) here without a version", detail: "They count once you choose which version you own.", symbol: "questionmark").surface(padding: 0)
+                }
+                .buttonStyle(.pressable).accessibilityIdentifier("loose-copies")
             }
             if cards.isEmpty {
                 EmptyStateView(symbol: "rectangle.portrait.fill", title: "No cards here", message: "The catalog has none in the chosen language.")
+            } else if tally.total == 0 {
+                EmptyStateView(symbol: "line.3.horizontal.decrease", title: "Nothing here counts", message: "You left out every kind of version these cards come in. “What counts” brings them back.")
             } else if shown.isEmpty {
                 switch filter {
-                case .need: EmptyStateView(symbol: "checkmark", title: "You have them all", message: "Every card on this page is in your collection.", action: "Show all cards") { filter = .all }
-                case .dupes: EmptyStateView(symbol: "square.on.square.fill", title: "No doubles", message: "Cards you own more than one copy of show up here.", action: "Show all cards") { filter = .all }
+                case .need: EmptyStateView(symbol: "checkmark", title: "You have them all", message: "Every version of every card on this page is in your collection.", action: "Show all cards") { filter = .all }
+                case .dupes: EmptyStateView(symbol: "square.on.square.fill", title: "No doubles", message: "Versions you own more than one copy of show up here.", action: "Show all cards") { filter = .all }
                 default: EmptyStateView(symbol: "square.stack.fill", title: "None of these yet", message: "Open a card and add the version you own. It shows up here.", action: "Show all cards") { filter = .all }
                 }
             } else {
-                CardGrid(cards: shown)
+                CardGrid(entries: shown)
             }
         }
+    }
+
+    /// What is shown, what isn't counted, and the way to change that.
+    private func line(_ shown: [CardEntry], _ tally: Tally) -> some View {
+        // Large letters need the whole width.
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return row {
+            Text([Collected.summary(filter, shown, tally), tally.leftOut > 0 ? "\(plural(tally.leftOut, "version")) left out" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.footnote.monospacedDigit()).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cards-summary")
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            NavigationLink(value: Screen.counting) {
+                Label("What counts", systemImage: "line.3.horizontal.decrease").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).fixedSize()
+                    .frame(minHeight: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable).accessibilityIdentifier("what-counts")
+        }
+        .padding(.horizontal, 2)
     }
 }
 
@@ -983,10 +1125,16 @@ struct MadeBar: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: made.id) {
                 AccessibilityNotification.Announcement(made.text).post()
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: stay(made))
                 if !Task.isCancelled && !UIAccessibility.isVoiceOverRunning && app.made?.id == made.id { app.made = nil }
             }
         }
+    }
+    private func stay(_ m: Made) -> Duration {
+        #if DEBUG
+        if m.leads && app.launch.patient { return .seconds(60) }
+        #endif
+        return .seconds(8)
     }
     private func open(_ m: Made) {
         app.made = nil

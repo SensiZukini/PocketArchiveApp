@@ -8,7 +8,8 @@ final class AuditTests: DemoCase {
         ("Home", []), ("Eras", ["-openRoute", "page:eras"]), ("Set", ["-openSet", "english/scarlet-violet-151"]), ("Card", ["-openCard", "english/scarlet-violet-151/199"]),
         ("Old card", ["-openCard", "english/base-set/4"]), ("Search", ["-openRoute", "search"]), ("Scenes and colors", ["-openRoute", "page:artwork"]), ("Blind gallery", ["-openRoute", "blind:"]),
         ("Pokédex", ["-openRoute", "species:25"]), ("Artists", ["-openRoute", "page:artists"]), ("Collection", ["-openRoute", "collection"]), ("Lists", ["-openRoute", "lists"]),
-        ("Wishlist", ["-openRoute", "wishlist"]), ("Portfolios", ["-openRoute", "binders"]), ("Connecting cards", ["-openRoute", "page:connecting"]), ("Panorama", ["-openRoute", "connecting:D1"]), ("Museum", ["-openRoute", "page:museum"]), ("Data status", ["-openRoute", "dataStatus"]), ("Import", ["-demoImport", DemoCase.export])]
+        ("Wishlist", ["-openRoute", "wishlist"]), ("Portfolios", ["-openRoute", "binders"]), ("Connecting cards", ["-openRoute", "page:connecting"]), ("Panorama", ["-openRoute", "connecting:D1"]), ("Museum", ["-openRoute", "page:museum"]), ("Data status", ["-openRoute", "dataStatus"]), ("Card pictures", ["-openRoute", "settings:pictures"]), ("Privacy and data", ["-openRoute", "settings:privacy"]), ("Licenses", ["-openRoute", "settings:licenses"]),
+        ("May it load", ["-demoAsk"]), ("Import", ["-demoImport", DemoCase.export])]
 
     func testUsualText() { audit([]) }
     func testVeryLargeText() { audit(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]) }
@@ -17,6 +18,7 @@ final class AuditTests: DemoCase {
         for p in Self.places {
             let app = launch(size + p.way)
             Thread.sleep(forTimeInterval: 1.5)
+            if let route = p.way.last, route.hasPrefix("settings:") { XCTAssertTrue(app.navigationBars[p.name].waitForExistence(timeout: patience), "\(p.name) is what is looked at") }
             look(app, [.textClipped, .hitRegion, .sufficientElementDescription], size, "\(p.name), top")
             if size.isEmpty { look(app, .contrast, size, "\(p.name), contrast") }
             app.swipeUp(velocity: 900); settle()

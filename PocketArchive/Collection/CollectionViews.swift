@@ -35,7 +35,7 @@ struct CollectionHome: View {
     @Environment(\.portfolios) private var portfolios
     @Environment(\.modelContext) private var context
     @Environment(\.collection) private var records
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @AppStorage(PortfolioChoice.key) private var addTo = ""
     @AppStorage("collectionSort") private var sortRaw = Sorting.recent.rawValue
     @AppStorage("collectionAsList") private var asList = false
@@ -70,9 +70,9 @@ struct CollectionHome: View {
     }
 
     var body: some View {
-        let shown = portfolios[model.portfolio], left = model.gone, outside = picking?.goal?.id
+        let shown = portfolios[model.portfolio], outside = picking?.goal?.id
         let holdings = records.all.filter { h in
-            (shown == nil || h.portfolioID == shown?.id) && (left.isEmpty || !left.contains(h.persistentModelID)) && (outside == nil || h.portfolioID != outside)
+            (shown == nil || h.portfolioID == shown?.id) && (outside == nil || h.portfolioID != outside)
         }
         let key = Shelf(records: holdings.map(ObjectIdentifier.init), changed: holdings.first?.updatedAt, order: sortRaw, catalog: model.catalog.map(ObjectIdentifier.init),
                         prices: sortRaw == Sorting.value.rawValue ? model.appraisal : nil)
@@ -176,7 +176,7 @@ struct CollectionHome: View {
         }
     }
     private func binderChoices(_ copies: [Holding], _ shown: PortfolioName?) -> some View {
-        IntoBinderChoices(binders: binders.filter { !model.gone.contains($0.persistentModelID) },
+        IntoBinderChoices(binders: binders,
                           new: { model.makeBinder(of: copies, named: shown?.name ?? "My cards", among: binders.map(\.name), in: context); picking = nil },
                           into: { model.put(copies, into: $0); picking = nil })
     }
@@ -309,8 +309,7 @@ struct CollectionHome: View {
                     }
                 }
             } else {
-                CardGrid(cards: owned.map(\.card), picks: picking.map { p in ({ c in ids[c.id]?.isSubset(of: p.on) ?? false }, { c in toggle(ids[c.id] ?? []) }) })
-                    .environment(\.owned, counts)   // how many copies are in what the page shows
+                CardGrid(cards: owned.map(\.card), picks: picking.map { p in ({ c in ids[c.id]?.isSubset(of: p.on) ?? false }, { c in toggle(ids[c.id] ?? []) }) }, copies: counts.copies)
             }
         }
     }
@@ -651,14 +650,20 @@ struct HoldingEditor: View {
 // MARK: Tools
 
 struct QualityCenterView: View {
-    @Query private var holdings: [Holding]
+    @Kept private var holdings: [Holding]
     @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    /// Entries in the store that name no card.
+    @State private var empty = 0
+    /// Copies in the store that no page shows.
+    @State private var unread = 0
+    @State private var clearing = false
     var body: some View {
         let needs = holdings.filter { $0.variantID == nil }
         let known = model.catalog.map { c in Set(c.cards(ids: Array(Set(holdings.map(\.cardID)))).map(\.id)) }
         let unknown = known.map { k in holdings.filter { !k.contains($0.cardID) } } ?? []
         PageColumn {
-            if needs.isEmpty && unknown.isEmpty {
+            if needs.isEmpty && unknown.isEmpty && empty == 0 && unread == 0 {
                 EmptyStateView(symbol: "checkmark.seal.fill", title: "All in order", message: "Every copy has a version, and every card is in the installed catalog.")
             }
             if !needs.isEmpty {
@@ -675,8 +680,26 @@ struct QualityCenterView: View {
                     }
                 }
             }
+            if empty > 0 {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: "Empty entries", subtitle: "\(plural(empty, "entry", "entries")) without any card. They count toward nothing.")
+                    Button("Remove them…", role: .destructive) { clearing = true }.buttonStyle(.softPill).accessibilityIdentifier("remove-empty")
+                }
+            }
+            if unread > 0 { Note("\(plural(unread, "copy is", "copies are")) saved but can't be shown right now. Close the app completely and open it again.").accessibilityIdentifier("unread-copies") }
         }
         .navigationTitle("Quality Center").navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Remove \(plural(empty, "empty entry", "empty entries"))?", isPresented: $clearing, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { model.removeEmptyEntries(in: context); empty = 0 }
+        } message: { Text("Your cards stay as they are. A backup is saved first.") }
+        .task(id: [holdings.count, model.gone.count]) { count() }
+    }
+
+    private func count() {
+        let gone = model.gone
+        func saved(_ d: FetchDescriptor<Holding>) -> Int { ((try? context.fetchIdentifiers(d)) ?? []).filter { !gone.contains($0) }.count }
+        empty = saved(FetchDescriptor(predicate: #Predicate<Holding> { $0.cardID == "" }))
+        unread = max(0, saved(FetchDescriptor()) - empty - holdings.count)
     }
 }
 
@@ -684,7 +707,7 @@ struct QualityCenterView: View {
 struct ValueChartView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.portfolios) private var portfolios
-    @Query(sort: \Holding.purchaseDate) private var all: [Holding]
+    @Kept(sort: \Holding.purchaseDate) private var all: [Holding]
     var body: some View {
         let shown = portfolios[model.portfolio]
         let holdings = shown == nil ? all : all.filter { $0.portfolioID == shown?.id }
@@ -745,7 +768,8 @@ private struct SpendingPanel: View {
                 }
                 .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)) } }
                 .frame(height: 180)
-                .accessibilityLabel("Cumulative recorded cost in \(currency)")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Paid in total, over time").accessibilityValue(SeriesWords.text(points.map { ($0.date, $0.total) }, currency: currency))
             }
         }
         .surface()
@@ -753,7 +777,7 @@ private struct SpendingPanel: View {
 }
 
 struct ActivityLogView: View {
-    @Query(sort: \ActivityEvent.date, order: .reverse) private var events: [ActivityEvent]
+    @Kept(sort: \ActivityEvent.date, order: .reverse) private var events: [ActivityEvent]
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
 
@@ -814,7 +838,7 @@ struct ActivityLogView: View {
 
 /// Copies worth replacing with a better one.
 struct UpgradesView: View {
-    @Query private var holdings: [Holding]
+    @Kept private var holdings: [Holding]
     var body: some View {
         let upgrades = holdings.filter { $0.condition.rank >= CardCondition.mp.rank }
         PageColumn {

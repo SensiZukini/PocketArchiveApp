@@ -36,6 +36,23 @@ final class ScanBasketTests: XCTestCase {
         XCTAssertNil(take(b, reading("english/base-set/not-a-card")), "a card this catalog doesn't have can't be recorded")
     }
 
+    /// A second copy shares the line of the first only when the same would be recorded for both.
+    func testCopiesThatDifferGetTheirOwnLines() throws {
+        let b = ScanBasket(folder: nil), r = reading("english/base-set/4"), id = "english/base-set/4"
+        take(b, r); take(b, r, another: true); XCTAssertEqual(b.items.map(\.quantity), [2])
+        b.setCondition(.damaged)
+        take(b, r, another: true)
+        XCTAssertEqual(b.items.map(\.condition), [.lp, .damaged], "one is damaged, the next isn't"); XCTAssertEqual(b.items.map(\.quantity), [1, 2])
+        take(b, reading(id, language: "it"), another: true)
+        XCTAssertEqual(b.items.map(\.otherLanguage), ["it", nil, nil]); XCTAssertEqual(b.count, 4)
+        take(b, r, check: true, another: true)
+        XCTAssertEqual(b.items.map(\.check), [true, false, false, false], "a doubtful one is looked at by itself"); XCTAssertEqual(b.unchecked.count, 1)
+        take(b, r, another: true)
+        XCTAssertEqual(b.items.count, 4, "one like that is there already"); XCTAssertEqual(b.items[0].quantity, 2); XCTAssertEqual(b.count, 6)
+        guard case .again = try XCTUnwrap(take(b, r)) else { return XCTFail("seen again is no other copy") }
+        XCTAssertEqual(b.count, 6)
+    }
+
     func testVersionFollowsTheFirstEditionStamp() throws {
         let b = ScanBasket(folder: nil)
         take(b, reading("english/base-set/4"))
@@ -112,6 +129,21 @@ final class ScanBasketTests: XCTestCase {
         later.removeAll()
         XCTAssertTrue(ScanBasket(folder: folder).items.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "no photo stays behind")
+    }
+
+    /// Whenever the app is closed: a photo on disk can be looked at later.
+    func testAPhotoIsWholeAsSoonAsItIsThere() async throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 500, height: 700)).image { c in
+            for y in 0..<70 { UIColor(red: CGFloat(y) / 70, green: CGFloat(y % 7) / 7, blue: 0.5, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: y * 10, width: 500, height: 10)) }
+        }
+        let b = ScanBasket(folder: folder), end = Date().addingTimeInterval(30)
+        for _ in 0..<20 {
+            take(b, reading("english/base-set/4"), check: true, another: true, photo: photo)
+            let file = folder.appendingPathComponent("\(b.items[0].id.uuidString).jpg").path
+            while !FileManager.default.fileExists(atPath: file), Date() < end { await Task.yield() }
+            XCTAssertNotNil(UIImage(contentsOfFile: file)?.cgImage)
+        }
+        XCTAssertEqual(b.items.count, 20)
     }
 
     // MARK: For the collection and for binders

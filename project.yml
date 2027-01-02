@@ -13,6 +13,10 @@ settings:
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
+    # Which servers the app may ask at all (App/Online.swift). "NO" makes a build without prices or without loading pictures and
+    # logos. build-ipa.yml sets both from what was decided for that kind of build (compliance/rights.json).
+    ENABLE_PRICES: "YES"
+    ENABLE_CARD_IMAGES: "YES"
 targets:
   PocketArchive:
     type: application

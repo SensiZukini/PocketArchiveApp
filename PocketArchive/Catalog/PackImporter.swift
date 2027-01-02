@@ -7,6 +7,10 @@ import CryptoKit
 /// A pack can come as one file or as numbered parts. Parts go in one at a time and in any order; staging keeps what is
 /// in, and the installed catalog stays in use until nothing is missing. Files the installed catalog already has, byte for
 /// byte, are taken from it, so a part that holds only those isn't needed.
+///
+/// Card pictures can also be loaded one by one while browsing (`OnlinePictures`). So a pack whose missing parts hold nothing else may be
+/// used without them, and the pictures of an installed pack can be taken off the phone. Either way its note says which parts would bring
+/// them, and those can be added at any time.
 enum CatalogLocation {
     static var base: URL {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Catalog", isDirectory: true)
@@ -40,9 +44,12 @@ struct StagedPack: Codable, Equatable {
     var part: Int?
     var parts: Int?
     var done: [Int]?
-    var needed: [Int]?
+    var needed: [Int]?           // parts with a file that isn't here; in an installed pack those are pictures
+    var essential: [Int]?        // of those, the ones with more than card pictures in them; not known before the catalog is in
 
     var isInParts: Bool { parts != nil }
+    /// All it lacks is card pictures.
+    var isUsable: Bool { essential == [] }
 }
 
 enum PackError: Error, LocalizedError {
@@ -104,26 +111,31 @@ actor PackImporter {
         return pack
     }
 
-    private struct PackFile { let path: String; let sha: String; let bytes: Int; let part: Int }
+    private struct PackFile { let path: String; let sha: String; let bytes: Int; let part: Int; let isPicture: Bool }
     /// Everything a catalog says belongs to it: the card pictures and, from format 3 on, the artwork, logos and scanner.
     private static func files(_ store: CatalogStore, inParts: Bool) -> [PackFile] {
         ["images", "pack_files"].flatMap { table in
             (try? store.db.query("SELECT file, sha256, bytes, \(inParts ? "part" : "0") FROM \(table)") {
-                PackFile(path: $0.text(0), sha: $0.text(1), bytes: $0.int(2) ?? -1, part: $0.int(3) ?? 0)
+                PackFile(path: $0.text(0), sha: $0.text(1), bytes: $0.int(2) ?? -1, part: $0.int(3) ?? 0, isPicture: table == "images")
             }) ?? []
         }
     }
 
-    /// The parts still needed. Until part 1 brings the catalog that's every other part; after that, the ones with a file
+    /// Format 2 didn't list its artwork and logos. A pack like that can only be put together from its parts, not from what is installed.
+    private static func listsEverything(_ folder: URL) -> Bool { (try? CatalogStore(root: folder))?.hasTable("pack_files") == true }
+
+    /// Notes the parts still needed. Until part 1 brings the catalog that's every other part; after that, the ones with a file
     /// neither staging nor the installed catalog has. Files the installed catalog has are linked in, which takes no space.
-    private static func partsNeeded(_ s: StagedPack) throws -> [Int] {
-        let open = Set(1...(s.parts ?? 1)).subtracting(s.done ?? [])
-        guard !open.contains(1) else { return open.sorted() }
+    private static func complete(_ s: inout StagedPack) throws {
+        guard FileManager.default.fileExists(atPath: CatalogLocation.staging.appendingPathComponent("catalog.sqlite").path) else {
+            s.needed = Set(1...(s.parts ?? 1)).subtracting(s.done ?? []).sorted(); s.essential = nil
+            return
+        }
         let fm = FileManager.default, staging = CatalogLocation.staging, active = CatalogLocation.active
         var installed: [String: String] = [:]
         if let old = try? CatalogStore(root: active) { for f in files(old, inParts: false) { installed[f.path] = f.sha } }
-        var missing = Set<Int>(), folders = Set<String>()
-        for f in files(try CatalogStore(root: staging), inParts: true) where open.contains(f.part) {
+        var missing = Set<Int>(), essential = Set<Int>(), folders = Set<String>()
+        for f in files(try CatalogStore(root: staging), inParts: true) {
             guard isSafe(f.path) else { throw PackError.unsafePath(f.path) }
             let dest = staging.appendingPathComponent(f.path)
             if fm.fileExists(atPath: dest.path) { continue }
@@ -135,8 +147,42 @@ actor PackImporter {
                 if (try? fm.linkItem(at: have, to: dest)) != nil { continue }
             }
             missing.insert(f.part)
+            if !f.isPicture { essential.insert(f.part) }
         }
-        return missing.sorted()
+        s.needed = missing.sorted(); s.essential = essential.sorted()
+        s.done?.removeAll(where: missing.contains)
+    }
+
+    /// The catalog itself, before it is put to use.
+    private static func check(allowFixture: Bool) throws {
+        do {
+            let store = try CatalogStore(root: CatalogLocation.staging)
+            if store.isFixture && !allowFixture { throw PackError.fixturePack }
+            guard store.meta["schema_version"] == "1" else { throw PackError.catalogInvalid("schema version") }
+        } catch let e as PackError { throw e } catch { throw PackError.catalogInvalid(error.localizedDescription) }
+    }
+
+    /// Puts the unfinished pack to use without the parts it lacks, if all they hold is card pictures. Gives back its version.
+    static func finishWithoutPictures(allowFixture: Bool = false) throws -> String? {
+        guard var s = unfinished() else { return nil }
+        try complete(&s)
+        try JSONEncoder().encode(s).write(to: stateURL, options: .atomic)
+        guard s.isUsable else { return nil }
+        try check(allowFixture: allowFixture)
+        try activateStaging()
+        return s.version ?? ""
+    }
+
+    /// Takes the installed pack's card pictures off this iPhone, but for these. Its note then says which parts bring them back.
+    static func removePictures(except keep: Set<String>) throws {
+        let fm = FileManager.default, active = CatalogLocation.active, store = try CatalogStore(root: active)
+        let note = installed()
+        let going = files(store, inParts: note != nil).filter { f in f.isPicture && isSafe(f.path) && !keep.contains(String((f.path.split(separator: "/").last ?? "").prefix { $0 != "." })) }
+        if var note {   // first, so that it is true wherever this stops
+            note.needed = Set(going.map(\.part) + (note.needed ?? [])).sorted(); note.essential = []
+            try JSONEncoder().encode(note).write(to: installedURL, options: .atomic)
+        }
+        for f in going { try? fm.removeItem(at: active.appendingPathComponent(f.path)) }
     }
 
     private static func sha256(of url: URL) -> String? {
@@ -164,13 +210,20 @@ actor PackImporter {
 
         let fm = FileManager.default
         let staging = CatalogLocation.staging
-        if manifest.part != nil, Self.installed()?.catalogSHA == manifest.catalog_sha256 { throw PackError.alreadyInstalled(manifest.pack_version) }
+        let here = manifest.part == nil ? nil : Self.installed().flatMap { $0.catalogSHA == manifest.catalog_sha256 ? $0 : nil }
+        if let here, (here.needed ?? []).isEmpty { throw PackError.alreadyInstalled(manifest.pack_version) }
         var state: StagedPack
         if let s = Self.staged(), s.catalogSHA == manifest.catalog_sha256 { state = s }
         else {
             if let other = Self.unfinished() { throw PackError.otherPackUnfinished(other.version ?? "") }   // gigabytes of parts are never dropped unasked
             try? fm.removeItem(at: staging)
             state = StagedPack(catalogSHA: manifest.catalog_sha256)
+            if let here, Self.listsEverything(CatalogLocation.active) {   // installed without some of its pictures: this part goes on from there
+                if here.needed?.contains(manifest.part ?? 1) != true { return manifest }
+                try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+                try fm.linkItem(at: CatalogLocation.active.appendingPathComponent("catalog.sqlite"), to: staging.appendingPathComponent("catalog.sqlite"))
+                state.done = [1]; state.needed = here.needed; state.essential = here.essential
+            }
         }
         if let part = manifest.part {
             if (state.done ?? []).contains(part) || state.needed.map({ !$0.contains(part) }) == true {
@@ -225,19 +278,11 @@ actor PackImporter {
         if let part = manifest.part {
             state.done = Set((state.done ?? []) + [part]).sorted()
             state.part = nil; state.nextIndex = 0
-            let needed = try Self.partsNeeded(state)
-            state.needed = needed
+            try Self.complete(&state)
             try JSONEncoder().encode(state).write(to: Self.stateURL, options: .atomic)
-            if !needed.isEmpty { return manifest }
+            if state.needed != [] { return manifest }
         }
-
-        // Verify the catalog itself before activation.
-        do {
-            let store = try CatalogStore(root: staging)
-            if store.isFixture && !allowFixture { throw PackError.fixturePack }
-            guard store.meta["schema_version"] == "1" else { throw PackError.catalogInvalid("schema version") }
-        } catch let e as PackError { throw e } catch { throw PackError.catalogInvalid(error.localizedDescription) }
-
+        try Self.check(allowFixture: allowFixture)
         try Self.activateStaging()
         return manifest
     }

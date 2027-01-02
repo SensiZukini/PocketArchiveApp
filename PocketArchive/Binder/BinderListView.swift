@@ -17,7 +17,7 @@ struct BinderShelf: View {
     @Binding var creating: Bool
     @Binding var drafts: [SpreadDraft]
     @Environment(AppModel.self) private var model
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @Environment(\.pocketStatus) private var status
     @State private var deleting: Binder?
     @State private var renaming: Binder?
@@ -123,7 +123,7 @@ struct NewBinderSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.owned) private var owned
-    @Query(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
+    @Kept(filter: #Predicate<WishlistEntry> { $0.stateRaw == "wanted" }) private var wishes: [WishlistEntry]
     @State private var name = "My binder"
     @State private var template = BinderTemplate.blank
     @State private var mode = BinderMode.custom
@@ -133,7 +133,7 @@ struct NewBinderSheet: View {
     @State private var param = ""
     @State private var portfolio: UUID?
     @Environment(\.portfolios) private var portfolios
-    @Query private var holdings: [Holding]
+    @Kept private var holdings: [Holding]
 
     var body: some View {
         PaperNavigationStack {
@@ -222,7 +222,7 @@ struct NewBinderSheet: View {
         guard let c = model.catalog else { return 0 }
         if template == .portfolio && mode == .custom { return model.pockets(mine).count }
         let b = Binder(name: name.typed(or: "My binder"), mode: mode)
-        return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned).count
+        return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned, counting: model.counting).count
     }
 
     func create() {
@@ -233,7 +233,7 @@ struct NewBinderSheet: View {
             // A picture made of several cards lies on its page as it is meant to.
             let groups = template == .connecting ? c.connections(chosen: param, model.scope) : []
             if groups.count == 1, groups[0].group.laid { b.layout = groups[0].binderLayout(columns: columns, rows: rows) }
-            else { b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned), columns: columns, rows: rows) }
+            else { b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned, counting: model.counting), columns: columns, rows: rows) }
             let langs = model.scope.languages.map(\.rawValue)
             switch template {
             case .pokemonArtwork, .masterSet: if let d = Int(dex) { b.source = BinderSource(kind: .species, parameter: String(d), languages: langs) }
@@ -364,7 +364,7 @@ struct AddToBinderSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Query(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
+    @Kept(sort: \Binder.updatedAt, order: .reverse) private var binders: [Binder]
     @State private var naming = false
     @State private var name = ""
     @State private var done: Done?

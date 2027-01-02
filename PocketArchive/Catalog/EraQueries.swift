@@ -61,7 +61,7 @@ extension CatalogStore {
     }
 
     /// The official logo that stands for an era, or the two of its twin opening sets: chosen in EraBook, or, for an era
-    /// this build doesn't know yet, the logo of its first expansion. Always pictures from the installed pack.
+    /// this build doesn't know yet, the logo of its first expansion.
     func eraLogoURLs(_ id: String) -> [URL] {
         let chosen = (EraBook.logoSets[id] ?? []).compactMap { setLogoURL($0) }
         if !chosen.isEmpty { return chosen }
@@ -80,11 +80,5 @@ extension CatalogStore {
             return []
         }
         return found.first
-    }
-
-    /// The sets the source publishes a logo for.
-    func setsWithLogo() -> Set<String> {
-        guard !isFixture else { return [] }
-        return once("sets with a logo") { Set((try? db.query("SELECT set_id FROM set_info WHERE logo_file IS NOT NULL") { $0.text(0) }) ?? []) }
     }
 }

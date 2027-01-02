@@ -137,3 +137,32 @@ of a first start is slow on a Mac that has just begun. It now waits up to thirty
 pages it looks at, so those are only partly covered by it.
 
 Not checked: real card pictures inside the app. The halves of Suicune & Entei and of Palkia & Dialga were put together outside it.
+
+## 2026-12-31 checkpoint 9
+
+Pull request 1 was merged, and `main` publishes builds again. The owner chose three changes.
+
+Done:
+- Card pictures the pack doesn't have load from CardCorpus while browsing, onto that phone only. There is no server of our own.
+- A pack can be used without the parts that hold only card pictures. Of the pack of 2026-12-24 that leaves parts 1, 2 and 5.
+- Collectr exports, backups and packs go through the app's own folder first. On some phones the picker hands no file over.
+- The bar that sometimes slid under the clock: iOS never did it in a test, so the safeguard is now tested by pushing the bar up on purpose.
+
+A review of the whole app found three things that could cost a collector something. They are fixed:
+- Scans join the collection all together or not at all, each once, also when the app is closed in between. A scan whose card the catalog doesn't
+  have is no longer dropped: it waits with its photo until the card is found. Copies that differ in version, condition or language have their own rows.
+- A restore brings back the very copy that is missing. Before, when two versions of a card were added in the same second and one was gone, it
+  could bring back the other one a second time. Everything is read before the first change, so a restore that fails changes nothing.
+- A build of `main` is published only after the simulator tests of exactly its files. Build 104 and earlier were published while they ran.
+
+The owner saw a white layer over a card until zooming in. It was the light effect for foil, which lay over the picture as a film. It is gone
+from the card's page and the full-screen view; the card still tilts.
+
+The owner then asked for the app to be gone through for what the law, the shops and the licences want of it. What the code could do about it:
+- The app asks once, before it loads any price or picture, and says what CardCorpus gets to see. The page **Privacy and data** has the switches, what is
+  kept where, and **Erase everything**. Until then the app said that nothing about you was sent. That was wrong: a request for prices names the sets of your cards.
+- Requests carry no cookies, leave no copy on the phone's disk by themselves and can't be sent on to another server.
+- A page with the licences of the data and code by others. The scanner is based on CardCorpus' code, whose licence asks for a notice that was missing.
+- Prices say whose they are, from which day, that they are estimates, and when they are old. Charts can be heard with VoiceOver.
+- `compliance/rights.json` lists where everything comes from. Nothing unlisted gets into a build, and no build or preview is published before the owner has
+  decided about each server the app asks.

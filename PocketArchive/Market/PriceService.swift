@@ -1,8 +1,8 @@
 import Foundation
 
 /// Market prices from prices.cardcorpus.com, renewed there every day: TCGplayer's market price (USD), which it works out
-/// from recent sales, and Cardmarket's trend (EUR). Requests carry only public set ids; nothing about the user is sent.
-/// A version without recent sales has no price, and none is made up.
+/// from recent sales, and Cardmarket's trend (EUR), or an average where there is no trend. A request names sets or a card, so it tells
+/// CardCorpus which ones someone has to do with (`OnlineSource`). A version without recent sales has no price, and none is made up.
 struct MarketPrice: Hashable, Codable {
     let market: String        // "tcgplayer" | "cardmarket"
     let currency: String
@@ -23,6 +23,8 @@ struct SetPrices: Codable {
 }
 
 struct PriceHistory {
+    /// The days of a history are midnights of this zone.
+    static let zone = TimeZone(identifier: "UTC")!
     struct Point: Identifiable, Hashable { var id: String { "\(market)@\(day.timeIntervalSince1970)" }; let market: String; let day: Date; let price: Double }
     let currency: [String: String]
     let points: [String: [Point]]   // variant id -> points
@@ -31,7 +33,7 @@ struct PriceHistory {
 
 actor PriceService {
     static let shared = PriceService(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Prices", isDirectory: true))
-    static let base = URL(string: "https://prices.cardcorpus.com")!
+    static let base = URL(string: "https://\(OnlineSource.prices.host)")!
     /// Prices older than this are asked for again. The source renews them once a day.
     static let life: TimeInterval = 20 * 3600
     /// The most sets one request may name.
@@ -46,12 +48,9 @@ actor PriceService {
 
     init(folder: URL?, now: @escaping @Sendable () -> Date = { Date() }, get: Get? = nil) {
         self.folder = folder; self.now = now
-        let c = URLSessionConfiguration.default
-        c.timeoutIntervalForRequest = 15
-        c.requestCachePolicy = .useProtocolCachePolicy   // the server sends max-age=14400
-        let session = URLSession(configuration: c)
+        let session = OnlineSource.session(timeout: 15)
         self.get = get ?? { url in
-            guard let r = try? await session.data(from: url) else { return (nil, nil) }
+            guard OnlineGate.prices.isOpen, OnlineSource.allows(url), let r = try? await session.data(from: url) else { return (nil, nil) }
             let status = (r.1 as? HTTPURLResponse)?.statusCode
             return (status == 200 ? r.0 : nil, status)
         }
@@ -117,6 +116,12 @@ actor PriceService {
         guard let folder, let f = file(set), let d = try? JSONEncoder().encode(p) else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? d.write(to: f, options: .atomic)
+    }
+
+    /// Takes every kept price off this iPhone.
+    func forget() {
+        sets = [:]; histories = [:]; retryAt = [:]
+        if let folder { try? FileManager.default.removeItem(at: folder) }
     }
 
     func history(card cardID: String) async -> PriceHistory? {
@@ -209,7 +214,7 @@ actor PriceService {
     static func parseHistory(_ data: Data) -> PriceHistory? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let days = root["days"] as? [String], let copies = root["copies"] as? [String: Any] else { return nil }
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); f.locale = Locale(identifier: "en_US_POSIX")
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = PriceHistory.zone; f.locale = Locale(identifier: "en_US_POSIX")
         let dates = days.map { f.date(from: $0) }
         var points: [String: [PriceHistory.Point]] = [:]
         for (variant, mv) in copies {

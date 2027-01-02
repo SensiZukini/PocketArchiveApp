@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail if tracked files contain likely secrets, card scans, model weights or oversized files.
+"""Fail if tracked files contain likely secrets, card scans, model weights or oversized files, or a page asks for deleted records.
 Run by CI and by the git pre-push hook (scripts/install_hooks.sh)."""
 import pathlib, re, subprocess, sys
 
@@ -23,8 +23,12 @@ for f in filter(None, files):
     if f == 'scripts/check_repo.py' or p.suffix.lower() in {'.sqlite', '.png', '.jpg'}:
         continue
     try:
-        if SECRET.search(p.read_text(encoding='utf-8', errors='ignore')):
+        text = p.read_text(encoding='utf-8', errors='ignore')
+        if SECRET.search(text):
             bad.append(f'{f}: looks like it contains a secret')
+        # A plain query can go on handing out records that were deleted.
+        if f.startswith('PocketArchive/') and re.search(r'@Query[ (]', text):
+            bad.append(f'{f}: pages read records with @Kept, not @Query (Shell/RecordPage.swift)')
     except OSError:
         pass
 if bad:

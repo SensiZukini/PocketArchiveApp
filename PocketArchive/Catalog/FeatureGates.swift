@@ -2,7 +2,7 @@ import Foundation
 
 /// Catalog-dependent sections. Every gate defaults to closed.
 enum Feature: String, CaseIterable {
-    case catalog, pokedex, setLogos = "set_logos", artists, cameos
+    case catalog, pokedex, artists, cameos
     case connectingArt = "connecting_art", scanner, prices, artworkExplorer = "artwork_explorer"
     case paletteSearch = "palette_search", visualSimilarity = "visual_similarity", familyTree = "family_tree"
     case historyMuseum = "history_museum"
@@ -29,6 +29,8 @@ struct FeatureGates: Equatable {
     }
 
     func isOpen(_ f: Feature) -> Bool { open.contains(f) }
+    /// Without one of them, because it was switched off.
+    func closing(_ f: Feature) -> FeatureGates { var g = self; g.open.remove(f); return g }
 
     #if DEBUG
     /// Screenshots of the scanner run on drawn cards with a stand-in for the models.
@@ -46,6 +48,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .binders: "Portfolios"; case .profile: "Profile"
         }
     }
+    /// The Pokédex shows `MasterBall` in the bar. What stands here for it is what the system enlarges on a long press.
     var symbol: String {
         switch self {
         case .explore: "house"; case .pokedex: "circle.circle"; case .artists: "paintbrush.pointed"
@@ -121,7 +124,8 @@ enum BinderTemplate: String, CaseIterable, Identifiable {
 
 /// Deep-link routes from `-openRoute`; closed sections resolve to nil (no dead ends).
 enum Route: Hashable {
-    case card(String), set(String), species(Int), artist(String), cameos(Int), connecting(String)
+    /// A card, or one version of it: the card and what the catalog calls the version.
+    case card(String), version(String, String), set(String), species(Int), artist(String), cameos(Int), connecting(String)
     case era(String), search, collection, lists
     case binders, wishlist, about, imageHealth, dataStatus, page(Page), distribution(String), curated(String), familyTree(String)
     case gallery(ArtQuery), lookalikes(String), blind(ArtQuery), picks
@@ -144,6 +148,7 @@ enum Route: Hashable {
         case ("artist", let v): return .artist(v)
         case ("page", let v): return Page(rawValue: v).map { .page($0) }
         case ("card", let v): return .card(v)
+        case ("version", let v): return v.lastIndex(of: "#").map { .version(String(v[..<$0]), String(v[v.index(after: $0)...])) }
         case ("set", let v): return .set(v)
         case ("distribution", let v): return .distribution(v)
         case ("familyTree", let v): return .familyTree(v)
@@ -157,7 +162,7 @@ enum Route: Hashable {
 
     func allowed(_ g: FeatureGates) -> Bool {
         switch self {
-        case .card, .set, .era, .search: g.isOpen(.catalog)
+        case .card, .version, .set, .era, .search: g.isOpen(.catalog)
         case .species: g.isOpen(.pokedex)
         case .artist: g.isOpen(.artists)
         case .cameos: g.isOpen(.cameos)

@@ -1,0 +1,20 @@
+name: Keep a file for later jobs
+description: Uploads an artifact, and tries again when the connection was lost.
+inputs:
+  name: {description: Name of the artifact, required: true}
+  path: {description: The file, required: true}
+  days: {description: How long it is kept, required: true}
+  packed: {description: Whether the file is compressed already, default: "false"}
+runs:
+  using: composite
+  steps:
+    - id: first
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with: {name: "${{ inputs.name }}", path: "${{ inputs.path }}", retention-days: "${{ inputs.days }}", compression-level: "${{ inputs.packed != 'true' && 6 || 0 }}", if-no-files-found: error, overwrite: true}
+    - if: steps.first.outcome == 'failure'
+      shell: bash
+      run: sleep 90
+    - if: steps.first.outcome == 'failure'
+      uses: actions/upload-artifact@v7
+      with: {name: "${{ inputs.name }}", path: "${{ inputs.path }}", retention-days: "${{ inputs.days }}", compression-level: "${{ inputs.packed != 'true' && 6 || 0 }}", if-no-files-found: error, overwrite: true}

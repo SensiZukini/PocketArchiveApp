@@ -76,23 +76,19 @@ class PackFormatTests(unittest.TestCase):
             self.assertEqual([e['path'] for e in m['entries']], ['catalog.sqlite', 'images/ab/abc.avif'])
             self.assertTrue(m['fixture'])
 
-    def test_pack_includes_set_marks(self):
+    def test_a_catalog_with_set_logos_is_refused(self):
         with tempfile.TemporaryDirectory() as t:
-            t = pathlib.Path(t)
-            root = t / 'root'
-            for kind in ('logo', 'symbol'):
-                (root / 'pokemon_set_marks' / kind).mkdir(parents=True)
-                (root / 'pokemon_set_marks' / kind / 'm1.avif').write_bytes(kind.encode())
-            cat = t / 'catalog.sqlite'
+            t = pathlib.Path(t); cat, out = t / 'catalog.sqlite', t / 'x.papack'
             db = sqlite3.connect(cat)
             db.executescript("CREATE TABLE meta(key, value); INSERT INTO meta VALUES('fixture','0');"
                              "CREATE TABLE images(image_id, file, source, sha256, bytes); CREATE TABLE species(dex, artwork);"
-                             "CREATE TABLE set_info(set_id, description, era_position, logo_file, symbol_file);"
-                             "INSERT INTO set_info VALUES('s','',0,'marks/logo/m1.avif','marks/symbol/m1.avif');")
-            db.commit(); db.close()
-            out = t / 'x.papack'
-            subprocess.run([sys.executable, '-I', str(HERE / 'build_pack.py'), '--root', str(root), '--catalog', str(cat), '--out', str(out)], check=True)
-            self.assertEqual(sorted(e['path'] for e in read_pack(out)['entries']), ['catalog.sqlite', 'marks/logo/m1.avif', 'marks/symbol/m1.avif'])
+                             "CREATE TABLE set_info(set_id, description, era_position, logo_file, symbol_file); INSERT INTO set_info VALUES('s','',0,'marks/logo/m1.avif',NULL);")
+            db.commit()
+            build = lambda: subprocess.run([sys.executable, '-I', str(HERE / 'build_pack.py'), '--root', str(t), '--catalog', str(cat), '--out', str(out)], capture_output=True, text=True)
+            r = build()
+            self.assertNotEqual(r.returncode, 0); self.assertIn('no longer built', r.stderr); self.assertFalse(out.exists())
+            db.execute('UPDATE set_info SET logo_file=NULL'); db.commit(); db.close()
+            self.assertEqual(build().returncode, 0); self.assertEqual([e['path'] for e in read_pack(out)['entries']], ['catalog.sqlite'])
 
 
 class SplitPackTests(unittest.TestCase):

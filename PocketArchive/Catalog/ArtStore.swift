@@ -101,7 +101,7 @@ extension CatalogStore {
     private func mapArt(_ r: SQLiteDB.Row) -> Art {
         Art(id: r.int(14) ?? 0, key: r.text(15),
             card: Card(id: r.text(0), setID: r.text(1), language: CatalogLanguage(rawValue: r.text(2)) ?? .en, name: r.text(3), englishName: r.text(4),
-                       number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: r.string(8), paintingID: r.string(9),
+                       number: r.string(5), rarity: r.string(6), cardType: r.string(7), credit: Self.credit(r.string(8)), paintingID: r.string(9),
                        defaultVariant: r.string(10), imageID: r.string(11), imageVariant: r.string(12), imageExact: r.int(13) == 1),
             look: r.int(16) ?? 0, dex: r.int(17) ?? 0, light: Double(r.int(18) ?? 50) / 100, vivid: Double(r.int(19) ?? 30) / 100, printings: max(1, r.int(20) ?? 1),
             kind: ArtQuery.Kind(rawValue: r.text(21)) ?? .pokemon, crop: Self.crop(r, 22))

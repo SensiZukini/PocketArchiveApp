@@ -30,7 +30,7 @@ struct ExploreTab: View {
 struct ExploreHome: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
-    @Query(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
+    @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }) private var picks: [ArtPick]
     /// The language whose eras are on show. Set once by hand it stays; until then it follows the card-language setting.
     @AppStorage("browseLanguage") private var browse = ""
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
@@ -52,6 +52,7 @@ struct ExploreHome: View {
                     CatalogMissingCard()
                 }
                 CollectorTools(entries: entries.filter { [.printingExplorer, .finishGuide, .cardShow, .museum, .about].contains($0) })
+                FanNotice()
             }
             .padding(.horizontal, Metrics.margin).padding(.top, 6).padding(.bottom, 28).pageWide()
         }
@@ -364,13 +365,13 @@ struct CatalogSetsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @AppStorage("setsNewestFirst") private var newestFirst = true
-    @Environment(\.ownedCopies) private var copies
+    @Environment(\.owned) private var owned
     @State private var query = ""
 
     struct Series: Identifiable { let id: String; let name: String; let sets: [CardSet] }
 
     var body: some View {
-        let progress = Dictionary((model.catalog?.progress(owned: Set(copies.keys)) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let progress = Dictionary((model.catalog?.progress(owned, model.counting) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let groups = series()
         ScrollViewReader { proxy in
             ScrollView {
@@ -429,9 +430,16 @@ struct SetGridView: View {
             PageColumn(light: catalog.highlights(set: setID, limit: 1).first.map { PageLight.card($0, catalog, height: 420) }) {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(spacing: 10) {
-                        // The set's own logo is its title; the name in the bar above says it in words.
-                        SetLogo(set: set, height: 104, maxPixel: 1000, name: .title).padding(.horizontal, 12).padding(.top, 4)
-                            .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
+                        // Its logo is the title once it is here; the name in the bar above says it in words.
+                        WithLogos(urls: model.logos(set), maxPixel: 1000) { state in
+                            switch state {
+                            case .shown(let l): LogoImages(logos: l, height: 104)
+                            case .coming: Color.clear.frame(height: 104)
+                            case .none: Lettering(set.englishName, .title).fits(3, downTo: 0.7).multilineTextAlignment(.center).transition(.opacity)
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.top, 4)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(set.englishName).accessibilityAddTraits(.isHeader)
                         if set.language == .ja && set.name != set.englishName { Text(set.name).font(.title3.weight(.medium)).multilineTextAlignment(.center) }
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 12) { facts(set); era(set, catalog) }

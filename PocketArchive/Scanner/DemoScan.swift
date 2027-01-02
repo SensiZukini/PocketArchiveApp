@@ -6,6 +6,14 @@ import SwiftUI
 /// none at first, one after the other, then a page of nine. Everything after the reading is the real thing.
 @Observable @MainActor
 final class DemoScanFeed {
+    /// A basket as it is after a change of the pack: the catalog no longer has the card of the scan in it.
+    @MainActor static func basketWithALostScan() -> ScanBasket {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lost-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode([ScanItem(cardID: "english/a-set-that-is-gone/1", variantID: nil, alternatives: ["english/base-set/4"])]).write(to: folder.appendingPathComponent("items.json"))
+        return ScanBasket(folder: folder)
+    }
+
     private(set) var picture: UIImage?
     @ObservationIgnored let reader = DemoReader()
     @ObservationIgnored private let catalog: CatalogStore
