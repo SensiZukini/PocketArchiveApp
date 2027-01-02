@@ -209,6 +209,8 @@ struct CardShape: InsettableShape {
 /// it can't be mistaken for the card, and no other printing's picture is ever substituted.
 struct CardPicture: View {
     let card: Card
+    /// One of its versions' own picture, in place of the card's.
+    var imageID: String? = nil
     var maxPixel: CGFloat = 360
     /// Spells out why there is no picture; for sizes where a sentence fits.
     var explains = false
@@ -218,7 +220,7 @@ struct CardPicture: View {
 
     var body: some View {
         let c = model.catalog
-        CatalogImage(url: card.imageExact ? c?.imageURL(card.imageID) : nil, absence: c?.isFixture == true ? .fixture : .notPublished,
+        CatalogImage(url: imageID.flatMap { c?.imageURL($0) } ?? (card.imageExact ? c?.imageURL(card.imageID) : nil), absence: c?.isFixture == true ? .fixture : .notPublished,
                      maxPixel: maxPixel, card: card, explains: explains, fills: fills)
     }
 }

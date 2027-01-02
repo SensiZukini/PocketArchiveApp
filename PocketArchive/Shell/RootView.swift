@@ -166,6 +166,7 @@ struct RouteDestinations: ViewModifier {
                 Group {
                     switch route {
                     case .card(let id), .era(let id): RouteView(route: route).screenBackground().modifier(CardZoomTarget(id: id, ns: cards))
+                    case .version(let c, let v): RouteView(route: route).screenBackground().modifier(CardZoomTarget(id: Holding.key(c, v), ns: cards))
                     default: RouteView(route: route).screenBackground()
                     }
                 }
@@ -185,6 +186,7 @@ struct RouteView: View {
         } else {
             switch route {
             case .card(let id): CardDetailView(cardID: id)
+            case .version(let id, let v): CardDetailView(cardID: id, version: v)
             case .set(let id): SetGridView(setID: id)
             case .era(let id): EraView(eraID: id)
             case .search: SearchView()

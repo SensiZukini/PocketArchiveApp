@@ -70,7 +70,7 @@ extension AppModel {
         if !launch.inMemory {
             left = PersonalFiles.standard.erase(backups: backups)
             PersonalFiles.eraseSettings(.standard, domain: Bundle.main.bundleIdentifier)
-            scope = .both
+            scope = .both; counting = Counting()
         }
         gone = []
         selectedTab = .explore

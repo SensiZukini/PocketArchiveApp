@@ -365,13 +365,13 @@ struct CatalogSetsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @AppStorage("setsNewestFirst") private var newestFirst = true
-    @Environment(\.ownedCopies) private var copies
+    @Environment(\.owned) private var owned
     @State private var query = ""
 
     struct Series: Identifiable { let id: String; let name: String; let sets: [CardSet] }
 
     var body: some View {
-        let progress = Dictionary((model.catalog?.progress(owned: Set(copies.keys)) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let progress = Dictionary((model.catalog?.progress(owned, model.counting) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let groups = series()
         ScrollViewReader { proxy in
             ScrollView {

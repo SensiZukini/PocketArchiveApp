@@ -309,8 +309,7 @@ struct CollectionHome: View {
                     }
                 }
             } else {
-                CardGrid(cards: owned.map(\.card), picks: picking.map { p in ({ c in ids[c.id]?.isSubset(of: p.on) ?? false }, { c in toggle(ids[c.id] ?? []) }) })
-                    .environment(\.owned, counts)   // how many copies are in what the page shows
+                CardGrid(cards: owned.map(\.card), picks: picking.map { p in ({ c in ids[c.id]?.isSubset(of: p.on) ?? false }, { c in toggle(ids[c.id] ?? []) }) }, copies: counts.copies)
             }
         }
     }

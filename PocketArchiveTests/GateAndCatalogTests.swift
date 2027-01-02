@@ -103,14 +103,15 @@ final class FixtureCatalogTests: XCTestCase {
     }
 
     func testMasterSetsCountWhatTheirPagesShow() throws {
-        let owned: Set = ["english/base-set/4", "japanese/expansion-pack-base-set/no-006", "not/a/card"]
+        let owned = Owned([Holding(cardID: "english/base-set/4", variantID: "unlimited-holo"), Holding(cardID: "japanese/expansion-pack-base-set/no-006", variantID: nil), Holding(cardID: "not/a/card", variantID: nil)], catalog: store)
+        let mine = Collected(owned: owned, catalog: store)
         for scope in LanguageScope.allCases {
-            let all = store.masterSets(owned: owned, scope: scope)
+            let all = store.masterSets(owned, Counting(), scope: scope)
             XCTAssertFalse(all.isEmpty)
             XCTAssertEqual(all.map(\.id), all.map(\.id).sorted(), "in the order of their numbers")
             for s in all {
-                let cards = Set(store.cards(species: s.id, scope: scope).map(\.id))
-                XCTAssertEqual(s.total, cards.count, s.species.nameEN); XCTAssertEqual(s.have, cards.intersection(owned).count, s.species.nameEN)
+                let page = mine.tally(store.cards(species: s.id, scope: scope))
+                XCTAssertEqual(s.total, page.total, s.species.nameEN); XCTAssertEqual(s.have, page.have, s.species.nameEN)
             }
         }
     }
@@ -165,12 +166,15 @@ final class FixtureCatalogTests: XCTestCase {
 
     func testSetProgressFollowsTheCollection() throws {
         let base = store.cards(inSet: "english/base-set").map(\.id)
-        let one = try XCTUnwrap(store.progress(owned: [base[0]]).first)
-        XCTAssertEqual(one.have, 1)
-        XCTAssertEqual(one.total, store.cardCount(set: "english/base-set"))
-        XCTAssertEqual(store.progress(owned: [base[0], base[1]]).first?.have, 2, "a kept answer must not outlive the collection it was for")
-        XCTAssertEqual(store.progress(owned: [base[0]]).first?.have, 1)
-        XCTAssertTrue(store.progress(owned: []).isEmpty)
+        func progress(_ cards: [String]) -> [SetProgress] {
+            store.progress(Owned(cards.map { Holding(cardID: $0, variantID: store.variants(card: $0).first?.variantID) }, catalog: store), Counting())
+        }
+        let one = try XCTUnwrap(progress([base[0]]).first)
+        XCTAssertEqual(one.have, 1); XCTAssertEqual(one.cards, 1)
+        XCTAssertEqual(one.total, base.reduce(0) { $0 + store.variants(card: $1).count })
+        XCTAssertEqual(progress([base[0], base[1]]).first?.have, 2, "a kept answer must not outlive the collection it was for")
+        XCTAssertEqual(progress([base[0]]).first?.have, 1)
+        XCTAssertTrue(progress([]).isEmpty)
     }
 
     func testKeptAnswersStaySeparatePerScope() {

@@ -286,6 +286,8 @@ struct SettingsView: View {
                 RowPanel {
                     choice("Card language", $app.scope, ProfileEditor.languages)
                     RowDivider(inset: 16)
+                    NavigationLink(value: Screen.counting) { RowLabel(title: "What counts", detail: "Which versions a complete collection has") }.buttonStyle(.plain).accessibilityIdentifier("what-counts")
+                    RowDivider(inset: 16)
                     choice("Condition of new copies", $defaultCondition, CardCondition.choices)
                     RowDivider(inset: 16)
                     choice("Currency", $currency, Money.menu(with: currency))

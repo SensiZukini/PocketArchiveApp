@@ -103,6 +103,31 @@ final class PersistenceTests: XCTestCase {
         }
     }
 
+    /// Collections are counted by version since build 116. Nothing is rewritten for it: every record stays as it was saved, no version is
+    /// taken for yours that isn't written down, and the figures are the same after the app was closed and opened again.
+    func testAnOldCollectionIsCountedByVersionAndStaysAsItIs() throws {
+        try writeAsBuild47(layout)
+        let catalog = try CatalogStore(root: try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite")).deletingLastPathComponent())
+        let charizard = "english/base-set/4", pikachu = "english/base-set/58"
+        func look() throws -> (records: [String], counted: Collected) {
+            let container = try open(UserSchema.models), c = ModelContext(container), all = try c.fetch(FetchDescriptor<Holding>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]))
+            defer { withExtendedLifetime(container) {} }
+            return (all.map { "\($0.id) \($0.cardID) \($0.variantID ?? "-") \($0.quantity) \($0.updatedAt.timeIntervalSince1970)" }.sorted(), Collected(owned: Owned(all, catalog: catalog), catalog: catalog))
+        }
+        var container: ModelContainer? = try open(UserSchema.models)
+        do { let c = ModelContext(container!); c.insert(Holding(cardID: pikachu, variantID: nil, quantity: 2)); try c.save() }
+        container = nil
+        let first = try look(), cards = catalog.cards(ids: [charizard, pikachu])
+        XCTAssertEqual(first.records.count, 3)
+        for _ in 0..<2 {
+            let again = try look()
+            XCTAssertEqual(again.records, first.records, "nothing is rewritten"); XCTAssertEqual(again.counted, first.counted)
+            let one = again.counted.standing(charizard); XCTAssertEqual(zip(one.versions, one.copies).filter { $1 > 0 }.map(\.0.variantID), ["unlimited-holo"]); XCTAssertEqual(one.copies.reduce(0, +), 3); XCTAssertGreaterThan(one.total, 1)
+            let other = again.counted.standing(pikachu); XCTAssertEqual(other.have, 0, "nobody said which version they are"); XCTAssertEqual(other.loose, 2); XCTAssertEqual(Set(other.marks), [.unclear])
+            XCTAssertEqual(again.counted.look(at: cards, for: .need).entries.count, one.total - 1 + other.total); XCTAssertEqual(again.counted.look(at: cards, for: .have).entries.map(\.id), [charizard, pikachu])
+        }
+    }
+
     /// The update once more, then a session with the new things, then the app is opened again.
     func testWhatIsNewIsKeptBesideWhatIsOld() throws {
         try writeAsBuild47(layout)

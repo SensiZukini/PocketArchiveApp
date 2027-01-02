@@ -37,7 +37,7 @@ struct PokedexView: View {
                 if typed.isEmpty {   // while searching, the matches come first
                     ProgressRow(title: region == 0 ? "Collected" : "Collected in \(Self.regions.first { $0.0 == region }?.1 ?? "")",
                                 have: inRegion.filter { have.contains($0.dex) }.count, total: inRegion.count).surface()
-                    RowPanel { NavigationLink(value: Route.page(.masterSets)) { RowLabel(title: "Master sets", detail: "Every card of every Pokémon, counted for you") }.buttonStyle(.plain).accessibilityIdentifier("open-master-sets") }
+                    RowPanel { NavigationLink(value: Route.page(.masterSets)) { RowLabel(title: "Master sets", detail: "Every version of every card, counted for you") }.buttonStyle(.plain).accessibilityIdentifier("open-master-sets") }
                 }
                 Carousel(spacing: 8) {
                     Button { region = 0 } label: { Chip(title: "All regions", selected: region == 0) }.buttonStyle(.pressable)
@@ -168,7 +168,7 @@ struct SpeciesView: View {
                         .buttonStyle(.pressable).accessibilityIdentifier("open-cameos")
                     }
                 }
-                FilteredCards(cards: cards, filters: OwnershipFilter.allCases)
+                FilteredCards(cards: cards)
             }
             .pageTitle(s.nameEN)
             .toolbar { GridMenu() }
@@ -421,7 +421,7 @@ private struct FinishColumn: View {
                     .padding(.horizontal, 14).frame(minHeight: 44).background(Color.primary.opacity(0.07), in: Capsule())
             }
             if let t = f?.entry.tell { Text(t).font(.footnote).foregroundStyle(.quiet) }
-            ForEach(examples) { c in CardButton(card: c) }
+            ForEach(examples) { c in CardButton(entry: CardEntry(card: c)) }
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .surface(padding: 14)
@@ -453,7 +453,11 @@ struct FinishCardsView: View {
         .task(id: model.scope) {
             guard found?.scope != model.scope, let catalog = model.catalog else { return }
             let scope = model.scope, id = id
-            let cards = await Task.detached(priority: .userInitiated) { catalog.cards(finish: id, scope: scope) }.value
+            let cards = await Task.detached(priority: .userInitiated) {
+                let all = catalog.cards(finish: id, scope: scope)
+                catalog.learnVersions(of: all.map(\.id))
+                return all
+            }.value
             if !Task.isCancelled { found = Found(scope: scope, cards: cards) }
         }
     }

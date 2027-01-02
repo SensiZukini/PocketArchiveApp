@@ -229,7 +229,7 @@ struct GalleryWall: View {
         let saved = Set(picks.lazy.filter { !$0.isSecret }.map(\.artKey))
         let shows = Shows(rawValue: showsRaw) ?? .artwork
         let there = found ?? atOnce, all = there ?? []
-        let arts = owned == .all ? all : all.filter { owned.matches(copies[$0.card.id] ?? 0) }
+        let arts = owned == .all ? all : all.filter { (owned == .have) == ((copies[$0.card.id] ?? 0) > 0) }   // an artwork is yours in any version
         VStack(alignment: .leading, spacing: 14) {
             controls(count: there == nil ? nil : arts.count)
             if there == nil {

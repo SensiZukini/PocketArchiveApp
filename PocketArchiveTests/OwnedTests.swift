@@ -52,7 +52,10 @@ final class OwnedTests: XCTestCase {
         let o = Owned(copies, catalog: store)
         XCTAssertEqual(Set(o.cards), Set(copies.map(\.cardID))); XCTAssertEqual(o.cards.count, 500)
         XCTAssertEqual(o.count, copies.reduce(0) { $0 + $1.quantity })
-        XCTAssertEqual(o.versions, Dictionary(copies.map { ($0.targetKey, $0.quantity) }, uniquingKeysWith: +))
+        // A copy whose version isn't chosen is the only version its card has. With several it stays open, whichever they are.
+        let only = Dictionary(uniqueKeysWithValues: cards.compactMap { c in let all = store.variants(card: c.id); return all.count == 1 ? (c.id, all[0].variantID) : nil })
+        XCTAssertEqual(o.versions, Dictionary(copies.map { (Holding.key($0.cardID, $0.variantID ?? only[$0.cardID]), $0.quantity) }, uniquingKeysWith: +))
+        XCTAssertTrue(copies.contains { $0.variantID == nil && only[$0.cardID] != nil }); XCTAssertTrue(copies.contains { $0.variantID == nil && only[$0.cardID] == nil })
         XCTAssertEqual(o.printings, Set(copies.filter { $0.variantID != nil }.map(\.targetKey)).count)
         XCTAssertEqual(o.unsorted, copies.filter { $0.variantID == nil }.reduce(0) { $0 + $1.quantity })
         XCTAssertEqual(o.artworks, Set(cards.filter { o.copies[$0.id] != nil }.compactMap(\.paintingID)))
@@ -63,7 +66,7 @@ final class OwnedTests: XCTestCase {
             XCTAssertEqual(s.isOwned(PocketRef(kind: .artwork, cardID: c.id, paintingID: c.paintingID)), painted || o.copies[c.id] != nil, c.id)
             XCTAssertEqual(s.isOwned(PocketRef(kind: .printing, cardID: c.id, variantID: nil)), o.copies[c.id] != nil, c.id)
             for v in store.variants(card: c.id) {
-                XCTAssertEqual(s.isOwned(PocketRef(kind: .printing, cardID: c.id, variantID: v.variantID)), copies.contains { $0.cardID == c.id && $0.variantID == v.variantID }, v.id)
+                XCTAssertEqual(s.isOwned(PocketRef(kind: .printing, cardID: c.id, variantID: v.variantID)), copies.contains { $0.cardID == c.id && ($0.variantID ?? only[c.id]) == v.variantID }, v.id)
             }
         }
     }

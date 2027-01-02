@@ -9,6 +9,7 @@ struct ListsHome: View {
     @Kept(sort: WishlistEntry.order) private var wishes: [WishlistEntry]
     @Kept(filter: #Predicate<ArtPick> { $0.stateRaw == "saved" }, sort: \ArtPick.decidedAt, order: .reverse) private var picks: [ArtPick]
     @Environment(\.owned) private var owned
+    @Environment(\.collected) private var collected
     @State private var creating = false
     @State private var editing: UserList?
     @State private var deleting: UserList?
@@ -29,10 +30,10 @@ struct ListsHome: View {
             }
             ForEach(lists) { l in
                 let cards = l.cards(in: model.catalog, scope: model.scope, owned: owned)
-                let have = cards.filter { owned.copies[$0.id] != nil }.count
+                let t = collected.tally(cards)
                 NavigationLink(value: Screen.list(l)) {
-                    ListRow(name: l.name, detail: cards.isEmpty ? l.kind.title : "\(have) of \(cardCount(cards.count)) collected", cards: cards, empty: "list.bullet",
-                            progress: cards.isEmpty ? nil : Double(have) / Double(cards.count), menu: true)
+                    ListRow(name: l.name, detail: cards.isEmpty ? l.kind.title : "\(t.have) of \(plural(t.total, "version")) collected", cards: cards, empty: "list.bullet",
+                            progress: cards.isEmpty ? nil : t.fraction, menu: true)
                 }
                 .buttonStyle(.pressable)
                 .overlay(alignment: .trailing) {
@@ -174,6 +175,7 @@ struct NewListSheet: View {
 struct ListDetailView: View {
     let list: UserList
     @Environment(\.owned) private var owned
+    @Environment(\.collected) private var collected
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -189,7 +191,7 @@ struct ListDetailView: View {
         PageColumn(light: app.catalog.flatMap { c in cards.first.map { PageLight.card($0, c, height: 380) } }) {
             VStack(alignment: .leading, spacing: 12) {
                 Lettering(list.name, .title).fits(3, downTo: 0.7).accessibilityAddTraits(.isHeader).pageHeading()
-                if !cards.isEmpty { ProgressRow(title: list.kind.title, have: cards.filter { owned.copies[$0.id] != nil }.count, total: cards.count) }
+                if !cards.isEmpty { let t = collected.tally(cards); ProgressRow(title: list.kind.title, have: t.have, total: t.total) }
             }
             if cards.isEmpty {
                 EmptyStateView(symbol: "list.bullet", title: "Nothing here yet", message: list.holdsCards ? "Search for the cards you want here, or open any card and choose List." : "No cards match this list in the chosen language.",

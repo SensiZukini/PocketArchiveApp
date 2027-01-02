@@ -186,16 +186,23 @@ struct CaptionLines: DynamicProperty {
     /// How large the letters of both kinds of names are.
     @ScaledMetric(relativeTo: .subheadline) private var nameSize: CGFloat = LetteringStyle.card.size
     @ScaledMetric(relativeTo: .caption) var labelSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .caption2) var secondSize: CGFloat = 11
 
     /// How many lines a name may take. In three columns one card in eight needs two, and one in a hundred needs three.
     static let most = 3
     /// What all of this depends on: at another text size, a wall is planned anew.
-    var sizes: [CGFloat] { [name, label, second, number, nameSize, labelSize] }
+    var sizes: [CGFloat] { [name, label, second, number, nameSize, labelSize, secondSize] }
 
     /// Lines as high as `height`, under a picture that may be too narrow for this name in the lettering of cards.
     @MainActor func caption(_ height: CGFloat, name title: String) -> WallPlan.Caption {
         let needs = LetterWidths.names(nameSize).needs(title)
         return .init(height: height, line: name, one: needs.one, two: needs.two)
+    }
+    /// One more text below it, such as a version's name, in lines as high as `second`.
+    @MainActor func add(_ text: String, to caption: inout WallPlan.Caption) {
+        let needs = LetterWidths.labels(secondSize).needs(text)
+        caption.height += 1 + second
+        caption.line2 = second; caption.one2 = needs.one; caption.two2 = needs.two
     }
     /// The same for a name in a gallery, with something as wide as `beside` on its line.
     @MainActor func caption(_ height: CGFloat, label title: String, beside: CGFloat) -> WallPlan.Caption {

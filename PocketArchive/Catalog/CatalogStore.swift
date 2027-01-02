@@ -22,7 +22,9 @@ final class CatalogStore: @unchecked Sendable {
 
     // MARK: Kept answers
     let progressLock = NSLock()
-    var lastProgress: (owned: Set<String>, sets: [SetProgress])?   // ShelfQueries.swift
+    var lastProgress: (owned: Owned, counting: Counting, sets: [SetProgress])?   // VersionQueries.swift
+    let versionLock = NSLock()
+    var knownVersions: [String: [CardVersion]] = [:], knownSets: [String: [KindCount]] = [:]   // VersionQueries.swift
     private let keptLock = NSLock()
     private var kept: [String: Any] = [:]
     /// An open catalog never changes, so the answer to a query over all of its cards is worked out once.
@@ -170,7 +172,7 @@ final class CatalogStore: @unchecked Sendable {
 
     // MARK: Variants
     func variants(card id: String) -> [CardVariant] {
-        (try? db.query("SELECT card_id, id, name, role, finish, edition, stamp, distribution, tell, image_id, image_exact FROM variants WHERE card_id=? ORDER BY sort",
+        (try? db.query("SELECT card_id, id, name, role, finish, edition, stamp, distribution, tell, image_id, image_exact FROM variants WHERE card_id=? ORDER BY sort, id",
                        [.text(id)]) {
             CardVariant(cardID: $0.text(0), variantID: $0.text(1), name: $0.text(2), role: $0.string(3), finish: $0.string(4),
                         edition: $0.string(5), stamp: $0.string(6), distribution: $0.string(7), tell: $0.string(8),

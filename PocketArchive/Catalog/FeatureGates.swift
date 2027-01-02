@@ -124,7 +124,8 @@ enum BinderTemplate: String, CaseIterable, Identifiable {
 
 /// Deep-link routes from `-openRoute`; closed sections resolve to nil (no dead ends).
 enum Route: Hashable {
-    case card(String), set(String), species(Int), artist(String), cameos(Int), connecting(String)
+    /// A card, or one version of it: the card and what the catalog calls the version.
+    case card(String), version(String, String), set(String), species(Int), artist(String), cameos(Int), connecting(String)
     case era(String), search, collection, lists
     case binders, wishlist, about, imageHealth, dataStatus, page(Page), distribution(String), curated(String), familyTree(String)
     case gallery(ArtQuery), lookalikes(String), blind(ArtQuery), picks
@@ -147,6 +148,7 @@ enum Route: Hashable {
         case ("artist", let v): return .artist(v)
         case ("page", let v): return Page(rawValue: v).map { .page($0) }
         case ("card", let v): return .card(v)
+        case ("version", let v): return v.lastIndex(of: "#").map { .version(String(v[..<$0]), String(v[v.index(after: $0)...])) }
         case ("set", let v): return .set(v)
         case ("distribution", let v): return .distribution(v)
         case ("familyTree", let v): return .familyTree(v)
@@ -160,7 +162,7 @@ enum Route: Hashable {
 
     func allowed(_ g: FeatureGates) -> Bool {
         switch self {
-        case .card, .set, .era, .search: g.isOpen(.catalog)
+        case .card, .version, .set, .era, .search: g.isOpen(.catalog)
         case .species: g.isOpen(.pokedex)
         case .artist: g.isOpen(.artists)
         case .cameos: g.isOpen(.cameos)

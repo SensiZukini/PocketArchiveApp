@@ -114,13 +114,13 @@ struct ErasView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("browseLanguage") private var browse = ""
-    @Environment(\.ownedCopies) private var copies
+    @Environment(\.owned) private var owned
     private var language: CatalogLanguage { CatalogLanguage(rawValue: browse) ?? (model.scope == .ja ? .ja : .en) }
 
     var body: some View {
         let eras = Array((model.catalog?.eras(language) ?? []).reversed())   // newest first
-        let started = model.catalog?.progress(owned: Set(copies.keys)) ?? []
-        let have = Dictionary(grouping: started, by: { $0.set.eraID ?? Era.otherID($0.set.language) }).mapValues { $0.reduce(0) { $0 + $1.have } }
+        let started = model.catalog?.progress(owned, model.counting) ?? []
+        let have = Dictionary(grouping: started, by: { $0.set.eraID ?? Era.otherID($0.set.language) }).mapValues { $0.reduce(0) { $0 + $1.cards } }
         PageColumn(spacing: 16) {
             SegmentBar(selection: Binding(get: { language }, set: { browse = $0.rawValue }), segments: CatalogLanguage.allCases.map { Segment(value: $0, title: $0.label) })
             Text("\(plural(eras.count, "era")), \(plural(eras.reduce(0) { $0 + $1.setCount }, "set"))").font(.subheadline).foregroundStyle(.quiet)
@@ -215,12 +215,12 @@ struct EraView: View {
     let eraID: String
     @Environment(AppModel.self) private var model
     @AppStorage("setsNewestFirst") private var newestFirst = true
-    @Environment(\.ownedCopies) private var copies
+    @Environment(\.owned) private var owned
 
     var body: some View {
         if let catalog = model.catalog, let era = catalog.era(eraID) {
             let sets = catalog.sets(era: eraID)
-            let progress = Dictionary(catalog.progress(owned: Set(copies.keys)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let progress = Dictionary(catalog.progress(owned, model.counting).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let groups = Dictionary(grouping: newestFirst ? sets.reversed() : sets) { SetGroup(type: $0.type) }
             PageColumn(light: catalog.eraCard(eraID).map { PageLight.card($0, catalog, height: 420) }, spacing: 30) {
                 VStack(spacing: 14) {
@@ -236,7 +236,7 @@ struct EraView: View {
                         if let native = era.subtitle { Text(native).font(.title3.weight(.medium)).foregroundStyle(.quiet) }
                         Text([era.language.label, era.years, plural(sets.count, "set")].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.quiet)
                     }
-                    ProgressRow(title: "Collected", have: sets.reduce(0) { $0 + (progress[$1.id]?.have ?? 0) }, total: era.cardCount).surface().padding(.top, 6)
+                    ProgressRow(title: "Versions collected", have: sets.reduce(0) { $0 + (progress[$1.id]?.have ?? 0) }, total: catalog.versionTotals(sets: sets.map(\.id), model.counting).values.reduce(0, +)).surface().padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity)
                 ForEach(SetGroup.allCases) { g in
@@ -284,6 +284,7 @@ struct SetGrid: View {
 /// name of three lines or more, like "2004 World Championships Deck: Blaziken Tech"; its tile gets higher, and the one beside it too.
 struct SetTile: View {
     let set: CardSet
+    /// Versions that count, once you have a card of it.
     var have = 0
     var total = 0
     var logoHeight: CGFloat = 78
@@ -310,7 +311,7 @@ struct SetTile: View {
                 // How many cards it has or, once you have some of them, how far along you are: one line, so that the tiles are one height.
                 HStack(spacing: 6) {
                     let year = String(set.released.prefix(4))
-                    if have > 0 {
+                    if total > 0 {
                         if !year.isEmpty { Text(year).font(.caption).foregroundStyle(.quiet).fixedSize() }
                         ProgressTrack(value: Double(have) / Double(max(total, 1)), height: 6)
                         Text("\(have)/\(total)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.quiet).fixedSize()
@@ -329,7 +330,7 @@ struct SetTile: View {
         .buttonStyle(.pressable)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([set.englishName, set.language == .ja ? "Japanese" : nil, String(set.released.prefix(4)), set.cardCount.map(cardCount),
-                             have > 0 ? "\(have) of \(total) collected" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+                             total > 0 ? "\(have) of \(plural(total, "version")) collected" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("set-\(set.id)")
     }

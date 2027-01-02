@@ -222,7 +222,7 @@ struct NewBinderSheet: View {
         guard let c = model.catalog else { return 0 }
         if template == .portfolio && mode == .custom { return model.pockets(mine).count }
         let b = Binder(name: name.typed(or: "My binder"), mode: mode)
-        return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned).count
+        return BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned, counting: model.counting).count
     }
 
     func create() {
@@ -233,7 +233,7 @@ struct NewBinderSheet: View {
             // A picture made of several cards lies on its page as it is meant to.
             let groups = template == .connecting ? c.connections(chosen: param, model.scope) : []
             if groups.count == 1, groups[0].group.laid { b.layout = groups[0].binderLayout(columns: columns, rows: rows) }
-            else { b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned), columns: columns, rows: rows) }
+            else { b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: c, owned: owned, counting: model.counting), columns: columns, rows: rows) }
             let langs = model.scope.languages.map(\.rawValue)
             switch template {
             case .pokemonArtwork, .masterSet: if let d = Int(dex) { b.source = BinderSource(kind: .species, parameter: String(d), languages: langs) }

@@ -79,6 +79,16 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
   SwiftData's `@Query`, which can go on handing out deleted ones as empty shells that all have the same id. `AppModel.made` tells what was just made of some cards.
   `CountsCollection` works out what you own and want once, when it changes, and every page reads that (`\.owned`, `\.wanted`, `\.pocketStatus`;
   `Model/Owned.swift`). Only pages that show the copies themselves ask the store for them.
+- **What counts as collected** is decided in one place, `Model/Collected.swift`, by version and not by card. A copy names its card and its version
+  (`Holding.variantID`), the catalog says which versions a card has (`Catalog/VersionQueries.swift`), and `\.collected` puts the two together: the marks
+  on a card's picture, All, Have, Need and Doubles, and every “47 of 48” come from it. Nothing of it is stored, so no page can disagree with
+  another, and there is no record per master set.
+  - Versions come from the catalog only, in the order the card's page lists them. A card without any documented version counts as one thing.
+  - A copy whose version isn't chosen counts as its card's version only if there is just one. Otherwise it is shown as “Version not chosen”,
+    counts for none of them, and its record is never changed.
+  - **What counts** (`Collection/CountingView.swift`) leaves kinds of versions out of all of it, such as stamped cards. It is a setting, not part of the
+    collection: nothing is left out at first, and the copies stay as they are. The raw values of `VersionKind` are saved, so new kinds go to the end.
+  - `Design/BubblePlan` (pure) fits the marks of any number of versions onto a picture of any width.
 - `Catalog/` SQLite, models, CatalogStore, FeatureGates (all entry points derived here), PackImporter. `Typed`: what is typed into a search
   field. Every word must fit a card's name, set, set code or number, in any order and in the spelling people use; the other lists one can filter
   by name follow the same rules.
@@ -91,7 +101,7 @@ Profile need no catalog. Catalog sections stay hidden until a pack is installed.
 - `Import/` a collection exported from Collectr: `CollectrFile` reads the file, `CollectrMatcher` finds each row's card and `CollectrVersion` its version
   (both say so when they can't be certain), `CollectrPlan` works out what isn't here yet and saves it, `CollectrView` shows it all first.
 - `Explore/` (Home; the species; `MasterSetsView`, every
-  Pokémon's cards counted in SQL without a binder for each), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
+  Pokémon's versions counted in SQL without a binder for each), `Collection/`, `Lists/` (lists and the wishlist; `Model/WishMatcher` says which wishes came true), `Profile/`.
 - `Card/` the card page and `CardViewer`, the zoom viewer: a `UIScrollView` with one finished bitmap (`docs/VIEWER.md`).
 - The Portfolios tab (`PortfoliosHome`; its tab is still called `binders` in the code) holds all your cards, your portfolios and the binders. `CollectionHome`
   shows all cards or one portfolio: `CollectionBrowser` to look through them (`CardShelves` sorts them onto shelves), a grid or list, and figures.

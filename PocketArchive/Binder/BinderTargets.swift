@@ -12,7 +12,8 @@ extension Binder {
 
 /// Turns a set of catalog cards into binder pocket targets for a mode.
 enum BinderTargets {
-    static func refs(cards: [Card], mode: BinderMode, binder: Binder, catalog: CatalogStore, owned: Owned) -> [PocketRef] {
+    /// `counting`: versions that don't count toward a collection get no pocket either.
+    static func refs(cards: [Card], mode: BinderMode, binder: Binder, catalog: CatalogStore, owned: Owned, counting: Counting = Counting()) -> [PocketRef] {
         switch mode {
         case .printing:
             var out: [PocketRef] = []
@@ -20,10 +21,12 @@ enum BinderTargets {
             for c in cards {
                 let setName = setNames[c.setID] ?? (catalog.set(c.setID)?.englishName ?? "")
                 setNames[c.setID] = setName
-                if !binder.includeWorldChampionship && setName.hasPrefix("World Championships") { continue }
+                if !binder.includeWorldChampionship && VersionKinds.isChampionship(setName) { continue }
+                let left = counting.leftOut.isEmpty ? [] : Set(catalog.versions(c.id).filter { !counting.counts($0.kinds) }.map(\.variantID))
                 for v in catalog.variants(card: c.id) {
                     if v.role == "oversized" && !binder.includeJumbo { continue }
                     if v.role == "error" && !binder.includeErrors { continue }
+                    if left.contains(v.variantID) { continue }
                     out.append(PocketRef(kind: .printing, cardID: c.id, variantID: v.variantID))
                 }
             }

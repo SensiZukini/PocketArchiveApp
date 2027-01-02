@@ -104,6 +104,10 @@ final class AppModel {
     var scope: LanguageScope {
         didSet { UserDefaults.standard.set(scope.rawValue, forKey: "languageScope") }
     }
+    /// Which versions count toward a collection. What you leave out changes what is asked for, never what you have recorded.
+    var counting = Counting() {
+        didSet { if !launch.isRehearsal { UserDefaults.standard.set(counting.leftOut.rawValue, forKey: Counting.key) } }
+    }
     let launch: LaunchOptions
 
     init(launch: LaunchOptions = .parse()) {
@@ -113,6 +117,7 @@ final class AppModel {
         if launch.demoAsk { consent = OnlineConsent() }
         #endif
         scope = LanguageScope(rawValue: UserDefaults.standard.string(forKey: "languageScope") ?? "") ?? .both
+        if !launch.isRehearsal { counting = Counting(leftOut: VersionKinds(rawValue: UserDefaults.standard.integer(forKey: Counting.key))) }
         #if DEBUG
         if launch.keepData && launch.resetData { DemoCollection.wipe() }   // before anything is read
         #endif

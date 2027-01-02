@@ -121,13 +121,14 @@ final class CollectionBrowserTests: XCTestCase {
         let s = try CatalogStore(root: try XCTUnwrap(Bundle.main.url(forResource: "catalog", withExtension: "sqlite")).deletingLastPathComponent())
         let cards = s.cards(ids: ["english/scarlet-violet-151/025", "english/base-set/58", "english/base-set/4", "english/base-set/2", "japanese/pokemon-card-151/025"])
         XCTAssertEqual(cards.count, 5)
-        let sets = s.shelves(cards, by: .set)
+        let mine = Collected(owned: Owned(cards.map { Holding(cardID: $0.id, variantID: s.variants(card: $0.id).first?.variantID) }, catalog: s), catalog: s)
+        let sets = s.shelves(cards, by: .set, mine)
         XCTAssertEqual(sets.first?.key, "english/base-set", "the fullest first"); XCTAssertEqual(sets.first?.cards.map(\.id), ["english/base-set/58", "english/base-set/4", "english/base-set/2"], "in the order they came")
-        XCTAssertEqual(sets.first?.detail, "3 of 102")
-        let pokemon = s.shelves(cards, by: .pokemon)
+        XCTAssertEqual(sets.first?.detail, "3 of \(s.cards(inSet: "english/base-set").reduce(0) { $0 + s.variants(card: $1.id).count })", "in versions")
+        let pokemon = s.shelves(cards, by: .pokemon, mine)
         XCTAssertEqual(pokemon.first?.title, "Pikachu"); XCTAssertEqual(pokemon.first?.cards.count, 3)
-        XCTAssertEqual(s.shelves(cards, by: .year).map(\.key), s.shelves(cards, by: .year).map(\.key).sorted(by: >), "latest first")
-        XCTAssertEqual(s.shelves(cards, by: .type).first?.title, "Electric")
-        for k in ShelfKind.allCases { XCTAssertEqual(Set(s.shelves(cards, by: k).flatMap(\.cards)).count, 5, "\(k.title): none is lost"); XCTAssertEqual(s.shelves([], by: k), []) }
+        XCTAssertEqual(s.shelves(cards, by: .year, mine).map(\.key), s.shelves(cards, by: .year, mine).map(\.key).sorted(by: >), "latest first")
+        XCTAssertEqual(s.shelves(cards, by: .type, mine).first?.title, "Electric")
+        for k in ShelfKind.allCases { XCTAssertEqual(Set(s.shelves(cards, by: k, mine).flatMap(\.cards)).count, 5, "\(k.title): none is lost"); XCTAssertEqual(s.shelves([], by: k, mine), []) }
     }
 }

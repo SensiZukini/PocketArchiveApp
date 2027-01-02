@@ -7,7 +7,8 @@ struct Owned: Equatable {
     private(set) var cards: [String] = []
     /// Copies by card id. A card that is not a key is not owned.
     private(set) var copies: [String: Int] = [:]
-    /// Copies by card and version (`Holding.targetKey`).
+    /// Copies by card and version (`Holding.targetKey`). One whose version isn't chosen belongs to the only version of its card, if
+    /// the catalog documents just one; otherwise it stays under "no version", because nobody can say which it is.
     private(set) var versions: [String: Int] = [:]
     /// Artworks you have in any printing.
     private(set) var artworks: Set<String> = []
@@ -24,12 +25,22 @@ struct Owned: Equatable {
     init() {}
     /// `holdings`: the one changed last first.
     init(_ holdings: [Holding], catalog: CatalogStore?) {
+        var unchosen: [String: Int] = [:]
         for h in holdings {
             let card = h.cardID, version = h.variantID, n = h.quantity, key = Holding.key(card, version)
             if copies[card] == nil { cards.append(card) }
             copies[card, default: 0] += n; count += n
-            if version == nil { unsorted += n } else if versions[key] == nil { printings += 1 }
+            if version == nil { unsorted += n; unchosen[card, default: 0] += n } else if versions[key] == nil { printings += 1 }
             versions[key, default: 0] += n
+        }
+        if let catalog, !unchosen.isEmpty {
+            catalog.learnVersions(of: Array(unchosen.keys))
+            for (card, n) in unchosen {
+                let all = catalog.versions(card)
+                guard all.count == 1, !all[0].variantID.isEmpty else { continue }
+                versions[Holding.key(card, nil)] = nil
+                versions[all[0].id, default: 0] += n
+            }
         }
         artworks = catalog?.paintingIDs(cardIDs: Set(cards)) ?? []
         origin = Origin()

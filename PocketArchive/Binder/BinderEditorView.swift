@@ -573,7 +573,7 @@ struct ModeChangeSheet: View {
         let scope: LanguageScope = src.languages.count == 2 ? .both : (src.languages.first == "ja" ? .ja : .en)
         let probe = Binder(name: "", mode: mode)
         probe.rule = rule
-        let refs = BinderTargets.refs(cards: catalog.cards(species: dex, scope: scope), mode: mode, binder: probe, catalog: catalog, owned: owned)
+        let refs = BinderTargets.refs(cards: catalog.cards(species: dex, scope: scope), mode: mode, binder: probe, catalog: catalog, owned: owned, counting: app.counting)
         let first = m.layout.pages.first
         return BinderEngine.retarget(m.layout, to: refs, columns: first?.columns ?? 3, rows: first?.rows ?? 3)
     }

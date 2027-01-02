@@ -364,7 +364,7 @@ private struct GroupPanel: View {
                 ProgressRing(value: Double(have) / Double(max(n, 1)))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(have) of \(n)").font(.headline.monospacedDigit())
-                    Text(have == n ? "You have them all" : "in your collection, in any printing").font(.footnote).foregroundStyle(.quiet)
+                    Text(have == n ? "You have every part of it" : "in your collection, in any printing").font(.footnote).foregroundStyle(.quiet)
                 }
             }
             .accessibilityElement(children: .combine)

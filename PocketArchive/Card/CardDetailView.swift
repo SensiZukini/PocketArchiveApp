@@ -22,9 +22,12 @@ struct CardDetailView: View {
     @State private var history: PriceHistory?
     @State private var added = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.owned) private var owned
 
-    init(cardID: String) {
+    /// - Parameter version: the one to begin with. Without it, the one the catalog begins with.
+    init(cardID: String, version: String? = nil) {
         self.cardID = cardID
+        _chosen = State(initialValue: version)
         _holdings = Kept(filter: #Predicate<Holding> { $0.cardID == cardID }, sort: \Holding.createdAt)
     }
 
@@ -44,7 +47,7 @@ struct CardDetailView: View {
                 CardPlate(card: card, set: set, version: version, pictured: pictured, versions: variants.count, prices: prices, still: viewing) { viewing = true }
                 if !typeSize.isAccessibilitySize { CardHeading(card: card) }   // with large text it comes right under the picture
                 VersionPicker(card: card, variants: variants, holdings: holdings, chosen: version?.variantID) { chosen = $0 }
-                CardActions(card: card, version: version, variants: variants, owned: holdings.reduce(0) { $0 + $1.quantity }) { adding = version }
+                CardActions(card: card, version: version, variants: variants, owned: owned.versions[Holding.key(cardID, version?.variantID)] ?? 0) { adding = version }
             } content: { tab in
                 switch tab {
                 case .value:
@@ -267,6 +270,7 @@ struct VersionPicker: View {
                     }
                 }
                 .onChange(of: chosen) { _, now in withAnimation(.snappy) { proxy.scrollTo(now, anchor: .center) } }
+                .task { if chosen != variants.first?.variantID { proxy.scrollTo(chosen, anchor: .center) } }   // the page may begin with any of them
             }
             .accessibilityElement(children: .contain).accessibilityLabel("Version")
         } else if let v = variants.first {
@@ -308,6 +312,7 @@ struct CardActions: View {
     let card: Card
     let version: CardVariant?
     let variants: [CardVariant]
+    /// Copies of the chosen version.
     let owned: Int
     let onAdd: () -> Void
     @Environment(AppModel.self) private var app
@@ -326,7 +331,7 @@ struct CardActions: View {
                     .overlay(alignment: .top) { if owned > 0 { OwnedSeal(count: owned).offset(x: 20, y: -4) } }
             }
             .disabled(version == nil)
-            .accessibilityLabel(owned > 0 ? "Add another copy, \(owned) in your collection" : "Add to collection").accessibilityIdentifier("add-to-collection")
+            .accessibilityLabel(owned > 0 ? "Add another copy of this version, \(owned) in your collection" : "Add to collection").accessibilityIdentifier("add-to-collection")
             Menu {
                 if let w = printingWish { Button("Remove this card", systemImage: "star.slash", role: .destructive) { app.remove(w) } }
                 else {

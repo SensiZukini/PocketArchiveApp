@@ -11,7 +11,11 @@ struct WallPlan: Equatable {
         var height = 0.0, line = 0.0
         /// The least width at which the name takes one line, and the least at which it takes two.
         var one = 0.0, two = 0.0
-        func height(_ width: Double) -> Double { height + (width >= one ? 0 : width >= two ? line : 2 * line) }
+        /// The same for a second text that may take more than a line, such as a version's name.
+        var line2 = 0.0, one2 = 0.0, two2 = 0.0
+        func height(_ width: Double) -> Double {
+            height + (width >= one ? 0 : width >= two ? line : 2 * line) + (width >= one2 ? 0 : width >= two2 ? line2 : 2 * line2)
+        }
     }
     struct Row: Equatable {
         let tiles: Range<Int>

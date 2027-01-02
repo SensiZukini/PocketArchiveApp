@@ -183,29 +183,33 @@ struct CollectedPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Environment(\.owned) private var owned
+    @Environment(\.collected) private var collected
+    @State private var last = LastAnswer<Question, Tally>()
+    private struct Question: Equatable { let cards: [Card], collected: Collected }
 
     var body: some View {
+        let t = last.to(Question(cards: cards, collected: collected)) { collected.tally(cards) }
         if !cards.isEmpty {
-            let have = cards.filter { owned.copies[$0.id] != nil }.count
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { count(have); Spacer(minLength: 0); menu }
-                VStack(alignment: .leading, spacing: 12) { count(have); menu }
+                HStack(spacing: 10) { count(t); Spacer(minLength: 0); menu }
+                VStack(alignment: .leading, spacing: 12) { count(t); menu }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .surface(padding: 14)
         }
     }
 
-    private func count(_ have: Int) -> some View {
+    private func count(_ t: Tally) -> some View {
         HStack(spacing: 12) {
-            ProgressRing(value: Double(have) / Double(max(cards.count, 1)))
+            ProgressRing(value: t.fraction)
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(have) of \(cards.count)").font(.headline.monospacedDigit())
-                Text("collected").font(.footnote).foregroundStyle(.quiet)
+                Text("\(t.have) of \(plural(t.total, "version"))").font(.headline.monospacedDigit())
+                Text(t.isComplete ? "Complete" : "\(t.percent) collected").font(.footnote.monospacedDigit()).foregroundStyle(.quiet)
             }
             .fixedSize()
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(have) of \(cardCount(cards.count)) collected")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(t.have) of \(plural(t.total, "version")) collected, \(t.isComplete ? "complete" : t.percent)")
+        .accessibilityIdentifier("collected")
     }
 
     private var menu: some View {
@@ -230,7 +234,7 @@ struct CollectedPanel: View {
         guard let catalog = model.catalog else { return }
         let b = Binder(name: "\(name) \(mode == .printing ? "master set" : "artwork")".free(among: (try? context.fetch(FetchDescriptor<Binder>()))?.map(\.name) ?? []), mode: mode)
         b.source = source
-        b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, owned: owned))
+        b.layout = BinderEngine.build(refs: BinderTargets.refs(cards: cards, mode: mode, binder: b, catalog: catalog, owned: owned, counting: model.counting))
         context.insert(b)
         model.made = Made(text: "Created the binder “\(b.name)”", binder: b)
     }
