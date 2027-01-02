@@ -58,6 +58,13 @@ class TourCase: XCTestCase {
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    /// Answers a question once it has come up all the way. While it still moves, XCTest takes it for something in the way of its own
+    /// button, answers it by itself, and then finds nothing to tap.
+    func answer(_ app: XCUIApplication, _ button: String) {
+        let b = app.alerts.buttons[button]
+        XCTAssertTrue(wait { b.exists && b.isHittable }, "\(button) can be tapped"); settle(); b.tap()
+    }
+
     /// The first button of the bar in view. The bars of the other tabs are in the tree too.
     func back(_ app: XCUIApplication) {
         let all = app.navigationBars.buttons

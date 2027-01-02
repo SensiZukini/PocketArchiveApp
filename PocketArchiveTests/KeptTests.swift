@@ -72,25 +72,32 @@ final class KeptTests: XCTestCase {
             func makeUIView(context: Context) -> UILabel { UILabel() }
             func updateUIView(_ v: UILabel, context: Context) { v.text = text }
         }
+        final class Given { var names: [String] = [] }   // what the page was handed last, whether or not it was drawn
         struct Page: View {
+            let given: Given
             @Kept(sort: \Binder.name) private var binders: [Binder]
-            var body: some View { ScrollView { LongGrid(items: binders, columns: 2, about: 50) { b in Name(text: b.name).frame(height: 50) } } }
+            var body: some View {
+                let _ = { given.names = binders.map(\.name) }()
+                ScrollView { LongGrid(items: binders, columns: 2, about: 50) { b in Name(text: b.name).frame(height: 50) } }
+            }
         }
         let all = (1...6).map { Binder(name: "B\($0)", mode: .custom) }
         for b in all { context.insert(b) }
         try context.save()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)), host = UIHostingController(rootView: Page().environment(app).modelContainer(container))
+        // On the screen, as a page of the app is: in a window that belongs to none, nothing moves, and what was taken out never leaves.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), given = Given()
+        let window = UIWindow(windowScene: scene), host = UIHostingController(rootView: Page(given: given).environment(app).modelContainer(container))
         window.rootViewController = host; window.isHidden = false
         defer { window.isHidden = true }
         func names(_ v: UIView) -> [String] { ((v as? UILabel)?.text.map { [$0] } ?? []) + v.subviews.flatMap(names) }
         func height(_ v: UIView) -> CGFloat { (v as? UIScrollView)?.contentSize.height ?? v.subviews.map(height).max() ?? 0 }
         func shows(_ wanted: [String], rows: CGFloat, _ why: String) async throws {
-            for _ in 0..<60 {
+            for _ in 0..<200 {
                 window.layoutIfNeeded()
                 if names(host.view).sorted() == wanted && height(host.view) == rows * 50 { return }
                 try await Task.sleep(for: .milliseconds(50))
             }
-            XCTFail("\(why): shows \(names(host.view).sorted()), \(height(host.view)) points tall")
+            XCTFail("\(why): shows \(names(host.view).sorted()), \(height(host.view)) points tall; the page was given \(given.names)")
         }
         try await shows(["B1", "B2", "B3", "B4", "B5", "B6"], rows: 3, "all of them")
         app.remove(all[0]); app.remove(all[3])

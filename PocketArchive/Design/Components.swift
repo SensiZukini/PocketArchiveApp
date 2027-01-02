@@ -274,13 +274,14 @@ struct StatusLabel: View {
 
 // MARK: Card tiles and grids
 
-/// The mark of a version you don't have: an open circle that shows on light and on dark pictures.
+/// The mark of a version you don't have: an open circle that shows on light and on dark pictures. It is solid, because it lies half on
+/// the picture and half on the page.
 struct MissingSeal: View {
     var size: CGFloat = 22
     var unclear = false
     @Environment(\.theme) private var theme
     var body: some View {
-        Circle().fill(.black.opacity(0.62))
+        Circle().fill(Color(hex: "3B3A42"))
             .overlay(Circle().strokeBorder(.white.opacity(0.88), lineWidth: max(1, size * 0.075)))
             .overlay { if unclear { Text("?").font(.system(size: size * 0.62, weight: .heavy, design: .rounded)).foregroundStyle(.white) } }
             .frame(width: size, height: size)
@@ -354,7 +355,7 @@ struct CardTile: View {
                     if let r = card.rarity { RarityMark(rarity: r) }
                     Text(card.number ?? "").font(.caption2.monospacedDigit()).foregroundStyle(.quiet).lineLimit(1)
                     Spacer(minLength: 0)
-                    if entry.version == nil && copies > 1 { Text("×\(copies)").font(.caption2.weight(.bold).monospacedDigit()).lineLimit(1).fixedSize() }
+                    if let more { Text("×\(more)").font(.caption2.weight(.bold).monospacedDigit()).lineLimit(1).fixedSize() }
                     if card.language == .ja && showsName { LanguageBadge(language: .ja) }
                 }
                 .frame(height: lines.number)
@@ -366,6 +367,9 @@ struct CardTile: View {
         .accessibilityLabel(words)
         .accessibilityIdentifier("card-\(entry.id)")
     }
+
+    /// How many copies there are, if the marks don't say so already: one of each of two versions are no doubles.
+    private var more: Int? { entry.version == nil && copies > max(1, standing?.have ?? 1) ? copies : nil }
 
     /// Copies of the version this tile stands for.
     private var own: Int { entry.version.flatMap { v in standing.flatMap { s in s.versions.firstIndex { $0.id == v.id }.map { s.copies[$0] } } } ?? 0 }
@@ -384,7 +388,7 @@ struct CardTile: View {
         if let v = entry.version {
             all += [v.name, standing == nil ? nil : own > 1 ? "In collection, \(own) copies" : own == 1 ? "In collection" : "Not in collection", entry.pictured.map { "Picture: \($0)" }]
         } else {
-            all += [standing?.words, copies > 1 ? plural(copies, "copy", "copies") : nil]
+            all += [standing?.words, more.map { plural($0, "copy", "copies") }]
         }
         return all.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
@@ -993,6 +997,7 @@ struct FilteredCards: View {
     @State private var filter = OwnershipFilter.all
     @State private var last = LastAnswer<Question, (entries: [CardEntry], tally: Tally)>()
     @Environment(\.collected) private var collected
+    @Environment(\.dynamicTypeSize) private var typeSize
     private struct Question: Equatable { let cards: [Card], collected: Collected, filter: OwnershipFilter }
 
     var body: some View {
@@ -1029,10 +1034,12 @@ struct FilteredCards: View {
 
     /// What is shown, what isn't counted, and the way to change that.
     private func line(_ shown: [CardEntry], _ tally: Tally) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // Large letters need the whole width.
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return row {
             Text([Collected.summary(filter, shown, tally), tally.leftOut > 0 ? "\(plural(tally.leftOut, "version")) left out" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.footnote.monospacedDigit()).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cards-summary")
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             NavigationLink(value: Screen.counting) {
                 Label("What counts", systemImage: "line.3.horizontal.decrease").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).fixedSize()
                     .frame(minHeight: 36).contentShape(Rectangle())

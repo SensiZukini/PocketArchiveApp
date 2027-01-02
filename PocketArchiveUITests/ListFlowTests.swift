@@ -128,7 +128,7 @@ final class ListFlowTests: DemoCase {
 
         // A copy of a card that is wished for: one question, and no answer changes nothing.
         seek(app, row.firstMatch).tap(); tap(app, "Open card"); tap(app, "add-to-collection"); tap(app, "confirm-add")
-        XCTAssertTrue(app.alerts["Mark as found?"].waitForExistence(timeout: patience)); shot(app, "t07-found-it"); app.alerts.buttons["Not now"].tap(); settle()
+        XCTAssertTrue(app.alerts["Mark as found?"].waitForExistence(timeout: patience)); shot(app, "t07-found-it"); answer(app, "Not now"); settle()
         back(app); back(app); XCTAssertTrue(wait { row.count == 1 }, "still wished for")
 
         // The most one would pay counts as it is typed, even when one leaves straight from the keyboard.

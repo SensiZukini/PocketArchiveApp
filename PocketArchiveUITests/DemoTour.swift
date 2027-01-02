@@ -153,7 +153,7 @@ final class DemoTour: DemoCase {
         trades.tap(); XCTAssertTrue(wait { trades.isSelected && trades.label != before }, "one card more: \(trades.label), \(before)"); shot(app, "g10-lists", wait: 0.6)
         tap(app, "New list with this card")
         let name = app.alerts.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: patience)); startTyping(app, in: name); dismissKeyboardTip(app); name.typeText("Dragons"); app.alerts.buttons["Create"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: patience)); startTyping(app, in: name); dismissKeyboardTip(app); name.typeText("Dragons"); answer(app, "Create")
         XCTAssertTrue(list("Dragons").waitForExistence(timeout: patience)); XCTAssertTrue(list("Dragons").isSelected); shot(app, "g11-new-list", wait: 0.6); tap(app, "Done"); settle()
         press(app.buttons["More"].firstMatch); press(app.buttons["Report wrong image"].firstMatch)
         XCTAssertTrue(app.navigationBars["Report wrong image"].waitForExistence(timeout: patience)); settle(); press(contains(app, "Wrong set or number")); shot(app, "g12-report", wait: 0.6); tap(app, "Save"); settle()

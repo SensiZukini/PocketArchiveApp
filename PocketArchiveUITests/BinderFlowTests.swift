@@ -66,7 +66,7 @@ final class BinderFlowTests: DemoCase {
             XCTAssertTrue(field.waitForExistence(timeout: patience)); startTyping(app, in: field); dismissKeyboardTip(app); field.typeText("eevee\n")
             settle(); tap(app, "pick-english/legendary-treasures/rc14")
         }
-        find(); XCTAssertTrue(app.alerts["Every pocket is taken"].waitForExistence(timeout: patience)); app.alerts.buttons["OK"].tap(); settle()
+        find(); XCTAssertTrue(app.alerts["Every pocket is taken"].waitForExistence(timeout: patience)); answer(app, "OK"); settle()
         XCTAssertTrue(who(a) == first && who(b) == second, "nothing was replaced")
         a.tap(); find(); XCTAssertTrue(wait { a.label.contains("Eevee") }, "the found card is in the chosen pocket: \(a.label)"); shot(app, "l21b-found", wait: 0.6)
         tap(app, "Done with this pocket"); tap(app, "spread-undo"); XCTAssertTrue(wait { who(a) == first }, "and out of it again: \(who(a))")

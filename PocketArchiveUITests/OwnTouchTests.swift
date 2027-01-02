@@ -34,7 +34,7 @@ final class OwnTouchTests: DemoCase {
         back(app); XCTAssertTrue(wait { !tile(missing).exists }, "it isn't needed any more"); XCTAssertTrue(wait { numbers("cards-summary").first == before[1] - before[0] - 1 }, any(app, "cards-summary").label)
         seek(app, any(app, "collected"), down: false); XCTAssertEqual(Array(numbers("collected").prefix(2)), [before[0] + 1, before[1]]); shot(app, "n04-one-less", wait: 1)
 
-        tap(app, "Have"); seek(app, tile()); XCTAssertTrue(tile().label.contains("2 of 4 versions, missing"), tile().label); shot(app, "n05-have", wait: 1)
+        tap(app, "Have"); seek(app, tile()); XCTAssertTrue(tile().label.contains("2 of 4 versions, missing"), tile().label); XCTAssertFalse(tile().label.contains("copies"), "one of each are no doubles: \(tile().label)"); shot(app, "n05-have", wait: 1)
         seek(app, app.buttons["Doubles"].firstMatch, down: false); tap(app, "Doubles"); shot(app, "n06-doubles", wait: 1)
 
         tap(app, "All"); tap(app, "what-counts"); XCTAssertTrue(app.navigationBars["What counts"].waitForExistence(timeout: patience)); shot(app, "n07-what-counts", wait: 1)
