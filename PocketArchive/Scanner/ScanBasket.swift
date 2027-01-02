@@ -229,7 +229,7 @@ final class ScanBasket {
         guard let folder else { return }
         Task.detached(priority: .utility) {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? photo.jpegData(compressionQuality: 0.8)?.write(to: folder.appendingPathComponent("\(id.uuidString).jpg"))
+            try? photo.jpegData(compressionQuality: 0.8)?.write(to: folder.appendingPathComponent("\(id.uuidString).jpg"), options: .atomic)   // whole or not at all
         }
     }
     private func drop(_ ids: [UUID]) {

@@ -131,6 +131,21 @@ final class ScanBasketTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "no photo stays behind")
     }
 
+    /// Whenever the app is closed: a photo on disk can be looked at later.
+    func testAPhotoIsWholeAsSoonAsItIsThere() async throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 500, height: 700)).image { c in
+            for y in 0..<70 { UIColor(red: CGFloat(y) / 70, green: CGFloat(y % 7) / 7, blue: 0.5, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: y * 10, width: 500, height: 10)) }
+        }
+        let b = ScanBasket(folder: folder), end = Date().addingTimeInterval(30)
+        for _ in 0..<20 {
+            take(b, reading("english/base-set/4"), check: true, another: true, photo: photo)
+            let file = folder.appendingPathComponent("\(b.items[0].id.uuidString).jpg").path
+            while !FileManager.default.fileExists(atPath: file), Date() < end { await Task.yield() }
+            XCTAssertNotNil(UIImage(contentsOfFile: file)?.cgImage)
+        }
+        XCTAssertEqual(b.items.count, 20)
+    }
+
     // MARK: For the collection and for binders
 
     private let a = UUID(), b = UUID()
